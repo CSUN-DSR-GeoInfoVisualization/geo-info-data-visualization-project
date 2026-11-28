@@ -26,15 +26,24 @@ def _tile(lat, lon):
     return f"{round(float(lat), 1):.1f},{round(float(lon), 1):.1f}"
 
 
-def fetch(d, tiles=None):
+def fetch(d, tiles=None, workers=3):
+    """Per-point queries are correct across fire-zone redefinitions (IEM matches each warning
+    to the zone polygon valid when issued); ~7 s each, so 3 in flight (~0.4/s, gentle on IEM)."""
+    from concurrent.futures import ThreadPoolExecutor
     from ml.live_features import land_tiles
     os.makedirs(d, exist_ok=True)
-    tiles = tiles or [(la, lo) for la, lo in land_tiles()]
+    tiles = [t for t in (tiles or land_tiles()) if not os.path.exists(os.path.join(d, f"{_tile(*t)}.json"))]
     end = str(dt.date.today() + dt.timedelta(days=1))
-    for k, (la, lo) in enumerate(tiles):
-        path = os.path.join(d, f"{_tile(la, lo)}.json")
-        if os.path.exists(path):
-            continue
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        for k, _ in enumerate(ex.map(lambda t: _fetch_one(d, t, end), tiles)):
+            if k % 100 == 0:
+                print(f"{k}/{len(tiles)} remaining tiles", flush=True)
+
+
+def _fetch_one(d, tile, end):
+    la, lo = tile
+    path = os.path.join(d, f"{_tile(la, lo)}.json")
+    if True:
         for attempt in range(5):
             try:
                 r = requests.get(API, params={"lat": la, "lon": lo, "sdate": START, "edate": end}, headers=UA, timeout=120)
@@ -47,8 +56,6 @@ def fetch(d, tiles=None):
         ev = [{"issue": e["issue"], "expire": e["expire"], "ugc": e.get("ugc")} for e in r.json().get("events", [])
               if e.get("phenomena") == "FW" and e.get("significance") == "W"]
         json.dump(ev, open(path, "w"))
-        if k % 100 == 0:
-            print(f"{k}/{len(tiles)} tiles", flush=True)
         time.sleep(1.0)  # polite to a free academic service
 
 
