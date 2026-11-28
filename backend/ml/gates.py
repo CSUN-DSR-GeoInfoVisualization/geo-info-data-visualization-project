@@ -146,6 +146,7 @@ INPUT_GROUPS = {
     "moisture": ["humidity", "rh_min_event", "rh_anom", "fm100", "fm1000", "rain_7d", "soil", "kbdi"],
     "vegetation": ["evi"],
     "terrain": ["elevation", "slope", "southness"],
+    "human": ["built", "pop_log", "road_m", "tline_m", "wildland"],   # v3.6 (B2)
 }
 
 
