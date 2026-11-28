@@ -65,6 +65,14 @@ def build_inputs(d, weights=None):
     same_place = d["control_type"].eq("same_place")
     pair_day[same_place] = pair_day[same_place] + pd.DateOffset(years=1)
     d.loc[pair_day < GUST_PAIRS_FROM, "gust_event"] = np.nan
+    # Gust Backfill Plan G3 (v3.7): before RTMA gusts, a station within 25 km / 300 m is the second
+    # source (weight 0.30, ERA5 0.70; G4 proof in ml/models/gust_fill_v0.json). No station -> blank.
+    if "asos_gust_event" in d:
+        import os
+        gf = json.load(open(os.path.join(os.path.dirname(__file__), "models", "gust_fill_v0.json")))
+        early = pair_day < gf["applies_before"]
+        filled = _blend(d, list(gf["sources"]), gf["sources"])
+        d.loc[early, "gust_event"] = filled[early]
     d["fm100"] = _blend(d, ["gridmet_fm100", "era5_fm100"])
     d["fm1000"] = _blend(d, ["gridmet_fm1000", "era5_fm1000"])
     t = _num(d, "air_temp_encoded") * 0.02 - 273.15
