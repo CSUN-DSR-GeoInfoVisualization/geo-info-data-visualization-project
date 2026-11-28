@@ -7,9 +7,50 @@ All notable changes to FireScope are documented here. The format is based on
 ## [Unreleased]
 
 ### In progress
-- Models A ("will a fire start here") and B ("will it grow large") with event-day fire weather and
-  random-spot controls: data build running (`ml.backfill_matched raw / spatial / growth-set`), then
-  station skill weights (`ml.event_skill`) and evaluation (`ml.train_ab`). Not live.
+- v3.6: fuel type, homes near wildland, roads, power lines, population and a Red Flag Warning
+  benchmark, each through the gates.
+
+## [3.5-stable] — 2026-11-28
+
+The first two-model release: the map now shows the chance that a wildfire which grows past 1,000 acres
+starts in each 0.1° tile today, ranked against ordinary days in the same region.
+
+### Added
+- **Models A and B** (`ml/train_ab.py`, shipped by `ml/v35.py`): A = a wildfire starts, B = it grows
+  past 1,000 acres; risk = A × B, calibrated, then shifted to the region × month start rate from USFS
+  FPA FOD (`ml/absolute_risk.py`, `ml/models/base_rates_v0.json`). 18 inputs, each blended from at
+  least two sources: event-day gust, offshore push, lowest humidity and peak VPD (RTMA, ERA5, MERRA-2,
+  station-skill weights), 7-day rain, 100/1000-hour fuel moisture (gridMET + our NFDRS calculation),
+  temperature and humidity versus normal (ERA5-Land + PRISM), soil moisture (ERA5-Land, SMAP, GLDAS),
+  slope and aspect (3DEP), plus the original six.
+- **Training set** `merged_v35`: 53,310 rows, 12,969 confirmed wildfires (FPA FOD + labelled FIRMS),
+  2,148 that grew large, 2001–2024.
+- **Daily grid** of all 4,142 California land tiles (`.github/workflows/v35-grid.yml`, 14:00 and
+  22:00 UTC; `POST /api/research/admin/build-v35-grid`, `GET /api/research/admin/v35-status`), built
+  with the training readers. The live ERA5 slot uses the Open-Meteo forecast with a fitted
+  forecast-to-ERA5 correction (`ml/models/forecast_correction_v0.json`).
+- **Percentile tiers** (NFDRS convention): Low < 60th, Moderate 60–80, High 80–90, Very High 90–97,
+  Extreme ≥ 97th percentile of ordinary days in the region.
+- **UI**: the map popup and the research panel show the percentile, the real-world chance, the
+  model's fire-weather inputs and the official ERC / Burning Index / fuel moisture for the same tile.
+- **Gates**: population-weighted verification (every measure and every reference under the same
+  design weights), the full scoreboard (AUROC, PR-AUC, Brier, Brier skill, log loss, capture, FAR,
+  CSI, Heidke, lift) against ERC, BI, 100 h, 1000 h, Fosberg and Hot-Dry-Windy.
+
+### Results (2024–25 + south-high locked test, real-world mix)
+- AUROC 0.620 vs 0.601 (100 h), 0.583 (ERC), 0.569 (1000 h), 0.554 (BI), 0.530 (HDW), 0.501 (FFWI).
+- Large-fire capture in the riskiest 3 / 10 / 20 %: 0.056 / 0.172 / 0.330, ahead of every reference.
+
+### Known issues
+- The AUROC margin over 100-hour fuel moisture is not yet bootstrap-reliable; Brier is about even.
+- Live rain uses gridMET in the MERRA-2 slot (MERRA-2 lags real time).
+- Researcher sliders and single-point predictions still use v3.4, which also serves whenever the
+  grid is missing or older than 36 hours.
+- Tiers rank against region-level ordinary days; per-tile climatology comes later.
+
+### Fixed
+- `pandas` was missing from the server requirements (the first grid build failed; v3.4 kept serving).
+- Feature-cache upserts retry the concurrent-insert race (`KBDI cache write failed … duplicate key`).
 
 ## [3.4-stable] — 2026-11-26
 
