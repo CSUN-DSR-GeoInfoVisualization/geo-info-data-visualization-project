@@ -7,8 +7,32 @@ All notable changes to FireScope are documented here. The format is based on
 ## [Unreleased]
 
 ### In progress
-- v3.6: fuel type, homes near wildland, roads, power lines, population and a Red Flag Warning
-  benchmark, each through the gates.
+- v3.7: gust station backfill, daily station pipeline, calibrated weights, lightning, PRISM/HRRR.
+- Red Flag Warning benchmark (B3) and OpenStreetMap distribution lines.
+
+## [3.6] — 2026-11-28 (promoted by the gate ratchet)
+
+### Added
+- Five human-footprint inputs, two pre-fire sources each (gate 3b): built-up area (GHSL + NLCD
+  impervious), population within 1 km (WorldPop + GHSL), nearest road (TIGER + GRIP4), nearest
+  transmission line (California Energy Commission + DHS HIFLD), wildland share (NLCD + MODIS).
+- `ml/power_lines.py` (power-line distances), `ml/models/tile_static_v1.json` (static inputs per
+  tile), a new "human" group in the per-group gate.
+
+### Changed
+- Combined calibration: King & Zeng with the base rate as a fixed offset (IRLS).
+- Gates measure what the site ships: percentile tiers per region (gate 6), effects in percentile
+  units (gate 5).
+
+### Results (2024–25 + south-high locked test, real-world mix)
+- AUROC 0.631, reliably above every reference (best: 100-hour fuel moisture 0.601).
+- Large-fire capture: 0.201 in the riskiest 10 % (best reference 0.160), 0.052 in the top 3 % (0.050).
+- Model A AUROC 0.727, Model B 0.744.
+
+### Known issues
+- Brier ties the references at the 0.3 % real-world rate (bootstrap gain −0.0000); gate 10 is not
+  passed and stays as set.
+- Vegetation (EVI) is the weakest group (5.7 percentile points against a 5-point gate).
 
 ## [3.5-stable] — 2026-11-28
 
