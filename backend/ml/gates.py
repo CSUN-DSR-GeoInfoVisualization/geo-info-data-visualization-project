@@ -144,7 +144,7 @@ INPUT_GROUPS = {
     "wind": ["wind", "gust_event", "offshore_event"],
     "heat": ["air_temp_encoded", "temp_anom", "vpd_max_event"],
     "moisture": ["humidity", "rh_min_event", "rh_anom", "fm100", "fm1000", "rain_7d", "soil", "kbdi"],
-    "vegetation": ["evi"],
+    "vegetation": ["evi", "veg_anom"],
     "terrain": ["elevation", "slope", "southness"],
     "human": ["built", "pop_log", "road_m", "tline_m", "wildland"],   # v3.6 (B2)
 }

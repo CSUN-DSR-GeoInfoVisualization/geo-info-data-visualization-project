@@ -35,11 +35,13 @@ LOCKED_YEARS = (2024, 2025)
 LOCKED_REGION = "south-high"
 NEW = ["fm100", "fm1000", "temp_anom", "rh_anom", "soil", "slope", "southness"]
 HUMAN = ["built", "pop_log", "road_m", "tline_m", "wildland"]   # v3.6 (B2); free direction
-COLS = FEATURE_COLS + list(EVENT_KEYS) + NEW + HUMAN
+VEG = ["veg_anom"]   # v3.7 (B5): NDVI vs normal, Terra + Aqua; free direction (cured vs extra grass)
+COLS = FEATURE_COLS + list(EVENT_KEYS) + NEW + HUMAN + VEG
 # +1 risk never falls as the input rises, -1 never rises, 0 free
 CST = ([0, 1, 1, -1, 0, 1] + [1, 1, -1, 1, -1]      # base six; gust, offshore, rh_min, vpd_max, rain_7d
        + [-1, -1, 1, -1, -1, 0, 0]                 # fm100, fm1000, temp_anom, rh_anom, soil, slope, southness
-       + [0, 0, 0, 0, 0])                          # human: people raise ignitions but also speed suppression
+       + [0, 0, 0, 0, 0]                           # human: people raise ignitions but also speed suppression
+       + [0])                                      # veg_anom
 ERA = {"gust_event": GUST_PAIRS_FROM}  # soil has 2 sources from 2001 with GLDAS (G-SM)
 
 
@@ -91,6 +93,7 @@ def build_inputs(d, weights=None):
     nl = _num(d, "nlcd_lc").map(lambda v: np.nan if pd.isna(v) else float(str(int(v)) in NLCD_WILDLAND))
     md = _num(d, "modis_lc").map(lambda v: np.nan if pd.isna(v) else float(1 <= v <= 11))  # IGBP forest..wetland
     d["wildland"] = _blend(pd.DataFrame({"n": nl, "m": md}), ["n", "m"])
+    d["veg_anom"] = _blend(d, ["terra_ndvi_anom", "aqua_ndvi_anom"])
     return d
 
 
