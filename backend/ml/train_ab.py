@@ -346,6 +346,11 @@ class _Combined:
 
     def predict_proba(self, X, pi=None):
         p = self.raw(X)
+        if isinstance(self.cal, OffsetLogit):
+            from ml.absolute_risk import _logit
+            pi = np.full(len(p), self.pi_ref) if pi is None else np.asarray(pi, float)
+            p = self.cal.predict(np.log(np.clip(p, 1e-6, 1)), _logit(pi))
+            return np.c_[1 - p, p]
         if self.cal is not None and getattr(self.cal, "n_features_in_", 1) == 2:
             # v3.6: calibration fitted jointly on [log product, logit pi] (King & Zeng intercept with
             # a learned slope), so the base-rate shift is calibrated, not bolted on afterwards
@@ -421,9 +426,33 @@ def fit_combined(dev, b_dev):
     ok = pa_oof.notna().values
     w_dev = _population_weights(dev)
     from ml.absolute_risk import _logit
-    z = np.c_[np.log(np.clip(pa_oof.values[ok] * pb_dev[ok], 1e-6, 1)), _logit(_row_pi(dev)[ok])]
-    cal = LogisticRegression(C=1e4).fit(z, dev["large_start"].values[ok], sample_weight=w_dev[ok])
+    # King & Zeng with the base rate as a fixed offset (slope 1): a free coefficient on logit(pi)
+    # diluted the ranking (AUROC 0.638 -> 0.581, 2026-11-28); only intercept + score slope are fitted
+    cal = OffsetLogit().fit(np.log(np.clip(pa_oof.values[ok] * pb_dev[ok], 1e-6, 1)), _logit(_row_pi(dev)[ok]),
+                            dev["large_start"].values[ok], w_dev[ok])
     return _Combined(ma, _Identity(), ca, mb, sb, cb, cols, cal, pi_ref=float(np.mean(_row_pi(dev))))
+
+
+class OffsetLogit:
+    """logit p = a + b * x + offset, fitted by weighted IRLS (scikit-learn has no offset term)."""
+    def fit(self, x, offset, y, w, iters=50):
+        X = np.c_[np.ones(len(x)), x]
+        beta = np.zeros(2)
+        for _ in range(iters):
+            eta = X @ beta + offset
+            p = 1 / (1 + np.exp(-eta))
+            W = w * np.clip(p * (1 - p), 1e-9, None)
+            z = X @ beta + (y - p) / np.clip(p * (1 - p), 1e-9, None)
+            new = np.linalg.solve((X * W[:, None]).T @ X + 1e-9 * np.eye(2), (X * W[:, None]).T @ z)
+            if np.max(np.abs(new - beta)) < 1e-8:
+                beta = new
+                break
+            beta = new
+        self.a, self.b = float(beta[0]), float(beta[1])
+        return self
+
+    def predict(self, x, offset):
+        return 1 / (1 + np.exp(-(self.a + self.b * np.asarray(x) + offset)))
 
 
 PCT_TARGET = {"Low": 0.60, "Moderate": 0.20, "High": 0.10, "Very High": 0.07, "Extreme": 0.03}
@@ -455,10 +484,20 @@ def percentile_tier_failures(pct, is_control, is_positive, tol=0.08):
     return fails
 
 
-def _climatology(comb, rows):
-    """Score percentiles of ordinary (no-fire) rows: the reference the tiers rank against."""
+def _climatology(comb, rows, by_region=False):
+    """Score percentiles of ordinary (no-fire) rows: the reference the tiers rank against.
+    by_region=True returns {region: percentiles}, as the shipped model ranks (ml.v35)."""
     ctrl = rows[rows["fire"] == 0]
-    return np.percentile(comb.predict_proba(ctrl[comb.cols].values, pi=_row_pi(ctrl))[:, 1], np.arange(101))
+    p = comb.predict_proba(ctrl[comb.cols].values, pi=_row_pi(ctrl))[:, 1]
+    if not by_region:
+        return np.percentile(p, np.arange(101))
+    reg = gates.region_of(ctrl["lat"].values, pd.to_numeric(ctrl["elevation"]).values)
+    return {r: np.percentile(p[reg == r], np.arange(101)) for r in np.unique(reg)}
+
+
+def _region_pct(p, rows, clim_r, clim_all):
+    reg = gates.region_of(rows["lat"].values, pd.to_numeric(rows["elevation"]).values)
+    return np.array([np.interp(x, clim_r.get(r, clim_all), np.arange(101)) for x, r in zip(p, reg)])
 
 
 class _PercentileModel:
@@ -482,12 +521,13 @@ def evaluate_combined(d, g):
     (ma, sa, ca), (mb, sb, cb) = comb.a, comb.b
     out = {"rows": {"dev": int(len(dev)), "locked test": int(len(test)), "large starts (locked)": int(test["large_start"].sum())}}
     clim = _climatology(comb, dev)
+    clim_r = _climatology(comb, dev, by_region=True)
     for name, part in (("dev (in-sample for A, B trained without locked)", dev), ("LOCKED TEST", test)):
         p = pd.Series(comb.predict_proba(part[cols].values, pi=_row_pi(part))[:, 1], index=part.index)
         out[name] = _report(part, p, "large_start", cols, ref_train=(dev, "large_start") if part is test else None,
                             w=_population_weights(part), w_train=w_dev)
         # gate 6 on the shipped percentile tiers, replacing the fixed-band check (meaningless at 0.3 %)
-        pct = np.interp(p.values, clim, np.arange(101))
+        pct = _region_pct(p.values, part, clim_r, clim)  # per region, as the site ranks
         out[name]["failures"] = [f for f in out[name]["failures"]
                                  if not any(k in f for k in ("rows in", "tier(s) hold", "fire rate does not rise"))]
         out[name]["failures"] += percentile_tier_failures(pct, part["fire"].values == 0, part["large_start"].values == 1)
