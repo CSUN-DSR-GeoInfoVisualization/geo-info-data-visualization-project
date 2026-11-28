@@ -1,0 +1,9 @@
+{
+ "method": "gust_fill_v0 (Gust Backfill Plan G3/G4, 2026-11-28)",
+ "applies_before": "2015-02-01",
+ "sources": {"asos_gust_event": 0.30, "era5_gust_event": 0.70},
+ "station_max_km": 25, "station_max_dz_m": 300,
+ "g4_proof": {"rows": 9534, "fill_mae_vs_real_blend": 1.113, "era5_alone_mae": 1.347,
+              "within_10km_fill_mae": 0.979, "within_10km_era5_mae": 1.299,
+              "weight_chosen_on": "2015-02+ rows (RTMA + ERA5 truth blend), applied to pre-2015 rows only"}
+}
