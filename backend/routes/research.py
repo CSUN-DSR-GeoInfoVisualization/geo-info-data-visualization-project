@@ -871,7 +871,8 @@ def build_v35_grid():
                         return get_feature(lat, lon, name)
                 fuel_key = f"v35_fuel_{today}"  # the 90-day fuel request runs once a day
                 cached_fuel = (_load_cache_from_db(fuel_key) or {}).get("data")
-                grid, fuel = v35.build_grid(today, feature_in_ctx, cached_fuel)
+                power = ((_load_cache_from_db("power_tiles") or {}).get("data") or {}).get("tiles")
+                grid, fuel = v35.build_grid(today, feature_in_ctx, cached_fuel, power)
                 if not cached_fuel and fuel:
                     _save_cache_to_db(fuel_key, fuel)
                 _save_cache_to_db(v35.GRID_KEY, grid)
@@ -896,6 +897,38 @@ def build_v35_grid():
 
     threading.Thread(target=_run, name="v35-grid", daemon=True).start()
     return jsonify({'status': 'started'}), 202
+
+
+_POWER_TILE_RE = __import__("re").compile(r"^-?\d{1,3}\.\d,-?\d{1,3}\.\d$")
+
+
+@research_bp.route('/admin/power-lines', methods=['POST'])
+def upload_power_lines():
+    """Daily power-line distances per tile from .github/workflows/power-lines.yml (B2b).
+    Validated at the boundary: tile keys, known columns, finite metres within [0, 20 km]."""
+    import hmac
+    import math
+    from ml.power_lines import COLS, CAP_M
+    if not hmac.compare_digest(request.headers.get('X-Internal-Token', ''), os.getenv('INTERNAL_CRON_TOKEN') or '\0'):
+        return jsonify({'error': 'not found'}), 404
+    body = request.get_json(silent=True) or {}
+    tiles = body.get("tiles")
+    allowed = set(COLS.values())
+    if not isinstance(tiles, dict) or not 1000 <= len(tiles) <= 5000:
+        return jsonify({'error': 'tiles must be an object of 1000-5000 entries'}), 400
+    clean = {}
+    for k, v in tiles.items():
+        if not isinstance(k, str) or not _POWER_TILE_RE.match(k) or not isinstance(v, dict):
+            return jsonify({'error': f'bad tile key {str(k)[:20]}'}), 400
+        row = {}
+        for c, x in v.items():
+            if c not in allowed or not isinstance(x, (int, float)) or not math.isfinite(x) or not 0 <= x <= CAP_M:
+                return jsonify({'error': f'bad value at {k}.{str(c)[:20]}'}), 400
+            row[c] = float(x)
+        clean[k] = row
+    sources = {s: int(t) for s, t in (body.get("sources") or {}).items() if s in ("cec", "hifld") and isinstance(t, int)}
+    _save_cache_to_db("power_tiles", {"built": str(body.get("built", ""))[:10], "sources": sources, "tiles": clean})
+    return jsonify({'stored': len(clean)}), 200
 
 
 @research_bp.route('/admin/v35-status', methods=['GET'])

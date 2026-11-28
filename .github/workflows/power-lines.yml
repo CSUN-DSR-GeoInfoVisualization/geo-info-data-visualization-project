@@ -1,0 +1,66 @@
+name: Power lines (daily)
+
+# B2b: daily power-line ingestion from two maintained/archived transmission sources.
+# Checks each ArcGIS layer's lastEditDate and re-downloads only a source that changed
+# (CEC is maintained; HIFLD is frozen since 2023-09-05). Recomputes the distance to the nearest
+# line for every California land tile and posts it to the API, where the v3.5+ grid reads it.
+# A changed snapshot is kept forever as a dated GitHub Release (never overwritten).
+# Runs on GitHub's runner: no load on Render, independent of any laptop being awake.
+
+on:
+  schedule:
+    - cron: '0 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write   # dated snapshot releases
+
+concurrency:
+  group: power-lines
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install
+        run: pip install -q -r backend/requirements.txt
+      - name: Restore last snapshot
+        uses: actions/cache@v4
+        with:
+          path: power
+          key: power-lines-${{ github.run_id }}
+          restore-keys: power-lines-
+      - name: Check sources and recompute tile distances
+        id: refresh
+        env:
+          PYTHONPATH: backend
+        run: |
+          out=$(python -m ml.power_lines refresh --dir power --state power/state.json --out tiles.json)
+          echo "$out"
+          echo "changed=$(echo "$out" | tail -1 | grep -q '^CHANGED' && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - name: Send tile distances to the API
+        env:
+          INTERNAL_CRON_TOKEN: ${{ secrets.INTERNAL_CRON_TOKEN }}
+        run: |
+          http=$(curl -s -o /tmp/r.json -w '%{http_code}' --max-time 120 -X POST \
+            -H "X-Internal-Token: $INTERNAL_CRON_TOKEN" -H "Content-Type: application/json" \
+            --data @tiles.json https://firescope-api.onrender.com/api/research/admin/power-lines)
+          cat /tmp/r.json; echo
+          [ "$http" = "200" ] || { echo "::error::power-line upload returned $http"; exit 1; }
+      - name: Keep the changed snapshot as a dated release
+        if: steps.refresh.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="power-lines-$(date -u +%Y-%m-%d)"
+          gh release view "$tag" >/dev/null 2>&1 && exit 0
+          gh release create "$tag" power/*.npy power/state.json tiles.json \
+            --title "Power-line snapshot $(date -u +%Y-%m-%d)" \
+            --notes "Densified transmission-line vertices (CEC, HIFLD) and per-tile distances used by the FireScope grid. Sources: California Energy Commission; DHS HIFLD (archived copy DOI 10.3886/E240591V1)." \
+            --prerelease

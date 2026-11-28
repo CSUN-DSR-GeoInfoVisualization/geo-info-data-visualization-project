@@ -134,7 +134,7 @@ def _chunked(fn, points):
     return out
 
 
-def raw_grid(date, get_feature, fuel=None):
+def raw_grid(date, get_feature, fuel=None, power=None):
     """Every raw source column for each California land tile on `date`, same definitions as
     the training rows. get_feature(lat, lon, name) is the server's cached reader, already
     wrapped in an app context for worker threads (passed in so this module has no Flask
@@ -226,14 +226,18 @@ def raw_grid(date, get_feature, fuel=None):
         st = json.load(open(TILE_STATIC))["tiles"]
         for c in sorted({c for v in st.values() for c in v}):
             df[c] = [st.get(f"{la:.1f},{lo:.1f}", {}).get(c, np.nan) for la, lo in tiles]
+    if power:  # newest daily power-line distances (B2b) override the static snapshot
+        for c in sorted({c for v in power.values() for c in v}):
+            df[c] = [power.get(f"{la:.1f},{lo:.1f}", {}).get(c, df.at[i, c] if c in df else np.nan)
+                     for i, (la, lo) in enumerate(tiles)]
     return df, fuel
 
 
-def build_grid(date, get_feature, fuel=None):
+def build_grid(date, get_feature, fuel=None, power=None):
     """Score every tile -> (JSON-able payload for the endpoint cache, fuel cache for the day)."""
     PROGRESS.clear()
     _progress("starting")
-    raw, fuel = raw_grid(date, get_feature, fuel)
+    raw, fuel = raw_grid(date, get_feature, fuel, power)
     _progress("scoring")
     s = score(raw)
     art = load()
