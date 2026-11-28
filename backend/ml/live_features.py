@@ -188,3 +188,94 @@ def apply_correction(values, region, corr):
             slope, icpt = c.get(region, c["all"])
             out[k] = slope * v + icpt
     return out
+
+
+# --- Server-side live readers (v3.5 grid), sized for the Open-Meteo free tier --------------
+# Free tier weights each location by span/variables (> 14 days or > 10 variables counts as
+# more than one call) and caps 600/min, 10,000/day per IP. 2026-11-28: one 90-day request per
+# 0.25-degree cell cost ~4,500 weighted calls per build and 429'd. Now: an 11-day request per
+# 0.25-degree cell (~1.2 each) for events, rain and the base weather; the 90-day fuel request on
+# 0.5-degree cells (~200, ~6.4 each) once per day (cached by the caller); paced.
+BASE_DAILY = DAILY + ",temperature_2m_mean,relative_humidity_2m_mean"
+FUEL_DAILY = "temperature_2m_max,temperature_2m_min,relative_humidity_2m_max,relative_humidity_2m_min,precipitation_hours"
+MAX_WEIGHT_PER_MIN = 400
+
+
+def _paced_get(params, weight, state):
+    """GET with a weighted-calls-per-minute budget and 429 backoff. state: {'t0','used'}."""
+    import time
+    now = time.time()
+    if now - state.get("t0", 0) >= 60:
+        state.update(t0=now, used=0)
+    if state["used"] + weight > MAX_WEIGHT_PER_MIN:
+        time.sleep(max(0, 60 - (now - state["t0"])) + 1)
+        state.update(t0=time.time(), used=0)
+    for attempt in range(5):
+        r = requests.get(FORECAST, params=params, timeout=90)
+        if r.status_code == 429:
+            time.sleep(65 * (attempt + 1))
+            state.update(t0=time.time(), used=0)
+            continue
+        r.raise_for_status()
+        state["used"] += weight
+        return r.json()
+    r.raise_for_status()
+
+
+def cell_weather(cells, date_str, per_request=20, state=None):
+    """{cell: era5_* event values, era5_rain_7d, and the base wind/humidity/air_temp_encoded}.
+    Base weather = the +/-3-day mean, exactly data.live_weather.get_weather_daily."""
+    state = {} if state is None else state
+    t = dt.date.fromisoformat(date_str)
+    out = {}
+    for c0 in range(0, len(cells), per_request):
+        chunk = cells[c0:c0 + per_request]
+        js = _paced_get({"latitude": ",".join(str(c[0]) for c in chunk), "longitude": ",".join(str(c[1]) for c in chunk),
+                         "daily": BASE_DAILY, "start_date": str(t - dt.timedelta(days=7)),
+                         "end_date": str(t + dt.timedelta(days=3)), "wind_speed_unit": "ms",
+                         "timezone": "America/Los_Angeles"}, weight=1.2 * len(chunk), state=state)
+        for cell, j in zip(chunk, js if isinstance(js, list) else [js]):
+            x = j["daily"]
+            i = x["time"].index(date_str)
+            win = slice(i - 3, i + 4)
+            ev = lambda k: [v for v in x[k][i - 1:i + 1] if v is not None]
+            off = [s * math.cos(math.radians(d - OFFSHORE_FROM_DEG))
+                   for s, d in zip(x["wind_speed_10m_max"][i - 1:i + 1], x["wind_direction_10m_dominant"][i - 1:i + 1])
+                   if s is not None and d is not None]
+            rain = [v for v in x["precipitation_sum"][i - 6:i + 1] if v is not None]
+            mean = lambda k: (lambda v: sum(v) / len(v) if v else None)([v for v in x[k][win] if v is not None])
+            temp = mean("temperature_2m_mean")
+            v = {"era5_gust_event": max(ev("wind_gusts_10m_max"), default=None),
+                 "era5_offshore_event": max(off, default=None),
+                 "era5_rh_min_event": min(ev("relative_humidity_2m_min"), default=None),
+                 "era5_vpd_max_event": max(ev("vapour_pressure_deficit_max"), default=None),
+                 "era5_rain_7d": sum(rain) if len(rain) == 7 else None,
+                 "wind": mean("wind_speed_10m_max"), "humidity": mean("relative_humidity_2m_mean"),
+                 "air_temp_encoded": (temp + 273.15) / 0.02 if temp is not None else None}
+            out[cell] = {k: val for k, val in v.items() if val is not None}
+    return out
+
+
+def cell_fuel(cells, date_str, per_request=10, state=None):
+    """{cell: era5_fm100, era5_fm1000} from 90 days of forecast-archive daily weather."""
+    state = {} if state is None else state
+    t = dt.date.fromisoformat(date_str)
+    out = {}
+    for c0 in range(0, len(cells), per_request):
+        chunk = cells[c0:c0 + per_request]
+        js = _paced_get({"latitude": ",".join(str(c[0]) for c in chunk), "longitude": ",".join(str(c[1]) for c in chunk),
+                         "daily": FUEL_DAILY, "start_date": str(t - dt.timedelta(days=89)), "end_date": date_str,
+                         "timezone": "America/Los_Angeles"}, weight=6.5 * len(chunk), state=state)
+        for cell, j in zip(chunk, js if isinstance(js, list) else [js]):
+            x = j["daily"]
+            days = [(dt.date.fromisoformat(d).timetuple().tm_yday, a, b, c, e, p) for d, a, b, c, e, p in
+                    zip(x["time"], x["temperature_2m_max"], x["temperature_2m_min"], x["relative_humidity_2m_max"],
+                        x["relative_humidity_2m_min"], x["precipitation_hours"]) if None not in (a, b, c, e, p)]
+            if len(days) >= 60:
+                fm100, fm1000 = dead_fuel_moisture(days, cell[0])
+                out[cell] = {"era5_fm100": fm100, "era5_fm1000": fm1000}
+    return out
+
+
+def cell05_of(lat, lon):
+    return round(lat * 2) / 2, round(lon * 2) / 2
