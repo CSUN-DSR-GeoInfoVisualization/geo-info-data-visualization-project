@@ -152,9 +152,9 @@ def raw_grid(date, get_feature, fuel=None):
         except Exception:
             return np.nan
 
-    def fetch_all(points, name):
+    def fetch_all(points, name, workers=16):
         out = []
-        with ThreadPoolExecutor(max_workers=16) as ex:
+        with ThreadPoolExecutor(max_workers=workers) as ex:
             for i, v in enumerate(ex.map(one, [(p, name) for p in points])):
                 out.append(v)
                 if i % 200 == 0:
@@ -165,7 +165,9 @@ def raw_grid(date, get_feature, fuel=None):
     cells = sorted({L.cell_of(*t) for t in tiles})
     # KBDI is cached per 0.25-degree cell: ask once per cell, not per tile (16 threads asking the
     # same cell raced each other into NASA POWER's ~90/min limit, 2026-11-28)
-    kb = dict(zip(cells, fetch_all(cells, "kbdi")))
+    # paced below NASA POWER's ~90/min (16 threads made 341 429s that then burned the Open-Meteo
+    # fallback, 2026-11-28): 2 workers x ~1 s/request ~ 60-100/min, cached 24 h after the first fill
+    kb = dict(zip(cells, fetch_all(cells, "kbdi", workers=2)))
     df["kbdi"] = [kb.get(L.cell_of(*t), np.nan) for t in tiles]
     _progress("weather", 0, len(cells))
     budget = {}  # one Open-Meteo pacing budget for the whole build
