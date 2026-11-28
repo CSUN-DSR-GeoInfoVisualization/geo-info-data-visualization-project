@@ -223,7 +223,7 @@ def _spinup_open_meteo(lat: float, lon: float, date_str: str) -> list[tuple[floa
         "start_date": (end - timedelta(days=SPINUP_DAYS - 1)).strftime("%Y-%m-%d"),
         "end_date": end.strftime("%Y-%m-%d"),
         "daily": "temperature_2m_max,precipitation_sum",
-    }, timeout=20)
+    }, timeout=20, priority="fallback")
     r.raise_for_status()
     d = r.json()["daily"]
     series = [(c_to_f(t), mm_to_in(p)) for t, p in zip(d["temperature_2m_max"], d["precipitation_sum"])
