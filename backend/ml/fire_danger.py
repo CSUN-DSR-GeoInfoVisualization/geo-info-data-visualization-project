@@ -233,3 +233,39 @@ def human_at(year, points):
             r.update({c_: v for c_, v in src.items() if c_ in HUMAN_COLS and v is not None})
         out[k] = r
     return out
+
+
+# B5 vegetation curing (v3.7): NDVI vs its normal from two MODIS satellites, Terra (MOD13Q1)
+# and Aqua (MYD13Q1). Each uses its latest 16-day composite that ENDED before the row's 16-day
+# period started (a composite overlapping the fire would show its burn scar: gate 3b). Normal =
+# 2003-2020 mean of the same composite period. NDVI scale 1e-4.
+VEG_COLS = ["terra_ndvi_anom", "aqua_ndvi_anom"]
+
+
+def veg_period(date_str):
+    """(year, 16-day period index 0..22) of the MODIS Terra calendar containing date_str."""
+    t = dt.date.fromisoformat(date_str)
+    return t.year, (t.timetuple().tm_yday - 1) // 16
+
+
+def veg_at(key, points):
+    """key 'YYYY-PP' (veg_period) -> {point key: terra/aqua NDVI anomaly} for the previous
+    completed composite of each satellite."""
+    ee = _ee()
+    y, p = map(int, key.split("-"))
+    start = dt.date(y, 1, 1) + dt.timedelta(days=16 * p)  # this period's first day; composites must end before it
+    out = {}
+    for name, coll in (("terra_ndvi_anom", "MODIS/061/MOD13Q1"), ("aqua_ndvi_anom", "MODIS/061/MYD13Q1")):
+        c = ee.ImageCollection(coll).select("NDVI")
+        cur = c.filterDate(str(start - dt.timedelta(days=40)), str(start - dt.timedelta(days=16))) \
+               .sort("system:time_start", False).first()
+        doy = ee.Date(cur.get("system:time_start")).getRelative("day", "year").add(1)  # 0-based -> calendarRange's 1-based
+        normal = (c.filter(ee.Filter.calendarRange(2003, 2020, "year"))
+                  .filter(ee.Filter.calendarRange(doy, doy, "day_of_year")).mean())
+        anom = cur.subtract(normal).multiply(1e-4).rename(name)
+        res = _reduce(anom, points, 250)
+        for k, _, _ in points:
+            v = res.get(str(k), {}).get(name)
+            if v is not None:
+                out.setdefault(str(k), {})[name] = round(v, 4)
+    return {str(k): out.get(str(k), {}) for k, _, _ in points}

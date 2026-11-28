@@ -309,9 +309,9 @@ def merge(args):
     from routes import ml_ingest as mi
     raw, events = {}, {}
     from ml.fire_danger import DANGER_COLS, BENCH_COLS, NORMAL_COLS, SOIL_COLS
-    from ml.fire_danger import BENCH2_COLS, HUMAN_COLS
+    from ml.fire_danger import BENCH2_COLS, HUMAN_COLS, VEG_COLS
     from ml.power_lines import COLS as POWER_COLS
-    extra_cols = DANGER_COLS + BENCH_COLS + BENCH2_COLS + NORMAL_COLS + SOIL_COLS + HUMAN_COLS + list(POWER_COLS.values())
+    extra_cols = DANGER_COLS + BENCH_COLS + BENCH2_COLS + NORMAL_COLS + SOIL_COLS + HUMAN_COLS + list(POWER_COLS.values()) + VEG_COLS
     for p in getattr(args, "danger", None) or []:  # extra-column files (fire-danger, normals, soil): additive
         with open(p, newline="") as f:
             for r in csv.DictReader(f):
@@ -357,7 +357,7 @@ def merge(args):
     with open(args.out, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=mi.WEATHERAPP_COLS + BENCH_COLS + BENCH2_COLS + ["pair_of", "label_class",
                            "fpa_cause", "fpa_size_acres", "nlcd_class", "burnable"] + HUMAN_COLS
-                           + list(POWER_COLS.values()), extrasaction="ignore")
+                           + list(POWER_COLS.values()) + VEG_COLS + ["bench_rfw"], extrasaction="ignore")
         w.writeheader()
         w.writerows(rows)
     no_raw = sum(not any(r.get(c) for c in mi.RAW_WEATHER_COLS) for r in rows)
@@ -657,7 +657,8 @@ def batch_columns(args):
                        "soil": (fd.soil_at, fd.SOIL_COLS[:3], lambda r: r["acq_date"]),
                        "gldas": (fd.gldas_at, fd.GLDAS_COLS, lambda r: r["acq_date"]),
                        "bench": (fd.bench_at, fd.BENCH2_COLS, lambda r: r["acq_date"]),
-                       "human": (fd.human_at, fd.HUMAN_COLS, lambda r: r["acq_date"][:4])}[args.kind]
+                       "human": (fd.human_at, fd.HUMAN_COLS, lambda r: r["acq_date"][:4]),
+                       "veg": (fd.veg_at, fd.VEG_COLS, lambda r: "%d-%02d" % fd.veg_period(r["acq_date"]))}[args.kind]
     with open(args.inp, newline="") as f:
         rows = list(csv.DictReader(f))
     done = set()
@@ -893,7 +894,7 @@ if __name__ == "__main__":
     q.add_argument("--out", required=True)
     q.add_argument("--part", default="0/1")
     r_ = sub.add_parser("batch")
-    r_.add_argument("--kind", choices=["normals", "soil", "gldas", "bench", "human"], required=True)
+    r_.add_argument("--kind", choices=["normals", "soil", "gldas", "bench", "human", "veg"], required=True)
     r_.add_argument("--inp", required=True)
     r_.add_argument("--out", required=True)
     lc = sub.add_parser("label-class")
