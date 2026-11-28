@@ -1055,9 +1055,9 @@ function ResearchMapView() {
                           {Math.round(selectedZoneRisk.risk_score * 100)}% Risk
                           <span className="text-[10px] font-normal text-muted-foreground ml-1">({selectedZoneRisk.label})</span>
                         </div>
-                        {(zoneRiskData as any)?.[selectedZone]?.model === "v3.5" && (
+                        {(zoneRiskData as any)?.[selectedZone]?.model && (zoneRiskData as any)[selectedZone].model !== "v3.4" && (
                           <div className="mt-3">
-                            <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Live forecast (v3.5, no overrides)</div>
+                            <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Live forecast (no overrides)</div>
                             <ZoneV35Details zone={(zoneRiskData as any)[selectedZone]} />
                           </div>
                         )}

@@ -17,7 +17,7 @@ export interface V35Zone {
 
 type InputKey =
   | "gust_event" | "offshore_event" | "rh_min_event" | "vpd_max_event" | "rain_7d" | "fm100" | "fm1000"
-  | "temp_anom" | "rh_anom" | "soil" | "slope" | "southness";
+  | "temp_anom" | "rh_anom" | "soil" | "slope" | "southness" | "built" | "pop_log" | "road_m" | "tline_m" | "wildland";
 
 const fmt = (v: number | null | undefined, digits: number, unit = "") =>
   typeof v === "number" && Number.isFinite(v) ? `${v.toFixed(digits)}${unit}` : "—";
@@ -39,6 +39,10 @@ const INPUTS: [InputKey, string, string, (v: number | null | undefined) => strin
   ["slope", "⛰️ Slope", "Fire runs faster uphill", (v) => fmt(v, 0, "°")],
   ["southness", "🧭 Sun exposure", "South-facing slopes dry out first",
     (v) => (typeof v === "number" ? (v > 0.33 ? "South-facing" : v < -0.33 ? "North-facing" : "East/West") : "—")],
+  ["pop_log", "🏘️ People within 1 km", "Most fires are started by people", (v) => (typeof v === "number" ? Math.round(Math.expm1(v)).toLocaleString() : "—")],
+  ["road_m", "🛣️ Nearest road", "Roadsides are common ignition points", (v) => (typeof v === "number" ? (v >= 1000 ? `${(v / 1000).toFixed(1)} km` : `${Math.round(v)} m`) : "—")],
+  ["tline_m", "⚡ Nearest power line", "Transmission lines (CEC + HIFLD)", (v) => (typeof v === "number" ? (v >= 1000 ? `${(v / 1000).toFixed(1)} km` : `${Math.round(v)} m`) : "—")],
+  ["wildland", "🌲 Wildland", "Burnable land cover (NLCD + MODIS)", (v) => (typeof v === "number" ? (v >= 0.75 ? "Wildland" : v <= 0.25 ? "Developed / farmland" : "Mixed") : "—")],
 ];
 
 const labelStyle = { fontSize: 10, textTransform: "uppercase" as const, letterSpacing: 0.5, color: "#6b7280", marginBottom: 6 };
@@ -65,7 +69,7 @@ export function v35Headline(z: V35Zone) {
 
 export function ZoneV35Details({ zone }: { zone: V35Zone }) {
   const [all, setAll] = useState(false);
-  if (zone.model !== "v3.5") return null;
+  if (!zone.model || !zone.model.startsWith("v3.") || zone.model === "v3.4") return null;
   const shown = all ? INPUTS : INPUTS.slice(0, 4);
   const o = zone.official || {};
   return (
@@ -108,7 +112,7 @@ export function ZoneV35Details({ zone }: { zone: V35Zone }) {
         <div style={rowStyle}><span>1000-hour fuel</span><span style={num}>{fmt(o.fm1000, 1, "%")}</span></div>
       </div>
       <div style={{ marginTop: 8, fontSize: 10, color: "#6b7280" }}>
-        FireScope v3.5{zone.grid_date ? ` · ${zone.grid_date}` : ""} · start × growth model, each input from 2+ sources
+        FireScope {zone.model}{zone.grid_date ? ` · ${zone.grid_date}` : ""} · start × growth model, each input from 2+ sources
         (RTMA, ERA5, gridMET, PRISM, SMAP, USGS 3DEP).
       </div>
     </div>

@@ -24,7 +24,10 @@ import pandas as pd
 from ml import gates
 
 logger = logging.getLogger(__name__)
-ARTIFACT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "v35_ab.pkl")
+_MODELS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models")
+# newest shipped A x B release; the previous artifact stays on disk as the rollback (gate 12)
+ARTIFACT = next(p for p in (os.path.join(_MODELS, "v36_ab.pkl"), os.path.join(_MODELS, "v35_ab.pkl")) if os.path.exists(p))
+TILE_STATIC = os.path.join(_MODELS, "tile_static_v1.json")  # B2 human + power-line inputs per tile (static layers)
 GRID_KEY = "v35_grid"
 GRID_MAX_AGE_H = 36
 PROGRESS = {}  # {"stage", "done", "total", "started_at", "updated_at", "error"}: read by /admin/v35-status
@@ -35,7 +38,7 @@ def _progress(stage, done=0, total=0):
     PROGRESS.update(stage=stage, done=done, total=total, updated_at=now)
     PROGRESS.setdefault("started_at", now)
 V35_INPUTS = ("gust_event", "offshore_event", "rh_min_event", "vpd_max_event", "rain_7d", "fm100", "fm1000",
-              "temp_anom", "rh_anom", "soil", "slope", "southness")
+              "temp_anom", "rh_anom", "soil", "slope", "southness", "built", "pop_log", "road_m", "tline_m", "wildland")
 PCT_CUTS = [0, 60, 80, 90, 97, 100]          # percentile class edges (Ido, 2026-11-26)
 DISPLAY = [0, 0.2, 0.4, 0.6, 0.8, 1.0]       # the site's Low/Moderate/High/Very High/Extreme bands
 
@@ -64,7 +67,7 @@ def train(data, growth, weights_path, out):
     p = comb.predict_proba(ctrl[comb.cols].values, pi=T._row_pi(ctrl))[:, 1]
     region = gates.region_of(ctrl["lat"].values, pd.to_numeric(ctrl["elevation"]).values)
     clim = {r: np.percentile(p[region == r], np.arange(101)).tolist() for r in np.unique(region)}
-    meta = {"version": "v3.5", "trained_at": dt.datetime.now().isoformat(timespec="seconds"),
+    meta = {"version": os.path.basename(out).split("_")[0].replace("v3", "v3."), "trained_at": dt.datetime.now().isoformat(timespec="seconds"),
             "rows_a": int(len(a)), "rows_b": int(len(b)), "cols": comb.cols,
             "climatology_rows": {r: int((region == r).sum()) for r in clim}}
     joblib.dump({"model": comb, "weights": weights, "climatology": clim, "meta": meta}, out, compress=3)
@@ -219,6 +222,10 @@ def raw_grid(date, get_feature, fuel=None):
                 if c != "k" and v is not None:
                     df.loc[i, c] = v
         df.loc[i, "merra2_rain_7d"] = rain.get(k, np.nan)
+    if os.path.exists(TILE_STATIC):  # static B2 layers, built with the training readers (gate 11)
+        st = json.load(open(TILE_STATIC))["tiles"]
+        for c in sorted({c for v in st.values() for c in v}):
+            df[c] = [st.get(f"{la:.1f},{lo:.1f}", {}).get(c, np.nan) for la, lo in tiles]
     return df, fuel
 
 
@@ -243,11 +250,12 @@ def build_grid(date, get_feature, fuel=None):
             "features": {k: (None if pd.isna(r.get(k)) else float(r.get(k)))
                          for k in ("evi", "air_temp_encoded", "wind", "humidity", "elevation", "kbdi")},
             # v3.5 inputs as the model saw them (blended from >= 2 sources) + official indices for comparison
-            "inputs": {k: (None if pd.isna(built.at[i, k]) else round(float(built.at[i, k]), 3)) for k in V35_INPUTS},
+            "inputs": {k: (None if pd.isna(built.at[i, k]) else round(float(built.at[i, k]), 3))
+                       for k in V35_INPUTS if k in built},
             "official": {k: (None if pd.isna(r.get(c)) else round(float(r.get(c)), 1))
                          for k, c in (("erc", "bench_erc"), ("bi", "bench_bi"),
                                       ("fm100", "gridmet_fm100"), ("fm1000", "gridmet_fm1000"))}}
-    return {"date": str(date), "model": "v3.5", "built_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+    return {"date": str(date), "model": art["meta"].get("version", "v3.5"), "built_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
             "tiles": tiles, "inputs_filled_mean": round(float(filled.mean()), 3)}, fuel
 
 
