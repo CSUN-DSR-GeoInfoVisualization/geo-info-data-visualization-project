@@ -57,3 +57,39 @@ def test_connection_pool_full_is_not_a_failure():
     before = sum(fd._counts.values())
     h.emit(rec)
     assert sum(fd._counts.values()) == before
+
+
+def test_failures_are_persisted_and_readable_with_the_derived_token(app, client, monkeypatch):
+    import logging
+    from services import failure_digest as F
+    import time
+    from routes.internal_alerts import log_signature
+    monkeypatch.setenv("FIRMS_MAP_KEY", "0123456789abcdef0123456789abcdef")
+    monkeypatch.setattr(F, "_app", app)
+    handler = F._Collector(level=logging.WARNING)
+    logging.getLogger("data.live_kbdi_cached").addHandler(handler)
+    try:
+        logging.getLogger("data.live_kbdi_cached").warning("KBDI cache write failed at 32.7,-116.2: duplicate key")
+    finally:
+        logging.getLogger("data.live_kbdi_cached").removeHandler(handler)
+    F.persist()
+    key = "0123456789abcdef0123456789abcdef"
+    now = int(time.time())
+    assert client.get("/api/internal/failure-log").status_code == 404                     # no signature
+    old = now - 600                                                                        # replayed signature
+    assert client.get("/api/internal/failure-log", headers={"X-Log-Ts": str(old), "X-Log-Sig": log_signature(key, old)}).status_code == 404
+    assert client.get("/api/internal/failure-log", headers={"X-Log-Ts": str(now), "X-Log-Sig": log_signature("wrong", now)}).status_code == 404
+    r = client.get("/api/internal/failure-log", headers={"X-Log-Ts": str(now), "X-Log-Sig": log_signature(key, now)})
+    assert r.headers["Cache-Control"] == "no-store"
+    items = r.get_json()["items"]
+    assert r.status_code == 200 and any("KBDI cache write failed at N,N" in i["pattern"] for i in items)
+    assert items[-1]["logger"] == "data.live_kbdi_cached" and items[-1]["count"] >= 1
+
+
+def test_redaction_strips_credentials_before_storage():
+    from services.failure_digest import redact
+    out = redact("db postgresql://fire:hunter2@db.render.com/x Bearer abc.def ghi eyJhbGciOi.eyJzdWIi.sig9 "
+                 "to ido@example.com key=SECRET123 /api/area/csv/0123456789abcdef0123456789abcdef/VIIRS "
+                 "tok A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7")
+    for leak in ("hunter2", "abc.def", "eyJhbGciOi", "ido@example.com", "SECRET123", "0123456789abcdef0123456789abcdef", "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7"):
+        assert leak not in out, leak

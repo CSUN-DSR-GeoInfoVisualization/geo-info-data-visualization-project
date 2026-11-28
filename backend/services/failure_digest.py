@@ -15,21 +15,38 @@ import threading
 import time
 
 DIGEST_SECONDS = 3600
+PERSIST_SECONDS = 300   # failure_log rows land every 5 minutes (readable via /api/internal/failure-log)
+RETAIN_DAYS = 30
 
 _lock = threading.Lock()
 _counts = collections.Counter()
 _samples = {}
+_log = collections.Counter()   # same records, drained into the failure_log table
+_log_samples = {}
 _installed = False
+_app = None
 
 
 # Credentials that upstream error messages embed in URLs (query keys, FIRMS'
 # 32-character path key) must never reach an email.
-_SECRET = re.compile(r"((?:api_?key|key|token|access_token|map_key)=)[^&\s'\"]+", re.I)
+_SECRET = re.compile(r"((?:api_?key|key|token|access_token|map_key|password|secret)=)[^&\s'\"]+", re.I)
 _PATH_KEY = re.compile(r"/[0-9a-f]{32}/")
+# Also stored in failure_log (2026-11-28): strip anything that would help an attacker even
+# if the log leaked: credentials in DB URLs, bearer tokens, JWTs, email addresses, long tokens.
+_DB_URL = re.compile(r"\b([a-z][a-z0-9+]*://)[^/\s:@]+:[^@\s]+@", re.I)
+_BEARER = re.compile(r"\b(bearer\s+)[A-Za-z0-9._~+/=-]+", re.I)
+_JWT = re.compile(r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+")
+_EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
+_LONG = re.compile(r"\b(?=[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{32,}\b")
 
 
 def redact(msg):
-    return _PATH_KEY.sub("/***/", _SECRET.sub(r"\1***", msg))
+    msg = _PATH_KEY.sub("/***/", _SECRET.sub(r"\1***", msg))
+    msg = _DB_URL.sub(r"\1***@", msg)
+    msg = _BEARER.sub(r"\1***", msg)
+    msg = _JWT.sub("***", msg)
+    msg = _EMAIL.sub("***@***", msg)
+    return _LONG.sub("***", msg)
 
 
 class _Collector(logging.Handler):
@@ -51,6 +68,8 @@ class _Collector(logging.Handler):
         with _lock:
             _counts[key] += 1
             _samples.setdefault(key, msg[:500])
+            _log[key] += 1
+            _log_samples.setdefault(key, msg[:500])
 
 
 def flush():
@@ -72,20 +91,54 @@ def flush():
         logging.getLogger(__name__).error("failure digest email failed: %s", err)
 
 
-def _loop():
-    while True:
-        time.sleep(DIGEST_SECONDS)
+def persist():
+    """Write the records collected since the last call to failure_log; prune past RETAIN_DAYS."""
+    if _app is None:
+        return
+    with _lock:
+        items = list(_log.items())
+        samples = dict(_log_samples)
+        _log.clear()
+        _log_samples.clear()
+    if not items:
+        return
+    import datetime as dt
+    from models import db, FailureLog
+    with _app.app_context():
         try:
-            flush()
+            for key, n in items:
+                level, rest = key.split(" ", 1)
+                logger_name = rest[1:rest.index("]")] if rest.startswith("[") and "]" in rest else ""
+                db.session.add(FailureLog(level=level, logger=logger_name[:80], pattern=key[:200],
+                                          sample=samples.get(key, ""), count=n))
+            cutoff = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=RETAIN_DAYS)
+            FailureLog.query.filter(FailureLog.at < cutoff).delete()
+            db.session.commit()
+        except Exception as e:
+            db.session.rollback()
+            logging.getLogger(__name__).error("failure log write failed: %s", e)
+
+
+def _loop():
+    last_mail = time.time()
+    while True:
+        time.sleep(PERSIST_SECONDS)
+        try:
+            persist()
+            if time.time() - last_mail >= DIGEST_SECONDS:
+                last_mail = time.time()
+                flush()
         except Exception as e:  # the digest itself must never die silently
             logging.getLogger(__name__).error("failure digest flush crashed: %s", e)
 
 
-def install():
-    global _installed
+def install(app=None):
+    global _installed, _app
     if _installed:
         return
     _installed = True
+    _app = app
     logging.getLogger().addHandler(_Collector(level=logging.WARNING))
     threading.Thread(target=_loop, daemon=True, name="failure-digest").start()
     atexit.register(flush)
+    atexit.register(persist)  # LIFO: the shutdown buffer is written to failure_log, then emailed

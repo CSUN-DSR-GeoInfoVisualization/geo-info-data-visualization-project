@@ -2918,3 +2918,52 @@ def run_fire_alerts():
         "errors": errors,
         "sent_message_ids": sent_ids,
     })
+
+
+LOG_SIG_MAX_SKEW_S = 120
+
+
+def log_signature(key: str, ts: int) -> str:
+    """HMAC-SHA256 over a fixed label and a unix timestamp. Keyed by a secret the server and
+    the owner's machine already share (FIRMS_MAP_KEY), so no new credential is provisioned;
+    the key never travels, and a captured signature expires after LOG_SIG_MAX_SKEW_S."""
+    import hmac
+    return hmac.new(key.encode(), f"firescope-failure-log-v1|{ts}".encode(), hashlib.sha256).hexdigest()
+
+
+def _log_request_ok() -> bool:
+    import hmac
+    import time as _t
+    cron = os.getenv("INTERNAL_CRON_TOKEN", "")
+    if cron and hmac.compare_digest(request.headers.get("X-Internal-Token", ""), cron):
+        return True
+    key = os.getenv("FIRMS_MAP_KEY", "")
+    try:
+        ts = int(request.headers.get("X-Log-Ts", ""))
+    except ValueError:
+        return False
+    if not key or abs(_t.time() - ts) > LOG_SIG_MAX_SKEW_S:
+        return False
+    return hmac.compare_digest(request.headers.get("X-Log-Sig", ""), log_signature(key, ts))
+
+
+@internal_alerts_bp.route("/internal/failure-log", methods=["GET"])
+def failure_log():
+    """Every logged failure/fallback since ?since=ISO-8601 (default: last 24 h), oldest first.
+    The same records the hourly email digest sends, kept 30 days (services/failure_digest)."""
+    from models import FailureLog
+    if not _log_request_ok():
+        # 404, not 401: an unauthenticated caller cannot tell this endpoint exists
+        return jsonify({"error": "not found"}), 404
+    try:
+        since = datetime.fromisoformat(request.args.get("since", "").replace("Z", "+00:00"))
+    except ValueError:
+        since = datetime.now(timezone.utc) - timedelta(hours=24)
+    if since.tzinfo is None:
+        since = since.replace(tzinfo=timezone.utc)
+    rows = (FailureLog.query.filter(FailureLog.at > since).order_by(FailureLog.at.asc()).limit(5000).all())
+    resp = jsonify({"since": since.isoformat(), "count": len(rows), "items": [
+        {"at": r.at.isoformat() if r.at else None, "level": r.level, "logger": r.logger,
+         "pattern": r.pattern, "count": r.count, "sample": r.sample} for r in rows]})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp

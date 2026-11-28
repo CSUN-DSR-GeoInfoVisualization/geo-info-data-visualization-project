@@ -168,7 +168,7 @@ def create_app(config_class=Config):
 
     # Every logged failure/fallback is emailed to the owner as an hourly digest.
     from services.failure_digest import install as install_failure_digest
-    install_failure_digest()
+    install_failure_digest(app)
 
     return app
 
