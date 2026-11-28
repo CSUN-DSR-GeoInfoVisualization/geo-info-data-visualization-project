@@ -22,6 +22,7 @@ import pandas as pd
 from sklearn.metrics import roc_auc_score, brier_score_loss
 
 from ml import gates
+from ml.backfill_matched import NLCD_WILDLAND
 from ml.train_monotonic import train_monotonic, FEATURE_COLS, MIN_INPUT_EFFECT, tier_report, tier_failures
 from routes.ml_ingest import EVENT_KEYS, WEATHER_SOURCES
 
@@ -33,10 +34,12 @@ SOIL_FROM = "2015-04-01"         # SMAP starts; before, one soil source -> blank
 LOCKED_YEARS = (2024, 2025)
 LOCKED_REGION = "south-high"
 NEW = ["fm100", "fm1000", "temp_anom", "rh_anom", "soil", "slope", "southness"]
-COLS = FEATURE_COLS + list(EVENT_KEYS) + NEW
+HUMAN = ["built", "pop_log", "road_m", "tline_m", "wildland"]   # v3.6 (B2); free direction
+COLS = FEATURE_COLS + list(EVENT_KEYS) + NEW + HUMAN
 # +1 risk never falls as the input rises, -1 never rises, 0 free
 CST = ([0, 1, 1, -1, 0, 1] + [1, 1, -1, 1, -1]      # base six; gust, offshore, rh_min, vpd_max, rain_7d
-       + [-1, -1, 1, -1, -1, 0, 0])                # fm100, fm1000, temp_anom, rh_anom, soil, slope, southness
+       + [-1, -1, 1, -1, -1, 0, 0]                 # fm100, fm1000, temp_anom, rh_anom, soil, slope, southness
+       + [0, 0, 0, 0, 0])                          # human: people raise ignitions but also speed suppression
 ERA = {"gust_event": GUST_PAIRS_FROM}  # soil has 2 sources from 2001 with GLDAS (G-SM)
 
 
@@ -72,7 +75,24 @@ def build_inputs(d, weights=None):
         d.loc[pair_day < SOIL_FROM, "soil"] = np.nan
     d["slope"] = _num(d, "slope")
     d["southness"] = -np.cos(np.radians(_num(d, "aspect")))  # +1 south-facing (sunnier, drier)
+    # B2 human footprint (v3.6), two pre-fire sources each (gate 3b)
+    d["built"] = _blend(pd.DataFrame({"g": _num(d, "ghsl_built_1km") / 10000, "n": _num(d, "nlcd_imperv_1km") / 100}), ["g", "n"])
+    d["pop_log"] = np.log1p(_blend(d, ["worldpop_1km", "ghsl_pop_1km"]))
+    d["road_m"] = _nearest(d, ["tiger_road_m", "grip_road_m"])
+    d["tline_m"] = _nearest(d, ["cec_tline_m", "hifld_tline_m"])
+    nl = _num(d, "nlcd_lc").map(lambda v: np.nan if pd.isna(v) else float(str(int(v)) in NLCD_WILDLAND))
+    md = _num(d, "modis_lc").map(lambda v: np.nan if pd.isna(v) else float(1 <= v <= 11))  # IGBP forest..wetland
+    d["wildland"] = _blend(pd.DataFrame({"n": nl, "m": md}), ["n", "m"])
     return d
+
+
+def _nearest(d, cols):
+    """Distance to the nearest feature known to ANY source (a road/line in either map is real),
+    blank unless >= 2 sources answered."""
+    v = pd.DataFrame({c: _num(d, c) for c in cols})
+    out = v.min(axis=1)
+    out[v.notna().sum(axis=1) < 2] = np.nan
+    return out
 
 
 def model_a_rows(d, burnable_only=True):

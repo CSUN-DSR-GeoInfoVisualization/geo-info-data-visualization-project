@@ -30,7 +30,10 @@ ARCGIS = {
     "cec": "https://services3.arcgis.com/bWPjFyq029ChCGur/arcgis/rest/services/Transmission_Line/FeatureServer/2",
     "hifld": "https://services1.arcgis.com/Hp6G80Pky0om7QvQ/arcgis/rest/services/Electric_Power_Transmission_Lines/FeatureServer/0",
 }
-OVERPASS = "https://overpass-api.de/api/interpreter"
+# public Overpass instances (wiki.openstreetmap.org/wiki/Overpass_API#Public_Overpass_API_instances);
+# rotated on 5xx/429 because one instance being overloaded is common (2026-11-28: 502 x4)
+OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter",
+            "https://overpass.private.coffee/api/interpreter"]
 CAP_M = 20000
 STEP_M = 100
 COLS = {"cec": "cec_tline_m", "hifld": "hifld_tline_m", "osm_line": "osm_line_m", "osm_minor": "osm_minor_m"}
@@ -55,25 +58,33 @@ def _arcgis(url):
         off += len(feats)
 
 
-def _overpass(tags):
-    """California split into 1-degree cells (one huge query times out); polite pacing."""
+def _overpass(tags, cache_dir):
+    """California split into 1-degree cells (one huge query times out); polite pacing; each
+    finished cell is saved, so a rerun resumes instead of starting over."""
+    os.makedirs(cache_dir, exist_ok=True)
     lines = []
     for la in range(int(CA_BBOX[1]), int(math.ceil(CA_BBOX[3]))):
         for lo in range(int(CA_BBOX[0]) - 1, int(math.ceil(CA_BBOX[2]))):
+            cell_file = os.path.join(cache_dir, f"{'_'.join(tags)}_{la}_{lo}.json")
+            if os.path.exists(cell_file):
+                lines += json.load(open(cell_file))
+                continue
             q = "[out:json][timeout:180];(" + "".join(
                 f'way["power"="{t}"]({la},{lo},{la + 1},{lo + 1});' for t in tags) + ");out geom;"
-            for attempt in range(4):
+            for attempt in range(9):
                 try:
-                    r = requests.post(OVERPASS, data={"data": q}, headers=UA, timeout=240)
+                    r = requests.post(OVERPASS[attempt % len(OVERPASS)], data={"data": q}, headers=UA, timeout=240)
                     if r.status_code == 429 or r.status_code >= 500:
                         raise requests.HTTPError(str(r.status_code))
                     r.raise_for_status()
                     break
                 except requests.RequestException:
-                    if attempt == 3:
+                    if attempt == 8:
                         raise
-                    time.sleep(30 * (attempt + 1))
-            lines += [[[p["lon"], p["lat"]] for p in w["geometry"]] for w in r.json()["elements"] if w.get("geometry")]
+                    time.sleep(20 * (attempt // len(OVERPASS) + 1))
+            got = [[[p["lon"], p["lat"]] for p in w["geometry"]] for w in r.json()["elements"] if w.get("geometry")]
+            json.dump(got, open(cell_file, "w"))
+            lines += got
             time.sleep(2)
     return lines
 
@@ -94,7 +105,8 @@ def _densify(lines):
 def fetch(d):
     os.makedirs(d, exist_ok=True)
     srcs = {**{k: (lambda u=u: _arcgis(u)) for k, u in ARCGIS.items()},
-            "osm_line": lambda: _overpass(["line"]), "osm_minor": lambda: _overpass(["minor_line", "cable"])}
+            "osm_line": lambda: _overpass(["line"], os.path.join(d, "osm_cells")),
+            "osm_minor": lambda: _overpass(["minor_line", "cable"], os.path.join(d, "osm_cells"))}
     for name, fn in srcs.items():
         path = os.path.join(d, f"{name}.npy")
         if os.path.exists(path):

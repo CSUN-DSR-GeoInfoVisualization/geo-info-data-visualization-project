@@ -27,6 +27,13 @@ logger = logging.getLogger(__name__)
 ARTIFACT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "v35_ab.pkl")
 GRID_KEY = "v35_grid"
 GRID_MAX_AGE_H = 36
+PROGRESS = {}  # {"stage", "done", "total", "started_at", "updated_at", "error"}: read by /admin/v35-status
+
+
+def _progress(stage, done=0, total=0):
+    now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    PROGRESS.update(stage=stage, done=done, total=total, updated_at=now)
+    PROGRESS.setdefault("started_at", now)
 V35_INPUTS = ("gust_event", "offshore_event", "rh_min_event", "vpd_max_event", "rain_7d", "fm100", "fm1000",
               "temp_anom", "rh_anom", "soil", "slope", "southness")
 PCT_CUTS = [0, 60, 80, 90, 97, 100]          # percentile class edges (Ido, 2026-11-26)
@@ -138,19 +145,35 @@ def raw_grid(date, get_feature, fuel=None):
     ds = str(date)
     df = pd.DataFrame({"lat": [t[0] for t in tiles], "lon": [t[1] for t in tiles], "acq_date": ds, "control_type": ""})
 
-    def static(t):
+    def one(args):
+        (la, lo), k = args
         try:
-            return [get_feature(t[0], t[1], k) for k in ("evi", "elevation", "kbdi")]
+            return get_feature(la, lo, k)
         except Exception:
-            return [np.nan] * 3
-    with ThreadPoolExecutor(max_workers=16) as ex:
-        df[["evi", "elevation", "kbdi"]] = list(ex.map(static, tiles))
+            return np.nan
+
+    def fetch_all(points, name):
+        out = []
+        with ThreadPoolExecutor(max_workers=16) as ex:
+            for i, v in enumerate(ex.map(one, [(p, name) for p in points])):
+                out.append(v)
+                if i % 200 == 0:
+                    _progress(f"features:{name}", i, len(points))
+        return out
+    df["evi"] = fetch_all(tiles, "evi")
+    df["elevation"] = fetch_all(tiles, "elevation")
     cells = sorted({L.cell_of(*t) for t in tiles})
+    # KBDI is cached per 0.25-degree cell: ask once per cell, not per tile (16 threads asking the
+    # same cell raced each other into NASA POWER's ~90/min limit, 2026-11-28)
+    kb = dict(zip(cells, fetch_all(cells, "kbdi")))
+    df["kbdi"] = [kb.get(L.cell_of(*t), np.nan) for t in tiles]
+    _progress("weather", 0, len(cells))
     budget = {}  # one Open-Meteo pacing budget for the whole build
     cw = L.cell_weather(cells, ds, state=budget)
     for k in ("air_temp_encoded", "wind", "humidity"):
         df[k] = [cw.get(L.cell_of(*t), {}).get(k, np.nan) for t in tiles]
 
+    _progress("earth-engine")
     rt = L.rtma_event_grid(ds, tiles)
     for k in ("rtma_gust_event", "rtma_offshore_event", "rtma_rh_min_event", "rtma_vpd_max_event"):
         df[k] = [rt.get(i, {}).get(k, np.nan) for i in range(len(tiles))]
@@ -199,7 +222,10 @@ def raw_grid(date, get_feature, fuel=None):
 
 def build_grid(date, get_feature, fuel=None):
     """Score every tile -> (JSON-able payload for the endpoint cache, fuel cache for the day)."""
+    PROGRESS.clear()
+    _progress("starting")
     raw, fuel = raw_grid(date, get_feature, fuel)
+    _progress("scoring")
     s = score(raw)
     art = load()
     cols = art["model"].cols

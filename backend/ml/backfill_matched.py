@@ -309,8 +309,9 @@ def merge(args):
     from routes import ml_ingest as mi
     raw, events = {}, {}
     from ml.fire_danger import DANGER_COLS, BENCH_COLS, NORMAL_COLS, SOIL_COLS
-    from ml.fire_danger import BENCH2_COLS
-    extra_cols = DANGER_COLS + BENCH_COLS + BENCH2_COLS + NORMAL_COLS + SOIL_COLS
+    from ml.fire_danger import BENCH2_COLS, HUMAN_COLS
+    from ml.power_lines import COLS as POWER_COLS
+    extra_cols = DANGER_COLS + BENCH_COLS + BENCH2_COLS + NORMAL_COLS + SOIL_COLS + HUMAN_COLS + list(POWER_COLS.values())
     for p in getattr(args, "danger", None) or []:  # extra-column files (fire-danger, normals, soil): additive
         with open(p, newline="") as f:
             for r in csv.DictReader(f):
@@ -355,7 +356,8 @@ def merge(args):
     rows.sort(key=lambda r: (r["acq_date"], r["lat"], r["lon"], r["fire"]))
     with open(args.out, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=mi.WEATHERAPP_COLS + BENCH_COLS + BENCH2_COLS + ["pair_of", "label_class",
-                           "fpa_cause", "fpa_size_acres", "nlcd_class", "burnable"], extrasaction="ignore")
+                           "fpa_cause", "fpa_size_acres", "nlcd_class", "burnable"] + HUMAN_COLS
+                           + list(POWER_COLS.values()), extrasaction="ignore")
         w.writeheader()
         w.writerows(rows)
     no_raw = sum(not any(r.get(c) for c in mi.RAW_WEATHER_COLS) for r in rows)
