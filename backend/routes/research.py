@@ -884,9 +884,12 @@ def build_v35_grid():
                 data = _compute_county_risk()
                 _zone_risk_cache["counties"] = _build_cache_entry(data, time.time() + _GRID_CACHE_TTL)
                 _save_cache_to_db("counties", data)
+                v35._progress("done")
                 logger.info("v3.5 grid built: %d tiles, inputs filled %.2f, %.0fs",
                             len(grid["tiles"]), grid["inputs_filled_mean"], time.time() - t0)
         except Exception as e:
+            from ml import v35
+            v35.PROGRESS.update(stage="failed", error=type(e).__name__)
             logger.error("v3.5 grid build failed (v3.4 keeps serving): %s", e, exc_info=True)
         finally:
             _V35_BUILD_LOCK.release()
@@ -898,13 +901,17 @@ def build_v35_grid():
 @research_bp.route('/admin/v35-status', methods=['GET'])
 def v35_status():
     """Public health check: which model serves the map, grid date, tier spread (gate 12)."""
+    from ml import v35
     g = _v35_grid()
+    build = {k: v35.PROGRESS.get(k) for k in ("stage", "done", "total", "started_at", "updated_at", "error")} \
+        if v35.PROGRESS else None
     if not g:
-        return jsonify({'model': 'v3.4', 'v35_grid': None})
+        return jsonify({'model': 'v3.4', 'v35_grid': None, 'build': build})
     labels = [t["label"] for t in g["tiles"].values()]
     return jsonify({'model': 'v3.5', 'date': g['date'], 'built_at': g['built_at'], 'tiles': len(labels),
                     'inputs_filled_mean': g['inputs_filled_mean'],
-                    'tiers': {k: labels.count(k) for k in ("Low", "Moderate", "High", "Very High", "Extreme")}})
+                    'tiers': {k: labels.count(k) for k in ("Low", "Moderate", "High", "Very High", "Extreme")},
+                    'build': build})
 
 
 @research_bp.route('/admin/prewarm-tiles', methods=['POST'])
