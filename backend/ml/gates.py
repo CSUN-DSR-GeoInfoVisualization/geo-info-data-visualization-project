@@ -228,7 +228,27 @@ def scoreboard(p, y, references, groups=None, ref_probs=None, target_share=None)
             m = ~np.isnan(cal)
             board[name] = _skill(sc[ok][m], y[ok][m], cal[m], w[ok][m])
             board[name]["_FireScope_same_rows"] = _skill(p[ok][m], y[ok][m], p[ok][m], w[ok][m])
+            if len(np.unique(sc[ok][m])) <= 2:  # yes/no product (Red Flag Warning): its own alarm rate
+                board[name]["_own_rate"] = _own_rate(p[ok][m], sc[ok][m], y[ok][m], w[ok][m])
     return board
+
+
+def _own_rate(p, flag, y, w):
+    """A yes/no reference alarms on `flag`; FireScope gets the same alarm share (weighted) and
+    both are scored on capture and CSI there (2026-11-28: a binary score's top-10% cut fell on 0
+    and counted every row as alarmed, capture 1.000)."""
+    on = flag >= flag.max()
+    share = float(w[on].sum() / w.sum())
+    cut = _weighted_quantile(p, w, 1 - share)
+    fs = p >= cut
+
+    def cap_csi(alarm):
+        hits, fa, miss = w[alarm & (y == 1)].sum(), w[alarm & (y == 0)].sum(), w[~alarm & (y == 1)].sum()
+        return hits / max(hits + miss, 1e-12), hits / max(hits + fa + miss, 1e-12)
+    rc, rcsi = cap_csi(on)
+    fc, fcsi = cap_csi(fs)
+    return {"alarm share": round(share, 4), "reference capture": float(f"{rc:.4g}"), "reference CSI": float(f"{rcsi:.4g}"),
+            "FireScope capture": float(f"{fc:.4g}"), "FireScope CSI": float(f"{fcsi:.4g}")}
 
 
 def operational_failures(board):
@@ -237,6 +257,13 @@ def operational_failures(board):
     out = []
     for name, r in board.items():
         if name == "FireScope":
+            continue
+        if "_own_rate" in r:  # yes/no reference: compare at its own alarm rate
+            o = r["_own_rate"]
+            for k in ("capture", "CSI"):
+                if o[f"FireScope {k}"] <= o[f"reference {k}"]:
+                    out.append(f"{name}: {k} at its own alarm rate ({o['alarm share']:.1%}) "
+                               f"{o[f'FireScope {k}']:.3g} <= reference {o[f'reference {k}']:.3g}")
             continue
         f = r["_FireScope_same_rows"]
         for k in ("fire capture top 10%", "CSI top 10%"):

@@ -122,3 +122,15 @@ def test_weighted_capture_is_not_clamped_when_weights_sum_below_one():
     w = np.r_[np.full(557, 1e-5), np.full(1491, 0.3)]
     cap = _skill(s, y, w=w)["fire capture top 10%"]
     assert 0.1 < cap < 0.3  # ~ share of positives above the controls' 90th percentile
+
+
+def test_binary_reference_is_compared_at_its_own_alarm_rate():
+    import numpy as np
+    from ml import gates
+    rng = np.random.default_rng(3)
+    y = rng.integers(0, 2, 3000)
+    p = y * 0.5 + rng.uniform(0, 0.6, 3000)
+    flag = ((rng.uniform(size=3000) < 0.05) | ((y == 1) & (rng.uniform(size=3000) < 0.05))).astype(float)
+    board = gates.scoreboard(p, y, {"Red Flag": flag}, groups=np.arange(3000) % 5)
+    assert "_own_rate" in board["Red Flag"] and board["Red Flag"]["_own_rate"]["alarm share"] < 0.2
+    assert not any("Red Flag" in f for f in gates.operational_failures(board))  # p is the better system here
