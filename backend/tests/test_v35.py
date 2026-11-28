@@ -53,3 +53,13 @@ def test_shipped_v35_artifact_still_scores_with_new_class_code():
                          "evi": [0.3], "air_temp_encoded": [15000.0], "wind": [5.0], "humidity": [20.0], "kbdi": [500.0]})
     out = v35.score(rows)
     assert 0 <= out["percentile"].iloc[0] <= 100
+
+
+def test_offset_logit_recovers_intercept_and_slope():
+    import numpy as np
+    from ml.train_ab import OffsetLogit
+    rng = np.random.default_rng(1)
+    x = rng.normal(0, 1, 20000); off = rng.normal(-3, 1, 20000)
+    y = (rng.uniform(size=20000) < 1 / (1 + np.exp(-(0.5 + 1.5 * x + off)))).astype(float)
+    m = OffsetLogit().fit(x, off, y, np.ones_like(y))
+    assert abs(m.a - 0.5) < 0.1 and abs(m.b - 1.5) < 0.1
