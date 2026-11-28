@@ -257,8 +257,10 @@ def veg_at(key, points):
     out = {}
     for name, coll in (("terra_ndvi_anom", "MODIS/061/MOD13Q1"), ("aqua_ndvi_anom", "MODIS/061/MYD13Q1")):
         c = ee.ImageCollection(coll).select("NDVI")
-        cur = c.filterDate(str(start - dt.timedelta(days=40)), str(start - dt.timedelta(days=16))) \
-               .sort("system:time_start", False).first()
+        recent = c.filterDate(str(start - dt.timedelta(days=40)), str(start - dt.timedelta(days=16)))
+        if not recent.size().getInfo():  # satellite not flying yet (Aqua starts 2002-07) or gap: skip it
+            continue
+        cur = recent.sort("system:time_start", False).first()
         doy = ee.Date(cur.get("system:time_start")).getRelative("day", "year").add(1)  # 0-based -> calendarRange's 1-based
         normal = (c.filter(ee.Filter.calendarRange(2003, 2020, "year"))
                   .filter(ee.Filter.calendarRange(doy, doy, "day_of_year")).mean())
