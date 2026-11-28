@@ -127,9 +127,10 @@ def normals_at(month, points):
 def gldas_at(date_str, points):
     ee = _ee()
     nxt = str(dt.date.fromisoformat(date_str) + dt.timedelta(days=1))
-    img = (ee.ImageCollection("NASA/GLDAS/V021/NOAH/G025/T3H").filterDate(date_str, nxt)
-           .select("SoilMoi0_10cm_inst").mean())
-    res = _reduce(img, points, 27830)
+    col = ee.ImageCollection("NASA/GLDAS/V021/NOAH/G025/T3H").filterDate(date_str, nxt)
+    if not col.size().getInfo():  # GLDAS lags weeks behind real time
+        return {str(k): {} for k, _, _ in points}
+    res = _reduce(col.select("SoilMoi0_10cm_inst").mean(), points, 27830)
     return {str(k): ({"gldas_sm": round(res[str(k)]["SoilMoi0_10cm_inst"] / 100, 4)}
                      if res.get(str(k), {}).get("SoilMoi0_10cm_inst") is not None else {}) for k, _, _ in points}
 
@@ -138,13 +139,14 @@ def soil_at(date_str, points):
     ee = _ee()
     t = dt.date.fromisoformat(date_str)
     nxt = str(t + dt.timedelta(days=1))
-    era = ee.ImageCollection("ECMWF/ERA5_LAND/DAILY_AGGR").filterDate(date_str, nxt).first().select(
-        ["volumetric_soil_water_layer_1", "volumetric_soil_water_layer_2"])
-    a = _reduce(era, points, 11132)
+    # products publish days late: an empty day is "not yet", not an error (digest 2026-11-28)
+    era_c = ee.ImageCollection("ECMWF/ERA5_LAND/DAILY_AGGR").filterDate(date_str, nxt)
+    a = (_reduce(era_c.first().select(["volumetric_soil_water_layer_1", "volumetric_soil_water_layer_2"]), points, 11132)
+         if era_c.size().getInfo() else {})
     b = {}
     if date_str >= "2015-04-01":
-        smap = ee.ImageCollection("NASA/SMAP/SPL4SMGP/008").filterDate(date_str, nxt).select("sm_surface").mean()
-        b = _reduce(smap, points, 11000)
+        smap_c = ee.ImageCollection("NASA/SMAP/SPL4SMGP/008").filterDate(date_str, nxt)
+        b = _reduce(smap_c.select("sm_surface").mean(), points, 11000) if smap_c.size().getInfo() else {}
     return {str(k): {c: v for c, v in (("era5l_sm1", a.get(str(k), {}).get("volumetric_soil_water_layer_1")),
                                        ("era5l_sm2", a.get(str(k), {}).get("volumetric_soil_water_layer_2")),
                                        ("smap_sm", b.get(str(k), {}).get("sm_surface"))) if v is not None}

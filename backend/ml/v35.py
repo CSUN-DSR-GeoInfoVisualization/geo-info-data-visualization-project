@@ -124,10 +124,12 @@ def _chunked(fn, points):
     return out
 
 
-def raw_grid(date, get_feature, get_weather):
+def raw_grid(date, get_feature, fuel=None):
     """Every raw source column for each California land tile on `date`, same definitions as
-    the training rows. get_feature(lat, lon, name) and get_weather(lat, lon) are the server's
-    cached readers (passed in so this module has no Flask dependency)."""
+    the training rows. get_feature(lat, lon, name) is the server's cached reader, already
+    wrapped in an app context for worker threads (passed in so this module has no Flask
+    dependency). fuel: {"lat,lon" 0.5-degree cell: era5_fm100/1000} from an earlier build today,
+    else fetched here. Returns (rows, fuel) so the caller can cache fuel for the day."""
     from concurrent.futures import ThreadPoolExecutor
     from ml import fire_danger as fd
     from ml import live_features as L
@@ -144,30 +146,45 @@ def raw_grid(date, get_feature, get_weather):
     with ThreadPoolExecutor(max_workers=16) as ex:
         df[["evi", "elevation", "kbdi"]] = list(ex.map(static, tiles))
     cells = sorted({L.cell_of(*t) for t in tiles})
-
-    def wx(c):
-        try:
-            return c, get_weather(*c)
-        except Exception:
-            return c, None
-    with ThreadPoolExecutor(max_workers=8) as ex:
-        cw = dict(ex.map(wx, cells))
+    budget = {}  # one Open-Meteo pacing budget for the whole build
+    cw = L.cell_weather(cells, ds, state=budget)
     for k in ("air_temp_encoded", "wind", "humidity"):
-        df[k] = [(cw.get(L.cell_of(*t)) or {}).get(k, np.nan) for t in tiles]
+        df[k] = [cw.get(L.cell_of(*t), {}).get(k, np.nan) for t in tiles]
 
     rt = L.rtma_event_grid(ds, tiles)
     for k in ("rtma_gust_event", "rtma_offshore_event", "rtma_rh_min_event", "rtma_vpd_max_event"):
         df[k] = [rt.get(i, {}).get(k, np.nan) for i in range(len(tiles))]
     corr_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "forecast_correction_v0.json")
     corr = json.load(open(corr_path))
-    fc = L.forecast_cells(cells, ds)
+    if fuel is None:
+        cells05 = sorted({L.cell05_of(*t) for t in tiles})
+        fuel = {f"{c[0]},{c[1]}": v for c, v in L.cell_fuel(cells05, ds, state=budget).items()}
     region = gates.region_of(df["lat"].values, pd.to_numeric(df["elevation"]).fillna(0).values)
-    era = [L.apply_correction(fc.get(L.cell_of(*t), {}), r, corr) for t, r in zip(tiles, region)]
+    era = []
+    for t, r in zip(tiles, region):
+        c05 = L.cell05_of(*t)
+        v = {k: x for k, x in cw.get(L.cell_of(*t), {}).items() if k.startswith("era5_")}
+        v.update(fuel.get(f"{c05[0]},{c05[1]}", {}))
+        era.append(L.apply_correction(v, r, corr))
     for k in L.CORRECTED:
         df[k] = [e.get(k, np.nan) for e in era]
 
     gm = _latest(lambda s: _chunked(lambda p: fd.gridmet_at(s, p), pts), date)
-    soil = _latest(lambda s: _chunked(lambda p: fd.soil_at(s, p), pts), date - dt.timedelta(days=4), back=5)
+    # soil sources publish with different lags (SMAP ~3 days, ERA5-Land ~5-7): each column takes
+    # its own newest day, up to 10 days back, so the blend keeps >= 2 sources (2026-11-28)
+    soil, need = {}, {"era5l_sm1", "era5l_sm2", "smap_sm"}
+    for back in range(2, 12):
+        if not need:
+            break
+        try:
+            day = _chunked(lambda p: fd.soil_at(str(date - dt.timedelta(days=back)), p), pts)
+        except Exception as e:
+            logger.info("v35 grid: soil %s not ready (%s)", date - dt.timedelta(days=back), e)
+            continue
+        got = {c for v in day.values() for c in v}
+        for k, v in day.items():
+            soil.setdefault(k, {}).update({c: x for c, x in v.items() if c in need})
+        need -= got
     norm = _chunked(lambda p: fd.normals_at(date.month, p), pts)
     rain = _latest(lambda s: _gridmet_rain_7d(s, pts), date)
     for i in range(len(tiles)):
@@ -177,12 +194,12 @@ def raw_grid(date, get_feature, get_weather):
                 if c != "k" and v is not None:
                     df.loc[i, c] = v
         df.loc[i, "merra2_rain_7d"] = rain.get(k, np.nan)
-    return df
+    return df, fuel
 
 
-def build_grid(date, get_feature, get_weather):
-    """Score every tile -> JSON-able payload for the endpoint cache."""
-    raw = raw_grid(date, get_feature, get_weather)
+def build_grid(date, get_feature, fuel=None):
+    """Score every tile -> (JSON-able payload for the endpoint cache, fuel cache for the day)."""
+    raw, fuel = raw_grid(date, get_feature, fuel)
     s = score(raw)
     art = load()
     cols = art["model"].cols
@@ -203,7 +220,7 @@ def build_grid(date, get_feature, get_weather):
                          for k, c in (("erc", "bench_erc"), ("bi", "bench_bi"),
                                       ("fm100", "gridmet_fm100"), ("fm1000", "gridmet_fm1000"))}}
     return {"date": str(date), "model": "v3.5", "built_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-            "tiles": tiles, "inputs_filled_mean": round(float(filled.mean()), 3)}
+            "tiles": tiles, "inputs_filled_mean": round(float(filled.mean()), 3)}, fuel
 
 
 def lookup(grid, lat, lon):

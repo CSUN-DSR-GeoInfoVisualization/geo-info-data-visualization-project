@@ -865,7 +865,15 @@ def build_v35_grid():
                 from ml import v35
                 t0 = time.time()
                 today = datetime.now(ZoneInfo("America/Los_Angeles")).date()
-                grid = v35.build_grid(today, get_feature, _fetch_live_weather)
+
+                def feature_in_ctx(lat, lon, name):  # grid worker threads need their own app context
+                    with app_obj.app_context():
+                        return get_feature(lat, lon, name)
+                fuel_key = f"v35_fuel_{today}"  # the 90-day fuel request runs once a day
+                cached_fuel = (_load_cache_from_db(fuel_key) or {}).get("data")
+                grid, fuel = v35.build_grid(today, feature_in_ctx, cached_fuel)
+                if not cached_fuel and fuel:
+                    _save_cache_to_db(fuel_key, fuel)
                 _save_cache_to_db(v35.GRID_KEY, grid)
                 _V35_MEM.update(grid=grid, loaded=time.time())
                 for key in ("zip-codes", "neighborhoods", "census-tracts"):
