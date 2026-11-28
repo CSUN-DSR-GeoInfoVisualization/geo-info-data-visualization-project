@@ -346,7 +346,15 @@ class _Combined:
 
     def predict_proba(self, X, pi=None):
         p = self.raw(X)
-        if self.cal is not None:  # monotonic in the product, so ranking is unchanged
+        if self.cal is not None and getattr(self.cal, "n_features_in_", 1) == 2:
+            # v3.6: calibration fitted jointly on [log product, logit pi] (King & Zeng intercept with
+            # a learned slope), so the base-rate shift is calibrated, not bolted on afterwards
+            from ml.absolute_risk import _logit
+            pi = np.full(len(p), self.pi_ref) if pi is None else np.asarray(pi, float)
+            z = np.c_[np.log(np.clip(p, 1e-6, 1)), _logit(pi)]
+            p = self.cal.predict_proba(z)[:, 1]
+            return np.c_[1 - p, p]
+        if self.cal is not None:  # v3.5 artifact: 1-feature calibration, then the shift
             p = self.cal.predict_proba(np.log(np.clip(p, 1e-6, 1)).reshape(-1, 1))[:, 1]
         if pi is not None and self.pi_ref:  # A5e: shift to each row's region x month start rate
             from ml.absolute_risk import _logit
@@ -412,9 +420,55 @@ def fit_combined(dev, b_dev):
     pb_dev = mb.predict_proba(sb.transform(dev[cb].values))[:, 1]
     ok = pa_oof.notna().values
     w_dev = _population_weights(dev)
-    cal = LogisticRegression().fit(np.log(np.clip(pa_oof.values[ok] * pb_dev[ok], 1e-6, 1)).reshape(-1, 1),
-                                   dev["large_start"].values[ok], sample_weight=w_dev[ok])
+    from ml.absolute_risk import _logit
+    z = np.c_[np.log(np.clip(pa_oof.values[ok] * pb_dev[ok], 1e-6, 1)), _logit(_row_pi(dev)[ok])]
+    cal = LogisticRegression(C=1e4).fit(z, dev["large_start"].values[ok], sample_weight=w_dev[ok])
     return _Combined(ma, _Identity(), ca, mb, sb, cb, cols, cal, pi_ref=float(np.mean(_row_pi(dev))))
+
+
+PCT_TARGET = {"Low": 0.60, "Moderate": 0.20, "High": 0.10, "Very High": 0.07, "Extreme": 0.03}
+
+
+def percentile_tier_failures(pct, is_control, is_positive, tol=0.08):
+    """Gate 6 for the shipped NFDRS percentile classes (2026-11-28): on ordinary (no-fire) days
+    each class holds about its design share (60/20/10/7/3 %, within tol), and the positives'
+    lift over ordinary days rises from Low to Extreme."""
+    from ml.v35 import display_score
+    from ml.inference import risk_label
+    lab = np.array([risk_label(display_score(x)) for x in pct])
+    fails, lifts, ses = [], [], []
+    nc, npos = max(int(is_control.sum()), 1), max(int(is_positive.sum()), 1)
+    for t, want in PCT_TARGET.items():
+        c = float(np.mean(lab[is_control] == t)) if is_control.any() else 0.0
+        pos = float(np.mean(lab[is_positive] == t)) if is_positive.any() else 0.0
+        if abs(c - want) > tol:
+            fails.append(f"ordinary days in {t}: {c:.0%} (design {want:.0%})")
+        lift = pos / c if c > 0 else np.nan
+        lifts.append(lift)
+        # SE of a ratio of two shares (delta method); a dip within 2 SE is noise, not a failure
+        ses.append(lift * np.sqrt(1 / max(pos * npos, 1) + 1 / max(c * nc, 1)) if c > 0 else np.nan)
+    for i in range(len(lifts) - 1):
+        a, b = lifts[i], lifts[i + 1]
+        if np.isfinite(a) and np.isfinite(b) and b < a - 2 * np.hypot(ses[i], ses[i + 1]):
+            fails.append("large-fire lift falls from tier to tier " + str([round(x, 2) for x in lifts]))
+            break
+    return fails
+
+
+def _climatology(comb, rows):
+    """Score percentiles of ordinary (no-fire) rows: the reference the tiers rank against."""
+    ctrl = rows[rows["fire"] == 0]
+    return np.percentile(comb.predict_proba(ctrl[comb.cols].values, pi=_row_pi(ctrl))[:, 1], np.arange(101))
+
+
+class _PercentileModel:
+    """Gate 5 on the real scale: effects in percentile units of the ordinary-day score."""
+    def __init__(self, comb, clim):
+        self.comb, self.clim = comb, clim
+
+    def predict_proba(self, X):
+        q = np.interp(self.comb.predict_proba(X)[:, 1], self.clim, np.arange(101)) / 100
+        return np.c_[1 - q, q]
 
 
 def evaluate_combined(d, g):
@@ -427,10 +481,16 @@ def evaluate_combined(d, g):
     cols, w_dev = comb.cols, _population_weights(dev)
     (ma, sa, ca), (mb, sb, cb) = comb.a, comb.b
     out = {"rows": {"dev": int(len(dev)), "locked test": int(len(test)), "large starts (locked)": int(test["large_start"].sum())}}
+    clim = _climatology(comb, dev)
     for name, part in (("dev (in-sample for A, B trained without locked)", dev), ("LOCKED TEST", test)):
         p = pd.Series(comb.predict_proba(part[cols].values, pi=_row_pi(part))[:, 1], index=part.index)
         out[name] = _report(part, p, "large_start", cols, ref_train=(dev, "large_start") if part is test else None,
                             w=_population_weights(part), w_train=w_dev)
+        # gate 6 on the shipped percentile tiers, replacing the fixed-band check (meaningless at 0.3 %)
+        pct = np.interp(p.values, clim, np.arange(101))
+        out[name]["failures"] = [f for f in out[name]["failures"]
+                                 if not any(k in f for k in ("rows in", "tier(s) hold", "fire rate does not rise"))]
+        out[name]["failures"] += percentile_tier_failures(pct, part["fire"].values == 0, part["large_start"].values == 1)
     # root-cause diagnostic (2026-11-28): which part loses ranking on the large-start target?
     from sklearn.metrics import roc_auc_score
     ya = test["large_start"].values
@@ -444,7 +504,7 @@ def evaluate_combined(d, g):
         "P_A fires vs controls": round(roc_auc_score(test["fire"].values, pa_t), 3),
         "small fires / large / controls": [int((sub & (ya == 0)).sum()), int(ya.sum()), int((~sub).sum())]}
     out["group effects on A x B (gate 5)"] = gates.group_effects(
-        comb, _Identity(), dev[cols].sample(min(400, len(dev)), random_state=0).values, cols,
+        _PercentileModel(comb, clim), _Identity(), dev[cols].sample(min(400, len(dev)), random_state=0).values, cols,
         [CST[COLS.index(c)] for c in cols])
     return out
 

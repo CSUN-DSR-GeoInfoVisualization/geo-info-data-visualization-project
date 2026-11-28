@@ -27,7 +27,10 @@ def get_weather(lat: float, lon: float) -> dict:
 
     for attempt in range(3):
         try:
+            from data.open_meteo import charge, note
+            charge(params, "live")
             response = requests.get(_OPEN_METEO_URL, params=params, timeout=8)
+            note(response)
             response.raise_for_status()
             data = response.json()
             return {
@@ -35,8 +38,9 @@ def get_weather(lat: float, lon: float) -> dict:
                 "temperature_celsius": float(data["current"]["temperature_2m"]),
                 "humidity":            float(data["current"]["relative_humidity_2m"]),
             }
-        except Exception:
-            if attempt == 2:
+        except Exception as e:
+            from data.open_meteo import RateLimited
+            if attempt == 2 or isinstance(e, RateLimited):  # never retry into a spent quota
                 raise
             time.sleep(2 * (attempt + 1))
 
@@ -78,7 +82,10 @@ def get_weather_daily(lat: float, lon: float) -> dict:
 
     for attempt in range(3):
         try:
+            from data.open_meteo import charge, note
+            charge(params, "live")
             response = requests.get(_OPEN_METEO_URL, params=params, timeout=8)
+            note(response)
             response.raise_for_status()
             daily = response.json()["daily"]
             winds = [v for v in daily["wind_speed_10m_max"] if v is not None]
@@ -91,7 +98,8 @@ def get_weather_daily(lat: float, lon: float) -> dict:
                 "temperature_celsius": float(mean(temps)),
                 "humidity":            float(mean(hums)),
             }
-        except Exception:
-            if attempt == 2:
+        except Exception as e:
+            from data.open_meteo import RateLimited
+            if attempt == 2 or isinstance(e, RateLimited):  # never retry into a spent quota
                 raise
             time.sleep(2 * (attempt + 1))

@@ -32,3 +32,24 @@ def test_county_risk_serves_v35_grid_and_falls_back_when_stale(monkeypatch):
     monkeypatch.setattr(R, "_load_cache_from_db", lambda k: {"data": stale})
     R._V35_MEM.clear()
     assert R._v35_grid() is None
+
+
+def test_percentile_tier_gate_accepts_design_shares_and_rising_lift():
+    import numpy as np
+    from ml.train_ab import percentile_tier_failures
+    rng = np.random.default_rng(0)
+    ctrl = rng.uniform(0, 100, 5000)
+    pos = np.clip(rng.normal(85, 12, 500), 0, 100)
+    pct = np.r_[ctrl, pos]
+    is_c = np.r_[np.ones(5000, bool), np.zeros(500, bool)]
+    assert percentile_tier_failures(pct, is_c, ~is_c) == []
+    assert percentile_tier_failures(np.r_[np.full(5000, 10.0), pos], is_c, ~is_c)  # everything Low fails
+
+
+def test_shipped_v35_artifact_still_scores_with_new_class_code():
+    import pandas as pd
+    from ml import v35
+    rows = pd.DataFrame({"lat": [34.2], "lon": [-117.9], "elevation": [500.0], "acq_date": ["2026-08-01"], "control_type": [""],
+                         "evi": [0.3], "air_temp_encoded": [15000.0], "wind": [5.0], "humidity": [20.0], "kbdi": [500.0]})
+    out = v35.score(rows)
+    assert 0 <= out["percentile"].iloc[0] <= 100

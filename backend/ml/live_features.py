@@ -210,8 +210,11 @@ def _paced_get(params, weight, state):
     if state["used"] + weight > MAX_WEIGHT_PER_MIN:
         time.sleep(max(0, 60 - (now - state["t0"])) + 1)
         state.update(t0=time.time(), used=0)
+    from data.open_meteo import charge, note
     for attempt in range(5):
+        charge(params, "grid")
         r = requests.get(FORECAST, params=params, timeout=90)
+        note(r)  # daily limit: stop now, do not back off into it
         if r.status_code == 429:
             time.sleep(65 * (attempt + 1))
             state.update(t0=time.time(), used=0)
