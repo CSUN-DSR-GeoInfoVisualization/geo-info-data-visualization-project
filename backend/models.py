@@ -172,6 +172,20 @@ class NewsArticle(db.Model):
     updated_at = db.Column(db.DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
+class FailureLog(db.Model):
+    """Every logged failure/fallback, grouped per 5-minute window (services/failure_digest).
+    The readable record behind the hourly email digest: survives redeploys and email outages."""
+    __tablename__ = 'failure_log'
+
+    id = db.Column(db.Integer, primary_key=True)
+    at = db.Column(db.DateTime(timezone=True), server_default=func.now(), index=True)
+    level = db.Column(db.String(10))
+    logger = db.Column(db.String(80))
+    pattern = db.Column(db.String(200))   # numbers normalised to N, as in the email
+    sample = db.Column(db.Text)            # one redacted example message
+    count = db.Column(db.Integer)
+
+
 class ZoneRiskCache(db.Model):
     """Persistent cache for zone/county risk payloads.
 

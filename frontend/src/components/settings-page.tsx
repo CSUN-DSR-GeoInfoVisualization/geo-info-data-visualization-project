@@ -251,6 +251,30 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
                     badgeColor="bg-sky-100 text-sky-700"
                   />
                   <AboutItem
+                    name="gridMET (University of Idaho, via Google Earth Engine)"
+                    description="Daily 4 km fire-weather data for the U.S.: 100- and 1000-hour dead fuel moisture, the official USFS Energy Release Component and Burning Index, and rainfall. A model input source and the official indices FireScope is benchmarked against."
+                    badge="4 km daily"
+                    badgeColor="bg-sky-100 text-sky-700"
+                  />
+                  <AboutItem
+                    name="PRISM 1991–2020 normals + ERA5-Land"
+                    description="Monthly climate normals (PRISM 800 m, ERA5-Land 9 km) behind 'temperature and humidity versus normal', and ERA5-Land soil moisture."
+                    badge="Normals"
+                    badgeColor="bg-sky-100 text-sky-700"
+                  />
+                  <AboutItem
+                    name="NASA SMAP L4 + GLDAS-2.1 soil moisture"
+                    description="Satellite-based surface soil moisture (SMAP, 2015 onward) and the GLDAS land model (2000 onward), so soil moisture has two sources for every year."
+                    badge="Soil"
+                    badgeColor="bg-sky-100 text-sky-700"
+                  />
+                  <AboutItem
+                    name="USFS Fire Program Analysis fire-occurrence database (FPA FOD)"
+                    description="Every reported U.S. wildfire, 1992–2024, with discovery date, point and final size (283,285 in California). The confirmed-wildfire labels for training and the historical start rate behind each tile's real-world chance."
+                    badge="Fire records"
+                    badgeColor="bg-sky-100 text-sky-700"
+                  />
+                  <AboutItem
                     name="Open-Meteo (live weather)"
                     description="Current temperature, humidity and wind for the live risk map, as daily values in the same definitions the model trains on."
                     badge="Live"
@@ -387,7 +411,13 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
                 </div>
                 <div className="divide-y">
                   <AboutItem
-                    name="scikit-learn Risk Model (active)"
+                    name="FireScope v3.5 Risk Model (active)"
+                    description="Two monotonic gradient-boosted models multiplied together: Model A estimates the chance a wildfire starts in a 0.1° tile today, Model B the chance it grows past 1,000 acres. Both read 18 inputs (the six below plus peak gust, offshore wind push, lowest humidity, peak drying power, 7-day rain, 100- and 1000-hour fuel moisture, temperature and humidity versus normal, soil moisture, slope and sun exposure), each blended from at least two sources. Trained on 12,969 confirmed wildfires from the USFS Fire Program Analysis database and matched no-fire days, 2001 to 2024. The result is shifted to each region's historical start rate per month, giving a real-world chance, and ranked against ordinary days in the same region for the tier: Low below the 60th percentile, Moderate 60–80, High 80–90, Very High 90–97, Extreme 97 and up (the NFDRS percentile convention). On the 2024–25 locked test it scored a higher AUROC and caught more large fire starts in its riskiest 3%, 10% and 20% of tiles than ERC, Burning Index, 100- and 1000-hour fuel moisture, Fosberg and Hot-Dry-Windy; the AUROC margin over 100-hour fuel moisture is not yet statistically reliable, and probability accuracy (Brier) is about even. Every land tile is re-scored twice a day."
+                    badge="ML model"
+                    badgeColor="bg-red-100 text-red-700"
+                  />
+                  <AboutItem
+                    name="v3.4 Risk Model (fallback, researcher sliders)"
                     description="A monotonicity-constrained gradient-boosted classifier (scikit-learn HistGradientBoosting) with 5-fold isotonic probability calibration, trained over 6 live inputs: EVI (vegetation greenness), air temperature, wind speed, relative humidity, elevation, and the KBDI drought index. The live model was promoted on 2026-11-26 after training on every fire and matched control from 2001 to the present (29,000+ rows). Output is mapped to the canonical 5-tier NFDRS scale (Low / Moderate / High / Very High / Extreme — equal 20% bands) that drives every polygon color, popup chip, side-panel badge, and alert email subject on the site. Per-zone overrides are applied through POST /api/predict-custom for researcher experiments."
                     badge="ML model"
                     badgeColor="bg-red-100 text-red-700"

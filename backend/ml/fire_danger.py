@@ -179,3 +179,52 @@ def bench_at(date_str, points):
         else:
             out[str(k)] = {}
     return out
+
+
+# B2 human footprint and vegetation type (v3.6). Every time-varying layer uses the newest
+# edition BEFORE the row's year (gate 3: a post-fire map shows the fire's own scar, so
+# LANDFIRE 2022 fuels are not used for training). Two sources per input:
+#   land cover: NLCD (2001-2019 editions) + MODIS MCD12Q1 (yearly, 2001+)
+#   built-up:   GHSL built surface (5-year epochs) + NLCD impervious, mean within 1 km
+#   population: WorldPop 100 m (2000-2020) + GHSL population (5-year epochs), sum within 1 km
+#   roads:      distance (m, capped 5 km) to TIGER 2016 and GRIP4 roads (static: fires do not make roads)
+HUMAN_COLS = ["nlcd_lc", "modis_lc", "ghsl_built_1km", "nlcd_imperv_1km", "worldpop_1km", "ghsl_pop_1km",
+              "tiger_road_m", "grip_road_m"]
+_NLCD_EDITIONS = (2001, 2004, 2006, 2008, 2011, 2013, 2016, 2019)
+
+
+def human_at(year, points):
+    """points: [(key, lat, lon)] sharing a year -> {key: HUMAN_COLS}."""
+    ee = _ee()
+    y = int(year)
+    prior = y - 1
+    nlcd_y = max([e for e in _NLCD_EDITIONS if e <= prior] or [_NLCD_EDITIONS[0]])
+    nlcd = ee.ImageCollection("USGS/NLCD_RELEASES/2019_REL/NLCD").filter(ee.Filter.eq("system:index", str(nlcd_y))).first()
+    modis = (ee.ImageCollection("MODIS/061/MCD12Q1").filterDate(f"{max(prior, 2001)}-01-01", f"{max(prior, 2001)}-12-31")
+             .first().select("LC_Type1"))
+    epoch = str(min(max(5 * (y // 5), 1975), 2030))
+    ghsl_b = ee.ImageCollection("JRC/GHSL/P2023A/GHS_BUILT_S").filter(ee.Filter.eq("system:index", epoch)).first().select("built_surface")
+    ghsl_p = ee.ImageCollection("JRC/GHSL/P2023A/GHS_POP").filter(ee.Filter.eq("system:index", epoch)).first().select("population_count")
+    wp = (ee.ImageCollection("WorldPop/GP/100m/pop").filter(ee.Filter.eq("country", "USA"))
+          .filter(ee.Filter.eq("year", min(max(prior, 2000), 2020))).first().select("population"))
+    pts = ee.FeatureCollection([ee.Feature(ee.Geometry.Point(lon, lat), {"k": str(k)}) for k, lat, lon in points])
+    buf = pts.map(lambda f: f.buffer(1000))
+    lc = ee.Image.cat(nlcd.select("landcover").rename("nlcd_lc"), modis.rename("modis_lc"))
+    a = {f["properties"]["k"]: f["properties"] for f in lc.reduceRegions(pts, ee.Reducer.first(), 30).getInfo()["features"]}
+    dens = ee.Image.cat(ghsl_b.rename("ghsl_built_1km"), nlcd.select("impervious").rename("nlcd_imperv_1km"))
+    b = {f["properties"]["k"]: f["properties"] for f in dens.reduceRegions(buf, ee.Reducer.mean(), 100).getInfo()["features"]}
+    pop = ee.Image.cat(wp.rename("worldpop_1km"), ghsl_p.rename("ghsl_pop_1km"))
+    c = {f["properties"]["k"]: f["properties"] for f in pop.reduceRegions(buf, ee.Reducer.sum(), 100).getInfo()["features"]}
+    region = pts.geometry().bounds().buffer(6000)
+    roads = ee.Image.cat(
+        ee.FeatureCollection("TIGER/2016/Roads").filterBounds(region).distance(5000).rename("tiger_road_m"),
+        ee.FeatureCollection("projects/sat-io/open-datasets/GRIP4/North-America").filterBounds(region).distance(5000).rename("grip_road_m"))
+    d = {f["properties"]["k"]: f["properties"] for f in roads.unmask(5000).reduceRegions(pts, ee.Reducer.first(), 30).getInfo()["features"]}
+    out = {}
+    for k, _, _ in points:
+        k = str(k)
+        r = {}
+        for src in (a.get(k, {}), b.get(k, {}), c.get(k, {}), d.get(k, {})):
+            r.update({c_: v for c_, v in src.items() if c_ in HUMAN_COLS and v is not None})
+        out[k] = r
+    return out
