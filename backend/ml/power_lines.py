@@ -145,6 +145,44 @@ def batch(d, inp, out):
     print(json.dumps({c: {"median_m": float(np.median(v)), "within_1km": float(np.mean(v < 1000))} for c, v in dist.items()}))
 
 
+def _last_edit(url):
+    r = requests.get(url, params={"f": "json"}, headers=UA, timeout=60)
+    r.raise_for_status()
+    return (r.json().get("editingInfo") or {}).get("lastEditDate")
+
+
+def refresh(d, state_path, out_path):
+    """B2b daily ingestion: re-download only the ArcGIS sources whose lastEditDate changed (CEC is
+    maintained; HIFLD is frozen since 2023 and pinned to its DataLumos archive if it disappears),
+    then write per-tile distances for the v3.5+ grid. Returns True when anything changed."""
+    from ml.live_features import land_tiles
+    os.makedirs(d, exist_ok=True)
+    state = json.load(open(state_path)) if os.path.exists(state_path) else {}
+    changed = False
+    for name, url in ARCGIS.items():
+        path = os.path.join(d, f"{name}.npy")
+        try:
+            edit = _last_edit(url)
+        except Exception as e:  # source unreachable: keep the last snapshot, say so loudly
+            print(f"WARNING {name}: edit date unavailable ({type(e).__name__}); keeping previous snapshot", flush=True)
+            continue
+        if edit != state.get(name) or not os.path.exists(path):
+            v = _densify(_arcgis(url))
+            if len(v) < 1000:  # a broken or emptied layer must never replace a good snapshot
+                print(f"WARNING {name}: only {len(v)} vertices returned; keeping previous snapshot", flush=True)
+                continue
+            np.save(path, v)
+            state[name] = edit
+            changed = True
+            print(f"{name}: updated (last edit {edit}), {len(v)} vertices", flush=True)
+    tiles = land_tiles()
+    dist = distances(d, [t[0] for t in tiles], [t[1] for t in tiles])
+    out = {f"{la:.1f},{lo:.1f}": {c: round(float(v[i]), 1) for c, v in dist.items()} for i, (la, lo) in enumerate(tiles)}
+    json.dump({"built": time.strftime("%Y-%m-%d"), "sources": state, "tiles": out}, open(out_path, "w"))
+    json.dump(state, open(state_path, "w"))
+    return changed
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -154,5 +192,12 @@ if __name__ == "__main__":
     b.add_argument("--dir", required=True)
     b.add_argument("--inp", required=True)
     b.add_argument("--out", required=True)
+    r = sub.add_parser("refresh")
+    r.add_argument("--dir", required=True)
+    r.add_argument("--state", required=True)
+    r.add_argument("--out", required=True)
     a = ap.parse_args()
-    fetch(a.dir) if a.cmd == "fetch" else batch(a.dir, a.inp, a.out)
+    if a.cmd == "refresh":
+        print("CHANGED" if refresh(a.dir, a.state, a.out) else "UNCHANGED")
+    else:
+        fetch(a.dir) if a.cmd == "fetch" else batch(a.dir, a.inp, a.out)

@@ -63,3 +63,19 @@ def test_offset_logit_recovers_intercept_and_slope():
     y = (rng.uniform(size=20000) < 1 / (1 + np.exp(-(0.5 + 1.5 * x + off)))).astype(float)
     m = OffsetLogit().fit(x, off, y, np.ones_like(y))
     assert abs(m.a - 0.5) < 0.1 and abs(m.b - 1.5) < 0.1
+
+
+def test_power_line_upload_validates_and_stores(client, monkeypatch):
+    monkeypatch.setenv("INTERNAL_CRON_TOKEN", "t0ken")
+    from routes import research as R
+    saved = {}
+    monkeypatch.setattr(R, "_save_cache_to_db", lambda k, v: saved.update({k: v}))
+    tiles = {f"{32.5 + i // 100 / 10:.1f},{-124.0 + i % 100 / 10:.1f}": {"cec_tline_m": 1200.0, "hifld_tline_m": 3400.0} for i in range(1200)}
+    h = {"X-Internal-Token": "t0ken"}
+    assert client.post("/api/research/admin/power-lines", json={"tiles": tiles}).status_code == 404       # no token
+    bad = dict(tiles); bad["32.5,-124.0"] = {"cec_tline_m": -5}
+    assert client.post("/api/research/admin/power-lines", json={"tiles": bad}, headers=h).status_code == 400
+    bad = dict(tiles); bad["x; drop"] = {"cec_tline_m": 1.0}
+    assert client.post("/api/research/admin/power-lines", json={"tiles": bad}, headers=h).status_code == 400
+    r = client.post("/api/research/admin/power-lines", json={"tiles": tiles, "sources": {"cec": 1, "evil": 2}}, headers=h)
+    assert r.status_code == 200 and len(saved["power_tiles"]["tiles"]) == 1200 and "evil" not in saved["power_tiles"]["sources"]
