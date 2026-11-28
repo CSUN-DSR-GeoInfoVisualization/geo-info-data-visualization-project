@@ -202,8 +202,11 @@ def human_at(year, points):
     prior = y - 1
     nlcd_y = max([e for e in _NLCD_EDITIONS if e <= prior] or [_NLCD_EDITIONS[0]])
     nlcd = ee.ImageCollection("USGS/NLCD_RELEASES/2019_REL/NLCD").filter(ee.Filter.eq("system:index", str(nlcd_y))).first()
-    modis = (ee.ImageCollection("MODIS/061/MCD12Q1").filterDate(f"{max(prior, 2001)}-01-01", f"{max(prior, 2001)}-12-31")
-             .first().select("LC_Type1"))
+    # newest edition at or before the prior year (MODIS publishes ~1-2 years late; gate 3b still holds)
+    # per pixel, the newest edition that HAS a value (MODIS publishes ~1-2 years late and new
+    # editions arrive partly empty: 2025's had no California pixels on 2026-11-28); gate 3b holds
+    modis = (ee.ImageCollection("MODIS/061/MCD12Q1").filterDate("2001-01-01", f"{max(prior, 2001)}-12-31")
+             .select("LC_Type1").sort("system:time_start", False).reduce(ee.Reducer.firstNonNull()))
     epoch = str(min(max(5 * (y // 5), 1975), 2030))
     ghsl_b = ee.ImageCollection("JRC/GHSL/P2023A/GHS_BUILT_S").filter(ee.Filter.eq("system:index", epoch)).first().select("built_surface")
     ghsl_p = ee.ImageCollection("JRC/GHSL/P2023A/GHS_POP").filter(ee.Filter.eq("system:index", epoch)).first().select("population_count")

@@ -398,7 +398,7 @@ export function GoogleRiskMap({
                     <span style={{ fontVariantNumeric: 'tabular-nums' }}>{selectedZone.features.kbdi?.toFixed(0) ?? '—'}</span>
                   </div>
                 </div>
-                {selectedZone.model === 'v3.5' ? (
+                {(selectedZone.model ?? 'v3.4') !== 'v3.4' ? (
                   <div style={{ marginTop: 12 }}><ZoneV35Details zone={selectedZone} /></div>
                 ) : (
                   <div style={{ marginTop: 8, fontSize: 10, color: '#9ca3af' }}>Monotonic gradient-boosted model (isotonic-calibrated) · MODIS EVI + Open-Meteo + USGS 3DEP + NASA POWER (KBDI).</div>

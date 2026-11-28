@@ -272,7 +272,7 @@ def _v35_grid() -> dict | None:
         if not g:
             return None
         age_h = (datetime.now(timezone.utc) - datetime.fromisoformat(g["built_at"])).total_seconds() / 3600
-        return g if age_h <= v35.GRID_MAX_AGE_H else None
+        return g if age_h <= v35.GRID_MAX_AGE_H else None  # any A x B release (v3.5, v3.6, ...)
     except Exception as e:
         logger.warning("v3.5 grid unavailable, serving v3.4: %s", e)
         return None
@@ -281,7 +281,7 @@ def _v35_grid() -> dict | None:
 def _v35_point(grid: dict, lat: float, lon: float) -> dict | None:
     from ml import v35
     hit = v35.lookup(grid, lat, lon)
-    return {**hit, "data_quality": "live", "model": "v3.5", "grid_date": grid.get("date")} if hit else None
+    return {**hit, "data_quality": "live", "model": grid.get("model", "v3.5"), "grid_date": grid.get("date")} if hit else None
 
 
 def _compute_zone_risk(zone_type: str) -> dict | None:
@@ -323,7 +323,7 @@ def _compute_zone_risk(zone_type: str) -> dict | None:
                 sampled_idx = (i // step) * step
                 sampled_name = features_list[sampled_idx].get('properties', {}).get(name_key, str(sampled_idx)) if sampled_idx < len(features_list) else ""
                 results[name] = v35_risk.get(sampled_name) or {"risk_score": 0, "label": "Low"}
-            return {"zones": results, "zone_type": zone_type, "total": len(results), "model": "v3.5"}
+            return {"zones": results, "zone_type": zone_type, "total": len(results), "model": grid.get("model", "v3.5")}
 
     # Fetch live weather for all centroids in parallel.
     # If Open-Meteo rate-limits or stalls, keep whatever returned and fall through
@@ -646,7 +646,7 @@ def _compute_county_risk(evi_ov=None, air_temp_encoded_ov=None, wind_ov=None,
         v35_risk = {name: _v35_point(grid, lat, lon) for name, lat, lon in CA_COUNTY_CENTROIDS}
         if sum(v is not None for v in v35_risk.values()) >= 0.9 * len(v35_risk):
             return {"counties": {n: r or {"risk_score": 0, "label": "Low"} for n, r in v35_risk.items()},
-                    "overrides": {}, "model": "v3.5"}
+                    "overrides": {}, "model": grid.get("model", "v3.5")}
     # Fetch live weather in parallel for all counties (skip if all weather fields are overridden).
     # Same timeout-safe pattern as risk-by-zone: never let a stalled Open-Meteo call 500 the route.
     need_live = air_temp_encoded_ov is None or wind_ov is None or humidity_ov is None
@@ -906,9 +906,10 @@ def v35_status():
     build = {k: v35.PROGRESS.get(k) for k in ("stage", "done", "total", "started_at", "updated_at", "error")} \
         if v35.PROGRESS else None
     if not g:
-        return jsonify({'model': 'v3.4', 'v35_grid': None, 'build': build})
+        return jsonify({'model': 'v3.4', 'v35_grid': None, 'build': build,
+                        'artifact': os.path.basename(v35.ARTIFACT)})
     labels = [t["label"] for t in g["tiles"].values()]
-    return jsonify({'model': 'v3.5', 'date': g['date'], 'built_at': g['built_at'], 'tiles': len(labels),
+    return jsonify({'model': g.get('model', 'v3.5'), 'date': g['date'], 'built_at': g['built_at'], 'tiles': len(labels),
                     'inputs_filled_mean': g['inputs_filled_mean'],
                     'tiers': {k: labels.count(k) for k in ("Low", "Moderate", "High", "Very High", "Extreme")},
                     'build': build})
