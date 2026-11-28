@@ -311,7 +311,7 @@ def merge(args):
     from ml.fire_danger import DANGER_COLS, BENCH_COLS, NORMAL_COLS, SOIL_COLS
     from ml.fire_danger import BENCH2_COLS, HUMAN_COLS, VEG_COLS
     from ml.power_lines import COLS as POWER_COLS
-    extra_cols = DANGER_COLS + BENCH_COLS + BENCH2_COLS + NORMAL_COLS + SOIL_COLS + HUMAN_COLS + list(POWER_COLS.values()) + VEG_COLS
+    extra_cols = DANGER_COLS + BENCH_COLS + BENCH2_COLS + NORMAL_COLS + SOIL_COLS + HUMAN_COLS + list(POWER_COLS.values()) + VEG_COLS + ["bench_rfw", "asos_gust_event", "asos_gust_km"]
     for p in getattr(args, "danger", None) or []:  # extra-column files (fire-danger, normals, soil): additive
         with open(p, newline="") as f:
             for r in csv.DictReader(f):
@@ -357,7 +357,7 @@ def merge(args):
     with open(args.out, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=mi.WEATHERAPP_COLS + BENCH_COLS + BENCH2_COLS + ["pair_of", "label_class",
                            "fpa_cause", "fpa_size_acres", "nlcd_class", "burnable"] + HUMAN_COLS
-                           + list(POWER_COLS.values()) + VEG_COLS + ["bench_rfw"], extrasaction="ignore")
+                           + list(POWER_COLS.values()) + VEG_COLS + ["bench_rfw", "asos_gust_event", "asos_gust_km"], extrasaction="ignore")
         w.writeheader()
         w.writerows(rows)
     no_raw = sum(not any(r.get(c) for c in mi.RAW_WEATHER_COLS) for r in rows)
