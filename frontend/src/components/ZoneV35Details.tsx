@@ -17,7 +17,7 @@ export interface V35Zone {
 
 type InputKey =
   | "gust_event" | "offshore_event" | "rh_min_event" | "vpd_max_event" | "rain_7d" | "fm100" | "fm1000"
-  | "temp_anom" | "rh_anom" | "soil" | "slope" | "southness" | "built" | "pop_log" | "road_m" | "tline_m" | "wildland";
+  | "temp_anom" | "rh_anom" | "soil" | "slope" | "southness" | "built" | "pop_log" | "road_m" | "tline_m" | "wildland" | "veg_anom";
 
 const fmt = (v: number | null | undefined, digits: number, unit = "") =>
   typeof v === "number" && Number.isFinite(v) ? `${v.toFixed(digits)}${unit}` : "—";
@@ -42,6 +42,7 @@ const INPUTS: [InputKey, string, string, (v: number | null | undefined) => strin
   ["pop_log", "🏘️ People within 1 km", "Most fires are started by people", (v) => (typeof v === "number" ? Math.round(Math.expm1(v)).toLocaleString() : "—")],
   ["road_m", "🛣️ Nearest road", "Roadsides are common ignition points", (v) => (typeof v === "number" ? (v >= 1000 ? `${(v / 1000).toFixed(1)} km` : `${Math.round(v)} m`) : "—")],
   ["tline_m", "⚡ Nearest power line", "Transmission lines (CEC + HIFLD)", (v) => (typeof v === "number" ? (v >= 1000 ? `${(v / 1000).toFixed(1)} km` : `${Math.round(v)} m`) : "—")],
+  ["veg_anom", "🌾 Greenness vs normal", "Vegetation (NDVI) compared with 2003-2020; below 0 = drier, cured fuel", (v) => signed(v, 2, "")],
   ["wildland", "🌲 Wildland", "Burnable land cover (NLCD + MODIS)", (v) => (typeof v === "number" ? (v >= 0.75 ? "Wildland" : v <= 0.25 ? "Developed / farmland" : "Mixed") : "—")],
 ];
 
