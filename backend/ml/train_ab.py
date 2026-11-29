@@ -59,13 +59,26 @@ def _blend(d, cols, weights=None):
     return out
 
 
+def _pair_day(d):
+    """The date of the fire each row is paired with (gust pairing, year groups, the locked split):
+    same-place controls one year earlier -> +1 year; D12b same-place-day controls -> their fire's
+    own date via pair_of; every other row -> its own date."""
+    day = pd.to_datetime(d["acq_date"].astype(str).str[:10])
+    ct = d["control_type"].fillna("") if "control_type" in d else pd.Series("", index=d.index)
+    day = day.where(~ct.eq("same_place"), day + pd.DateOffset(years=1))
+    m = ct.eq("same_place_day")
+    if m.any() and "pair_of" in d:
+        f = d[(d["fire"] == 1) & d["pair_of"].notna()]
+        fire_day = pd.to_datetime(f.drop_duplicates("pair_of").set_index("pair_of")["acq_date"].astype(str).str[:10])
+        day[m] = d.loc[m, "pair_of"].map(fire_day).fillna(day[m])
+    return day
+
+
 def build_inputs(d, weights=None):
     for k in EVENT_KEYS:
         d[k] = _blend(d, [f"{s}_{k}" for s in WEATHER_SOURCES],
                       {f"{s}_{k}": w for s, w in (weights or {}).get(k, {}).items()})
-    pair_day = pd.to_datetime(d["acq_date"])
-    same_place = d["control_type"].eq("same_place")
-    pair_day[same_place] = pair_day[same_place] + pd.DateOffset(years=1)
+    pair_day = _pair_day(d)
     d.loc[pair_day < GUST_PAIRS_FROM, "gust_event"] = np.nan
     # Gust Backfill Plan G3 (v3.7): before RTMA gusts, a station within 25 km / 300 m is the second
     # source (weight 0.30, ERA5 0.70; G4 proof in ml/models/gust_fill_v0.json). No station -> blank.
@@ -113,7 +126,7 @@ def model_a_rows(d, burnable_only=True):
     fire_keys = set(f["pair_key"]) | set(f["pair_of"].dropna()) if "pair_of" in f else set(f["pair_key"])  # FPA groups link by fpa:<id>
     c = d[d["fire"] == 0]
     loc = c["lat"].round(5).astype(str) + "," + c["lon"].round(5).astype(str)
-    same = c[c["control_type"].isin(["same_place", "same_season"]) & loc.isin(keys)]
+    same = c[c["control_type"].isin(["same_place", "same_season", "same_place_day"]) & loc.isin(keys)]
     sp = c[c["control_type"].eq("spatial") & c["pair_of"].isin(fire_keys)]
     if burnable_only:
         sp = sp[sp["burnable"].astype(str).isin(["1", "1.0"])]
@@ -253,8 +266,7 @@ def _report(d, p, label, cols, ref_train=None, w=None, w_train=None):
 
 def evaluate_a(d, burnable_only=True):
     a = model_a_rows(d, burnable_only).copy()
-    year = a["acq_date"].str[:4].astype(int)
-    pair_year = np.where(a["control_type"].eq("same_place"), year + 1, year)
+    pair_year = _pair_day(a).dt.year.values
     region = gates.region_of(a["lat"].values, pd.to_numeric(a["elevation"]).values)
     locked = np.isin(pair_year, LOCKED_YEARS) | (region == LOCKED_REGION)
     a["_grp"] = pair_year // 5  # calibration folds hold out whole year blocks
@@ -415,8 +427,7 @@ def combined_rows(d, g):
     """Rows for the combined score: (A rows with large_start, B rows with large, A locked mask,
     B locked mask). Shared by the evaluation and the shipped v3.5 model (ml.v35)."""
     a = model_a_rows(d, False).copy()
-    year = a["acq_date"].str[:4].astype(int)
-    pair_year = np.where(a["control_type"].eq("same_place"), year + 1, year)
+    pair_year = _pair_day(a).dt.year.values
     region = gates.region_of(a["lat"].values, pd.to_numeric(a["elevation"]).values)
     locked = np.isin(pair_year, LOCKED_YEARS) | (region == LOCKED_REGION)
     a["_grp"] = pair_year // 5

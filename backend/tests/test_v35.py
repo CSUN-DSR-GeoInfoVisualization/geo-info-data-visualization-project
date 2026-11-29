@@ -116,3 +116,13 @@ def test_day_controls_never_land_near_a_recorded_fire():
     assert _fire_near(by_date, 34.105, -118.205, "2020-09-05")      # 2 days, ~0.6 km: excluded
     assert not _fire_near(by_date, 34.10, -118.20, "2020-08-31")    # 7 days earlier: fine
     assert not _fire_near(by_date, 34.20, -118.20, "2020-09-07")    # ~11 km away: fine
+
+
+def test_pair_day_maps_each_control_to_its_fire():
+    import pandas as pd
+    from ml.train_ab import _pair_day
+    d = pd.DataFrame({"acq_date": ["2020-09-07", "2019-09-07", "2020-08-31", "2018-09-07", "2020-09-07"],
+                      "control_type": ["", "same_place", "same_place_day", "same_place_day", "spatial"],
+                      "fire": [1, 0, 0, 0, 0], "pair_of": ["fpa:1", "fpa:1", "fpa:1", "fpa:1", "fpa:1"]})
+    got = [str(x.date()) for x in _pair_day(d)]
+    assert got == ["2020-09-07", "2020-09-07", "2020-09-07", "2020-09-07", "2020-09-07"]
