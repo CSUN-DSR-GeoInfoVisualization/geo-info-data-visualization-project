@@ -938,14 +938,15 @@ def v35_status():
     g = _v35_grid()
     build = {k: v35.PROGRESS.get(k) for k in ("stage", "done", "total", "started_at", "updated_at", "error")} \
         if v35.PROGRESS else None
+    from data import open_meteo
     if not g:
         return jsonify({'model': 'v3.4', 'v35_grid': None, 'build': build,
-                        'artifact': os.path.basename(v35.ARTIFACT)})
+                        'artifact': os.path.basename(v35.ARTIFACT), 'open_meteo_today': open_meteo.snapshot()})
     labels = [t["label"] for t in g["tiles"].values()]
     return jsonify({'model': g.get('model', 'v3.5'), 'date': g['date'], 'built_at': g['built_at'], 'tiles': len(labels),
                     'inputs_filled_mean': g['inputs_filled_mean'],
                     'tiers': {k: labels.count(k) for k in ("Low", "Moderate", "High", "Very High", "Extreme")},
-                    'build': build})
+                    'build': build, 'open_meteo_today': open_meteo.snapshot()})
 
 
 @research_bp.route('/admin/prewarm-tiles', methods=['POST'])

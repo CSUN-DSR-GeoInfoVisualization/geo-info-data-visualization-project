@@ -34,3 +34,16 @@ def test_paid_key_skips_the_budget(monkeypatch):
     monkeypatch.setenv("OPEN_METEO_API_KEY", "x")
     om._budget.update(exhausted=__import__("datetime").datetime.now(__import__("datetime").timezone.utc).date())
     om.charge({"latitude": 1, "daily": "x"}, "live")
+
+
+def test_budget_survives_a_redeploy_and_warns_at_70_percent(caplog):
+    import datetime as dt
+    import logging
+    today = str(dt.datetime.now(dt.timezone.utc).date())
+    om.restore({"day": today, "used": 6990, "by": {"grid": 6990}})
+    assert om.snapshot()["used"] == 6990  # a fresh process continues the day's count
+    with caplog.at_level(logging.WARNING, logger="data.open_meteo"):
+        om.charge({"latitude": "1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20", "daily": "x"}, "live")
+    assert any("70%" in r.getMessage() for r in caplog.records)
+    om.restore({"day": "2000-01-01", "used": 9999})  # a stale day is ignored
+    assert om.snapshot()["used"] > 6990
