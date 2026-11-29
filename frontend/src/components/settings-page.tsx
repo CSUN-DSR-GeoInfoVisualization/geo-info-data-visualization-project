@@ -275,6 +275,24 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
                     badgeColor="bg-sky-100 text-sky-700"
                   />
                   <AboutItem
+                    name="Human footprint: GHSL, NLCD, WorldPop, MODIS land cover"
+                    description="Built-up area (JRC GHSL + NLCD impervious surface), people within 1 km (WorldPop + GHSL population) and wildland share (NLCD + MODIS MCD12Q1 land cover). Each uses only editions dated before the day being scored, so a fire's own burn scar can never leak into its prediction."
+                    badge="Human"
+                    badgeColor="bg-sky-100 text-sky-700"
+                  />
+                  <AboutItem
+                    name="Roads (U.S. Census TIGER + GRIP4) and transmission lines (CEC + HIFLD)"
+                    description="Distance to the nearest road and to the nearest transmission line, two independent sources each. Power lines come from the California Energy Commission and DHS HIFLD (archived copy, DOI 10.3886/E240591V1); a daily job checks both for edits and keeps every changed snapshot."
+                    badge="Infrastructure"
+                    badgeColor="bg-sky-100 text-sky-700"
+                  />
+                  <AboutItem
+                    name="NWS Red Flag Warnings (Iowa Environmental Mesonet archive, 2006+)"
+                    description="Every Red Flag Warning that covered each map tile since 2006. Used only as a benchmark FireScope is measured against, never as a model input."
+                    badge="Benchmark"
+                    badgeColor="bg-amber-100 text-amber-700"
+                  />
+                  <AboutItem
                     name="Open-Meteo (live weather)"
                     description="Current temperature, humidity and wind for the live risk map, as daily values in the same definitions the model trains on."
                     badge="Live"
@@ -411,8 +429,8 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
                 </div>
                 <div className="divide-y">
                   <AboutItem
-                    name="FireScope v3.5 Risk Model (active)"
-                    description="Two monotonic gradient-boosted models multiplied together: Model A estimates the chance a wildfire starts in a 0.1° tile today, Model B the chance it grows past 1,000 acres. Both read 18 inputs (the six below plus peak gust, offshore wind push, lowest humidity, peak drying power, 7-day rain, 100- and 1000-hour fuel moisture, temperature and humidity versus normal, soil moisture, slope and sun exposure), each blended from at least two sources. Trained on 12,969 confirmed wildfires from the USFS Fire Program Analysis database and matched no-fire days, 2001 to 2024. The result is shifted to each region's historical start rate per month, giving a real-world chance, and ranked against ordinary days in the same region for the tier: Low below the 60th percentile, Moderate 60–80, High 80–90, Very High 90–97, Extreme 97 and up (the NFDRS percentile convention). On the 2024–25 locked test it scored a higher AUROC and caught more large fire starts in its riskiest 3%, 10% and 20% of tiles than ERC, Burning Index, 100- and 1000-hour fuel moisture, Fosberg and Hot-Dry-Windy; the AUROC margin over 100-hour fuel moisture is not yet statistically reliable, and probability accuracy (Brier) is about even. Every land tile is re-scored twice a day."
+                    name="FireScope v3.6 Risk Model (active)"
+                    description="Two monotonic gradient-boosted models multiplied together: Model A estimates the chance a wildfire starts in a 0.1° tile today, Model B the chance it grows past 1,000 acres. They read 23 inputs, each blended from at least two sources: today's weather (temperature, wind, humidity), fire-day peak gust, offshore wind push, lowest humidity and drying power, 7-day rain, 100- and 1000-hour fuel moisture, drought (KBDI), soil moisture, temperature and humidity versus normal, vegetation greenness, elevation, slope and sun exposure, plus the human footprint: built-up area, people within 1 km, nearest road, nearest transmission line and wildland share. Trained on 12,969 confirmed wildfires from the USFS Fire Program Analysis database and matched no-fire days, 2001 to 2024. On the 2024–25 locked test it scored a higher AUROC (0.631, statistically reliable) and caught more large fire starts in its riskiest 10 % and 3 % of tiles than ERC, Burning Index, 100- and 1000-hour fuel moisture, Fosberg and Hot-Dry-Windy; probability accuracy (Brier) is about even, and NWS Red Flag Warnings still catch more at their own alarm rate."
                     badge="ML model"
                     badgeColor="bg-red-100 text-red-700"
                   />
@@ -424,13 +442,13 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
                   />
                   <AboutItem
                     name="How a risk score is computed"
-                    description="For any location — a county, ZIP, neighborhood, or census-tract centroid, or a custom lat/lon — the six inputs are looked up live, standardized with the model's saved StandardScaler, and passed to the calibrated, monotonicity-constrained gradient-boosted model. By construction the model can only move risk UP with temperature, wind, and drought (KBDI) and DOWN with humidity, so it can never learn a physically-backwards relationship. It returns a probability of the 'fire' class between 0.0 and 1.0; that probability IS the risk score. The score is then binned into the five NFDRS tiers using fixed 20% cutoffs — Low (below 0.20), Moderate (0.20–0.40), High (0.40–0.60), Very High (0.60–0.80), Extreme (0.80 and up). The exact same thresholds live on the backend (ml/inference.py) and the frontend (lib/riskTiers.ts), so a zone's map color, popup chip, side-panel badge, and alert email all agree on the tier."
+                    description="Twice a day (14:00 and 22:00 UTC) the server scores every California land tile (4,142 tiles of 0.1°) with the same data readers used for training. Model A × Model B gives a chance, calibrated with King & Zeng's method and each region's historical start rate for the month, so it is a real-world probability (shown in the popup as '1 in N'). That chance is then ranked against ordinary days in the same region: Low below the 60th percentile, Moderate 60–80, High 80–90, Very High 90–97, Extreme 97 and up (the NFDRS percentile convention). The '% risk' shown on the map is that rank placed on the site's five 20 % bands, so the color, the label and the alert threshold always agree. Counties, ZIP codes, census tracts and cities/towns (U.S. Census places) take the score of the tile under their center. If a day's scoring is missing or older than 36 hours, the previous model (v3.4) serves instead, so the map is never blank."
                     badge="Scoring"
                     badgeColor="bg-red-100 text-red-700"
                   />
                   <AboutItem
                     name="Live data inputs & where they come from"
-                    description="EVI — vegetation greenness, a proxy for available fuel — from Google Earth Engine's MODIS MOD13Q1 product (the newest valid 16-day composite per pixel). Air temperature, wind speed, and relative humidity from Open-Meteo. Ground elevation from USGS 3DEP (with Open-Elevation as a fallback). And the Keetch–Byram Drought Index (KBDI), a 0–800 cumulative soil-moisture-deficit measure of how dry the landscape has become, computed from NASA POWER's last 30 days of temperature and rainfall (Open-Meteo as backup). Every lookup follows a resilient fallback chain — cached map tile → live API → inverse-distance-weighted interpolation from reference stations — so the model always receives a complete six-value feature vector and never has to return a blank score."
+                    description="Fire-day weather: NOAA RTMA (Google Earth Engine) and the Open-Meteo forecast (corrected toward ERA5), weighted by measured skill at weather stations. Fuel moisture, the official ERC and Burning Index, and 7-day rain: gridMET. Our own NFDRS fuel moisture: from Open-Meteo's 90-day history. Soil moisture: ERA5-Land and NASA SMAP, each at its newest published day. Normals: ERA5-Land and PRISM. Vegetation: MODIS EVI. Terrain: USGS 3DEP. Drought: KBDI from NASA POWER. Human footprint and power lines: precomputed per tile from GHSL, NLCD, WorldPop, MODIS land cover, TIGER and GRIP4 roads, and California Energy Commission + HIFLD transmission lines (refreshed daily). Server use of Open-Meteo's free tier is budgeted and capped per purpose."
                     badge="Data inputs"
                     badgeColor="bg-sky-100 text-sky-700"
                   />
@@ -513,6 +531,12 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
                     description="Flask 3 + SQLAlchemy + gunicorn on Render's Standard plan, fronted by a Postgres database (Basic-256MB) for endpoint caching and user/notification state. preDeployCommand runs flask db upgrade on every deploy; pool sized 20 + 30 overflow + 5-minute recycle to survive cold-cache compute storms."
                     badge="Hosting"
                     badgeColor="bg-zinc-100 text-zinc-700"
+                  />
+                  <AboutItem
+                    name="Failure log and data-source budgets"
+                    description="Every failure or fallback the server logs is kept for 30 days in a private, signed log and emailed as an hourly digest; credentials, emails and tokens are stripped first. Open-Meteo's free tier is shared by purpose (live map first, then the daily grid, the ingest, then fallbacks) with warnings at 70 % and 90 % of the daily cap. A source that refuses access (for example Cal OES News, whose firewall intermittently blocks our server) is never worked around: it is paused and retried after 3 hours."
+                    badge="Reliability"
+                    badgeColor="bg-gray-100 text-gray-700"
                   />
                   <AboutItem
                     name="Three-tier cache (memory → Postgres → live)"
