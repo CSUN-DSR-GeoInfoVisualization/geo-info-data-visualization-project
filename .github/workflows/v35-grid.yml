@@ -16,6 +16,11 @@ on:
     - cron: '45 14 * * *'
     - cron: '45 22 * * *'
   workflow_dispatch:
+    inputs:
+      archive_only:
+        description: "Only archive the current grid's tile log (no rebuild, no Open-Meteo use)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write   # monthly tile-log releases (D13a)
@@ -36,6 +41,7 @@ jobs:
         id: gate
         run: |
           skip=false
+          [ "${{ github.event.inputs.archive_only }}" = "true" ] && skip=true
           if [ "${{ github.event_name }}" = "schedule" ]; then
             built=$(curl -s --max-time 60 "$API_BASE/admin/v35-status" | python3 -c "import sys,json; print(json.load(sys.stdin).get('built_at') or '')" || true)
             if [ -n "$built" ] && [ $(( $(date -u +%s) - $(date -u -d "$built" +%s) )) -lt 5400 ]; then skip=true; fi
@@ -75,9 +81,11 @@ jobs:
       - name: Archive this build's tile log (every input, every tile)
         # D13a (Ido 2026-11-29: keep daily data for every input): one gzipped CSV per build, attached
         # to a monthly pre-release `tiles-YYYY-MM`. Never fails the build; a missed archive is logged.
-        if: steps.gate.outputs.skip != 'true' && success()
+        if: (steps.gate.outputs.skip != 'true' && success()) || github.event.inputs.archive_only == 'true'
+        continue-on-error: true   # an archive problem must never fail a successful build
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}   # no checkout in this job; gh needs the repo named (2026-11-29 failure)
         run: |
           http=$(curl -s -H "X-Internal-Token: $INTERNAL_CRON_TOKEN" -o tiles.csv -w '%{http_code}' --max-time 300 "$API_BASE/admin/v35-grid-export")
           if [ "$http" != "200" ]; then echo "::warning::tile log export returned $http; not archived"; exit 0; fi
