@@ -1,12 +1,41 @@
 # FireScope — Session Handoff
 
-**Stable tag:** `v3.4-stable` (2026-11-26) — prior: `v3.3-stable` (2026-11-25)
+**Stable tag:** `v3.7-stable` (2026-11-29) — prior: `v3.6-stable`, `v3.5-stable` (2026-11-28/29), `v3.4-stable` (2026-11-26)
 **Live URL:** https://firescope.dev (custom domain, HTTPS) · https://firescope.netlify.app
 **API:** https://firescope-api.onrender.com/api
-**GitHub Release:** https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.4-stable
+**GitHub Release:** https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.7-stable
 **Repo:** the GitHub org was renamed from `CSUN-ARCS-GeoInfoVisualization` to `CSUN-DSR-GeoInfoVisualization` (old URLs redirect).
 
 This document is the single source of truth for picking up FireScope work in a fresh session. Read this first, then `README.md`, then jump in.
+
+---
+
+## Current state: v3.7 (2026-11-29)
+
+**Live model.** Two stages: Model A (a wildfire starts in a 0.1° tile today) × Model B (a start grows
+past 1,000 acres), both monotonic HistGradientBoosting, calibrated to real-world probabilities
+(region × month base rate) plus a final temperature-scaling step. 24 inputs, each from ≥ 2 sources.
+Tiers are percentiles against ordinary days in the tile's region.
+- Code: `backend/ml/train_ab.py` (training, gates, calibration), `backend/ml/v35.py` (live grid,
+  scoring, what-if), `backend/ml/gates.py` (verification gates), artifact `backend/ml/models/v37_ab.pkl`
+  (`v36_ab.pkl` / `v35_ab.pkl` kept for rollback). `backend/ml/inference.py` is the v3.4 fallback only.
+- Live grid: 4,142 tiles, built twice daily by `.github/workflows/v35-grid.yml` (06:00 and 14:00 PT,
+  with :45 backups that skip if a grid was just built). Status: `GET /api/research/admin/v35-status`.
+- Zones (counties, ZIPs, census tracts, 2,834 cities & neighborhoods) take the tile under their center;
+  zone caches are keyed to their boundary file.
+- Researcher what-if: `GET /api/research/what-if/inputs`, `POST /api/research/what-if`; the Research
+  page has a slider and a typed field for each of the 24 inputs (`frontend/src/components/WhatIfSliders.tsx`).
+
+**Standing vs official systems.** v3.7 beats ERC, Burning Index, 100 h / 1000 h fuel moisture, Fosberg
+and Hot-Dry-Windy on ranking and capture (locked test), and on Brier / log loss over 20 years of unseen
+fires. Open: NWS Red Flag Warnings, judged at morning time (11.7 % vs 6.2 %), and two PR-AUC ties.
+Full record: `docs/research/v3.6-v3.7-findings.md` (every test, result and decision).
+
+**In progress.** Same-place controls on other days (the model learned *where* fires start but too little
+about *which days*); then retrain and re-judge Red Flag at morning time.
+
+**Promotion rule (gate ratchet).** Until the first model beats every official system: gates 1–9 on the
+locked test + beats the live model; after that, all gates. Gate 12 is the post-deploy check with rollback.
 
 ---
 

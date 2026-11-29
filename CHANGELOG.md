@@ -15,7 +15,19 @@ All notable changes to FireScope are documented here. The format is based on
   - Saved overrides keep every input for 24 hours.
   - Keyboard operable, with labeled values for screen readers (WCAG 2.2 AA).
   - Four controls the model never used (NDVI, a fire yes/no box, date, latitude/longitude) were removed.
+- Every what-if input can also be typed in everyday units (°F, people, %). A value applies on Enter or
+  when leaving the field; Escape reverts; an out-of-range entry shows its error under the field.
+- Slider group icons are emoji, matching the zone popups.
 - Known issue: below about 640 px wide, the research side panel covers most of the map.
+
+### Operations
+- The grid workflow has backup runs at 06:45 and 14:45 PT. A scheduled run skips if a grid was built
+  in the last 90 minutes, so a skipped or late GitHub run recovers by itself while builds stay at two a day.
+- Zone and fuel cache writes retry once when the database connection drops, so a dropped connection no
+  longer loses the day's fuel cache.
+
+### Documentation
+- The README, ML README, session handoff and About page describe the live v3.7 model.
 
 ### Fixed
 - News: a feed that refuses access (HTTP 401/403) is paused and retried after 3 hours instead of

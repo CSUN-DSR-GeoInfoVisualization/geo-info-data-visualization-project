@@ -14,16 +14,16 @@
 
 FireScope aggregates open-source wildfire data from government agencies, satellite systems, and news
 providers into a single interactive dashboard for California — risk zones, live and historical fire
-perimeters, evacuation orders, and emergency shelters on one deck.gl map. A machine-learning model
-scores wildfire risk from six live environmental features, and four opt-in email channels notify users
+perimeters, evacuation orders, and emergency shelters on one deck.gl map. A two-stage machine-learning model
+(v3.7) scores the chance of a large wildfire start from 24 live weather, fuel, terrain and human inputs, and four opt-in email channels notify users
 when the situation around their saved locations actually changes.
 
 In the app you can:
 
-- **Read risk at a glance** — county / ZIP / census-tract / neighborhood risk zones on a 5-tier NFDRS
+- **Read risk at a glance** — county / ZIP / census-tract / city & neighborhood risk zones on a 5-tier NFDRS
   scale, beside a live active-fire perimeter map with containment coloring.
-- **Probe the model** — on the Research page, drag sliders for any zone (EVI, temperature, wind,
-  humidity, elevation, KBDI) and watch the risk recompute; save a zone's snapshot for 24 hours.
+- **Probe the model** — on the Research page, change any of the 24 inputs the live model uses (drag a
+  slider or type an exact value) and watch the zone re-score; save a zone's changes for 24 hours.
 - **Look back** — every CAL FIRE perimeter on record (23,000+, 1878 → present, every size) plus 2,475 California wildfires found only in NIFC's interagency fire history, with per-year CAL FIRE DINS structure-damage
   overlays so a 0-structure wildland burn reads differently from an urban-interface catastrophe.
 - **Find safety** — 8,014 pre-staged California shelters with click-to-route, plus live statewide
@@ -43,7 +43,7 @@ Senior research project at **California State University, Northridge** (ARCS, 20
 | Surface | What it does |
 |---|---|
 | **Dashboard** | Split view — risk-zone map (county / ZIP / tract / neighborhood) + active-fire perimeter map with 4-tier containment coloring and a live active-fire count. |
-| **Research page** | Per-zone slider overrides (EVI, temp, wind, humidity, elevation, **KBDI** 0–800) with live risk recompute; save a zone for 24h; 20-zone shared cap; researcher shelter overlay. |
+| **Research page** | What-if controls for all **24 live-model inputs**, grouped by factor (slider or typed value, everyday units), re-scored by v3.7; save a zone for 24h; 20-zone shared cap; researcher shelter overlay. |
 | **History** | All 23k+ CAL FIRE perimeters back to 1878 (every recorded size) + 2,475 NIFC-only fires (validated, de-duplicated, source-tagged; weekly sync), year + fire search, decoded CAUSE codes, and per-year **DINS structure-damage** (2013→present): fire-damaged structures only (Destroyed/Major/Minor/Affected; undamaged
 inspections are counted per fire, not mapped), each with the fire that damaged it and its cause,
 served from a validated per-year archive refreshed dailys. |
@@ -67,23 +67,33 @@ admin console (the `role_requests` table tracks pending/approved/denied).
 
 ## Risk model
 
-A **physically-correct monotonic model** predicting wildfire risk from six live features:
+**Live model: v3.7** (released 2026-11-29, [`v3.7-stable`](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.7-stable)).
+Risk = **Model A** (chance a wildfire starts in a 0.1° tile today) × **Model B** (chance a start grows
+past 1,000 acres). Both are monotonic gradient-boosted models (`HistGradientBoostingClassifier` with
+physical direction rules, e.g. risk can never fall as gusts rise), calibrated to real-world
+probabilities with each region's historical start rate per month, plus a final temperature-scaling
+step fitted on held-out scores. Every tile is ranked against ordinary days in its region to give the
+NFDRS-style tiers (Low < 60th percentile, Moderate 60–80, High 80–90, Very High 90–97, Extreme ≥ 97).
 
-`HistGradientBoostingClassifier` with monotonic constraints `[0,1,1,-1,0,1]` over
-`[evi, air_temp_encoded, wind, humidity, elevation, kbdi]` (temperature / wind / KBDI increasing,
-humidity decreasing; EVI / elevation free), isotonic-calibrated. A **PDP physical-direction gate**
-rejects any candidate whose constrained features point the wrong way — so the shipped model can't
-learn the backwards relationships the prior calibrated model did (wind anti-correlated, humidity
-inverted, KBDI saturating).
+The models read **24 inputs**, each blended from at least two sources:
 
-| Feature | Source |
+| Factor | Inputs |
 |---|---|
-| `evi` | MODIS MOD13Q1 Enhanced Vegetation Index (Google Earth Engine; NASA ORNL DAAC backup) |
-| `air_temp_encoded` | `(°C + 273.15) / 0.02` — displayed as °F in the UI |
-| `wind` | Wind speed (m/s). Training: NOAA RTMA → ERA5 → MERRA-2 · live: Open-Meteo |
-| `humidity` | Relative humidity (%). Training: RTMA + ERA5 + MERRA-2, skill-weighted · live: Open-Meteo |
-| `elevation` | USGS 3DEP (Open-Elevation backup) |
-| `kbdi` | Keetch-Byram Drought Index — 30-day cumulative soil-moisture deficit |
+| Wind | fire-day peak gust, offshore wind push, 7-day wind |
+| Heat | air temperature, temperature vs normal, peak drying power (VPD) |
+| Moisture and drought | lowest humidity, 7-day humidity, humidity vs normal, 100 h / 1000 h fuel moisture, KBDI, soil moisture, 7-day rain |
+| Vegetation | greenness (EVI), greenness vs normal (NDVI anomaly; v3.7's strongest single input) |
+| Terrain | elevation, slope, sun exposure |
+| People and infrastructure | built-up area, people within 1 km, nearest road, nearest transmission line, wildland share |
+
+**Results** (locked test: 2024–2025 plus a held-out region, never trained on): AUROC 0.643; 21.2 % of
+large-fire starts caught in the riskiest 10 % of tiles and 7.7 % in the riskiest 3 %. It beats ERC,
+Burning Index, 100 h / 1000 h fuel moisture, Fosberg and Hot-Dry-Windy on ranking and capture, and over
+20 years of unseen fires its probabilities beat every one of them on Brier and log loss. **Open
+targets:** NWS Red Flag Warnings at morning time (11.7 % vs 6.2 % in 2024–2025) and two PR-AUC ties.
+Every test, result and decision is recorded in [docs/research/v3.6-v3.7-findings.md](docs/research/v3.6-v3.7-findings.md).
+
+The previous single model (v3.4, six inputs) remains as the fallback if a day's v3.7 scoring is missing.
 
 The model **loads once at startup** and is kept current by a **GitHub-Actions pipeline** with no
 database cost-risk (the dataset lives in-repo):
@@ -108,10 +118,10 @@ database cost-risk (the dataset lives in-repo):
 - **Weekly** the data is scanned for outliers + distribution drift (PSI), the live model is
   back-tested against recent real fires, and cached terrain is cross-checked — with email alerts.
 - **Weekly gated retraining** evaluates a candidate against the physics-hard + AUROC/Brier
-  non-regression gate on a leak-free holdout (rows newer than the live model). Scheduled runs are
-  dry-run; promotion is manual (`promote=true`). **Live model (2026-11-26):** trained on the
-  2001 → present set; on 705 held-out rows it scores AUROC 0.594 / Brier 0.249, against 0.521 / 0.328
-  for the model it replaced.
+  non-regression gate on a leak-free holdout (rows newer than the live model). This pipeline keeps the
+  v3.4 fallback current. The two-model live line (v3.5 → v3.7) is promoted by the gate ratchet: a
+  candidate goes live when gates 1–9 pass on the locked test and it beats the live model, then a
+  post-deploy check verifies the live map with the previous model kept for rollback.
 
 Details in [`backend/ml/README.md`](backend/ml/README.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
