@@ -384,7 +384,8 @@ def _fetch_nws_atom() -> list[dict[str, Any]]:
     return out
 
 
-_DECLINED: dict[str, str] = {}  # feed url -> UTC date it refused us (401/403)
+_DECLINED: dict[str, float] = {}  # feed url -> epoch until which we leave it alone after a 401/403
+_DECLINE_BACKOFF_S = 3 * 3600  # Cal OES's Azure firewall refuses Render's IP intermittently (2026-11-28)
 
 
 def _fetch_rss_feed(
@@ -394,10 +395,9 @@ def _fetch_rss_feed(
     default_category: str,
 ) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
-    from datetime import datetime as _dtm, timezone as _tz
-    today = _dtm.now(_tz.utc).date().isoformat()
-    if _DECLINED.get(feed_url) == today:
-        return out  # the source refused us today; never work around a block, just skip it
+    import time as _time
+    if _DECLINED.get(feed_url, 0) > _time.time():
+        return out  # the source refused us recently; never work around a block, wait and retry later
     try:
         r = requests.get(
             feed_url,
@@ -405,8 +405,8 @@ def _fetch_rss_feed(
             headers={"User-Agent": "FireScopeNews/1.0"},
         )
         if r.status_code in (401, 403):
-            _DECLINED[feed_url] = today
-            logger.warning("RSS source refused access (%s) %s: skipped until tomorrow (no workaround, by policy)",
+            _DECLINED[feed_url] = _time.time() + _DECLINE_BACKOFF_S
+            logger.warning("RSS source refused access (%s) %s: retry in 3 h (no workaround, by policy)",
                            r.status_code, feed_url)
             return out
         r.raise_for_status()
