@@ -132,6 +132,27 @@ WHAT_IF_INPUTS = [
 ]
 
 
+def grid_to_csv(grid):
+    """Daily tile log (D13a, Ido 2026-11-29: keep daily data for every input). One row per tile:
+    build identity, outputs, every live-model input exactly as scored, and the official indices."""
+    import csv
+    import io
+    keys = [k for k, *_ in WHAT_IF_INPUTS]
+    official = ["erc", "bi", "fm100", "fm1000"]
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["date", "built_at", "model", "lat", "lon", "label", "probability", "percentile", "risk_score",
+                "inputs_filled"] + keys + [f"official_{k}" for k in official])
+    for tile, t in sorted(grid.get("tiles", {}).items()):
+        la, lo = tile.split(",")
+        vals = {**(t.get("features") or {}), **(t.get("inputs") or {})}
+        w.writerow([grid.get("date"), grid.get("built_at"), grid.get("model"), la, lo, t.get("label"),
+                    t.get("probability"), t.get("percentile"), t.get("risk_score"), t.get("inputs_filled")]
+                   + ["" if vals.get(k) is None else vals[k] for k in keys]
+                   + ["" if (t.get("official") or {}).get(k) is None else t["official"][k] for k in official])
+    return buf.getvalue()
+
+
 def what_if_meta():
     """Slider metadata for the live artifact: only inputs the model uses, with its direction rule
     (+1 risk never falls as the input rises, -1 never rises, 0 free)."""

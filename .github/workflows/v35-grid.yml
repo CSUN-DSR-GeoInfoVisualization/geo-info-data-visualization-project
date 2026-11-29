@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # monthly tile-log releases (D13a)
 
 concurrency:
   group: v35-grid
@@ -72,3 +72,20 @@ jobs:
             if [ $(( $(date -u +%s) - last_change )) -gt 1200 ]; then echo "::error::grid build stalled 20 min at $stage"; exit 1; fi
           done
           echo "::error::grid not built within 115 min"; exit 1
+      - name: Archive this build's tile log (every input, every tile)
+        # D13a (Ido 2026-11-29: keep daily data for every input): one gzipped CSV per build, attached
+        # to a monthly pre-release `tiles-YYYY-MM`. Never fails the build; a missed archive is logged.
+        if: steps.gate.outputs.skip != 'true' && success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          http=$(curl -s -H "X-Internal-Token: $INTERNAL_CRON_TOKEN" -o tiles.csv -w '%{http_code}' --max-time 300 "$API_BASE/admin/v35-grid-export")
+          if [ "$http" != "200" ]; then echo "::warning::tile log export returned $http; not archived"; exit 0; fi
+          built=$(sed -n 2p tiles.csv | cut -d, -f2 | tr -d ':+' | cut -c1-15)
+          name="tiles_${built}.csv.gz"; gzip -c tiles.csv > "$name"
+          tag="tiles-$(date -u +%Y-%m)"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --prerelease --title "Tile log $(date -u +%Y-%m)" \
+            --notes "Every live-model input and output for every California tile, one file per grid build (FireScope D13a)."
+          gh release upload "$tag" "$name" --clobber
+          echo "archived $name ($(($(wc -l < tiles.csv)-1)) tiles) to $tag"
+
