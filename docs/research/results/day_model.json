@@ -1,0 +1,40 @@
+{
+ "day_model_weight": 0.622,
+ "day_inputs": [
+  "gust_event",
+  "offshore_event",
+  "rh_min_event",
+  "vpd_max_event",
+  "rain_7d",
+  "wind",
+  "humidity",
+  "air_temp_encoded",
+  "temp_anom",
+  "rh_anom",
+  "fm100",
+  "fm1000",
+  "kbdi",
+  "soil",
+  "veg_anom",
+  "evi"
+ ],
+ "day model alone, same-place AUROC": 0.6759,
+ "v3.7": {
+  "auroc": 0.6425,
+  "same_place_day_auroc": 0.6452,
+  "cap10": 0.2118,
+  "cap3": 0.0772,
+  "capture_at_rfw_rate": 0.0628,
+  "wind_driven_capture": 0.0476,
+  "brier_skill": -1.897e-05
+ },
+ "v3.7 + day model": {
+  "auroc": 0.6374,
+  "same_place_day_auroc": 0.672,
+  "cap10": 0.2083,
+  "cap3": 0.0718,
+  "capture_at_rfw_rate": 0.0669,
+  "wind_driven_capture": 0.0635,
+  "brier_skill": -3.126e-05
+ }
+}

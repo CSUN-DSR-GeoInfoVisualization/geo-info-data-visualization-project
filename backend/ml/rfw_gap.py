@@ -434,3 +434,60 @@ def synoptic_test(data, growth, weights_path, synoptic_csv, out):
         T.COLS[:], T.CST[:] = cols0, cst0
     json.dump(res, open(out, "w"), indent=1)
     print(json.dumps(res, indent=1))
+
+
+def day_model_test(data, growth, weights_path, out):
+    """D10 (2026-11-29): the model learned WHERE, not WHEN (D9). A day model trained only on fire vs
+    same-place controls (only the day differs), daily inputs only, cross-fitted by 5-year group,
+    combined with the A x B score by one weight fitted on development rows (IRLS, A x B logit as offset)."""
+    from sklearn.metrics import roc_auc_score
+    from ml.absolute_risk import _logit
+    weights = json.load(open(weights_path))["weights"]
+    d = pd.read_csv(data, low_memory=False, dtype={"lat": str, "lon": str})
+    d["pair_key"] = d["lat"] + "," + d["lon"] + "," + d["acq_date"]
+    d["lat"], d["lon"] = pd.to_numeric(d["lat"]), pd.to_numeric(d["lon"])
+    d = T.build_inputs(d, weights)
+    g = pd.read_csv(growth, low_memory=False)
+    g["control_type"] = ""
+    g = pd.concat([T.build_inputs(g, weights), d[d["source"].eq("fpa_fod")]], ignore_index=True)
+    a, b, locked, b_locked = T.combined_rows(d, g)
+    dev, test, b_dev = a[~locked], a[locked], b[~b_locked]
+    comb = T.fit_combined(dev, b_dev)
+    day_cols = [c for c in DAILY if c in T.COLS]
+    day_cst = [T.CST[T.COLS.index(c)] for c in day_cols]
+    pairs = dev[(dev.fire == 1) | dev.control_type.eq("same_place")]
+    oof, cf, keep = T._cv_fits(pairs, "fire", pairs["_grp"], day_cols, day_cst)
+
+    def p_day(rows):
+        return cf.predict_proba(rows[keep].values)[:, 1] if hasattr(cf, "predict_proba") else np.full(len(rows), np.nan)
+    pd_dev = pd.Series(p_day(dev), index=dev.index)
+    pd_dev.loc[oof.dropna().index] = oof.dropna()  # out-of-fold where the row trained the day model
+    z_dev = _logit(np.clip(comb.predict_proba(dev[comb.cols].values, pi=T._row_pi(dev))[:, 1], 1e-12, 1 - 1e-12))
+    yd, wd = dev["large_start"].values, T._population_weights(dev)
+    x_dev = _logit(np.clip(pd_dev.values, 1e-6, 1 - 1e-6))
+    ok = ~np.isnan(x_dev)
+    mix = T.OffsetLogit().fit(x_dev[ok], z_dev[ok], yd[ok], wd[ok])
+    y, w = test["large_start"].values, T._population_weights(test)
+    z_t = _logit(np.clip(comb.predict_proba(test[comb.cols].values, pi=T._row_pi(test))[:, 1], 1e-12, 1 - 1e-12))
+    x_t = _logit(np.clip(p_day(test), 1e-6, 1 - 1e-6))
+    p0 = 1 / (1 + np.exp(-z_t))
+    p1 = mix.predict(x_t, z_t)
+    rfw = pd.to_numeric(test["bench_rfw"], errors="coerce").values
+    known = ~np.isnan(rfw)
+    share = float(w[known & (rfw == 1)].sum() / w[known].sum())
+    month = test["acq_date"].str[5:7].astype(int).values
+    windy = np.isin(month, [9, 10, 11, 12, 1]) & (test["offshore_event"].values >= np.nanpercentile(dev["offshore_event"], 75))
+    same = (y == 1) | test["control_type"].fillna("").eq("same_place").values
+    base = float(np.average(y, weights=w))
+    res = {"day_model_weight": round(mix.b, 3), "day_inputs": keep,
+           "day model alone, same-place AUROC": round(float(roc_auc_score(y[same], x_t[same], sample_weight=w[same])), 4)}
+    for name, p in (("v3.7", p0), ("v3.7 + day model", p1)):
+        bs = np.average((p - y) ** 2, weights=w)
+        res[name] = {"auroc": round(float(roc_auc_score(y, p, sample_weight=w)), 4),
+                     "same_place_day_auroc": round(float(roc_auc_score(y[same], p[same], sample_weight=w[same])), 4),
+                     "cap10": round(capture(p, y, w, 0.10), 4), "cap3": round(capture(p, y, w, 0.03), 4),
+                     "capture_at_rfw_rate": round(capture(p, y, w, share, known), 4),
+                     "wind_driven_capture": round(capture(p, y, w, share, known & windy), 4),
+                     "brier_skill": float(f"{1 - bs / (base * (1 - base)):.4g}")}
+    json.dump(res, open(out, "w"), indent=1)
+    print(json.dumps(res, indent=1))
