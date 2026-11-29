@@ -53,8 +53,20 @@ jobs:
             tag="stations-${d:0:7}"
             gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --prerelease --title "Station truth ${d:0:7}" \
               --notes "Daily California station observations (IEM ASOS, RWIS, HADS, COOP; USFS FEMS RAWS) in FireScope's daily definitions (D13b)."
-            if [ -n "$nets" ]; then  # a partial (e.g. RAWS-only) fetch never overwrites a fuller file
-              gh release view "$tag" --json assets -q '.assets[].name' | grep -qx "stations_$d.csv.gz" && { echo "kept fuller stations_$d.csv.gz; saved partial as stations_${d}_partial.csv.gz"; mv "stations_$d.csv.gz" "stations_${d}_partial.csv.gz"; gh release upload "$tag" "stations_${d}_partial.csv.gz" --clobber; continue; }
+            # never lose data: merge with any existing file for the day, keeping for each network the
+            # version with more stations (a re-fetch after FEMS's 14-day window must not drop RAWS)
+            if gh release download "$tag" -p "stations_$d.csv.gz" -O old.csv.gz --clobber 2>/dev/null; then
+              python3 - "$d" <<'PY'
+          import sys, pandas as pd
+          d = sys.argv[1]
+          new, old = pd.read_csv(f"stations_{d}.csv.gz"), pd.read_csv("old.csv.gz")
+          keep = []
+          for net in sorted(set(new.network) | set(old.network)):
+              a, b = new[new.network == net], old[old.network == net]
+              keep.append(a if len(a) >= len(b) else b)
+              print(net, "new", len(a), "old", len(b), "->", "new" if len(a) >= len(b) else "old")
+          pd.concat(keep).to_csv(f"stations_{d}.csv.gz", index=False)
+          PY
             fi
             gh release upload "$tag" "stations_$d.csv.gz" --clobber
             echo "archived stations_$d.csv.gz to $tag"
