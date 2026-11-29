@@ -1,0 +1,415 @@
+{
+ "air_temp_encoded": {
+  "sources": [
+   "rtma_temperature_celsius",
+   "era5_temperature_celsius",
+   "merra2_temperature_celsius"
+  ],
+  "pairs": [
+   {
+    "pair": "rtma_temperature_celsius vs era5_temperature_celsius",
+    "n": 32357,
+    "r": 0.984,
+    "median_abs_diff": 0.936
+   },
+   {
+    "pair": "rtma_temperature_celsius vs merra2_temperature_celsius",
+    "n": 32357,
+    "r": 0.95,
+    "median_abs_diff": 1.464
+   },
+   {
+    "pair": "era5_temperature_celsius vs merra2_temperature_celsius",
+    "n": 53310,
+    "r": 0.957,
+    "median_abs_diff": 1.346
+   }
+  ]
+ },
+ "humidity": {
+  "sources": [
+   "rtma_humidity",
+   "era5_humidity",
+   "merra2_humidity"
+  ],
+  "pairs": [
+   {
+    "pair": "rtma_humidity vs era5_humidity",
+    "n": 32357,
+    "r": 0.927,
+    "median_abs_diff": 4.313
+   },
+   {
+    "pair": "rtma_humidity vs merra2_humidity",
+    "n": 32357,
+    "r": 0.839,
+    "median_abs_diff": 6.87
+   },
+   {
+    "pair": "era5_humidity vs merra2_humidity",
+    "n": 53310,
+    "r": 0.887,
+    "median_abs_diff": 6.087
+   }
+  ]
+ },
+ "wind": {
+  "sources": [
+   "rtma_wind_speed",
+   "era5_wind_speed",
+   "merra2_wind_speed"
+  ],
+  "pairs": [
+   {
+    "pair": "rtma_wind_speed vs era5_wind_speed",
+    "n": 32357,
+    "r": 0.471,
+    "median_abs_diff": 1.07
+   },
+   {
+    "pair": "rtma_wind_speed vs merra2_wind_speed",
+    "n": 32357,
+    "r": 0.491,
+    "median_abs_diff": 0.936
+   },
+   {
+    "pair": "era5_wind_speed vs merra2_wind_speed",
+    "n": 53310,
+    "r": 0.565,
+    "median_abs_diff": 1.006
+   }
+  ]
+ },
+ "gust_event": {
+  "sources": [
+   "rtma_gust_event",
+   "era5_gust_event",
+   "asos_gust_event"
+  ],
+  "pairs": [
+   {
+    "pair": "rtma_gust_event vs era5_gust_event",
+    "n": 26593,
+    "r": 0.337,
+    "median_abs_diff": 1.96
+   },
+   {
+    "pair": "rtma_gust_event vs asos_gust_event",
+    "n": 9968,
+    "r": 0.31,
+    "median_abs_diff": 1.56
+   },
+   {
+    "pair": "era5_gust_event vs asos_gust_event",
+    "n": 18974,
+    "r": 0.639,
+    "median_abs_diff": 2.17
+   }
+  ],
+  "station_mae": {
+   "truth": "161 CA ASOS stations, 738 fire-day samples",
+   "era5": 2.668,
+   "rtma": 2.093
+  }
+ },
+ "offshore_event": {
+  "sources": [
+   "rtma_offshore_event",
+   "era5_offshore_event",
+   "merra2_offshore_event"
+  ],
+  "pairs": [
+   {
+    "pair": "rtma_offshore_event vs era5_offshore_event",
+    "n": 32931,
+    "r": 0.521,
+    "median_abs_diff": 2.377
+   },
+   {
+    "pair": "rtma_offshore_event vs merra2_offshore_event",
+    "n": 32939,
+    "r": 0.493,
+    "median_abs_diff": 2.784
+   },
+   {
+    "pair": "era5_offshore_event vs merra2_offshore_event",
+    "n": 53280,
+    "r": 0.749,
+    "median_abs_diff": 1.266
+   }
+  ],
+  "station_mae": {
+   "truth": "161 CA ASOS stations, 738 fire-day samples",
+   "era5": 3.655,
+   "merra2": 3.903,
+   "rtma": 1.131
+  }
+ },
+ "rh_min_event": {
+  "sources": [
+   "rtma_rh_min_event",
+   "era5_rh_min_event",
+   "merra2_rh_min_event"
+  ],
+  "pairs": [
+   {
+    "pair": "rtma_rh_min_event vs era5_rh_min_event",
+    "n": 33017,
+    "r": 0.896,
+    "median_abs_diff": 4.486
+   },
+   {
+    "pair": "rtma_rh_min_event vs merra2_rh_min_event",
+    "n": 33025,
+    "r": 0.799,
+    "median_abs_diff": 5.878
+   },
+   {
+    "pair": "era5_rh_min_event vs merra2_rh_min_event",
+    "n": 53280,
+    "r": 0.843,
+    "median_abs_diff": 5.091
+   }
+  ],
+  "station_mae": {
+   "truth": "161 CA ASOS stations, 738 fire-day samples",
+   "era5": 6.26,
+   "merra2": 10.304,
+   "rtma": 4.478
+  }
+ },
+ "vpd_max_event": {
+  "sources": [
+   "rtma_vpd_max_event",
+   "era5_vpd_max_event",
+   "merra2_vpd_max_event"
+  ],
+  "pairs": [
+   {
+    "pair": "rtma_vpd_max_event vs era5_vpd_max_event",
+    "n": 33017,
+    "r": 0.951,
+    "median_abs_diff": 0.264
+   },
+   {
+    "pair": "rtma_vpd_max_event vs merra2_vpd_max_event",
+    "n": 33025,
+    "r": 0.892,
+    "median_abs_diff": 0.446
+   },
+   {
+    "pair": "era5_vpd_max_event vs merra2_vpd_max_event",
+    "n": 53280,
+    "r": 0.924,
+    "median_abs_diff": 0.381
+   }
+  ],
+  "station_mae": {
+   "truth": "161 CA ASOS stations, 738 fire-day samples",
+   "era5": 0.363,
+   "merra2": 0.6,
+   "rtma": 0.214
+  }
+ },
+ "rain_7d": {
+  "sources": [
+   "era5_rain_7d",
+   "merra2_rain_7d"
+  ],
+  "pairs": [
+   {
+    "pair": "era5_rain_7d vs merra2_rain_7d",
+    "n": 53280,
+    "r": 0.927,
+    "median_abs_diff": 0.38
+   }
+  ],
+  "station_mae": {
+   "truth": "161 CA ASOS stations, 738 fire-day samples",
+   "era5": 7.532,
+   "merra2": 8.094
+  }
+ },
+ "fm100": {
+  "sources": [
+   "gridmet_fm100",
+   "era5_fm100"
+  ],
+  "pairs": [
+   {
+    "pair": "gridmet_fm100 vs era5_fm100",
+    "n": 53307,
+    "r": 0.845,
+    "median_abs_diff": 2.06
+   }
+  ]
+ },
+ "fm1000": {
+  "sources": [
+   "gridmet_fm1000",
+   "era5_fm1000"
+  ],
+  "pairs": [
+   {
+    "pair": "gridmet_fm1000 vs era5_fm1000",
+    "n": 53307,
+    "r": 0.839,
+    "median_abs_diff": 1.954
+   }
+  ]
+ },
+ "temp_anom": {
+  "sources": [
+   "era5l_tnorm",
+   "prism_tnorm"
+  ],
+  "pairs": [
+   {
+    "pair": "era5l_tnorm vs prism_tnorm",
+    "n": 52895,
+    "r": 0.977,
+    "median_abs_diff": 1.015
+   }
+  ]
+ },
+ "rh_anom": {
+  "sources": [
+   "era5l_rhnorm",
+   "prism_rhnorm"
+  ],
+  "pairs": [
+   {
+    "pair": "era5l_rhnorm vs prism_rhnorm",
+    "n": 52895,
+    "r": 0.888,
+    "median_abs_diff": 5.03
+   }
+  ]
+ },
+ "soil": {
+  "sources": [
+   "era5l_sm1",
+   "smap_sm",
+   "gldas_sm"
+  ],
+  "pairs": [
+   {
+    "pair": "era5l_sm1 vs smap_sm",
+    "n": 25087,
+    "r": 0.665,
+    "median_abs_diff": 0.074
+   },
+   {
+    "pair": "era5l_sm1 vs gldas_sm",
+    "n": 52509,
+    "r": 0.618,
+    "median_abs_diff": 0.069
+   },
+   {
+    "pair": "smap_sm vs gldas_sm",
+    "n": 25025,
+    "r": 0.774,
+    "median_abs_diff": 0.046
+   }
+  ]
+ },
+ "veg_anom": {
+  "sources": [
+   "terra_ndvi_anom",
+   "aqua_ndvi_anom"
+  ],
+  "pairs": [
+   {
+    "pair": "terra_ndvi_anom vs aqua_ndvi_anom",
+    "n": 49978,
+    "r": 0.703,
+    "median_abs_diff": 0.026
+   }
+  ]
+ },
+ "built": {
+  "sources": [
+   "ghsl_built_1km",
+   "nlcd_imperv_1km"
+  ],
+  "pairs": [
+   {
+    "pair": "ghsl_built_1km vs nlcd_imperv_1km",
+    "n": 53310,
+    "r": 0.965,
+    "median_abs_diff": 0.003
+   }
+  ]
+ },
+ "pop_log": {
+  "sources": [
+   "worldpop_1km",
+   "ghsl_pop_1km"
+  ],
+  "pairs": [
+   {
+    "pair": "worldpop_1km vs ghsl_pop_1km",
+    "n": 53310,
+    "r": 0.996,
+    "median_abs_diff": 1.179
+   }
+  ]
+ },
+ "road_m": {
+  "sources": [
+   "tiger_road_m",
+   "grip_road_m"
+  ],
+  "pairs": [
+   {
+    "pair": "tiger_road_m vs grip_road_m",
+    "n": 53310,
+    "r": 0.472,
+    "median_abs_diff": 886.73
+   }
+  ]
+ },
+ "tline_m": {
+  "sources": [
+   "cec_tline_m",
+   "hifld_tline_m"
+  ],
+  "pairs": [
+   {
+    "pair": "cec_tline_m vs hifld_tline_m",
+    "n": 53310,
+    "r": 0.786,
+    "median_abs_diff": 39.4
+   }
+  ]
+ },
+ "wildland": {
+  "sources": [
+   "nlcd_lc",
+   "modis_lc"
+  ],
+  "pairs": [
+   {
+    "pair": "nlcd vs modis (wildland yes/no)",
+    "n": 51813,
+    "agreement": 0.815
+   }
+  ]
+ },
+ "evi": {
+  "sources": "MODIS MOD13Q1 (one product; ORNL backup is the same MODIS)"
+ },
+ "elevation": {
+  "sources": "USGS 3DEP (a DEM is a measurement)"
+ },
+ "slope": {
+  "sources": "derived from USGS 3DEP"
+ },
+ "southness": {
+  "sources": "derived from USGS 3DEP aspect"
+ },
+ "kbdi": {
+  "sources": "computed from daily temperature and rain (NASA POWER), not a separate measurement"
+ },
+ "_station_base_weather": "air temp / humidity / wind source weights: 212 samples at 22 stations (15 ASOS + 7 USCRN); RTMA best for temperature and wind, a 3-source blend best for humidity (routes/ml_ingest.py)"
+}
