@@ -69,6 +69,12 @@ function show(key: string, v: number | undefined, unit: string): string {
   }
 }
 
+// Inline styles: this build only compiles Tailwind classes used elsewhere (arbitrary sizes and new
+// accent colors silently drop), so the slider's own look is set here.
+const RED = "#b91c1c";          // red-700: 6.5:1 on white, AA for small text
+const ACCENT = "#dc2626";       // red-600: the site's primary red
+const HINT = { fontSize: 12, lineHeight: 1.35 } as const;
+
 const differs = (a: number | undefined, b: number | undefined) =>
   typeof a === "number" && typeof b === "number" && Math.abs(a - b) > 1e-9;
 
@@ -84,12 +90,12 @@ export function WhatIfSliders({ inputs, values, live, disabled, onChange, onRese
         const changed = rows.filter((r) => differs(values[r.key], live[r.key])).map((r) => r.key);
         return (
           <details key={g} className="rounded-md border bg-background" open={g === "wind" || g === "moisture"}>
-            <summary className="flex items-center gap-2 px-3 py-2 text-xs font-medium cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 rounded-md">
+            <summary className="flex items-center gap-2 px-3 py-2 text-xs font-medium cursor-pointer select-none rounded-md" style={{ minHeight: 44 }}>
               <Icon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
               <span>{label}</span>
               <span className="text-muted-foreground font-normal">{rows.length} inputs</span>
               {changed.length > 0 && (
-                <span className="ml-auto text-[10px] font-semibold text-red-700">{changed.length} changed</span>
+                <span className="ml-auto font-semibold" style={{ fontSize: 12, color: RED }}>{changed.length} changed</span>
               )}
             </summary>
             <div className="px-3 pb-3 pt-1 space-y-3">
@@ -105,9 +111,9 @@ export function WhatIfSliders({ inputs, values, live, disabled, onChange, onRese
                       <label htmlFor={id} className="text-xs font-medium">{r.label}</label>
                       <span className="text-xs tabular-nums text-foreground">{show(r.key, v, r.unit)}</span>
                     </div>
-                    <div className="flex items-baseline justify-between gap-2 text-[10px] text-muted-foreground">
+                    <div className="flex items-baseline justify-between gap-2 text-muted-foreground" style={HINT}>
                       <span>{WHY[r.key] ?? ""}</span>
-                      {differs(v, lv) && <span className="tabular-nums whitespace-nowrap">was {show(r.key, lv, r.unit)}</span>}
+                      {differs(v, lv) && <span className="tabular-nums whitespace-nowrap" style={{ color: RED }}>was {show(r.key, lv, r.unit)}</span>}
                     </div>
                     <input
                       id={id}
@@ -119,8 +125,8 @@ export function WhatIfSliders({ inputs, values, live, disabled, onChange, onRese
                       disabled={disabled}
                       aria-valuetext={show(r.key, v, r.unit)}
                       onChange={(e) => onChange(r.key, Number(e.target.value))}
-                      className="w-full h-8 cursor-pointer accent-red-600 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-                      style={{ touchAction: "manipulation" }}
+                      className="w-full cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      style={{ touchAction: "manipulation", accentColor: ACCENT, height: 32 }}
                     />
                   </div>
                 );
@@ -130,7 +136,8 @@ export function WhatIfSliders({ inputs, values, live, disabled, onChange, onRese
                   type="button"
                   onClick={() => onResetKeys(changed)}
                   disabled={disabled}
-                  className="inline-flex items-center gap-1 min-h-[44px] text-xs text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 rounded"
+                  className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground rounded"
+                  style={{ minHeight: 44 }}
                 >
                   <RotateCcw className="h-3 w-3" aria-hidden="true" /> Reset {label.toLowerCase()} to live
                 </button>
