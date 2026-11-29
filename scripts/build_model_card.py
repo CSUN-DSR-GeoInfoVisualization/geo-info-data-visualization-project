@@ -58,8 +58,16 @@ def main(eval_path, earned_path, data, artifact, version):
     group_of = {c: g for g, cs in gates.INPUT_GROUPS.items() for c in cs}
     twin_of = {c: g for g, cs in __import__("ml.input_weights", fromlist=["TWINS"]).TWINS.items() for c in cs}
     inputs = []
+    oof = "groups" in earned  # ml.input_weights_oof: 20 years of unseen fires, two measures, explicit verdicts
     for c in art["model"].cols:
         e = earned["inputs"].get(c, {})
+        if oof:
+            m = (e.get("decided_by") or ["overall"])[0]
+            inputs.append({"key": c, "group": group_of.get(c), "shipped_pct_points": shipped.get(c),
+                           "verdict": e.get("verdict"), "decided_by": e.get("decided_by"),
+                           "earned_auroc": e.get(m, {}).get("auroc_loss"), "earned_ci90": e.get(m, {}).get("ci90"),
+                           "overall": e.get("overall"), "which_day": e.get("which_day"), "twin_group": e.get("group")})
+            continue
         tw = earned["twin_groups"].get(twin_of.get(c, ""), {})
         inputs.append({"key": c, "group": group_of.get(c), "shipped_pct_points": shipped.get(c),
                        "earned_auroc": e.get("auroc_loss"), "earned_ci90": e.get("auroc_loss_ci90"),
@@ -68,7 +76,10 @@ def main(eval_path, earned_path, data, artifact, version):
                        "twin_significant": tw.get("significant")})
     card = {"version": version, "test": {"years": "2024–2025", "region": "south-high", "rows": ev["rows"]},
             "scoreboard": board, "failures": t["failures"], "group_effects_pct": ev["group effects on A x B (gate 5)"],
-            "inputs": inputs, "twin_groups": earned["twin_groups"]}
+            "inputs": inputs, "twin_groups": earned.get("groups") if oof else earned["twin_groups"],
+            "weights_evidence": ({"source": "20 years of unseen fires (5-year groups, out-of-fold)",
+                                  "large_fires": earned["large_fires"], "same_place_controls": earned["same_place_controls"]}
+                                 if oof else {"source": "locked test 2024-2025"})}
     json.dump(card, open(OUT, "w"), indent=1)
     print(f"model card {version}: {len(board)} systems, {len(inputs)} inputs -> {OUT}")
 

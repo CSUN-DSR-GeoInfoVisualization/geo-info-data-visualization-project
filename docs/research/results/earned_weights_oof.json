@@ -1,0 +1,686 @@
+{
+ "rows": 17526,
+ "large_fires": 2758,
+ "same_place_controls": 2556,
+ "baseline_auroc": {
+  "overall": 0.7204,
+  "which_day": 0.7187
+ },
+ "inputs": {
+  "evi": {
+   "overall": {
+    "auroc_loss": 0.0068,
+    "ci90": [
+     0.004,
+     0.0096
+    ],
+    "verdict": "earns its weight"
+   },
+   "which_day": {
+    "auroc_loss": 0.0011,
+    "ci90": [
+     -0.0019,
+     0.0041
+    ],
+    "verdict": "not yet proven"
+   },
+   "group": "vegetation",
+   "verdict": "earns its weight",
+   "decided_by": [
+    "overall"
+   ]
+  },
+  "air_temp_encoded": {
+   "overall": {
+    "auroc_loss": -0.0024,
+    "ci90": [
+     -0.0046,
+     -0.0002
+    ],
+    "verdict": "over-fitted"
+   },
+   "which_day": {
+    "auroc_loss": -0.0015,
+    "ci90": [
+     -0.0039,
+     0.0008
+    ],
+    "verdict": "earns weight with its group"
+   },
+   "group": "heat",
+   "verdict": "earns weight with its group",
+   "decided_by": [
+    "which_day"
+   ]
+  },
+  "wind": {
+   "overall": {
+    "auroc_loss": -0.0055,
+    "ci90": [
+     -0.0074,
+     -0.0035
+    ],
+    "verdict": "over-fitted"
+   },
+   "which_day": {
+    "auroc_loss": -0.0023,
+    "ci90": [
+     -0.0045,
+     -0.0002
+    ],
+    "verdict": "over-fitted"
+   },
+   "group": "wind",
+   "verdict": "over-fitted",
+   "decided_by": [
+    "overall",
+    "which_day"
+   ]
+  },
+  "humidity": {
+   "overall": {
+    "auroc_loss": -0.0022,
+    "ci90": [
+     -0.0039,
+     -0.0
+    ],
+    "verdict": "earns weight with its group"
+   },
+   "which_day": {
+    "auroc_loss": -0.0001,
+    "ci90": [
+     -0.0019,
+     0.0022
+    ],
+    "verdict": "earns weight with its group"
+   },
+   "group": "humidity",
+   "verdict": "earns weight with its group",
+   "decided_by": [
+    "overall",
+    "which_day"
+   ]
+  },
+  "elevation": {
+   "overall": {
+    "auroc_loss": 0.0072,
+    "ci90": [
+     0.0035,
+     0.0107
+    ],
+    "verdict": "earns its weight"
+   },
+   "which_day": {
+    "auroc_loss": 0.0144,
+    "ci90": [
+     0.0108,
+     0.0185
+    ],
+    "verdict": "earns its weight"
+   },
+   "group": "terrain",
+   "verdict": "earns its weight",
+   "decided_by": [
+    "overall",
+    "which_day"
+   ]
+  },
+  "kbdi": {
+   "overall": {
+    "auroc_loss": 0.0008,
+    "ci90": [
+     -0.0015,
+     0.0032
+    ],
+    "verdict": "not yet proven"
+   },
+   "which_day": {
+    "auroc_loss": 0.0023,
+    "ci90": [
+     -0.0002,
+     0.0052
+    ],
+    "verdict": "earns weight with its group"
+   },
+   "group": "moisture",
+   "verdict": "earns weight with its group",
+   "decided_by": [
+    "which_day"
+   ]
+  },
+  "gust_event": {
+   "overall": {
+    "auroc_loss": 0.0021,
+    "ci90": [
+     -0.0008,
+     0.0049
+    ],
+    "verdict": "not yet proven"
+   },
+   "which_day": {
+    "auroc_loss": -0.0005,
+    "ci90": [
+     -0.0038,
+     0.0026
+    ],
+    "verdict": "earns weight with its group"
+   },
+   "group": "wind",
+   "verdict": "earns weight with its group",
+   "decided_by": [
+    "which_day"
+   ]
+  },
+  "offshore_event": {
+   "overall": {
+    "auroc_loss": -0.0024,
+    "ci90": [
+     -0.0046,
+     0.0
+    ],
+    "verdict": "not yet proven"
+   },
+   "which_day": {
+    "auroc_loss": 0.0013,
+    "ci90": [
+     -0.0016,
+     0.0042
+    ],
+    "verdict": "earns weight with its group"
+   },
+   "group": "wind",
+   "verdict": "earns weight with its group",
+   "decided_by": [
+    "which_day"
+   ]
+  },
+  "rh_min_event": {
+   "overall": {
+    "auroc_loss": 0.001,
+    "ci90": [
+     -0.0015,
+     0.0035
+    ],
+    "verdict": "earns weight with its group"
+   },
+   "which_day": {
+    "auroc_loss": 0.0018,
+    "ci90": [
+     -0.0008,
+     0.0045
+    ],
+    "verdict": "earns weight with its group"
+   },
+   "group": "humidity",
+   "verdict": "earns weight with its group",
+   "decided_by": [
+    "overall",
+    "which_day"
+   ]
+  },
+  "vpd_max_event": {
+   "overall": {
+    "auroc_loss": -0.0033,
+    "ci90": [
+     -0.0053,
+     -0.0012
+    ],
+    "verdict": "over-fitted"
+   },
+   "which_day": {
+    "auroc_loss": -0.0009,
+    "ci90": [
+     -0.0031,
+     0.0012
+    ],
+    "verdict": "earns weight with its group"
+   },
+   "group": "heat",
+   "verdict": "earns weight with its group",
+   "decided_by": [
+    "which_day"
+   ]
+  },
+  "rain_7d": {
+   "overall": {
+    "auroc_loss": -0.002,
+    "ci90": [
+     -0.0039,
+     -0.0001
+    ],
+    "verdict": "over-fitted"
+   },
+   "which_day": {
+    "auroc_loss": -0.0018,
+    "ci90": [
+     -0.0039,
+     0.0002
+    ],
+    "verdict": "earns weight with its group"
+   },
+   "group": "moisture",
+   "verdict": "earns weight with its group",
+   "decided_by": [
+    "which_day"
+   ]
+  },
+  "fm100": {
+   "overall": {
+    "auroc_loss": -0.0001,
+    "ci90": [
+     -0.0018,
+     0.0019
+    ],
+    "verdict": "not yet proven"
+   },
+   "which_day": {
+    "auroc_loss": -0.0001,
+    "ci90": [
+     -0.0023,
+     0.0019
+    ],
+    "verdict": "earns weight with its group"
+   },
+   "group": "moisture",
+   "verdict": "earns weight with its group",
+   "decided_by": [
+    "which_day"
+   ]
+  },
+  "fm1000": {
+   "overall": {
+    "auroc_loss": -0.0017,
+    "ci90": [
+     -0.0034,
+     0.0002
+    ],
+    "verdict": "not yet proven"
+   },
+   "which_day": {
+    "auroc_loss": 0.0004,
+    "ci90": [
+     -0.0016,
+     0.0025
+    ],
+    "verdict": "earns weight with its group"
+   },
+   "group": "moisture",
+   "verdict": "earns weight with its group",
+   "decided_by": [
+    "which_day"
+   ]
+  },
+  "temp_anom": {
+   "overall": {
+    "auroc_loss": 0.0008,
+    "ci90": [
+     -0.0015,
+     0.0032
+    ],
+    "verdict": "earns weight with its group"
+   },
+   "which_day": {
+    "auroc_loss": 0.0038,
+    "ci90": [
+     0.0012,
+     0.0064
+    ],
+    "verdict": "earns its weight"
+   },
+   "group": "heat",
+   "verdict": "earns its weight",
+   "decided_by": [
+    "which_day"
+   ]
+  },
+  "rh_anom": {
+   "overall": {
+    "auroc_loss": 0.004,
+    "ci90": [
+     0.0014,
+     0.0065
+    ],
+    "verdict": "earns its weight"
+   },
+   "which_day": {
+    "auroc_loss": 0.0055,
+    "ci90": [
+     0.0031,
+     0.0084
+    ],
+    "verdict": "earns its weight"
+   },
+   "group": "humidity",
+   "verdict": "earns its weight",
+   "decided_by": [
+    "overall",
+    "which_day"
+   ]
+  },
+  "soil": {
+   "overall": {
+    "auroc_loss": -0.0026,
+    "ci90": [
+     -0.0048,
+     -0.0003
+    ],
+    "verdict": "over-fitted"
+   },
+   "which_day": {
+    "auroc_loss": 0.0012,
+    "ci90": [
+     -0.0011,
+     0.0037
+    ],
+    "verdict": "earns weight with its group"
+   },
+   "group": "moisture",
+   "verdict": "earns weight with its group",
+   "decided_by": [
+    "which_day"
+   ]
+  },
+  "slope": {
+   "overall": {
+    "auroc_loss": 0.0065,
+    "ci90": [
+     0.0036,
+     0.0095
+    ],
+    "verdict": "earns its weight"
+   },
+   "which_day": {
+    "auroc_loss": 0.0018,
+    "ci90": [
+     -0.0013,
+     0.0049
+    ],
+    "verdict": "earns weight with its group"
+   },
+   "group": "terrain",
+   "verdict": "earns its weight",
+   "decided_by": [
+    "overall"
+   ]
+  },
+  "southness": {
+   "overall": {
+    "auroc_loss": -0.0021,
+    "ci90": [
+     -0.0049,
+     0.0008
+    ],
+    "verdict": "earns weight with its group"
+   },
+   "which_day": {
+    "auroc_loss": 0.0004,
+    "ci90": [
+     -0.0029,
+     0.0032
+    ],
+    "verdict": "earns weight with its group"
+   },
+   "group": "terrain",
+   "verdict": "earns weight with its group",
+   "decided_by": [
+    "overall",
+    "which_day"
+   ]
+  },
+  "built": {
+   "overall": {
+    "auroc_loss": -0.0041,
+    "ci90": [
+     -0.0063,
+     -0.002
+    ],
+    "verdict": "over-fitted"
+   },
+   "which_day": {
+    "auroc_loss": -0.0016,
+    "ci90": [
+     -0.0043,
+     0.0009
+    ],
+    "verdict": "earns weight with its group"
+   },
+   "group": "human",
+   "verdict": "earns weight with its group",
+   "decided_by": [
+    "which_day"
+   ]
+  },
+  "pop_log": {
+   "overall": {
+    "auroc_loss": -0.0006,
+    "ci90": [
+     -0.0027,
+     0.002
+    ],
+    "verdict": "earns weight with its group"
+   },
+   "which_day": {
+    "auroc_loss": 0.0003,
+    "ci90": [
+     -0.0026,
+     0.0035
+    ],
+    "verdict": "earns weight with its group"
+   },
+   "group": "human",
+   "verdict": "earns weight with its group",
+   "decided_by": [
+    "overall",
+    "which_day"
+   ]
+  },
+  "road_m": {
+   "overall": {
+    "auroc_loss": 0.0034,
+    "ci90": [
+     0.0005,
+     0.0059
+    ],
+    "verdict": "earns its weight"
+   },
+   "which_day": {
+    "auroc_loss": 0.0035,
+    "ci90": [
+     0.0008,
+     0.0064
+    ],
+    "verdict": "earns its weight"
+   },
+   "group": "human",
+   "verdict": "earns its weight",
+   "decided_by": [
+    "overall",
+    "which_day"
+   ]
+  },
+  "tline_m": {
+   "overall": {
+    "auroc_loss": -0.0046,
+    "ci90": [
+     -0.0072,
+     -0.0019
+    ],
+    "verdict": "over-fitted"
+   },
+   "which_day": {
+    "auroc_loss": -0.0031,
+    "ci90": [
+     -0.0065,
+     -0.0004
+    ],
+    "verdict": "over-fitted"
+   },
+   "group": "human",
+   "verdict": "over-fitted",
+   "decided_by": [
+    "overall",
+    "which_day"
+   ]
+  },
+  "wildland": {
+   "overall": {
+    "auroc_loss": 0.0031,
+    "ci90": [
+     0.001,
+     0.0052
+    ],
+    "verdict": "earns its weight"
+   },
+   "which_day": {
+    "auroc_loss": -0.0003,
+    "ci90": [
+     -0.0026,
+     0.0019
+    ],
+    "verdict": "earns weight with its group"
+   },
+   "group": "human",
+   "verdict": "earns its weight",
+   "decided_by": [
+    "overall"
+   ]
+  },
+  "veg_anom": {
+   "overall": {
+    "auroc_loss": 0.0063,
+    "ci90": [
+     0.0034,
+     0.0098
+    ],
+    "verdict": "earns its weight"
+   },
+   "which_day": {
+    "auroc_loss": -0.0009,
+    "ci90": [
+     -0.0047,
+     0.0027
+    ],
+    "verdict": "not yet proven"
+   },
+   "group": "vegetation",
+   "verdict": "earns its weight",
+   "decided_by": [
+    "overall"
+   ]
+  }
+ },
+ "groups": {
+  "wind": {
+   "overall": {
+    "auroc_loss": -0.0006,
+    "ci90": [
+     -0.0042,
+     0.0031
+    ]
+   },
+   "which_day": {
+    "auroc_loss": 0.006,
+    "ci90": [
+     0.002,
+     0.0102
+    ]
+   }
+  },
+  "heat": {
+   "overall": {
+    "auroc_loss": 0.0042,
+    "ci90": [
+     0.0008,
+     0.0076
+    ]
+   },
+   "which_day": {
+    "auroc_loss": 0.0086,
+    "ci90": [
+     0.0041,
+     0.0123
+    ]
+   }
+  },
+  "humidity": {
+   "overall": {
+    "auroc_loss": 0.0112,
+    "ci90": [
+     0.0081,
+     0.0145
+    ]
+   },
+   "which_day": {
+    "auroc_loss": 0.0145,
+    "ci90": [
+     0.0112,
+     0.018
+    ]
+   }
+  },
+  "moisture": {
+   "overall": {
+    "auroc_loss": -0.0008,
+    "ci90": [
+     -0.0036,
+     0.0021
+    ]
+   },
+   "which_day": {
+    "auroc_loss": 0.0037,
+    "ci90": [
+     0.0003,
+     0.0069
+    ]
+   }
+  },
+  "vegetation": {
+   "overall": {
+    "auroc_loss": 0.0123,
+    "ci90": [
+     0.0082,
+     0.016
+    ]
+   },
+   "which_day": {
+    "auroc_loss": -0.0043,
+    "ci90": [
+     -0.0085,
+     0.0002
+    ]
+   }
+  },
+  "terrain": {
+   "overall": {
+    "auroc_loss": 0.0208,
+    "ci90": [
+     0.0162,
+     0.0259
+    ]
+   },
+   "which_day": {
+    "auroc_loss": 0.0238,
+    "ci90": [
+     0.0185,
+     0.0289
+    ]
+   }
+  },
+  "human": {
+   "overall": {
+    "auroc_loss": 0.0235,
+    "ci90": [
+     0.0182,
+     0.0286
+    ]
+   },
+   "which_day": {
+    "auroc_loss": 0.0097,
+    "ci90": [
+     0.0045,
+     0.0148
+    ]
+   }
+  }
+ }
+}

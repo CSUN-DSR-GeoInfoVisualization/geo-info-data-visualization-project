@@ -4,11 +4,16 @@ most intervals crossed zero. Here every development 5-year group is scored by mo
 WITHOUT that group, for the baseline and for every input / twin group dropped; the pooled
 out-of-fold predictions (~2,758 large fires) are compared by a paired, stratified bootstrap.
 
-Verdict (gate 5c, applied mechanically):
-  alone 90 % CI > 0                  -> "earns its weight"
-  else its twin group's 90 % CI > 0  -> "earns weight with its group"
-  alone 90 % CI < 0                  -> "over-fitted"
-  else                               -> "not yet proven"
+Two measures, because the controls mix two questions (D9): "overall" (all controls; mostly WHERE)
+and "which day" (fires vs the same place on another day; only WHEN differs). Day-level inputs (wind,
+fuel moisture, rain) can barely score on the overall measure, so each input is judged on both.
+
+Verdict per measure, then the better of the two (gate 5c, applied mechanically; fixed precedence:
+an input whose own removal helps is over-fitted, whatever its group does):
+  alone 90 % CI > 0                        -> "earns its weight"
+  alone 90 % CI < 0                        -> "over-fitted"
+  else its twin group's 90 % CI > 0        -> "earns weight with its group"
+  else                                     -> "not yet proven"
 
   OMP_NUM_THREADS=2 python -m ml.input_weights_oof --data merged_v37.csv --growth growth_merged.csv --weights event_weights_v0.json --out earned_weights_oof.json
 
@@ -79,38 +84,44 @@ def main(data, growth, weights_path, out, workers=3, boot=300, seed=0):
     with ProcessPoolExecutor(workers) as ex:
         preds = dict(ex.map(_oof, [(n, d, paths) for n, d in variants]))
     ok = ~np.isnan(preds["baseline"])
+    same = ok & ((y == 1) | dev["control_type"].fillna("").isin(["same_place", "same_place_day"]).values)
     rng = np.random.default_rng(seed)
-    fires, ctl = np.flatnonzero(ok & (y == 1)), np.flatnonzero(ok & (y == 0))
-    idx = [np.concatenate([rng.choice(fires, len(fires)), rng.choice(ctl, len(ctl))]) for _ in range(boot)]
     auc = lambda p, i: roc_auc_score(y[i], p[i], sample_weight=w[i])
     base = preds["baseline"]
-    res = {"rows": int(ok.sum()), "large_fires": int(y[ok].sum()), "baseline_auroc": round(auc(base, np.flatnonzero(ok)), 4),
-           "inputs": {}, "groups": {}}
+    measures = {}
+    for mname, m in (("overall", ok), ("which_day", same)):
+        fires, ctl = np.flatnonzero(m & (y == 1)), np.flatnonzero(m & (y == 0))
+        measures[mname] = (np.flatnonzero(m), [np.concatenate([rng.choice(fires, len(fires)), rng.choice(ctl, len(ctl))]) for _ in range(boot)])
+    res = {"rows": int(ok.sum()), "large_fires": int(y[ok].sum()), "same_place_controls": int((same & (y == 0)).sum()),
+           "baseline_auroc": {m: round(auc(base, measures[m][0]), 4) for m in measures}, "inputs": {}, "groups": {}}
 
-    def loss(name):
-        p = preds[name]
-        full = auc(base, np.flatnonzero(ok)) - auc(p, np.flatnonzero(ok))
+    def loss(name, mname):
+        p, (allidx, idx) = preds[name], measures[mname]
         bs = [auc(base, i) - auc(p, i) for i in idx]
         lo, hi = np.percentile(bs, [5, 95])
-        return {"auroc_loss": round(float(full), 4), "ci90": [round(float(lo), 4), round(float(hi), 4)]}
-    for g in TWINS:
-        res["groups"][g] = loss(f"group:{g}")
-    for c in inputs:
-        r = loss(c)
-        grp = next((g for g, cols in TWINS.items() if c in cols), None)
-        gr = res["groups"].get(grp)
+        return {"auroc_loss": round(float(auc(base, allidx) - auc(p, allidx)), 4), "ci90": [round(float(lo), 4), round(float(hi), 4)]}
+
+    def verdict(r, gr):
         if r["ci90"][0] > 0:
-            v = "earns its weight"
-        elif gr and gr["ci90"][0] > 0:
-            v = "earns weight with its group"
-        elif r["ci90"][1] < 0:
-            v = "over-fitted"
-        else:
-            v = "not yet proven"
-        res["inputs"][c] = {**r, "group": grp, "verdict": v}
+            return "earns its weight"
+        if r["ci90"][1] < 0:
+            return "over-fitted"
+        if gr and gr["ci90"][0] > 0:
+            return "earns weight with its group"
+        return "not yet proven"
+    rank = {"earns its weight": 0, "earns weight with its group": 1, "not yet proven": 2, "over-fitted": 3}
+    for g in TWINS:
+        res["groups"][g] = {m: loss(f"group:{g}", m) for m in measures}
+    for c in inputs:
+        grp = next((g for g, cols in TWINS.items() if c in cols), None)
+        per = {m: loss(c, m) for m in measures}
+        vs = {m: verdict(per[m], res["groups"].get(grp, {}).get(m)) for m in measures}
+        best = min(vs.values(), key=rank.get)
+        res["inputs"][c] = {**{m: {**per[m], "verdict": vs[m]} for m in measures}, "group": grp, "verdict": best,
+                            "decided_by": [m for m in measures if vs[m] == best]}
     json.dump(res, open(out, "w"), indent=1)
     from collections import Counter
-    print(json.dumps({"baseline_auroc": res["baseline_auroc"], "large_fires": res["large_fires"],
+    print(json.dumps({"baseline_auroc": res["baseline_auroc"], "large_fires": res["large_fires"], "same_place_controls": res["same_place_controls"],
                       "verdicts": Counter(v["verdict"] for v in res["inputs"].values())}, indent=1))
 
 
