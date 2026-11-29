@@ -166,3 +166,128 @@ def station_gust_test(data, growth, weights_path, out):
                      "auroc_station_rows": round(float(roc_auc_score(yS, pS, sample_weight=wS)), 4)}
     json.dump(res, open(out, "w"), indent=1)
     print(json.dumps(res, indent=1))
+
+
+RF_GUST_MS, RF_RH = 15.6, 15.0  # NWS California Red Flag criteria: gusts >= 35 mph with RH <= 15 %
+
+
+def rf_criteria(df):
+    """>= 1 when strong gust and very dry air happen together (both NWS criteria met); the smaller
+    of the two ratios, so it is only high when BOTH are, rising with gust and falling with humidity."""
+    g = pd.to_numeric(df["gust_event"], errors="coerce") / RF_GUST_MS
+    h = RF_RH / pd.to_numeric(df["rh_min_event"], errors="coerce").clip(lower=1)
+    return np.fmin(g, h)
+
+
+def criteria_test(data, growth, weights_path, out):
+    """D5 (2026-11-29): does a Red-Flag-criteria input (our own observed gust x min RH) close the
+    gap without losing elsewhere? Variants added as a +1 monotone input to both models."""
+    from sklearn.metrics import roc_auc_score
+    weights = json.load(open(weights_path))["weights"]
+    d = pd.read_csv(data, low_memory=False, dtype={"lat": str, "lon": str})
+    d["pair_key"] = d["lat"] + "," + d["lon"] + "," + d["acq_date"]
+    d["lat"], d["lon"] = pd.to_numeric(d["lat"]), pd.to_numeric(d["lon"])
+    d = T.build_inputs(d, weights)
+    g = pd.read_csv(growth, low_memory=False)
+    g["control_type"] = ""
+    g = pd.concat([T.build_inputs(g, weights), d[d["source"].eq("fpa_fod")]], ignore_index=True)
+    for df in (d, g):
+        df["rf_cont"] = rf_criteria(df)
+        df["rf_flag"] = (df["rf_cont"] >= 1).astype(float).where(df["rf_cont"].notna())
+    a, b, locked, b_locked = T.combined_rows(d, g)
+    dev, test, b_dev = a[~locked], a[locked], b[~b_locked]
+    y, w = test["large_start"].values, T._population_weights(test)
+    rfw = pd.to_numeric(test["bench_rfw"], errors="coerce").values
+    known = ~np.isnan(rfw)
+    share = float(w[known & (rfw == 1)].sum() / w[known].sum())
+    month = test["acq_date"].str[5:7].astype(int).values
+    windy = np.isin(month, [9, 10, 11, 12, 1]) & (test["offshore_event"].values >= np.nanpercentile(dev["offshore_event"], 75))
+    base = float(np.average(y, weights=w))
+    res = {"red_flag": {"capture": round(float(w[known & (rfw == 1) & (y == 1)].sum() / w[known & (y == 1)].sum()), 4),
+                        "wind_driven_capture": round(float(w[known & windy & (rfw == 1) & (y == 1)].sum() / w[known & windy & (y == 1)].sum()), 4)},
+           "criteria_met_share": {"dev large": round(float(dev.loc[dev.large_start == 1, "rf_flag"].mean()), 3),
+                                  "dev no-fire": round(float(dev.loc[dev.fire == 0, "rf_flag"].mean()), 3)}}
+    cols0, cst0 = list(T.COLS), list(T.CST)
+    try:
+        for name, extra in (("baseline", None), ("+ criteria (continuous)", "rf_cont"), ("+ criteria (yes/no)", "rf_flag")):
+            T.COLS[:], T.CST[:] = cols0 + ([extra] if extra else []), cst0 + ([1] if extra else [])
+            comb = T.fit_combined(dev, b_dev)
+            p = comb.predict_proba(test[comb.cols].values, pi=T._row_pi(test))[:, 1]
+            bs = np.average((p - y) ** 2, weights=w)
+            res[name] = {"auroc": round(float(roc_auc_score(y, p, sample_weight=w)), 4),
+                         "cap10": round(capture(p, y, w, 0.10), 4), "cap3": round(capture(p, y, w, 0.03), 4),
+                         "capture_at_rfw_rate": round(capture(p, y, w, share, known), 4),
+                         "wind_driven_capture": round(capture(p, y, w, share, known & windy), 4),
+                         "brier_skill": float(f"{1 - bs / (base * (1 - base)):.4g}")}
+            print(name, res[name], flush=True)
+    finally:
+        T.COLS[:], T.CST[:] = cols0, cst0
+    json.dump(res, open(out, "w"), indent=1)
+    print(json.dumps(res, indent=1))
+
+
+def issuance_timing(data, rfw_dir, out):
+    """Was each Red Flag 'catch' warned before the fire day began? Splits the benchmark's large-fire
+    catches on the locked test years by when the covering warning was issued (Pacific time)."""
+    from ml import red_flag as R
+    import datetime as _dt
+    import os
+    d = pd.read_csv(data, low_memory=False, usecols=["lat", "lon", "acq_date", "fire", "fire_acres", "bench_rfw"])
+    d = d[(d.fire == 1) & (pd.to_numeric(d.fire_acres, errors="coerce") >= 1000) & (d.bench_rfw == 1)
+          & d.acq_date.str[:4].isin(["2024", "2025"])]
+    counts = {"issued before the fire day": 0, "issued on the fire day": 0, "no file": 0}
+    for _, r in d.iterrows():
+        p = os.path.join(rfw_dir, f"{R._tile(r.lat, r.lon)}.json")
+        if not os.path.exists(p):
+            counts["no file"] += 1
+            continue
+        day = _dt.date.fromisoformat(r.acq_date)
+        best = None
+        for e in json.load(open(p)):
+            a = _dt.datetime.fromisoformat(e["issue"].replace("Z", "+00:00")).astimezone(R.PACIFIC)
+            b = _dt.datetime.fromisoformat(e["expire"].replace("Z", "+00:00")).astimezone(R.PACIFIC)
+            if a.date() <= day <= max(b.date(), a.date()):
+                best = a if best is None else min(best, a)
+        counts["issued before the fire day" if best and best.date() < day else "issued on the fire day"] += 1
+    counts["large fires under a warning, 2024-25 (all regions)"] = int(len(d))
+    json.dump(counts, open(out, "w"), indent=1)
+    print(counts)
+
+
+def ignition_matched(data, rfw_dir, fpa_db, out):
+    """Red Flag capture counted two ways on FPA FOD large fires 2024-25: (1) as the benchmark does,
+    any warning touching the fire's Pacific day; (2) only a warning issued BEFORE the fire was
+    discovered (FPA DISCOVERY_DATE + DISCOVERY_TIME, local time) and not yet expired."""
+    import datetime as _dt
+    import os
+    import sqlite3
+    from ml import red_flag as R
+    d = pd.read_csv(data, low_memory=False, usecols=["lat", "lon", "acq_date", "fire", "fire_acres", "fire_id", "source", "bench_rfw"])
+    d = d[(d.fire == 1) & (pd.to_numeric(d.fire_acres, errors="coerce") >= 1000) & d.acq_date.str[:4].isin(["2024", "2025"])
+          & d.source.eq("fpa_fod") & d.bench_rfw.notna()]
+    ids = [int(str(x).split(":")[1]) for x in d.fire_id]
+    q = pd.read_sql(f"select FOD_ID, DISCOVERY_DATE, DISCOVERY_TIME from Fires where FOD_ID in ({','.join(map(str, ids))})",
+                    sqlite3.connect(fpa_db)).set_index("FOD_ID")
+    res = {"fires": 0, "with discovery time": 0, "day-level warned": 0, "warned before discovery": 0,
+           "warned only after discovery (same day)": 0}
+    for (_, r), fid in zip(d.iterrows(), ids):
+        res["fires"] += 1
+        if fid not in q.index or pd.isna(q.at[fid, "DISCOVERY_TIME"]) or str(q.at[fid, "DISCOVERY_TIME"]).strip() == "":
+            continue
+        res["with discovery time"] += 1
+        day = _dt.datetime(1970, 1, 1) + _dt.timedelta(days=float(q.at[fid, "DISCOVERY_DATE"]) - 2440587.5)
+        hhmm = int(float(q.at[fid, "DISCOVERY_TIME"]))
+        t = day.replace(hour=hhmm // 100, minute=hhmm % 100, tzinfo=R.PACIFIC)
+        p = os.path.join(rfw_dir, f"{R._tile(r.lat, r.lon)}.json")
+        ev = json.load(open(p)) if os.path.exists(p) else []
+        before = any(_dt.datetime.fromisoformat(e["issue"].replace("Z", "+00:00")) <= t
+                     <= max(_dt.datetime.fromisoformat(e["expire"].replace("Z", "+00:00")),
+                            _dt.datetime.fromisoformat(e["issue"].replace("Z", "+00:00"))) for e in ev)
+        if r.bench_rfw == 1:
+            res["day-level warned"] += 1
+            res["warned before discovery" if before else "warned only after discovery (same day)"] += 1
+    n = res["with discovery time"]
+    res["capture day-level"] = round(res["day-level warned"] / max(n, 1), 3)
+    res["capture issued-before-discovery"] = round(res["warned before discovery"] / max(n, 1), 3)
+    json.dump(res, open(out, "w"), indent=1)
+    print(res)
