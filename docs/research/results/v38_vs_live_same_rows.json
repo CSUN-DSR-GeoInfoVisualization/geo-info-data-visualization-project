@@ -1,0 +1,18 @@
+{
+ "v3.7 live": {
+  "inputs": 24,
+  "AUROC": 0.6762,
+  "PR-AUC": 0.0001384,
+  "caught top 10%": 0.2316,
+  "caught top 3%": 0.0646,
+  "Brier skill": 9.489e-06
+ },
+ "v3.8 candidate": {
+  "inputs": 22,
+  "AUROC": 0.699,
+  "PR-AUC": 0.001908,
+  "caught top 10%": 0.2513,
+  "caught top 3%": 0.0754,
+  "Brier skill": -0.0001178
+ }
+}
