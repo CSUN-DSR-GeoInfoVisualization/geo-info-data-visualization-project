@@ -1,0 +1,30 @@
+{
+ "pooled": {
+  "established locked": {
+   "Brier skill": -0.0002776,
+   "level": 2.506
+  },
+  "day-control locked": {
+   "Brier skill": -0.0001178,
+   "level": 1.906
+  }
+ },
+ "balanced": {
+  "established locked": {
+   "Brier skill": -0.0002864,
+   "level": 2.528
+  },
+  "day-control locked": {
+   "Brier skill": -0.000123,
+   "level": 1.923
+  }
+ },
+ "v3.7 recipe (D16 fair run)": {
+  "established locked": {
+   "Brier skill": -1.897e-05
+  },
+  "day-control locked": {
+   "Brier skill": -1.402e-05
+  }
+ }
+}

@@ -1,0 +1,24 @@
+{
+ "established locked": {
+  "v3.7 Brier skill": -1.897e-05,
+  "v3.8 mapped Brier skill": -5.182e-05,
+  "v3.8 mapped level": 1.971,
+  "v3.7 level": 1.561,
+  "v3.8 mapped AUROC": 0.6474,
+  "Brier gain mapped v3.8 vs v3.7, 90% CI": [
+   -1.73e-09,
+   -1.12e-09
+  ]
+ },
+ "day-control locked": {
+  "v3.7 Brier skill": -1.402e-05,
+  "v3.8 mapped Brier skill": 3.061e-06,
+  "v3.8 mapped level": 1.582,
+  "v3.7 level": 1.44,
+  "v3.8 mapped AUROC": 0.699,
+  "Brier gain mapped v3.8 vs v3.7, 90% CI": [
+   5.99e-10,
+   1.07e-09
+  ]
+ }
+}
