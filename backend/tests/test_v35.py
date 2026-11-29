@@ -108,3 +108,11 @@ def test_temperature_keeps_ranking_and_old_artifacts_load():
     assert (np.argsort(old) == np.argsort(new)).all()
     lg = lambda q: np.log(q / (1 - q))
     assert lg(new).std() < lg(old).std()  # narrower on the logit scale (the level may move either way)
+
+
+def test_day_controls_never_land_near_a_recorded_fire():
+    from ml.backfill_matched import _fire_near
+    by_date = {"2020-09-07": [(34.10, -118.20)]}
+    assert _fire_near(by_date, 34.105, -118.205, "2020-09-05")      # 2 days, ~0.6 km: excluded
+    assert not _fire_near(by_date, 34.10, -118.20, "2020-08-31")    # 7 days earlier: fine
+    assert not _fire_near(by_date, 34.20, -118.20, "2020-09-07")    # ~11 km away: fine

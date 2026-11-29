@@ -774,6 +774,17 @@ def label_class(args):
                                   .sort_index() * 100).round().astype(int).to_dict())
 
 
+def _fire_near(by_date, la, lo, day, days=3, deg=0.01):
+    """True when a recorded ignition lies within ~1 km of (la, lo) within +-days of day: such a
+    day is never used as a no-fire control."""
+    t = dt.date.fromisoformat(day)
+    for k in range(-days, days + 1):
+        for a, b in by_date.get(str(t + dt.timedelta(days=k)), []):
+            if abs(a - la) <= deg and abs(b - lo) <= deg:
+                return True
+    return False
+
+
 def fpa_set(args):
     """Model A/B rows from the USFS FPA FOD confirmed-wildfire record (A5b): each
     sampled ignition at its discovery point and date (fire=1, label wildfire_confirmed,
@@ -818,8 +829,12 @@ def fpa_set(args):
                                                 for a, b in by_date.get(date, [])):
                     break
             # fire first: no fire row, no group
-            for fire, pla, plo, pdate, ctype in ((1, la, lo, date, ""), (0, la, lo, mi._prior_year(date), "same_place"),
-                                                 (0, sla, slo, date, "spatial")):
+            plan = ((1, la, lo, date, ""), (0, la, lo, mi._prior_year(date), "same_place"), (0, sla, slo, date, "spatial"))
+            if args.day_controls:  # D12b: same place on other days (only the day differs); the fire row already exists
+                t0 = dt.date.fromisoformat(date)
+                cands = [str(t0 - dt.timedelta(days=7)), str(t0 - dt.timedelta(days=14)), mi._prior_year(mi._prior_year(date))]
+                plan = tuple((0, la, lo, c, "same_place_day") for c in cands if not _fire_near(by_date, la, lo, c))
+            for fire, pla, plo, pdate, ctype in plan:
                 try:
                     raw = {}
                     feats, n_src = mi._features_for_historical(pla, plo, pdate, raw=raw)
@@ -830,7 +845,7 @@ def fpa_set(args):
                         break  # no fire row, no group
                     continue
                 row = {"lat": round(pla, 5), "lon": round(plo, 5), "acq_date": pdate, **feats, "fire": fire,
-                       "source": "fpa_fod" if fire else ("matched_control" if ctype == "same_place" else "spatial_control"),
+                       "source": "fpa_fod" if fire else {"same_place": "matched_control", "same_place_day": "day_control"}.get(ctype, "spatial_control"),
                        "control_type": ctype, "n_weather_sources": n_src, "weather_method": mi.WEATHER_METHOD,
                        "sensor": "", "pixel_m": "", "pair_of": key, **raw}
                 if fire:
@@ -838,7 +853,7 @@ def fpa_set(args):
                                fpa_size_acres=r.FIRE_SIZE, fire_acres=r.FIRE_SIZE, fire_start=date, fire_id=key)
                 if not mi._row_quality_issue(row):
                     rows.append(row)
-            if any(x["fire"] == 1 for x in rows) and len(rows) >= 2:
+            if (args.day_controls and rows) or (any(x["fire"] == 1 for x in rows) and len(rows) >= 2):
                 for x in rows:
                     w.writerow(x)
                 stats["fires"] += 1
@@ -907,5 +922,7 @@ if __name__ == "__main__":
     fp.add_argument("--part", default="0/1")
     fp.add_argument("--n-mid", type=int, default=3000)
     fp.add_argument("--n-small", type=int, default=3000)
+    fp.add_argument("--day-controls", action="store_true",
+                    help="D12b: only same-place controls on other days (-7 d, -14 d, same date 2 years earlier)")
     args = ap.parse_args()
     {"fpa-set": fpa_set, "label-class": label_class, "batch": batch_columns, "fire-danger": fire_danger, "growth-set": growth_set, "spatial": spatial, "label-size": label_size, "fill": fill, "regrade": regrade, "static-mask": static_mask, "raw": raw_readings, "merge": merge}[args.cmd](args)
