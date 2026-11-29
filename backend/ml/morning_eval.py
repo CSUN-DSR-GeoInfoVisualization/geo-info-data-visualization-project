@@ -49,13 +49,14 @@ def fetch(data, cache):
             r = requests.get(API, params={"latitude": c[0], "longitude": c[1], "hourly": hourly,
                                           "start_date": str(day - dt.timedelta(days=1)), "end_date": ds,
                                           "timezone": "America/Los_Angeles", "wind_speed_unit": "ms"}, timeout=60)
-            if r.status_code == 429:
+            if r.status_code == 429:  # the archive endpoint weighs these calls more: back off, and say so
+                print(f"429 at {i}: {r.text[:120]}", flush=True)
                 time.sleep(60 * (attempt + 1))
                 continue
             r.raise_for_status()
             break
         json.dump(r.json(), open(os.path.join(cache, _key(c, ds) + ".json"), "w"))
-        time.sleep(0.25)  # ~4/s, well under the free tier's 600/min
+        time.sleep(1.0)  # 1/s: 4/s hit 429 after 11 calls on the Previous Runs endpoint (2026-11-29)
         if i % 200 == 0:
             print(i, flush=True)
 
