@@ -1,0 +1,34 @@
+{
+ "A v3.7": {
+  "locked_auroc": 0.6425,
+  "locked_cap10": 0.2118,
+  "locked_cap3": 0.0772,
+  "locked_brier_skill": -1.897e-05,
+  "oof_overall_auroc": 0.7204,
+  "oof_which_day_auroc": 0.7187
+ },
+ "B drop 7-day wind": {
+  "locked_auroc": 0.644,
+  "locked_cap10": 0.1939,
+  "locked_cap3": 0.0772,
+  "locked_brier_skill": -1.913e-05,
+  "oof_overall_auroc": 0.726,
+  "oof_which_day_auroc": 0.721
+ },
+ "C drop wind + power-line exposure under offshore wind": {
+  "locked_auroc": 0.6421,
+  "locked_cap10": 0.1867,
+  "locked_cap3": 0.0682,
+  "locked_brier_skill": -2.251e-05,
+  "oof_overall_auroc": 0.7276,
+  "oof_which_day_auroc": 0.7201
+ },
+ "D drop wind + drop power-line distance": {
+  "locked_auroc": 0.6452,
+  "locked_cap10": 0.1903,
+  "locked_cap3": 0.0718,
+  "locked_brier_skill": -1.808e-05,
+  "oof_overall_auroc": 0.7258,
+  "oof_which_day_auroc": 0.7211
+ }
+}
