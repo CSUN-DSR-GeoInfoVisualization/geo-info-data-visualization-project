@@ -1,0 +1,23 @@
+{
+ "v3.7 live": {
+  "AUROC": 0.6762,
+  "PR-AUC": 0.0001384,
+  "caught top 10%": 0.2316,
+  "caught top 3%": 0.0646,
+  "Brier skill": 9.489e-06,
+  "mean p / base": 1.244
+ },
+ "v3.8 cal-fix": {
+  "AUROC": 0.6826,
+  "PR-AUC": 0.001902,
+  "caught top 10%": 0.2424,
+  "caught top 3%": 0.0772,
+  "Brier skill": -0.003193,
+  "mean p / base": 7.446
+ },
+ "Brier gain vs live, 90% CI": [
+  -1.68e-07,
+  -1.56e-07,
+  -1.45e-07
+ ]
+}
