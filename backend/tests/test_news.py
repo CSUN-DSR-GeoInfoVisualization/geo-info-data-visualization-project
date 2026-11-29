@@ -344,3 +344,18 @@ def test_best_entry_summary_falls_back_to_description():
     ed = {"summary": "", "description": "Brush fire near Highway 1, crews responding."}
     raw = agg_mod._best_entry_summary(ed)
     assert "brush fire" in agg_mod._strip_html(raw).lower()
+
+
+def test_news_sync_is_race_safe_on_duplicate_urls(app):
+    """Two syncs (or one batch) carrying the same URL must not raise UniqueViolation (2026-11-29)."""
+    from datetime import datetime, timezone
+    from models import NewsArticle
+    from services.fire_news import persistence as P
+    a = {"url": "https://example.com/fire-1", "title": "Fire", "published_at": datetime.now(timezone.utc).isoformat(),
+         "category": "updates", "source_bucket": "emergency", "source_label": "Test"}
+    with app.app_context():
+        P.upsert_from_live([a, dict(a)], [])   # duplicate inside one batch
+        P.upsert_from_live([a], [])            # and a second, overlapping sync
+        from models import db
+        db.session.commit()
+        assert NewsArticle.query.filter_by(url="https://example.com/fire-1").count() == 1

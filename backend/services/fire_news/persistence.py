@@ -95,13 +95,7 @@ def _upsert_one(a: dict[str, Any], *, is_fallback: bool, cutoff: datetime) -> No
         return
 
     uh = _url_hash(a["url"])
-    row = NewsArticle.query.filter_by(url_hash=uh).first()
-    if row is not None:
-        # Already stored — skip writes (keeps first_ingested_at / stable training snapshot).
-        return
-
-    training = _article_to_training_meta(a)
-    row = NewsArticle(
+    values = dict(
         url_hash=uh,
         article_id=(str(a.get("id") or uh))[:64],
         title=a.get("title") or "",
@@ -114,9 +108,16 @@ def _upsert_one(a: dict[str, Any], *, is_fallback: bool, cutoff: datetime) -> No
         is_breaking=bool(a.get("is_breaking")),
         is_fallback=is_fallback,
         provenance=a.get("provenance"),
-        training_meta=training,
+        training_meta=_article_to_training_meta(a),
     )
-    db.session.add(row)
+    # Atomic insert-if-new: an existing row is never rewritten (keeps first_ingested_at / the stable
+    # training snapshot). Check-then-insert raced when two syncs overlapped: both saw the URL as
+    # new and the second hit ix_news_articles_url_hash, rolling back the whole sync (2026-11-29).
+    if db.engine.dialect.name == "postgresql":
+        from sqlalchemy.dialects.postgresql import insert
+    else:
+        from sqlalchemy.dialects.sqlite import insert
+    db.session.execute(insert(NewsArticle.__table__).values(**values).on_conflict_do_nothing(index_elements=["url_hash"]))
 
 
 def sync_from_feeds(primary: list[dict[str, Any]], fallback_raw: list[dict[str, Any]]) -> None:
