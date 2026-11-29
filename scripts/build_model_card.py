@@ -1,0 +1,81 @@
+"""Model card data for the About page: the LIVE model only (A1).
+
+Inputs: the live model's locked-test evaluation vs every official system (ml.train_ab output),
+its earned weights (ml.input_weights output) and the shipped artifact (for shipped weights:
+percentile points the tile's risk moves when one input sweeps its 5th -> 95th percentile on real
+no-fire rows). Output: frontend/src/Data/model_card.json (numbers only; text lives in the page).
+
+  python scripts/build_model_card.py --eval train_v36_live.json --earned earned_weights_v36.json \
+      --data merged_v36r.csv --artifact backend/ml/models/v36_ab.pkl --version v3.6
+"""
+import argparse
+import json
+import os
+import sys
+
+import joblib
+import numpy as np
+import pandas as pd
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "backend"))
+from ml import gates, train_ab as T  # noqa: E402
+
+OUT = os.path.join(os.path.dirname(__file__), "..", "frontend", "src", "Data", "model_card.json")
+MEASURES = ["AUROC", "fire capture top 20%", "fire capture top 10%", "fire capture top 3%", "CSI top 10%", "lift top 10%", "Brier skill"]
+
+
+def shipped_weights(art, data):
+    comb, cols = art["model"], art["model"].cols
+    d = T.build_inputs(pd.read_csv(data, low_memory=False), art["weights"])
+    ctrl = d[d["fire"] == 0]
+    clim = np.percentile(comb.predict_proba(ctrl[cols].values, pi=T._row_pi(ctrl))[:, 1], np.arange(101))
+    pm = T._PercentileModel(comb, clim)
+    X = ctrl.sample(400, random_state=0)[cols].values.astype(float)
+    out = {}
+    for i, c in enumerate(cols):
+        lo, hi = np.nanpercentile(d[c], [5, 95])
+        r = []
+        for v in np.linspace(lo, hi, 9):
+            Xv = X.copy()
+            Xv[:, i] = v
+            r.append(np.nanmean(pm.predict_proba(Xv)[:, 1]))
+        out[c] = round((max(r) - min(r)) * 100, 1)
+    return out
+
+
+def main(eval_path, earned_path, data, artifact, version):
+    ev = json.load(open(eval_path))["Combined A x B (large wildfire starts)"]
+    t = ev["LOCKED TEST"]
+    board = {}
+    for name, m in t["scoreboard"].items():
+        row = {k: m[k] for k in MEASURES if k in m}
+        if "_own_rate" in m:
+            row["own_rate"] = m["_own_rate"]
+        board[name] = row
+    earned = json.load(open(earned_path))
+    art = joblib.load(artifact)
+    shipped = shipped_weights(art, data)
+    group_of = {c: g for g, cs in gates.INPUT_GROUPS.items() for c in cs}
+    twin_of = {c: g for g, cs in __import__("ml.input_weights", fromlist=["TWINS"]).TWINS.items() for c in cs}
+    inputs = []
+    for c in art["model"].cols:
+        e = earned["inputs"].get(c, {})
+        tw = earned["twin_groups"].get(twin_of.get(c, ""), {})
+        inputs.append({"key": c, "group": group_of.get(c), "shipped_pct_points": shipped.get(c),
+                       "earned_auroc": e.get("auroc_loss"), "earned_ci90": e.get("auroc_loss_ci90"),
+                       "earned_significant": e.get("significant"),
+                       "twin_group": twin_of.get(c), "twin_earned_auroc": tw.get("auroc_loss"),
+                       "twin_significant": tw.get("significant")})
+    card = {"version": version, "test": {"years": "2024–2025", "region": "south-high", "rows": ev["rows"]},
+            "scoreboard": board, "failures": t["failures"], "group_effects_pct": ev["group effects on A x B (gate 5)"],
+            "inputs": inputs, "twin_groups": earned["twin_groups"]}
+    json.dump(card, open(OUT, "w"), indent=1)
+    print(f"model card {version}: {len(board)} systems, {len(inputs)} inputs -> {OUT}")
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    for a in ("--eval", "--earned", "--data", "--artifact", "--version"):
+        ap.add_argument(a, required=True)
+    a = ap.parse_args()
+    main(a.eval, a.earned, a.data, a.artifact, a.version)
