@@ -1,0 +1,54 @@
+{
+ "v3.7 rows + v3.7 inputs": {
+  "locked level (mean p / true rate)": 1.561,
+  "locked Brier skill": -1.897e-05,
+  "locked AUROC": 0.6425,
+  "oof level by 5-year group": {
+   "2000-2004": 0.793,
+   "2004-2009": 0.852,
+   "2009-2014": 1.256,
+   "2014-2019": 1.3,
+   "2019-2023": 0.848
+  },
+  "oof level overall": 0.988
+ },
+ "v3.7 rows + v3.8 inputs": {
+  "locked level (mean p / true rate)": 1.553,
+  "locked Brier skill": -1.808e-05,
+  "locked AUROC": 0.6452,
+  "oof level by 5-year group": {
+   "2000-2004": 0.841,
+   "2004-2009": 0.861,
+   "2009-2014": 1.23,
+   "2014-2019": 1.211,
+   "2019-2023": 0.84
+  },
+  "oof level overall": 0.971
+ },
+ "v3.8 rows + v3.7 inputs": {
+  "locked level (mean p / true rate)": 1.96,
+  "locked Brier skill": -0.0001454,
+  "locked AUROC": 0.7016,
+  "oof level by 5-year group": {
+   "2000-2004": 1.06,
+   "2003-2009": 0.89,
+   "2008-2014": 1.08,
+   "2013-2019": 1.225,
+   "2018-2023": 0.651
+  },
+  "oof level overall": 0.926
+ },
+ "v3.8 rows + v3.8 inputs": {
+  "locked level (mean p / true rate)": 1.906,
+  "locked Brier skill": -0.0001178,
+  "locked AUROC": 0.699,
+  "oof level by 5-year group": {
+   "2000-2004": 1.156,
+   "2003-2009": 0.897,
+   "2008-2014": 1.038,
+   "2013-2019": 1.147,
+   "2018-2023": 0.626
+  },
+  "oof level overall": 0.91
+ }
+}
