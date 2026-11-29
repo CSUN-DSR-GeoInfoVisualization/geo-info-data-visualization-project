@@ -1074,7 +1074,7 @@ function ResearchMapView() {
                     ) : (
                       <p className="text-[10px] text-muted-foreground">Loading the model's inputs…</p>
                     )}
-                    <p className="text-[10px] text-muted-foreground">
+                    <p className="text-muted-foreground" style={{ fontSize: 12, lineHeight: 1.35 }}>
                       These are every input the live model uses. Moving one re-scores this zone with the live model; the map recolors to match.
                     </p>
 
