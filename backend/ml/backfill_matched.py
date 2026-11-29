@@ -332,10 +332,14 @@ def merge(args):
         with open(p, newline="") as f:
             for r in csv.DictReader(f):
                 k = _key(r)
-                if k in seen or (r.get("pair_of") and r["pair_of"] in seen_pair):
+                # one random spot per fire; only random-spot controls are limited by pair (2026-11-29: the
+                # rule applied to every row with pair_of and dropped 28,424 of 28,467 same-place-day
+                # controls, which share their fire's pair_of by design)
+                spot = r.get("pair_of") and (r.get("control_type") == "spatial" or r.get("source") == "spatial_control")
+                if k in seen or (spot and r["pair_of"] in seen_pair):
                     continue  # exact duplicate, or a second random spot for the same fire
                 seen.add(k)
-                if r.get("pair_of"):
+                if spot:
                     seen_pair.add(r["pair_of"])
                 if not any(r.get(c) for c in mi.RAW_WEATHER_COLS) and k in raw:
                     r.update(raw[k])
