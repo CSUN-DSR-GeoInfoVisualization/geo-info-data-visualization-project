@@ -74,7 +74,7 @@ export function ModelComparison() {
               if (!r) return null;
               const binary = !!r.own_rate;
               return (
-                <tr key={s.key} className={`border-b ${s.key === "FireScope" ? "bg-red-50/60 font-semibold" : ""}`}>
+                <tr key={s.key} className="border-b" style={s.key === "FireScope" ? { background: "#fef2f2", fontWeight: 600 } : undefined}>
                   <td className="py-2 pr-3">{s.label}</td>
                   {COLS.map((c) => (
                     <td key={c.key} className="py-2 px-2 text-right tabular-nums">
@@ -96,8 +96,8 @@ export function ModelComparison() {
       )}
 
       <div>
-        <div className="font-semibold mb-1">How we beat them, and where we don't yet</div>
-        <ul className="list-disc pl-5 space-y-1">
+        <div style={{ fontWeight: 600, marginTop: 4, marginBottom: 4 }}>How we beat them, and where we don't yet</div>
+        <ul style={{ listStyle: "disc", paddingLeft: 20, display: "grid", gap: 4 }}>
           <li>Ranking: FireScope's AUROC is {FS.AUROC.toFixed(3)} against {best("AUROC").toFixed(3)} for the best official index, a statistically reliable lead over all six indices.</li>
           <li>Alarms: in its riskiest 10 % of tiles FireScope caught {(FS["fire capture top 10%"] * 100).toFixed(1)} % of large-fire starts, against {(best("fire capture top 10%") * 100).toFixed(1)} % for the best index.</li>
           <li>Why: the indices each read one slice of fire weather or fuel; FireScope combines fire-day wind, dryness, fuels, terrain and where people are, and separately models whether a fire starts and whether it grows.</li>
@@ -106,8 +106,8 @@ export function ModelComparison() {
       </div>
 
       <div>
-        <div className="font-semibold mb-1">What the scores mean</div>
-        <ul className="list-disc pl-5 space-y-1">
+        <div style={{ fontWeight: 600, marginTop: 4, marginBottom: 4 }}>What the scores mean</div>
+        <ul style={{ listStyle: "disc", paddingLeft: 20, display: "grid", gap: 4 }}>
           <li><strong>AUROC:</strong> the chance that a random day-and-place where a large fire started is ranked riskier than a random one where none did. 0.5 is a coin flip, 1.0 is perfect.</li>
           <li><strong>Caught, riskiest X %:</strong> if you raised the alarm only on the riskiest X % of tile-days, the share of large-fire starts inside that alarm.</li>
           <li><strong>Brier:</strong> how close the stated probability is to what happened. At a real-world rate of a few in ten thousand tile-days, every system sits near the climatology baseline.</li>
@@ -115,14 +115,14 @@ export function ModelComparison() {
       </div>
 
       <div>
-        <div className="font-semibold mb-1">Who uses each system</div>
-        <ul className="list-disc pl-5 space-y-1">
+        <div style={{ fontWeight: 600, marginTop: 4, marginBottom: 4 }}>Who uses each system</div>
+        <ul style={{ listStyle: "disc", paddingLeft: 20, display: "grid", gap: 4 }}>
           {SYSTEMS.slice(1).map((s) => <li key={s.key}><strong>{s.label}:</strong> {s.who}</li>)}
         </ul>
       </div>
 
       <div>
-        <div className="font-semibold mb-1">How much weight each input carries, and why</div>
+        <div style={{ fontWeight: 600, marginTop: 4, marginBottom: 4 }}>How much weight each input carries, and why</div>
         <p className="text-xs text-muted-foreground mb-2">
           <strong>Used by the model:</strong> how far a tile's risk percentile moves when that input goes from low (5th
           percentile) to high (95th), everything else held fixed. <strong>Earned on unseen fires:</strong> how much worse the
