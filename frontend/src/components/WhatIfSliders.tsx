@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Wind, Thermometer, Droplets, Leaf, Mountain, Users, RotateCcw } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -75,6 +76,70 @@ const RED = "#b91c1c";          // red-700: 6.5:1 on white, AA for small text
 const ACCENT = "#dc2626";       // red-600: the site's primary red
 const HINT = { fontSize: 12, lineHeight: 1.35 } as const;
 
+// Typed values use the units people think in; the model's own scale is converted behind the scenes.
+// Every conversion here is increasing, so the slider's min/max map straight onto the typed bounds.
+type Human = { unit: string; to: (v: number) => number; from: (h: number) => number; dp: number };
+const HUMAN: Record<string, Human> = {
+  air_temp_encoded: { unit: "°F", to: (v) => ((v * 0.02 - 273.15) * 9) / 5 + 32, from: (f) => (((f - 32) * 5) / 9 + 273.15) / 0.02, dp: 0 },
+  temp_anom: { unit: "°F", to: (v) => v * 1.8, from: (f) => f / 1.8, dp: 1 },
+  pop_log: { unit: "people", to: (v) => Math.expm1(v), from: (n) => Math.log1p(Math.max(0, n)), dp: 0 },
+  wildland: { unit: "%", to: (v) => v * 100, from: (p) => p / 100, dp: 0 },
+  built: { unit: "%", to: (v) => v * 100, from: (p) => p / 100, dp: 0 },
+  soil: { unit: "%", to: (v) => v * 100, from: (p) => p / 100, dp: 0 },
+};
+const human = (r: WhatIfInput): Human =>
+  HUMAN[r.key] ?? { unit: r.unit, to: (v) => v, from: (x) => x, dp: Math.max(0, -Math.floor(Math.log10(r.step) + 1e-9)) };
+
+/** Typed entry beside each slider: applies on Enter or leaving the field; Escape reverts. An
+ *  out-of-range or non-numeric entry shows its error under the field and is not applied. */
+function TypedValue({ r, v, disabled, onCommit }: {
+  r: WhatIfInput; v: number | undefined; disabled: boolean; onCommit: (model: number) => void;
+}) {
+  const h = human(r);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const lo = h.to(r.min), hi = h.to(r.max);
+  const fmt = (x: number) => x.toLocaleString(undefined, { maximumFractionDigits: h.dp });
+  const shown = draft ?? (typeof v === "number" && Number.isFinite(v) ? h.to(v).toFixed(h.dp) : "");
+  const id = `whatif-${r.key}-value`;
+  const commit = () => {
+    if (draft === null) return;
+    const x = Number(draft.replace(/,/g, "").trim());
+    if (draft.trim() === "" || !Number.isFinite(x)) { setErr(`Enter a number for ${r.label.toLowerCase()}`); return; }
+    if (x < lo - 1e-9 || x > hi + 1e-9) { setErr(`Enter ${fmt(lo)} to ${fmt(hi)} ${h.unit}`); return; }
+    setErr(null);
+    setDraft(null);
+    onCommit(Math.min(r.max, Math.max(r.min, h.from(x))));  // clamp float drift at the edges
+  };
+  return (
+    <span className="flex flex-col items-end">
+      <span className="flex items-baseline gap-1">
+        <input
+          id={id}
+          type="text"
+          inputMode="decimal"
+          value={shown}
+          disabled={disabled}
+          placeholder="no value"
+          aria-label={`${r.label}, value in ${h.unit}`}
+          aria-invalid={err ? true : undefined}
+          aria-describedby={err ? `${id}-err` : undefined}
+          onChange={(e) => { setDraft(e.target.value); setErr(null); }}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") { e.preventDefault(); commit(); }
+            if (e.key === "Escape") { setDraft(null); setErr(null); }
+          }}
+          className="rounded border bg-background text-right tabular-nums disabled:opacity-40"
+          style={{ width: 76, height: 32, padding: "0 6px", fontSize: 13, borderColor: err ? RED : undefined }}
+        />
+        <span className="text-muted-foreground" style={{ fontSize: 12 }}>{h.unit}</span>
+      </span>
+      {err && <span id={`${id}-err`} role="alert" style={{ fontSize: 12, color: RED }}>{err}</span>}
+    </span>
+  );
+}
+
 const differs = (a: number | undefined, b: number | undefined) =>
   typeof a === "number" && typeof b === "number" && Math.abs(a - b) > 1e-9;
 
@@ -107,9 +172,9 @@ export function WhatIfSliders({ inputs, values, live, disabled, onChange, onRese
                 const pos = has ? Math.min(r.max, Math.max(r.min, v as number)) : (r.min + r.max) / 2;
                 return (
                   <div key={r.key}>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <label htmlFor={id} className="text-xs font-medium">{r.label}</label>
-                      <span className="text-xs tabular-nums text-foreground">{show(r.key, v, r.unit)}</span>
+                    <div className="flex items-start justify-between gap-2">
+                      <label htmlFor={id} className="text-xs font-medium" style={{ paddingTop: 7 }}>{r.label}</label>
+                      <TypedValue r={r} v={v} disabled={disabled} onCommit={(x) => onChange(r.key, x)} />
                     </div>
                     <div className="flex items-baseline justify-between gap-2 text-muted-foreground" style={HINT}>
                       <span>{WHY[r.key] ?? ""}</span>
