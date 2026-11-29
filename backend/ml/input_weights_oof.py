@@ -10,7 +10,10 @@ Verdict (gate 5c, applied mechanically):
   alone 90 % CI < 0                  -> "over-fitted"
   else                               -> "not yet proven"
 
-  python -m ml.input_weights_oof --data merged_v37.csv --growth growth_merged.csv --weights event_weights_v0.json --out earned_weights_oof.json
+  OMP_NUM_THREADS=2 python -m ml.input_weights_oof --data merged_v37.csv --growth growth_merged.csv --weights event_weights_v0.json --out earned_weights_oof.json
+
+Run with OMP_NUM_THREADS=2: each worker's gradient boosting otherwise spawns one thread per core,
+and 3 workers on 8 cores thrashed (0 of 32 variants in 58 min, 2026-11-29).
 """
 import argparse
 import json
@@ -62,6 +65,7 @@ def _oof(args):
             continue
         comb = T.fit_combined(dev[~te], b_dev[b_dev["_grp"] != grp])
         p[te] = comb.predict_proba(dev.loc[te, comb.cols].values, pi=T._row_pi(dev[te]))[:, 1]
+        print("fold", name, grp, flush=True)
     print("done", name, flush=True)
     return name, p
 
