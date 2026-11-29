@@ -114,7 +114,7 @@ export function ModelComparison() {
                 <tr key={s.key} className="border-b" style={s.key === "FireScope" ? { background: "#fef2f2", fontWeight: 600 } : undefined}>
                   <td className="py-2 pr-3">{s.label}</td>
                   {COLS.map((c) => (
-                    <td key={c.key} className="py-2 px-2 text-right tabular-nums">
+                    <td key={c.key} className="py-2 px-2 text-right tabular-nums" style={{ whiteSpace: "nowrap" }}>
                       {(binary && !c.binaryOk) || typeof r[c.key] !== "number" ? "—" : c.fmt(r[c.key])}
                     </td>
                   ))}
@@ -144,7 +144,7 @@ export function ModelComparison() {
                 <tr key={s.key} className="border-b" style={s.key === "FireScope" ? { background: "#fef2f2", fontWeight: 600 } : undefined}>
                   <td className="py-2 pr-3">{s.label}</td>
                   {COLS2.map((c) => (
-                    <td key={c.key} className="py-2 px-2 text-right tabular-nums">
+                    <td key={c.key} className="py-2 px-2 text-right tabular-nums" style={{ whiteSpace: "nowrap" }}>
                       {(binary && !c.binaryOk) || typeof r[c.key] !== "number" ? "—" : c.fmt(r[c.key])}
                     </td>
                   ))}
