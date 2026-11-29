@@ -149,6 +149,19 @@ export function ModelComparison() {
           model ranks the test fires (AUROC) when retrained without that input. An input whose twin carries the same signal can earn
           little alone but a lot as a group.
         </p>
+        {(() => {
+          const counts: Record<string, number> = {};
+          card.inputs.forEach((i: any) => { const t = verdict(i).text; counts[t] = (counts[t] ?? 0) + 1; });
+          const n = (t: string) => counts[t] ?? 0;
+          return (
+            <ul className="text-xs" style={{ listStyle: "disc", paddingLeft: 20, display: "grid", gap: 4, marginBottom: 8 }}>
+              <li><strong className="text-emerald-700">Earns its weight</strong> ({n("Earns its weight")} inputs): retrained without this input alone, the model ranks fires it never saw clearly worse; the 90 % confidence interval of the loss sits above zero.</li>
+              <li><strong className="text-emerald-700">Earns weight with its group</strong> ({n("Earns weight with its group")}): dropping it alone barely matters because a twin input carries the same signal (for example lowest humidity and humidity vs normal), but dropping the whole group clearly hurts. The group earns the weight and its members share it.</li>
+              <li><strong className="text-amber-700">Not yet proven</strong> ({n("Not yet proven")}): neither the input alone nor its group shows a reliable effect on unseen fires yet. Each is kept for a physical reason and is being worked on: a better definition, a sub-model, or the daily data now being collected.</li>
+              <li><strong className="text-red-700">Over-fitted; being fixed</strong> ({n("Over-fitted; being fixed")}): removing it makes predictions on unseen fires better, so the model has learned noise from it. It is flagged and the next model must fix it.</li>
+            </ul>
+          );
+        })()}
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
