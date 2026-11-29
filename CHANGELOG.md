@@ -6,6 +6,14 @@ All notable changes to FireScope are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+- News: a feed that refuses access (HTTP 401/403) is paused and retried after 3 hours instead of
+  failing on every run. Cal OES News sits behind an Azure firewall that intermittently blocks the
+  server's cloud IP (the same request succeeds from other networks); by policy FireScope does not
+  work around a source's block, so Cal OES items may arrive up to ~3 hours late.
+- Open-Meteo free-tier spend survives redeploys, warns at 70 % / 90 % of the daily cap, and is shown
+  at `/api/research/admin/v35-status`.
+
 ### In progress
 - v3.7: gust station backfill, daily station pipeline, calibrated weights, lightning, PRISM/HRRR.
 - Red Flag Warning benchmark (B3) and OpenStreetMap distribution lines.

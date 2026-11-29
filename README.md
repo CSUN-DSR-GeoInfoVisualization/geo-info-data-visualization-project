@@ -133,7 +133,11 @@ Details in [`backend/ml/README.md`](backend/ml/README.md) and [docs/ARCHITECTURE
 - **Emergency management** — Cal OES `CA_EVACUATIONS_PROD` (Genasys PROTECT + county feeds),
   CalOES shelter mirror (8,014 facilities)
 - **Weather & news** — Open-Meteo + NASA POWER (weather), NOAA NWS ATOM feed, GNews + Google
-  Programmable Search (wildfire news)
+  Programmable Search and agency RSS feeds including Cal OES News (wildfire news)
+  - *Known limitation:* Cal OES's website firewall intermittently refuses our server's cloud IP
+    (HTTP 403). FireScope never works around a source's block: a refusing feed is paused and retried
+    after 3 hours, so Cal OES items can arrive up to ~3 hours late while the other news sources
+    continue.
 - **Boundaries** — U.S. Census TIGER/Line (58 counties · 1,769 ZIPs · 8,041 tracts · 1,521 neighborhoods)
 - **Mapping** — Google Maps Platform, deck.gl v9
 
