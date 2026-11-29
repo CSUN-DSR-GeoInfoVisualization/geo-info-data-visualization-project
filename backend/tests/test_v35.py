@@ -126,3 +126,29 @@ def test_pair_day_maps_each_control_to_its_fire():
                       "fire": [1, 0, 0, 0, 0], "pair_of": ["fpa:1", "fpa:1", "fpa:1", "fpa:1", "fpa:1"]})
     got = [str(x.date()) for x in _pair_day(d)]
     assert got == ["2020-09-07", "2020-09-07", "2020-09-07", "2020-09-07", "2020-09-07"]
+
+
+def test_what_if_route_validates_and_scores(client):
+    r = client.get("/api/research/what-if/inputs")
+    assert r.status_code == 200 and len(r.get_json()["inputs"]) == 24
+    ok = client.post("/api/research/what-if", json={"lat": 34.2, "inputs": {"gust_event": 20, "rh_min_event": 8}})
+    assert ok.status_code == 200 and ok.get_json()["label"] in ("Low", "Moderate", "High", "Very High", "Extreme")
+    assert client.post("/api/research/what-if", json={"lat": 34.2, "inputs": {"gust_event": 999}}).status_code == 400
+    assert client.post("/api/research/what-if", json={"lat": 34.2, "inputs": {"password": 1}}).status_code == 400
+    assert client.post("/api/research/what-if", json={"lat": 55, "inputs": {"gust_event": 5}}).status_code == 400
+
+
+def test_override_saves_all_model_inputs(client):
+    from ml import v35
+    client.post('/api/register', json={'email': 'wi@example.com', 'password': 'Password123!', 'name': 'WI'})
+    token = client.post('/api/login', json={'email': 'wi@example.com', 'password': 'Password123!'}).get_json()['token']
+    auth_headers = {'Authorization': f'Bearer {token}'}
+    full = {m["key"]: (m["min"] + m["max"]) / 2 for m in v35.what_if_meta()}
+    r = client.post("/api/overrides", headers=auth_headers,
+                    json={"scope": "county", "zone_id": "Alameda", "zone_name": "Alameda", "lat": 37.6, "inputs": full})
+    assert r.status_code == 200, r.get_json()
+    body = r.get_json()
+    assert body["inputs"]["gust_event"] == full["gust_event"] and body["lat"] == 37.6
+    bad = client.post("/api/overrides", headers=auth_headers,
+                      json={"scope": "county", "zone_id": "Alameda", "lat": 37.6, "inputs": {**full, "gust_event": 999}})
+    assert bad.status_code == 400

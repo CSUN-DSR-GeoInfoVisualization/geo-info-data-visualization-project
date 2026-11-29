@@ -62,6 +62,8 @@ def _serialize(o: UserOverride) -> dict:
         'humidity': o.humidity,
         'elevation': o.elevation,
         'kbdi': o.kbdi,
+        'inputs': o.inputs,
+        'lat': o.lat,
         'risk_score': o.risk_score,
         'label': o.label,
         'note': o.note,
@@ -114,10 +116,21 @@ def save_override():
     if not zone_id:
         return jsonify({'error': 'zone_id is required'}), 400
 
-    try:
-        features = {k: float(data[k]) for k in _FEATURES}
-    except (KeyError, TypeError, ValueError):
-        return jsonify({'error': f'these numeric features are required: {", ".join(_FEATURES)}'}), 400
+    model_inputs, lat = None, None
+    if data.get('inputs') is not None:  # v3.7 sliders: every live-model input, scored by the live model
+        from ml import v35
+        lat, model_inputs, err = v35.clean_what_if(data.get('lat'), data.get('inputs'))
+        if err:
+            return jsonify({'error': err}), 400
+        missing = [k for k in _FEATURES if k not in model_inputs]
+        if missing:
+            return jsonify({'error': f'inputs must include {", ".join(missing)}'}), 400
+        features = {k: model_inputs[k] for k in _FEATURES}
+    else:
+        try:
+            features = {k: float(data[k]) for k in _FEATURES}
+        except (KeyError, TypeError, ValueError):
+            return jsonify({'error': f'these numeric features are required: {", ".join(_FEATURES)}'}), 400
 
     note = data.get('note')
     if note is not None:
@@ -141,7 +154,11 @@ def save_override():
                                      f'zones can be saved at once. Reset a zone to free a slot.',
                             'limit': MAX_SAVED_OVERRIDES, 'active': active}), 409
 
-    result = predict_from_features(**features)
+    if model_inputs is not None:
+        from ml import v35
+        result = v35.what_if(lat, model_inputs)
+    else:
+        result = predict_from_features(**features)
     expires_at = _now() + OVERRIDE_TTL
 
     if o is None:
@@ -152,6 +169,8 @@ def save_override():
     o.note = note
     for k, v in features.items():
         setattr(o, k, v)
+    o.inputs = model_inputs
+    o.lat = lat
     o.risk_score = result['risk_score']
     o.label = result['label']
     o.expires_at = expires_at

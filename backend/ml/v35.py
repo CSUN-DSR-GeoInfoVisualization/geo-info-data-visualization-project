@@ -100,6 +100,97 @@ def score(rows):
                          "label": [risk_label(x) for x in disp]}, index=d.index)
 
 
+# Researcher sliders (2026-11-29): every input the live model uses, nothing decorative. Ranges are
+# the 0.5th-99.5th percentile of the training rows (rounded out); units are the model's own scale.
+WHAT_IF_INPUTS = [
+    # key, label, unit, min, max, step, group
+    ("gust_event", "Peak gust", "m/s", 0, 30, 0.5, "wind"),
+    ("offshore_event", "Offshore wind push", "m/s", -8, 15, 0.5, "wind"),
+    ("wind", "Wind, 7-day mean", "m/s", 0, 12, 0.1, "wind"),
+    ("air_temp_encoded", "Air temperature", "K x 50", 13400, 15500, 10, "heat"),
+    ("temp_anom", "Temperature vs normal", "°C", -10, 10, 0.1, "heat"),
+    ("vpd_max_event", "Peak drying power (VPD)", "kPa", 0, 9, 0.05, "heat"),
+    ("rh_min_event", "Lowest humidity", "%", 2, 90, 1, "moisture"),
+    ("humidity", "Humidity, 7-day mean", "%", 10, 95, 1, "moisture"),
+    ("rh_anom", "Humidity vs normal", "pts", -35, 40, 1, "moisture"),
+    ("fm100", "100-hour fuel moisture", "%", 2, 32, 0.5, "moisture"),
+    ("fm1000", "1000-hour fuel moisture", "%", 2, 32, 0.5, "moisture"),
+    ("kbdi", "Drought (KBDI)", "0-800", 0, 800, 5, "moisture"),
+    ("soil", "Soil moisture", "m³/m³", 0, 0.45, 0.01, "moisture"),
+    ("rain_7d", "Rain, last 7 days", "mm", 0, 125, 1, "moisture"),
+    ("evi", "Vegetation greenness (EVI)", "0-1", 0, 0.7, 0.01, "vegetation"),
+    ("veg_anom", "Greenness vs normal", "NDVI", -0.4, 0.3, 0.01, "vegetation"),
+    ("elevation", "Elevation", "m", -50, 3000, 10, "terrain"),
+    ("slope", "Slope", "°", 0, 45, 1, "terrain"),
+    ("southness", "Sun exposure (aspect)", "-1 north .. +1 south", -1, 1, 0.05, "terrain"),
+    ("wildland", "Wildland share", "0-1", 0, 1, 0.05, "human"),
+    ("built", "Built-up area", "0-1", 0, 0.55, 0.01, "human"),
+    ("pop_log", "People within 1 km", "log(1+n)", 0, 9.5, 0.1, "human"),
+    ("road_m", "Nearest road", "m", 0, 5000, 10, "human"),
+    ("tline_m", "Nearest transmission line", "m", 0, 20000, 100, "human"),
+]
+
+
+def what_if_meta():
+    """Slider metadata for the live artifact: only inputs the model uses, with its direction rule
+    (+1 risk never falls as the input rises, -1 never rises, 0 free)."""
+    from ml import train_ab as T
+    cols = set(load()["model"].cols)
+    return [{"key": k, "label": lb, "unit": u, "min": lo, "max": hi, "step": st, "group": g,
+             "direction": T.CST[T.COLS.index(k)] if k in T.COLS else 0}
+            for k, lb, u, lo, hi, st, g in WHAT_IF_INPUTS if k in cols]
+
+
+def clean_what_if(lat, raw):
+    """Validate a what-if request at the trust boundary -> (lat, inputs, error message or None).
+    Every key must be a live-model input; every value a finite number inside its slider range."""
+    import math
+    try:
+        lat = float(lat)
+    except (TypeError, ValueError):
+        return None, None, "lat is required"
+    if not 32.0 <= lat <= 42.5:
+        return None, None, "lat must be inside California"
+    if not isinstance(raw, dict) or not raw:
+        return None, None, "inputs must be an object of model inputs"
+    meta = {m["key"]: m for m in what_if_meta()}
+    out = {}
+    for k, v in raw.items():
+        if k not in meta:
+            return None, None, f"unknown input: {k}"
+        if v is None:
+            continue  # blank: the model handles it
+        try:
+            x = float(v)
+        except (TypeError, ValueError):
+            return None, None, f"{k} must be a number"
+        if not math.isfinite(x) or x < meta[k]["min"] or x > meta[k]["max"]:
+            return None, None, f"{k} must be between {meta[k]['min']} and {meta[k]['max']}"
+        out[k] = x
+    return lat, out, None
+
+
+def what_if(lat, inputs, date=None):
+    """Researcher what-if (2026-11-29): score the LIVE artifact on a zone's 24 model inputs with any
+    of them changed, the same way the map scores a tile (base rate for the row's region x month,
+    percentile against that region's ordinary days, display % risk, tier). inputs: {model column:
+    value}; a missing column stays blank (the model handles blanks). Returns the same keys as a tile."""
+    from ml import train_ab as T
+    from ml.inference import risk_label
+    art = load()
+    comb = art["model"]
+    day = str(date or dt.date.today())
+    row = pd.DataFrame([{**{c: inputs.get(c, np.nan) for c in comb.cols},
+                         "lat": float(lat), "lon": np.nan, "acq_date": day}])
+    row["elevation"] = pd.to_numeric(row.get("elevation"), errors="coerce").fillna(0.0)
+    p = float(comb.predict_proba(row[comb.cols].values.astype(float), pi=T._row_pi(row))[:, 1][0])
+    region = gates.region_of(row["lat"].values, row["elevation"].values)[0]
+    pct = float(np.interp(p, art["climatology"][region], np.arange(101))) if region in art["climatology"] else float("nan")
+    disp = display_score(pct) if np.isfinite(pct) else 0.0
+    return {"probability": float(f"{p:.4g}"), "percentile": round(pct, 1), "risk_score": round(disp, 4),
+            "label": risk_label(disp), "region": str(region), "model": art["meta"].get("version")}
+
+
 def _gridmet_rain_7d(date_str, points):
     """7-day precipitation sum (mm) from gridMET: the live second rain source (training's
     MERRA-2 is ~weeks behind real time). shortcut: different source than training's merra2 slot,
