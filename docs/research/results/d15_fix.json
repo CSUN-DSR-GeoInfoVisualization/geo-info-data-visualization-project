@@ -1,0 +1,31 @@
+{
+ "ffwi_own_filled": 0.609,
+ "v3.8 base (no 7-day wind, no power-line distance)": {
+  "locked_auroc": 0.6452,
+  "locked_cap10": 0.1903,
+  "locked_cap3": 0.0718,
+  "oof_overall_auroc": 0.7258,
+  "oof_which_day_auroc": 0.7211,
+  "oof_pr_auc": 0.0008838,
+  "oof_caught_top_0.1%": 0.0062,
+  "oof_caught_top_0.5%": 0.0297,
+  "oof_caught_top_3%": 0.1033
+ },
+ "+ own Fosberg-style fire weather": {
+  "locked_auroc": 0.6463,
+  "locked_cap10": 0.1849,
+  "locked_cap3": 0.0646,
+  "oof_overall_auroc": 0.726,
+  "oof_which_day_auroc": 0.721,
+  "oof_pr_auc": 0.0008816,
+  "oof_caught_top_0.1%": 0.0044,
+  "oof_caught_top_0.5%": 0.0276,
+  "oof_caught_top_3%": 0.1197
+ },
+ "reference (20y OOF)": {
+  "Burning Index PR-AUC": 0.001158,
+  "Fosberg PR-AUC": 0.0001088,
+  "BI caught top 0.1%": 0.0036,
+  "Fosberg caught top 0.1%": 0.0062
+ }
+}
