@@ -45,17 +45,29 @@ def fetch(data, cache):
     hourly = ",".join([v for v in VARS] + [f"{v}_previous_day1" for v in VARS])
     for i, (c, ds) in enumerate(todo):
         day = dt.date.fromisoformat(ds)
+        js = None
         for attempt in range(5):
-            r = requests.get(API, params={"latitude": c[0], "longitude": c[1], "hourly": hourly,
-                                          "start_date": str(day - dt.timedelta(days=1)), "end_date": ds,
-                                          "timezone": "America/Los_Angeles", "wind_speed_unit": "ms"}, timeout=60)
+            try:
+                r = requests.get(API, params={"latitude": c[0], "longitude": c[1], "hourly": hourly,
+                                              "start_date": str(day - dt.timedelta(days=1)), "end_date": ds,
+                                              "timezone": "America/Los_Angeles", "wind_speed_unit": "ms"}, timeout=60)
+            except requests.RequestException as e:  # read timeouts happen; one must not end the whole job
+                print(f"retry {i} {c} {ds}: {type(e).__name__}", flush=True)
+                time.sleep(10 * (attempt + 1))
+                continue
             if r.status_code == 429:  # the archive endpoint weighs these calls more: back off, and say so
                 print(f"429 at {i}: {r.text[:120]}", flush=True)
                 time.sleep(60 * (attempt + 1))
                 continue
-            r.raise_for_status()
-            break
-        json.dump(r.json(), open(os.path.join(cache, _key(c, ds) + ".json"), "w"))
+            if r.ok:
+                js = r.json()
+                break
+            print(f"HTTP {r.status_code} at {i} {c} {ds}", flush=True)
+            time.sleep(10 * (attempt + 1))
+        if js is None:
+            print(f"SKIPPED {c} {ds} after 5 attempts", flush=True)
+            continue
+        json.dump(js, open(os.path.join(cache, _key(c, ds) + ".json"), "w"))
         time.sleep(1.0)  # 1/s: 4/s hit 429 after 11 calls on the Previous Runs endpoint (2026-11-29)
         if i % 200 == 0:
             print(i, flush=True)
