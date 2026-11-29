@@ -21,7 +21,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "backend"))
 from ml import gates, train_ab as T  # noqa: E402
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "frontend", "src", "Data", "model_card.json")
-MEASURES = ["AUROC", "fire capture top 20%", "fire capture top 10%", "fire capture top 3%", "CSI top 10%", "lift top 10%", "Brier skill"]
+# Every measure of the verification scoreboard (ml.gates.scoreboard; Ido 2026-11-29: show them all)
+MEASURES = ["AUROC", "PR-AUC", "fire capture top 20%", "fire capture top 10%", "fire capture top 3%",
+            "Brier skill", "log loss", "FAR top 10%", "CSI top 10%", "Heidke top 10%", "lift top 10%"]
+LOWER_BETTER = {"log loss", "FAR top 10%"}
 
 
 def shipped_weights(art, data):
@@ -63,12 +66,26 @@ def beats(board):
             if v == "tie":
                 v = oof.get(sys_name, {}).get(m, {}).get("verdict", "tie")
             verdict[m] = v
+        ref = board[sys_name]
+        same = ref.get("fs_same_rows", fs)
         if sys_name == "NWS Red Flag Warning":
+            # a yes/no product: compared at its own alarm rate (morning time decides capture, the owner's
+            # definition); CSI at its own rate from the locked evaluation
             lo, hi = morning["FireScope minus Red Flag, 90 % CI"]
             verdict["capture (morning time)"] = "win" if lo > 0 else "loss" if hi < 0 else "tie"
+            o = ref.get("own_rate", {})
+            if o:
+                verdict["CSI at its alarm rate"] = "win" if o["FireScope CSI"] > o["reference CSI"] else "loss"
         else:
-            for k in ("fire capture top 10%", "fire capture top 3%"):
-                verdict[k.replace("fire ", "")] = "win" if fs[k] > board[sys_name][k] else "loss"
+            for k in ("fire capture top 20%", "fire capture top 10%", "fire capture top 3%",
+                      "CSI top 10%", "Heidke top 10%", "lift top 10%"):
+                if k in ref and k in same:
+                    better = same[k] < ref[k] if k in LOWER_BETTER else same[k] > ref[k]
+                    verdict[k.replace("fire ", "")] = "win" if better else "loss"
+            # FAR is stored to 4 significant figures and reads 0.9999 for every system at this rarity, so
+            # it is decided by lift: on the same rows and alarm level, FAR = 1 - lift x base rate.
+            if "lift top 10%" in ref and "lift top 10%" in same:
+                verdict["FAR top 10%"] = "win" if same["lift top 10%"] > ref["lift top 10%"] else "loss"
         open_ = [m for m, v in verdict.items() if v != "win"]
         out[sys_name] = {"yes": not open_, "open": open_, "verdicts": verdict}
     return out
@@ -80,6 +97,8 @@ def main(eval_path, earned_path, data, artifact, version):
     board = {}
     for name, m in t["scoreboard"].items():
         row = {k: m[k] for k in MEASURES if k in m}
+        if "_FireScope_same_rows" in m:  # FireScope on exactly this system's rows: the fair comparison
+            row["fs_same_rows"] = {k: m["_FireScope_same_rows"][k] for k in MEASURES if k in m["_FireScope_same_rows"]}
         if "_own_rate" in m:
             row["own_rate"] = m["_own_rate"]
         board[name] = row

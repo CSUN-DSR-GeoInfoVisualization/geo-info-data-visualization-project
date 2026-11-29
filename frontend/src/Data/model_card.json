@@ -9,8 +9,13 @@
     "PR-AUC": "win",
     "Brier skill": "win",
     "log loss": "win",
+    "capture top 20%": "win",
     "capture top 10%": "win",
-    "capture top 3%": "win"
+    "capture top 3%": "win",
+    "CSI top 10%": "win",
+    "Heidke top 10%": "win",
+    "lift top 10%": "win",
+    "FAR top 10%": "win"
    }
   },
   "USFS Burning Index": {
@@ -23,8 +28,13 @@
     "PR-AUC": "tie",
     "Brier skill": "win",
     "log loss": "win",
+    "capture top 20%": "win",
     "capture top 10%": "win",
-    "capture top 3%": "win"
+    "capture top 3%": "win",
+    "CSI top 10%": "win",
+    "Heidke top 10%": "win",
+    "lift top 10%": "win",
+    "FAR top 10%": "win"
    }
   },
   "100h fuel moisture": {
@@ -35,8 +45,13 @@
     "PR-AUC": "win",
     "Brier skill": "win",
     "log loss": "win",
+    "capture top 20%": "win",
     "capture top 10%": "win",
-    "capture top 3%": "win"
+    "capture top 3%": "win",
+    "CSI top 10%": "win",
+    "Heidke top 10%": "win",
+    "lift top 10%": "win",
+    "FAR top 10%": "win"
    }
   },
   "1000h fuel moisture": {
@@ -47,8 +62,13 @@
     "PR-AUC": "win",
     "Brier skill": "win",
     "log loss": "win",
+    "capture top 20%": "win",
     "capture top 10%": "win",
-    "capture top 3%": "win"
+    "capture top 3%": "win",
+    "CSI top 10%": "win",
+    "Heidke top 10%": "win",
+    "lift top 10%": "win",
+    "FAR top 10%": "win"
    }
   },
   "Fosberg FFWI": {
@@ -61,8 +81,13 @@
     "PR-AUC": "tie",
     "Brier skill": "win",
     "log loss": "win",
+    "capture top 20%": "win",
     "capture top 10%": "win",
-    "capture top 3%": "win"
+    "capture top 3%": "win",
+    "CSI top 10%": "win",
+    "Heidke top 10%": "win",
+    "lift top 10%": "win",
+    "FAR top 10%": "win"
    }
   },
   "Hot-Dry-Windy": {
@@ -73,21 +98,28 @@
     "PR-AUC": "win",
     "Brier skill": "win",
     "log loss": "win",
+    "capture top 20%": "win",
     "capture top 10%": "win",
-    "capture top 3%": "win"
+    "capture top 3%": "win",
+    "CSI top 10%": "win",
+    "Heidke top 10%": "win",
+    "lift top 10%": "win",
+    "FAR top 10%": "win"
    }
   },
   "NWS Red Flag Warning": {
    "yes": false,
    "open": [
-    "capture (morning time)"
+    "capture (morning time)",
+    "CSI at its alarm rate"
    ],
    "verdicts": {
     "AUROC": "win",
     "PR-AUC": "win",
     "Brier skill": "win",
     "log loss": "win",
-    "capture (morning time)": "loss"
+    "capture (morning time)": "loss",
+    "CSI at its alarm rate": "loss"
    }
   }
  },
@@ -103,75 +135,198 @@
  "scoreboard": {
   "FireScope": {
    "AUROC": 0.6425,
+   "PR-AUC": 8.955e-05,
    "fire capture top 20%": 0.3573,
    "fire capture top 10%": 0.2118,
    "fire capture top 3%": 0.0772,
+   "Brier skill": -1.897e-05,
+   "log loss": 0.0004791,
+   "FAR top 10%": 0.9999,
    "CSI top 10%": 9.09e-05,
-   "lift top 10%": 2.097,
-   "Brier skill": -1.897e-05
+   "Heidke top 10%": 9.509e-05,
+   "lift top 10%": 2.097
   },
   "USFS ERC": {
    "AUROC": 0.5828,
+   "PR-AUC": 5.274e-05,
    "fire capture top 20%": 0.2747,
    "fire capture top 10%": 0.1275,
    "fire capture top 3%": 0.02513,
+   "Brier skill": -1.354e-05,
+   "log loss": 0.000484,
+   "FAR top 10%": 0.9999,
    "CSI top 10%": 5.435e-05,
+   "Heidke top 10%": 2.2e-05,
    "lift top 10%": 1.254,
-   "Brier skill": -1.354e-05
+   "fs_same_rows": {
+    "AUROC": 0.6425,
+    "PR-AUC": 8.955e-05,
+    "fire capture top 20%": 0.3573,
+    "fire capture top 10%": 0.2118,
+    "fire capture top 3%": 0.0772,
+    "Brier skill": -1.897e-05,
+    "log loss": 0.0004791,
+    "FAR top 10%": 0.9999,
+    "CSI top 10%": 9.09e-05,
+    "Heidke top 10%": 9.509e-05,
+    "lift top 10%": 2.097
+   }
   },
   "USFS Burning Index": {
    "AUROC": 0.5537,
+   "PR-AUC": 0.001847,
    "fire capture top 20%": 0.2693,
    "fire capture top 10%": 0.09336,
    "fire capture top 3%": 0.04847,
+   "Brier skill": -8.303e-05,
+   "log loss": 0.0004962,
+   "FAR top 10%": 1.0,
    "CSI top 10%": 3.969e-05,
+   "Heidke top 10%": -7.33e-06,
    "lift top 10%": 0.9155,
-   "Brier skill": -8.303e-05
+   "fs_same_rows": {
+    "AUROC": 0.6425,
+    "PR-AUC": 8.955e-05,
+    "fire capture top 20%": 0.3573,
+    "fire capture top 10%": 0.2118,
+    "fire capture top 3%": 0.0772,
+    "Brier skill": -1.897e-05,
+    "log loss": 0.0004791,
+    "FAR top 10%": 0.9999,
+    "CSI top 10%": 9.09e-05,
+    "Heidke top 10%": 9.509e-05,
+    "lift top 10%": 2.097
+   }
   },
   "100h fuel moisture": {
    "AUROC": 0.6013,
+   "PR-AUC": 5.519e-05,
    "fire capture top 20%": 0.2873,
    "fire capture top 10%": 0.1418,
    "fire capture top 3%": 0.02154,
+   "Brier skill": -0.02652,
+   "log loss": 0.0006929,
+   "FAR top 10%": 0.9999,
    "CSI top 10%": 5.851e-05,
+   "Heidke top 10%": 3.032e-05,
    "lift top 10%": 1.35,
-   "Brier skill": -0.02652
+   "fs_same_rows": {
+    "AUROC": 0.6425,
+    "PR-AUC": 8.955e-05,
+    "fire capture top 20%": 0.3573,
+    "fire capture top 10%": 0.2118,
+    "fire capture top 3%": 0.0772,
+    "Brier skill": -1.897e-05,
+    "log loss": 0.0004791,
+    "FAR top 10%": 0.9999,
+    "CSI top 10%": 9.09e-05,
+    "Heidke top 10%": 9.509e-05,
+    "lift top 10%": 2.097
+   }
   },
   "1000h fuel moisture": {
    "AUROC": 0.5691,
+   "PR-AUC": 5.141e-05,
    "fire capture top 20%": 0.2639,
    "fire capture top 10%": 0.1598,
    "fire capture top 3%": 0.01436,
+   "Brier skill": -0.01286,
+   "log loss": 0.0006335,
+   "FAR top 10%": 0.9999,
    "CSI top 10%": 6.591e-05,
+   "Heidke top 10%": 4.512e-05,
    "lift top 10%": 1.52,
-   "Brier skill": -0.01286
+   "fs_same_rows": {
+    "AUROC": 0.6425,
+    "PR-AUC": 8.955e-05,
+    "fire capture top 20%": 0.3573,
+    "fire capture top 10%": 0.2118,
+    "fire capture top 3%": 0.0772,
+    "Brier skill": -1.897e-05,
+    "log loss": 0.0004791,
+    "FAR top 10%": 0.9999,
+    "CSI top 10%": 9.09e-05,
+    "Heidke top 10%": 9.509e-05,
+    "lift top 10%": 2.097
+   }
   },
   "Fosberg FFWI": {
    "AUROC": 0.5011,
+   "PR-AUC": 0.001857,
    "fire capture top 20%": 0.2208,
    "fire capture top 10%": 0.1221,
    "fire capture top 3%": 0.05027,
+   "Brier skill": -6.383e-06,
+   "log loss": 0.0004815,
+   "FAR top 10%": 0.9999,
    "CSI top 10%": 5.273e-05,
+   "Heidke top 10%": 1.876e-05,
    "lift top 10%": 1.216,
-   "Brier skill": -6.383e-06
+   "fs_same_rows": {
+    "AUROC": 0.6425,
+    "PR-AUC": 8.955e-05,
+    "fire capture top 20%": 0.3573,
+    "fire capture top 10%": 0.2118,
+    "fire capture top 3%": 0.0772,
+    "Brier skill": -1.897e-05,
+    "log loss": 0.0004791,
+    "FAR top 10%": 0.9999,
+    "CSI top 10%": 9.09e-05,
+    "Heidke top 10%": 9.509e-05,
+    "lift top 10%": 2.097
+   }
   },
   "Hot-Dry-Windy": {
    "AUROC": 0.5303,
+   "PR-AUC": 4.595e-05,
    "fire capture top 20%": 0.2011,
    "fire capture top 10%": 0.09336,
    "fire capture top 3%": 0.03232,
+   "Brier skill": -9.819e-05,
+   "log loss": 0.0005027,
+   "FAR top 10%": 1.0,
    "CSI top 10%": 4.031e-05,
+   "Heidke top 10%": -6.09e-06,
    "lift top 10%": 0.9298,
-   "Brier skill": -9.819e-05
+   "fs_same_rows": {
+    "AUROC": 0.6425,
+    "PR-AUC": 8.955e-05,
+    "fire capture top 20%": 0.3573,
+    "fire capture top 10%": 0.2118,
+    "fire capture top 3%": 0.0772,
+    "Brier skill": -1.897e-05,
+    "log loss": 0.0004791,
+    "FAR top 10%": 0.9999,
+    "CSI top 10%": 9.09e-05,
+    "Heidke top 10%": 9.509e-05,
+    "lift top 10%": 2.097
+   }
   },
   "NWS Red Flag Warning": {
    "AUROC": 0.5396,
+   "PR-AUC": 5.757e-05,
    "fire capture top 20%": 1.0,
    "fire capture top 10%": 1.0,
    "fire capture top 3%": 1.0,
-   "CSI top 10%": 4.34e-05,
-   "lift top 10%": 1.0,
    "Brier skill": -0.0002039,
+   "log loss": 0.0005234,
+   "FAR top 10%": 1.0,
+   "CSI top 10%": 4.34e-05,
+   "Heidke top 10%": 7.902e-21,
+   "lift top 10%": 1.0,
+   "fs_same_rows": {
+    "AUROC": 0.641,
+    "PR-AUC": 9.194e-05,
+    "fire capture top 20%": 0.3682,
+    "fire capture top 10%": 0.2113,
+    "fire capture top 3%": 0.06904,
+    "Brier skill": -1.938e-05,
+    "log loss": 0.0004794,
+    "FAR top 10%": 0.9999,
+    "CSI top 10%": 9.105e-05,
+    "Heidke top 10%": 9.534e-05,
+    "lift top 10%": 2.099
+   },
    "own_rate": {
     "alarm share": 0.0254,
     "reference capture": 0.1046,
