@@ -232,12 +232,13 @@ def get_cached_zone_risk(zone_type: str, zone_id: str) -> dict | None:
     now = time.time()
     entry = _zone_risk_cache.get(cache_key)
     data = None
-    if entry and entry.get("expires", 0) > now and entry.get("data") is not None:
+    fresh = lambda d: zone_type == "county" or _fresh_for_boundaries(cache_key, d)
+    if entry and entry.get("expires", 0) > now and entry.get("data") is not None and fresh(entry["data"]):
         data = entry["data"]
     else:
         # Memory miss — try the Postgres-backed cache (survives redeploys).
         db_cached = _load_cache_from_db(cache_key)
-        if db_cached:
+        if db_cached and fresh(db_cached["data"]):
             data = db_cached["data"]
             _zone_risk_cache[cache_key] = _build_cache_entry(data, now + _GRID_CACHE_TTL)
         else:
@@ -254,6 +255,20 @@ def get_cached_zone_risk(zone_type: str, zone_id: str) -> dict | None:
     bucket_key = "counties" if zone_type == "county" else "zones"
     bucket = data.get(bucket_key) or {}
     return bucket.get(zone_id)
+
+
+@__import__("functools").lru_cache(maxsize=None)
+def _boundary_sig(zone_type: str):
+    """Signature of a zone level's boundary file (byte size). A cached zone payload built from a
+    different file is stale whatever its age (2026-11-29: the Cities & neighborhoods swap kept
+    serving the old 1,504 zones from the cache)."""
+    path = os.path.join(_BOUNDARIES_DIR, f'{zone_type}.json')
+    return str(os.path.getsize(path)) if os.path.exists(path) else None
+
+
+def _fresh_for_boundaries(zone_type: str, data) -> bool:
+    sig = _boundary_sig(zone_type)
+    return sig is None or (isinstance(data, dict) and data.get("boundaries_sig") == sig)
 
 
 _V35_MEM: dict = {}  # {"grid": payload, "loaded": epoch}; reloaded from the DB hourly (multi-worker)
@@ -324,7 +339,8 @@ def _compute_zone_risk(zone_type: str) -> dict | None:
                 sampled_idx = (i // step) * step
                 sampled_name = features_list[sampled_idx].get('properties', {}).get(name_key, str(sampled_idx)) if sampled_idx < len(features_list) else ""
                 results[name] = v35_risk.get(sampled_name) or {"risk_score": 0, "label": "Low"}
-            return {"zones": results, "zone_type": zone_type, "total": len(results), "model": grid.get("model", "v3.5")}
+            return {"zones": results, "zone_type": zone_type, "total": len(results), "model": grid.get("model", "v3.5"),
+                    "boundaries_sig": _boundary_sig(zone_type)}
 
     # Fetch live weather for all centroids in parallel.
     # If Open-Meteo rate-limits or stalls, keep whatever returned and fall through
@@ -425,7 +441,7 @@ def _compute_zone_risk(zone_type: str) -> dict | None:
         sampled_name = features_list[sampled_idx].get('properties', {}).get(name_key, str(sampled_idx)) if sampled_idx < len(features_list) else ""
         results[name] = sampled_risk.get(sampled_name, {"risk_score": 0, "label": "Low"})
 
-    return {"zones": results, "zone_type": zone_type, "total": len(results)}
+    return {"zones": results, "zone_type": zone_type, "total": len(results), "boundaries_sig": _boundary_sig(zone_type)}
 
 
 @research_bp.route('/risk-by-zone/<zone_type>', methods=['GET'])
@@ -437,12 +453,12 @@ def risk_by_zone(zone_type):
     now = time.time()
     cache_key = zone_type
     cached = _zone_risk_cache.get(cache_key)
-    if cached and cached['expires'] > now:
+    if cached and cached['expires'] > now and _fresh_for_boundaries(zone_type, cached['data']):
         return _serve_from_entry(cached)
 
     # In-memory cold (process restart, redeploy) — try Postgres before doing the heavy compute.
     db_cached = _load_cache_from_db(cache_key)
-    if db_cached:
+    if db_cached and _fresh_for_boundaries(zone_type, db_cached['data']):
         age = now - db_cached['computed_at']
         entry = _build_cache_entry(db_cached['data'], now + _GRID_CACHE_TTL)
         _zone_risk_cache[cache_key] = entry
@@ -455,7 +471,7 @@ def risk_by_zone(zone_type):
     lock = _lock_for(cache_key)
     with lock:
         cached = _zone_risk_cache.get(cache_key)
-        if cached and cached['expires'] > now:
+        if cached and cached['expires'] > now and _fresh_for_boundaries(zone_type, cached['data']):
             return _serve_from_entry(cached)
         data = _compute_zone_risk(zone_type)
         if data is None:

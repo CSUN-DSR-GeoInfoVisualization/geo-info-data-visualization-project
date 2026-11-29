@@ -79,3 +79,12 @@ def test_power_line_upload_validates_and_stores(client, monkeypatch):
     assert client.post("/api/research/admin/power-lines", json={"tiles": bad}, headers=h).status_code == 400
     r = client.post("/api/research/admin/power-lines", json={"tiles": tiles, "sources": {"cec": 1, "evil": 2}}, headers=h)
     assert r.status_code == 200 and len(saved["power_tiles"]["tiles"]) == 1200 and "evil" not in saved["power_tiles"]["sources"]
+
+
+def test_zone_cache_from_an_older_boundary_file_is_stale(monkeypatch):
+    from routes import research as R
+    sig = R._boundary_sig("neighborhoods")
+    assert sig is not None
+    assert not R._fresh_for_boundaries("neighborhoods", {"zones": {}, "total": 1504})          # pre-signature payload
+    assert not R._fresh_for_boundaries("neighborhoods", {"boundaries_sig": "123"})            # other file
+    assert R._fresh_for_boundaries("neighborhoods", {"boundaries_sig": sig})
