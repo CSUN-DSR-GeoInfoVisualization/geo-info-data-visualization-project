@@ -55,6 +55,11 @@ const FS = board["FireScope"];
 const best = (k: string) => Math.max(...SYSTEMS.slice(1).map((s) => (board[s.key]?.[k] as number) ?? -1).filter((v) => v >= 0 && v < 1));
 
 function verdict(i: any) {
+  // ml.input_weights_oof stores the verdict itself (decided on 20 years of unseen fires, two measures)
+  if (i.verdict === "earns its weight") return { text: "Earns its weight", cls: "text-emerald-700" };
+  if (i.verdict === "earns weight with its group") return { text: "Earns weight with its group", cls: "text-emerald-700" };
+  if (i.verdict === "over-fitted") return { text: "Over-fitted; being fixed", cls: "text-red-700" };
+  if (i.verdict === "not yet proven") return { text: "Not yet proven", cls: "text-amber-700" };
   if (i.earned_significant) return { text: "Earns its weight", cls: "text-emerald-700" };
   if (i.twin_significant) return { text: "Earns weight with its group", cls: "text-emerald-700" };
   if (i.earned_ci90 && i.earned_ci90[1] <= 0) return { text: "Over-fitted; being fixed", cls: "text-red-700" };
@@ -146,8 +151,12 @@ export function ModelComparison() {
         <p className="text-xs text-muted-foreground mb-2">
           <strong>Used by the model:</strong> how far a tile's risk percentile moves when that input goes from low (5th
           percentile) to high (95th), everything else held fixed. <strong>Earned on unseen fires:</strong> how much worse the
-          model ranks the test fires (AUROC) when retrained without that input. An input whose twin carries the same signal can earn
-          little alone but a lot as a group.
+          model ranks fires it never saw (AUROC) when retrained without that input, measured over 20 years of fires
+          ({(card as any).weights_evidence?.large_fires?.toLocaleString() ?? "2,758"} large fires), each 5-year span scored by a model trained without it.
+          Two questions are measured: <em>overall</em> (does it help tell risky places and days from ordinary ones) and{" "}
+          <em>which day</em> (does it help tell a dangerous day from an ordinary day at the same place). Wind, fuel moisture
+          and rain mostly answer the second, so an input is judged on whichever it answers; the table marks which. An input
+          whose twin carries the same signal can earn little alone but a lot as a group.
         </p>
         {(() => {
           const counts: Record<string, number> = {};
@@ -157,8 +166,8 @@ export function ModelComparison() {
             <ul className="text-xs" style={{ listStyle: "disc", paddingLeft: 20, display: "grid", gap: 4, marginBottom: 8 }}>
               <li><strong className="text-emerald-700">Earns its weight</strong> ({n("Earns its weight")} inputs): retrained without this input alone, the model ranks fires it never saw clearly worse; the 90 % confidence interval of the loss sits above zero.</li>
               <li><strong className="text-emerald-700">Earns weight with its group</strong> ({n("Earns weight with its group")}): dropping it alone barely matters because a twin input carries the same signal (for example lowest humidity and humidity vs normal), but dropping the whole group clearly hurts. The group earns the weight and its members share it.</li>
-              <li><strong className="text-amber-700">Not yet proven</strong> ({n("Not yet proven")}): neither the input alone nor its group shows a reliable effect on unseen fires yet. Each is kept for a physical reason and is being worked on: a better definition, a sub-model, or the daily data now being collected.</li>
-              <li><strong className="text-red-700">Over-fitted; being fixed</strong> ({n("Over-fitted; being fixed")}): removing it makes predictions on unseen fires better, so the model has learned noise from it. It is flagged and the next model must fix it.</li>
+              {n("Not yet proven") > 0 && <li><strong className="text-amber-700">Not yet proven</strong> ({n("Not yet proven")}): neither the input alone nor its group shows a reliable effect on either question yet. Each is kept for a physical reason and is being worked on.</li>}
+              <li><strong className="text-red-700">Over-fitted; being fixed</strong> ({n("Over-fitted; being fixed")}): removing it makes predictions on unseen fires better on both questions, so the model has learned noise from it. It is flagged and the next model must fix it.</li>
             </ul>
           );
         })()}
@@ -184,6 +193,7 @@ export function ModelComparison() {
                     <td className="py-2 px-2 text-right tabular-nums">{i.shipped_pct_points} pts</td>
                     <td className="py-2 px-2 text-right tabular-nums">
                       {i.earned_auroc >= 0 ? "+" : ""}{i.earned_auroc?.toFixed(3)}
+                      {i.decided_by && <div className="text-muted-foreground">{i.decided_by.includes("overall") ? "overall" : "which day"}</div>}
                       <div className="text-muted-foreground">
                         {i.earned_ci90 ? `90 % CI ${i.earned_ci90[0].toFixed(3)} to ${i.earned_ci90[1].toFixed(3)}` : ""}
                       </div>

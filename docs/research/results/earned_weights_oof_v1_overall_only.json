@@ -1,0 +1,274 @@
+{
+ "rows": 17526,
+ "large_fires": 2758,
+ "baseline_auroc": 0.7204,
+ "inputs": {
+  "evi": {
+   "auroc_loss": 0.0068,
+   "ci90": [
+    0.004,
+    0.0096
+   ],
+   "group": "vegetation",
+   "verdict": "earns its weight"
+  },
+  "air_temp_encoded": {
+   "auroc_loss": -0.0024,
+   "ci90": [
+    -0.0046,
+    -0.0002
+   ],
+   "group": "heat",
+   "verdict": "earns weight with its group"
+  },
+  "wind": {
+   "auroc_loss": -0.0055,
+   "ci90": [
+    -0.0074,
+    -0.0035
+   ],
+   "group": "wind",
+   "verdict": "over-fitted"
+  },
+  "humidity": {
+   "auroc_loss": -0.0022,
+   "ci90": [
+    -0.0039,
+    -0.0
+   ],
+   "group": "humidity",
+   "verdict": "earns weight with its group"
+  },
+  "elevation": {
+   "auroc_loss": 0.0072,
+   "ci90": [
+    0.0035,
+    0.0107
+   ],
+   "group": "terrain",
+   "verdict": "earns its weight"
+  },
+  "kbdi": {
+   "auroc_loss": 0.0008,
+   "ci90": [
+    -0.0015,
+    0.0032
+   ],
+   "group": "moisture",
+   "verdict": "not yet proven"
+  },
+  "gust_event": {
+   "auroc_loss": 0.0021,
+   "ci90": [
+    -0.0008,
+    0.0049
+   ],
+   "group": "wind",
+   "verdict": "not yet proven"
+  },
+  "offshore_event": {
+   "auroc_loss": -0.0024,
+   "ci90": [
+    -0.0046,
+    0.0
+   ],
+   "group": "wind",
+   "verdict": "not yet proven"
+  },
+  "rh_min_event": {
+   "auroc_loss": 0.001,
+   "ci90": [
+    -0.0015,
+    0.0035
+   ],
+   "group": "humidity",
+   "verdict": "earns weight with its group"
+  },
+  "vpd_max_event": {
+   "auroc_loss": -0.0033,
+   "ci90": [
+    -0.0053,
+    -0.0012
+   ],
+   "group": "heat",
+   "verdict": "earns weight with its group"
+  },
+  "rain_7d": {
+   "auroc_loss": -0.002,
+   "ci90": [
+    -0.0039,
+    -0.0001
+   ],
+   "group": "moisture",
+   "verdict": "over-fitted"
+  },
+  "fm100": {
+   "auroc_loss": -0.0001,
+   "ci90": [
+    -0.0018,
+    0.0019
+   ],
+   "group": "moisture",
+   "verdict": "not yet proven"
+  },
+  "fm1000": {
+   "auroc_loss": -0.0017,
+   "ci90": [
+    -0.0034,
+    0.0002
+   ],
+   "group": "moisture",
+   "verdict": "not yet proven"
+  },
+  "temp_anom": {
+   "auroc_loss": 0.0008,
+   "ci90": [
+    -0.0015,
+    0.0032
+   ],
+   "group": "heat",
+   "verdict": "earns weight with its group"
+  },
+  "rh_anom": {
+   "auroc_loss": 0.004,
+   "ci90": [
+    0.0014,
+    0.0065
+   ],
+   "group": "humidity",
+   "verdict": "earns its weight"
+  },
+  "soil": {
+   "auroc_loss": -0.0026,
+   "ci90": [
+    -0.0048,
+    -0.0003
+   ],
+   "group": "moisture",
+   "verdict": "over-fitted"
+  },
+  "slope": {
+   "auroc_loss": 0.0065,
+   "ci90": [
+    0.0036,
+    0.0095
+   ],
+   "group": "terrain",
+   "verdict": "earns its weight"
+  },
+  "southness": {
+   "auroc_loss": -0.0021,
+   "ci90": [
+    -0.0049,
+    0.0008
+   ],
+   "group": "terrain",
+   "verdict": "earns weight with its group"
+  },
+  "built": {
+   "auroc_loss": -0.0041,
+   "ci90": [
+    -0.0063,
+    -0.002
+   ],
+   "group": "human",
+   "verdict": "earns weight with its group"
+  },
+  "pop_log": {
+   "auroc_loss": -0.0006,
+   "ci90": [
+    -0.0027,
+    0.002
+   ],
+   "group": "human",
+   "verdict": "earns weight with its group"
+  },
+  "road_m": {
+   "auroc_loss": 0.0034,
+   "ci90": [
+    0.0005,
+    0.0059
+   ],
+   "group": "human",
+   "verdict": "earns its weight"
+  },
+  "tline_m": {
+   "auroc_loss": -0.0046,
+   "ci90": [
+    -0.0072,
+    -0.0019
+   ],
+   "group": "human",
+   "verdict": "earns weight with its group"
+  },
+  "wildland": {
+   "auroc_loss": 0.0031,
+   "ci90": [
+    0.001,
+    0.0052
+   ],
+   "group": "human",
+   "verdict": "earns its weight"
+  },
+  "veg_anom": {
+   "auroc_loss": 0.0063,
+   "ci90": [
+    0.0034,
+    0.0098
+   ],
+   "group": "vegetation",
+   "verdict": "earns its weight"
+  }
+ },
+ "groups": {
+  "wind": {
+   "auroc_loss": -0.0006,
+   "ci90": [
+    -0.0042,
+    0.0031
+   ]
+  },
+  "heat": {
+   "auroc_loss": 0.0042,
+   "ci90": [
+    0.0008,
+    0.0076
+   ]
+  },
+  "humidity": {
+   "auroc_loss": 0.0112,
+   "ci90": [
+    0.0081,
+    0.0145
+   ]
+  },
+  "moisture": {
+   "auroc_loss": -0.0008,
+   "ci90": [
+    -0.0036,
+    0.0021
+   ]
+  },
+  "vegetation": {
+   "auroc_loss": 0.0123,
+   "ci90": [
+    0.0082,
+    0.016
+   ]
+  },
+  "terrain": {
+   "auroc_loss": 0.0208,
+   "ci90": [
+    0.0162,
+    0.0259
+   ]
+  },
+  "human": {
+   "auroc_loss": 0.0235,
+   "ci90": [
+    0.0182,
+    0.0286
+   ]
+  }
+ }
+}
