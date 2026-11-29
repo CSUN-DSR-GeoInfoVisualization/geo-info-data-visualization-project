@@ -109,3 +109,60 @@ if __name__ == "__main__":
         ap.add_argument(k, required=True)
     a = ap.parse_args()
     main(a.data, a.growth, a.weights, a.out)
+
+
+def station_gust_test(data, growth, weights_path, out):
+    """H5 (2026-11-29): would better wind data close the Red Flag gap? Before chasing RAWS history
+    (all sources need an account), test with what we have: airport (ASOS) measured gusts within
+    25 km / 300 m on the locked test. (a) scale-free: does measured gust rank large fires better than
+    our gridded gust? (b) swap: score with gust_event blended with the station gust as training does
+    before 2015 (station weight from gust_fill_v0.json), and with the larger of the two."""
+    import os
+    from sklearn.metrics import roc_auc_score
+    weights = json.load(open(weights_path))["weights"]
+    d = pd.read_csv(data, low_memory=False, dtype={"lat": str, "lon": str})
+    d["pair_key"] = d["lat"] + "," + d["lon"] + "," + d["acq_date"]
+    d["lat"], d["lon"] = pd.to_numeric(d["lat"]), pd.to_numeric(d["lon"])
+    d = T.build_inputs(d, weights)
+    g = pd.read_csv(growth, low_memory=False)
+    g["control_type"] = ""
+    g = pd.concat([T.build_inputs(g, weights), d[d["source"].eq("fpa_fod")]], ignore_index=True)
+    a, b, locked, b_locked = T.combined_rows(d, g)
+    dev, test, b_dev = a[~locked], a[locked].copy(), b[~b_locked]
+    comb = T.fit_combined(dev, b_dev)
+    cols, pi = comb.cols, T._row_pi(test)
+    y, w = test["large_start"].values, T._population_weights(test)
+    st = pd.to_numeric(test["asos_gust_event"], errors="coerce").values
+    gr = pd.to_numeric(test["gust_event"], errors="coerce").values
+    rfw = pd.to_numeric(test["bench_rfw"], errors="coerce").values
+    month = test["acq_date"].str[5:7].astype(int).values
+    windy = np.isin(month, [9, 10, 11, 12, 1]) & (test["offshore_event"].values >= np.nanpercentile(dev["offshore_event"], 75))
+    S = ~np.isnan(st) & ~np.isnan(gr) & ~np.isnan(rfw)
+    res = {"rows_with_station": int(S.sum()), "large_with_station": int(y[S].sum()),
+           "large_windy_with_station": int(y[S & windy].sum())}
+
+    def auc(m, s):
+        return round(float(roc_auc_score(y[m], s[m], sample_weight=w[m])), 4) if len(np.unique(y[m])) == 2 else None
+    for name, m in (("all station rows", S), ("wind-driven station rows", S & windy)):
+        res[name] = {"gridded gust AUROC": auc(m, gr), "station gust AUROC": auc(m, st),
+                     "max of both AUROC": auc(m, np.fmax(gr, st)),
+                     "median gust large fires (gridded, station)": [round(float(np.nanmedian(gr[m & (y == 1)])), 2), round(float(np.nanmedian(st[m & (y == 1)])), 2)],
+                     "median gust no-fire (gridded, station)": [round(float(np.nanmedian(gr[m & (y == 0)])), 2), round(float(np.nanmedian(st[m & (y == 0)])), 2)]}
+    gf = json.load(open(os.path.join(os.path.dirname(__file__), "models", "gust_fill_v0.json")))
+    ws = float(gf["sources"].get("asos_gust_event", 0.3))
+    share = float(w[S & (rfw == 1)].sum() / w[S].sum())
+    res["red_flag_alarm_share_on_station_rows"] = round(share, 4)
+    res["red_flag_capture"] = round(float(w[S & (rfw == 1) & (y == 1)].sum() / w[S & (y == 1)].sum()), 4)
+    res["red_flag_wind_driven_capture"] = round(float(w[S & windy & (rfw == 1) & (y == 1)].sum() / max(w[S & windy & (y == 1)].sum(), 1e-12)), 4)
+    for name, gust in (("model, gridded gust (as today)", gr), (f"model, station blend (weight {ws})", (1 - ws) * gr + ws * st),
+                       ("model, max of both", np.fmax(gr, st))):
+        X = test[cols].copy()
+        X["gust_event"] = np.where(S, gust, X["gust_event"])
+        p = comb.predict_proba(X.values, pi=pi)[:, 1]
+        pS, yS, wS = p[S], y[S], w[S]
+        cut = _wq(pS, wS, 1 - share)
+        cap = lambda mm: round(float(wS[(pS >= cut) & (yS == 1) & mm].sum() / max(wS[(yS == 1) & mm].sum(), 1e-12)), 4)
+        res[name] = {"capture_at_rfw_rate": cap(np.ones(len(yS), bool)), "wind_driven_capture": cap(windy[S]),
+                     "auroc_station_rows": round(float(roc_auc_score(yS, pS, sample_weight=wS)), 4)}
+    json.dump(res, open(out, "w"), indent=1)
+    print(json.dumps(res, indent=1))
