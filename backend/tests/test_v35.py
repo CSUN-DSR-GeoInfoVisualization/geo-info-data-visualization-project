@@ -192,11 +192,29 @@ def test_grid_export_requires_the_internal_token(client):
 
 def test_raws_hourly_to_daily_definitions():
     from ml.station_daily import raws_daily
-    rows = [{"StationId": "45607", "Temperature(F)": "86", "RelativeHumidity(%)": "10", "WindSpeed(mph)": "20",
-             "WindAzimuth(degrees)": "45", "GustSpeed(mph)": "40", "Precipitation(in)": "0"},
-            {"StationId": "45607", "Temperature(F)": "50", "RelativeHumidity(%)": "60", "WindSpeed(mph)": "5",
-             "WindAzimuth(degrees)": "225", "GustSpeed(mph)": "", "Precipitation(in)": "0.1"}]
+    def hour(h, t, rh, ws, az, g, p):
+        return {"StationId": "45607", "DateTime": f"2026-11-28T{h:02d}:00:00Z", "Temperature(F)": str(t),
+                "RelativeHumidity(%)": str(rh), "WindSpeed(mph)": str(ws), "WindAzimuth(degrees)": str(az),
+                "GustSpeed(mph)": str(g), "Precipitation(in)": str(p)}
+    # a 24-hour day: a sustained hot, dry, offshore afternoon (hours 12-15), mild otherwise, one wet hour
+    rows = [hour(h, 86 if 12 <= h <= 15 else 50 + h % 4, 10 if 12 <= h <= 15 else 60, 20 if 12 <= h <= 15 else 5,
+                 45 if 12 <= h <= 15 else 225, 40 if 12 <= h <= 15 else "", 0.1 if h == 3 else 0) for h in range(24)]
     d = raws_daily(rows, "2026-11-28")[0]
-    assert d["tmax_c"] == 30.0 and d["tmin_c"] == 10.0 and d["rh_min"] == 10.0
+    assert d["tmax_c"] == 30.0 and d["tmin_c"] == 10.0 and d["rh_min"] == 10.0 and d["n_obs"] == 24
     assert d["gust_max_ms"] == round(40 * 0.44704, 2) and d["precip_mm"] == 2.54
-    assert d["offshore_max_ms"] > 0 and d["vpd_max_kpa"] > 3.5 and d["n_obs"] == 2  # hot, dry, offshore hour
+    assert d["offshore_max_ms"] > 0 and d["vpd_max_kpa"] > 3.5 and d["qc_dropped"] == 0
+
+
+def test_station_qc_drops_a_biased_station_and_spikes():
+    from ml.station_daily import qc_daily, raws_daily
+    near = lambda i, t: {"station": str(i), "lat": 41.7 + i * 0.01, "lon": -123.8, "elev_m": 900.0, "tmax_c": t,
+                         "tmin_c": 2.0, "rh_min": 50.0, "gust_max_ms": 8.0, "precip_mm": 0.0}
+    rows = [near(i, 15.0 + i * 0.3) for i in range(5)] + [dict(near(9, 36.7), tmin_c=31.1)]
+    qc_daily(rows)
+    assert rows[-1]["tmax_c"] is None and "tmax_c" in rows[-1]["qc_flags"] and rows[0]["tmax_c"] == 15.0
+    hourly = [{"StationId": "1", "DateTime": f"2026-11-28T{h:02d}:00:00Z", "Temperature(F)": "60", "RelativeHumidity(%)": str(40 + h % 3),
+               "WindSpeed(mph)": "5", "WindAzimuth(degrees)": "0", "GustSpeed(mph)": "", "Precipitation(in)": "0"} for h in range(24)]
+    hourly[10]["Temperature(F)"] = "130"   # a single-hour spike
+    hourly[11]["Temperature(F)"] = "61"
+    d = raws_daily(hourly, "2026-11-28")[0]
+    assert d["tmax_c"] < 17 and d["qc_dropped"] >= 1
