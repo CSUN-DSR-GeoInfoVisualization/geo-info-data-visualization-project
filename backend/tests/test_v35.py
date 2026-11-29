@@ -88,3 +88,23 @@ def test_zone_cache_from_an_older_boundary_file_is_stale(monkeypatch):
     assert not R._fresh_for_boundaries("neighborhoods", {"zones": {}, "total": 1504})          # pre-signature payload
     assert not R._fresh_for_boundaries("neighborhoods", {"boundaries_sig": "123"})            # other file
     assert R._fresh_for_boundaries("neighborhoods", {"boundaries_sig": sig})
+
+
+def test_temperature_keeps_ranking_and_old_artifacts_load():
+    import numpy as np
+    from ml.train_ab import OffsetLogit, _Combined
+
+    class Const:
+        def __init__(self, v): self.v = v
+        def predict_proba(self, X): return np.c_[1 - self.v[:len(X)], self.v[:len(X)]]
+        def transform(self, X): return X
+    v = np.linspace(0.001, 0.2, 50)
+    cal = OffsetLogit(); cal.a, cal.b = -1.0, 1.9
+    c = _Combined(Const(v), Const(v), ["x"], Const(np.ones(50)), Const(v), ["x"], ["x"], cal, pi_ref=0.001)
+    old = c.predict_proba(np.zeros((50, 1)), pi=np.full(50, 0.001))[:, 1]   # no .temp: v3.5/3.6 path
+    t = OffsetLogit(); t.a, t.b = -4.5, 0.5
+    c.temp = t
+    new = c.predict_proba(np.zeros((50, 1)), pi=np.full(50, 0.001))[:, 1]
+    assert (np.argsort(old) == np.argsort(new)).all()
+    lg = lambda q: np.log(q / (1 - q))
+    assert lg(new).std() < lg(old).std()  # narrower on the logit scale (the level may move either way)

@@ -93,6 +93,71 @@ def main(data, growth, weights_path, out):
     json.dump(res, open(out, "w"), indent=1)
 
 
+def _diagnose(p, y, w):
+    """Calibration on the test rows (diagnostic only, never used to fit): level = mean predicted
+    over observed rate; spread = slope of logit(y) on logit(p) (1 = right, < 1 = over-confident)."""
+    from ml.absolute_risk import _logit
+    obs, pred = np.average(y, weights=w), np.average(p, weights=w)
+    m = T.OffsetLogit().fit(_logit(np.clip(p, 1e-9, 1)), np.zeros(len(p)), y, w)
+    return {"mean_pred_over_observed": round(float(pred / obs), 3), "test_slope": round(m.b, 3), "test_intercept": round(m.a, 3)}
+
+
+def calibration_experiment(data, growth, weights_path, out):
+    """D2: refit the A x B calibration on scores the models never trained on (A was already
+    cross-fitted; B was in-sample) and compare probability measures with every official system."""
+    from ml.absolute_risk import _logit
+    weights = json.load(open(weights_path))["weights"]
+    d = pd.read_csv(data, low_memory=False, dtype={"lat": str, "lon": str})
+    d["pair_key"] = d["lat"] + "," + d["lon"] + "," + d["acq_date"]
+    d["lat"], d["lon"] = pd.to_numeric(d["lat"]), pd.to_numeric(d["lon"])
+    d = T.build_inputs(d, weights)
+    g = pd.read_csv(growth, low_memory=False)
+    g["control_type"] = ""
+    g = pd.concat([T.build_inputs(g, weights), d[d["source"].eq("fpa_fod")]], ignore_index=True)
+    a, b, locked, b_locked = T.combined_rows(d, g)
+    dev, test, b_dev = a[~locked], a[locked], b[~b_locked]
+    comb = T.fit_combined(dev, b_dev)
+    y, w = test["large_start"].values, T._population_weights(test)
+    yd, wd = dev["large_start"].values, T._population_weights(dev)
+    off_d, off_t = _logit(T._row_pi(dev)), _logit(T._row_pi(test))
+    # out-of-fold P_A (already) and now out-of-fold P_B on the dev rows, folds = 5-year groups
+    pa_oof, _, ca = T._cv_fits(dev, "fire", dev["_grp"], T.COLS, T.CST)
+    pb_oof = pd.Series(np.nan, index=dev.index)
+    for grp in sorted(dev["_grp"].unique()):
+        tr = b_dev[b_dev["_grp"] != grp]
+        if tr["large"].nunique() < 2:
+            continue
+        mb, sb, cb = T._fit(tr, "large", T.COLS, T.CST)
+        te = dev["_grp"] == grp
+        pb_oof[te] = mb.predict_proba(sb.transform(dev.loc[te, cb].values))[:, 1]
+    ok = (pa_oof.notna() & pb_oof.notna()).values
+    x_dev = np.log(np.clip(pa_oof.values * pb_oof.values, 1e-6, 1))
+    cal1 = T.OffsetLogit().fit(x_dev[ok], off_d[ok], yd[ok], wd[ok])
+    raw_t = np.log(np.clip(comb.raw(test[comb.cols].values), 1e-6, 1))
+    p0 = comb.predict_proba(test[comb.cols].values, pi=T._row_pi(test))[:, 1]
+    p1 = cal1.predict(raw_t, off_t)
+    # ranking-safe: keep the current score z, fit only p = sigmoid(c + d*z) on cross-fitted dev z
+    z_dev = comb.cal.a + comb.cal.b * x_dev + off_d
+    z_t = comb.cal.a + comb.cal.b * raw_t + off_t
+    temp = T.OffsetLogit().fit(z_dev[ok], np.zeros(int(ok.sum())), yd[ok], wd[ok])
+    p2 = temp.predict(z_t, np.zeros(len(z_t)))
+    res = {"current calibration": {"a": round(comb.cal.a, 3), "b": round(comb.cal.b, 3), **_diagnose(p0, y, w)},
+           "temperature on current score": {"c": round(temp.a, 3), "d": round(temp.b, 3), **_diagnose(p2, y, w)},
+           "cross-fitted calibration": {"a": round(cal1.a, 3), "b": round(cal1.b, 3), **_diagnose(p1, y, w)},
+           "climatology (offset only)": _diagnose(1 / (1 + np.exp(-off_t)), y, w)}
+    refs = T._refs(test)
+    rp = gates.fit_reference_probs(T._refs(dev), yd, refs, wd)
+    for label, p in (("current", p0), ("cross-fitted", p1), ("temperature", p2)):
+        res[label] = {}
+        for name in ("USFS ERC", "USFS Burning Index", "Fosberg FFWI", "Hot-Dry-Windy"):
+            sc, cal = np.asarray(refs[name], float), np.asarray(rp[name], float)
+            m = ~np.isnan(sc) & ~np.isnan(cal)
+            r = paired(p[m], sc[m], cal[m], y[m], w[m], n_boot=300)
+            res[label][name] = {k: (v["verdict"], v["FireScope"], v["system"]) for k, v in r.items()}
+    print(json.dumps(res, indent=1))
+    json.dump(res, open(out, "w"), indent=1)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     for k in ("--data", "--growth", "--weights", "--out"):
