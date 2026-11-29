@@ -1,0 +1,54 @@
+name: Daily station truth
+
+# D13b (Ido 2026-11-29: daily data for every input, as many stations as possible). Every day:
+# California station observations from IEM (ASOS airports, RWIS road weather, HADS hydro/climate
+# gauges, COOP observers) and USFS FEMS RAWS fire-weather stations, reduced to the model's daily
+# definitions (ml/station_daily.py), one gzipped CSV per day in a monthly pre-release
+# `stations-YYYY-MM`. Yesterday is fetched, and 3 days ago again (COOP/HADS report late; the
+# re-fetch replaces that day's file). FEMS only serves 14 days publicly, so pulling daily is what
+# builds the RAWS history.
+
+on:
+  schedule:
+    - cron: '30 16 * * *'   # 08:30 PST
+  workflow_dispatch:
+    inputs:
+      dates:
+        description: "Space-separated YYYY-MM-DD dates (default: yesterday and 3 days ago)"
+        required: false
+
+permissions:
+  contents: write   # monthly station releases
+
+concurrency:
+  group: station-daily
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install backend requirements
+        run: pip install -q -r backend/requirements.txt
+      - name: Fetch and archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dates="${{ github.event.inputs.dates }}"
+          [ -z "$dates" ] && dates="$(TZ=America/Los_Angeles date -d yesterday +%F) $(TZ=America/Los_Angeles date -d '3 days ago' +%F)"
+          fail=0
+          for d in $dates; do
+            (cd backend && PYTHONPATH=. python -W ignore -m ml.station_daily --date "$d" --out "../stations_$d.csv") || { echo "::error::station fetch failed for $d"; fail=1; continue; }
+            gzip -f "stations_$d.csv"
+            tag="stations-${d:0:7}"
+            gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --prerelease --title "Station truth ${d:0:7}" \
+              --notes "Daily California station observations (IEM ASOS, RWIS, HADS, COOP; USFS FEMS RAWS) in FireScope's daily definitions (D13b)."
+            gh release upload "$tag" "stations_$d.csv.gz" --clobber
+            echo "archived stations_$d.csv.gz to $tag"
+          done
+          exit $fail

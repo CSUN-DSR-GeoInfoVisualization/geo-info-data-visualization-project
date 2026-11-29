@@ -188,3 +188,15 @@ def test_grid_csv_has_every_input_per_tile():
 
 def test_grid_export_requires_the_internal_token(client):
     assert client.get("/api/research/admin/v35-grid-export").status_code == 401
+
+
+def test_raws_hourly_to_daily_definitions():
+    from ml.station_daily import raws_daily
+    rows = [{"StationId": "45607", "Temperature(F)": "86", "RelativeHumidity(%)": "10", "WindSpeed(mph)": "20",
+             "WindAzimuth(degrees)": "45", "GustSpeed(mph)": "40", "Precipitation(in)": "0"},
+            {"StationId": "45607", "Temperature(F)": "50", "RelativeHumidity(%)": "60", "WindSpeed(mph)": "5",
+             "WindAzimuth(degrees)": "225", "GustSpeed(mph)": "", "Precipitation(in)": "0.1"}]
+    d = raws_daily(rows, "2026-11-28")[0]
+    assert d["tmax_c"] == 30.0 and d["tmin_c"] == 10.0 and d["rh_min"] == 10.0
+    assert d["gust_max_ms"] == round(40 * 0.44704, 2) and d["precip_mm"] == 2.54
+    assert d["offshore_max_ms"] > 0 and d["vpd_max_kpa"] > 3.5 and d["n_obs"] == 2  # hot, dry, offshore hour
