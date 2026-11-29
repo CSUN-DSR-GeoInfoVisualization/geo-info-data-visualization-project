@@ -1,0 +1,49 @@
+{
+ "rows_with_station": 342,
+ "large_with_station": 48,
+ "large_windy_with_station": 10,
+ "all station rows": {
+  "gridded gust AUROC": 0.7162,
+  "station gust AUROC": 0.6627,
+  "max of both AUROC": 0.694,
+  "median gust large fires (gridded, station)": [
+   11.89,
+   10.8
+  ],
+  "median gust no-fire (gridded, station)": [
+   9.68,
+   8.74
+  ]
+ },
+ "wind-driven station rows": {
+  "gridded gust AUROC": 0.8724,
+  "station gust AUROC": 0.7578,
+  "max of both AUROC": 0.8157,
+  "median gust large fires (gridded, station)": [
+   17.09,
+   15.43
+  ],
+  "median gust no-fire (gridded, station)": [
+   10.37,
+   9.77
+  ]
+ },
+ "red_flag_alarm_share_on_station_rows": 0.0129,
+ "red_flag_capture": 0.375,
+ "red_flag_wind_driven_capture": 0.9,
+ "model, gridded gust (as today)": {
+  "capture_at_rfw_rate": 0.2708,
+  "wind_driven_capture": 0.3,
+  "auroc_station_rows": 0.8239
+ },
+ "model, station blend (weight 0.3)": {
+  "capture_at_rfw_rate": 0.2708,
+  "wind_driven_capture": 0.3,
+  "auroc_station_rows": 0.8198
+ },
+ "model, max of both": {
+  "capture_at_rfw_rate": 0.2292,
+  "wind_driven_capture": 0.2,
+  "auroc_station_rows": 0.821
+ }
+}
