@@ -1,5 +1,96 @@
 {
  "version": "v3.7",
+ "beats": {
+  "USFS ERC": {
+   "yes": true,
+   "open": [],
+   "verdicts": {
+    "AUROC": "win",
+    "PR-AUC": "win",
+    "Brier skill": "win",
+    "log loss": "win",
+    "capture top 10%": "win",
+    "capture top 3%": "win"
+   }
+  },
+  "USFS Burning Index": {
+   "yes": false,
+   "open": [
+    "PR-AUC"
+   ],
+   "verdicts": {
+    "AUROC": "win",
+    "PR-AUC": "tie",
+    "Brier skill": "win",
+    "log loss": "win",
+    "capture top 10%": "win",
+    "capture top 3%": "win"
+   }
+  },
+  "100h fuel moisture": {
+   "yes": true,
+   "open": [],
+   "verdicts": {
+    "AUROC": "win",
+    "PR-AUC": "win",
+    "Brier skill": "win",
+    "log loss": "win",
+    "capture top 10%": "win",
+    "capture top 3%": "win"
+   }
+  },
+  "1000h fuel moisture": {
+   "yes": true,
+   "open": [],
+   "verdicts": {
+    "AUROC": "win",
+    "PR-AUC": "win",
+    "Brier skill": "win",
+    "log loss": "win",
+    "capture top 10%": "win",
+    "capture top 3%": "win"
+   }
+  },
+  "Fosberg FFWI": {
+   "yes": false,
+   "open": [
+    "PR-AUC"
+   ],
+   "verdicts": {
+    "AUROC": "win",
+    "PR-AUC": "tie",
+    "Brier skill": "win",
+    "log loss": "win",
+    "capture top 10%": "win",
+    "capture top 3%": "win"
+   }
+  },
+  "Hot-Dry-Windy": {
+   "yes": true,
+   "open": [],
+   "verdicts": {
+    "AUROC": "win",
+    "PR-AUC": "win",
+    "Brier skill": "win",
+    "log loss": "win",
+    "capture top 10%": "win",
+    "capture top 3%": "win"
+   }
+  },
+  "NWS Red Flag Warning": {
+   "yes": false,
+   "open": [
+    "capture (morning time)"
+   ],
+   "verdicts": {
+    "AUROC": "win",
+    "PR-AUC": "win",
+    "Brier skill": "win",
+    "log loss": "win",
+    "capture (morning time)": "loss"
+   }
+  }
+ },
  "test": {
   "years": "2024\u20132025",
   "region": "south-high",

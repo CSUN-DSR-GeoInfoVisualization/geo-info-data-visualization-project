@@ -43,6 +43,37 @@ def shipped_weights(art, data):
     return out
 
 
+RESULTS = os.path.join(os.path.dirname(__file__), "..", "docs", "research", "results")
+
+
+def beats(board):
+    """Straight yes/no per official system (Ido 2026-11-29): Yes only if FireScope wins EVERY measure.
+    Probability and ranking measures: the locked-test paired bootstrap (after the calibration fix when
+    available, calib_exp.json); a locked-test tie falls back to 20 years out-of-fold (oof_scoreboard.json).
+    A tie on both is an open gap, so No. Capture: the card's locked scoreboard; Red Flag: morning time
+    (morning_eval.json, the owner's definition)."""
+    r = lambda f: json.load(open(os.path.join(RESULTS, f)))
+    audit, oof, calib, morning = r("measure_audit.json"), r("oof_scoreboard.json"), r("calib_exp.json"), r("morning_eval.json")
+    fs = board["FireScope"]
+    out = {}
+    for sys_name in [k for k in board if k != "FireScope"]:
+        verdict, open_ = {}, []
+        for m in ("AUROC", "PR-AUC", "Brier skill", "log loss"):
+            v = (calib.get("temperature", {}).get(sys_name, {}).get(m) or [None])[0] or audit.get(sys_name, {}).get(m, {}).get("verdict")
+            if v == "tie":
+                v = oof.get(sys_name, {}).get(m, {}).get("verdict", "tie")
+            verdict[m] = v
+        if sys_name == "NWS Red Flag Warning":
+            lo, hi = morning["FireScope minus Red Flag, 90 % CI"]
+            verdict["capture (morning time)"] = "win" if lo > 0 else "loss" if hi < 0 else "tie"
+        else:
+            for k in ("fire capture top 10%", "fire capture top 3%"):
+                verdict[k.replace("fire ", "")] = "win" if fs[k] > board[sys_name][k] else "loss"
+        open_ = [m for m, v in verdict.items() if v != "win"]
+        out[sys_name] = {"yes": not open_, "open": open_, "verdicts": verdict}
+    return out
+
+
 def main(eval_path, earned_path, data, artifact, version):
     ev = json.load(open(eval_path))["Combined A x B (large wildfire starts)"]
     t = ev["LOCKED TEST"]
@@ -74,7 +105,8 @@ def main(eval_path, earned_path, data, artifact, version):
                        "earned_significant": e.get("significant"),
                        "twin_group": twin_of.get(c), "twin_earned_auroc": tw.get("auroc_loss"),
                        "twin_significant": tw.get("significant")})
-    card = {"version": version, "test": {"years": "2024–2025", "region": "south-high", "rows": ev["rows"]},
+    card_beats = beats(board)
+    card = {"version": version, "beats": card_beats, "test": {"years": "2024–2025", "region": "south-high", "rows": ev["rows"]},
             "scoreboard": board, "failures": t["failures"], "group_effects_pct": ev["group effects on A x B (gate 5)"],
             "inputs": inputs, "twin_groups": earned.get("groups") if oof else earned["twin_groups"],
             "weights_evidence": ({"source": "20 years of unseen fires (5-year groups, out-of-fold)",

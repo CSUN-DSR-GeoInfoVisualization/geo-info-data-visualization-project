@@ -81,6 +81,7 @@ export function ModelComparison() {
             <tr className="text-left text-muted-foreground border-b">
               <th className="py-2 pr-3 font-medium">System</th>
               {COLS.map((c) => <th key={c.key} className="py-2 px-2 font-medium text-right">{c.label}</th>)}
+              <th className="py-2 pl-3 font-medium">Beats it?</th>
             </tr>
           </thead>
           <tbody>
@@ -96,12 +97,28 @@ export function ModelComparison() {
                       {binary && c.key !== "AUROC" ? "—" : c.fmt(r[c.key])}
                     </td>
                   ))}
+                  <td className="py-2 pl-3">
+                    {(() => {
+                      const b = (card as any).beats?.[s.key];
+                      if (!b) return null;
+                      return b.yes
+                        ? <span style={{ color: "#047857", fontWeight: 600 }}>Yes</span>
+                        : <span><span style={{ color: "#b91c1c", fontWeight: 600 }}>No</span>
+                            <span className="text-muted-foreground" style={{ fontSize: 12 }}> (open: {b.open.join(", ")})</span></span>;
+                    })()}
+                  </td>
                 </tr>
               );
             })}
           </tbody>
         </table>
       </div>
+      <p className="text-muted-foreground" style={{ fontSize: 12 }}>
+        <strong>Beats it?</strong> is Yes only if FireScope wins on every measure against that system: AUROC, PR-AUC, Brier,
+        log loss and fire capture. Each measure uses the 2024–2025 test, or 20 years of fires the model never saw where the
+        test is too small to separate the two; Red Flag Warnings are judged on what each side knew by 6 am. A statistical
+        tie counts as No: it stays an open target until FireScope clearly wins.
+      </p>
       {rf && (
         <p className="text-xs text-muted-foreground">
           Red Flag Warnings are yes/no, so they are compared at their own alarm rate: warnings were in effect on{" "}
