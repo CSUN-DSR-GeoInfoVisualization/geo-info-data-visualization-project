@@ -101,7 +101,8 @@ export function ModelComparison() {
           <li>Ranking: FireScope's AUROC is {FS.AUROC.toFixed(3)} against {best("AUROC").toFixed(3)} for the best official index, a statistically reliable lead over all six indices.</li>
           <li>Alarms: in its riskiest 10 % of tiles FireScope caught {(FS["fire capture top 10%"] * 100).toFixed(1)} % of large-fire starts, against {(best("fire capture top 10%") * 100).toFixed(1)} % for the best index.</li>
           <li>Why: the indices each read one slice of fire weather or fuel; FireScope combines fire-day wind, dryness, fuels, terrain and where people are, and separately models whether a fire starts and whether it grows.</li>
-          <li>Not yet: Red Flag Warnings catch more at their own alarm rate (forecasters' warnings are sharpest on wind-driven days), and probability accuracy (Brier) is even with every system at this rare-event scale. Both are being worked on.</li>
+          <li>Probability accuracy: across 20 years of fires the model never trained on (2,758 large fires), FireScope's probabilities beat every official index (Brier and log loss), and FireScope is the only system better than climatology. On the smaller 2024–2025 test the margin over ERC and Fosberg is not yet statistically separable.</li>
+          <li>Not yet: Red Flag Warnings, compared on what each side knew by 6 am (warnings issued before 6 am vs FireScope's forecast-based morning score), caught 11.7 % of large-fire starts in 2024–2025 against FireScope's 6.2 %. Forecasters are sharpest on wind-driven days; FireScope is being trained to judge which days are dangerous, not only which places.</li>
         </ul>
       </div>
 

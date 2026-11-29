@@ -15,8 +15,37 @@ All notable changes to FireScope are documented here. The format is based on
   at `/api/research/admin/v35-status`.
 
 ### In progress
-- v3.7: gust station backfill, daily station pipeline, calibrated weights, lightning, PRISM/HRRR.
+- v3.8 candidate: same-place controls on other days, so the model learns which days are dangerous (D12b).
 - Red Flag Warning benchmark (B3) and OpenStreetMap distribution lines.
+
+## [3.7] — 2026-11-29 (promoted by the gate ratchet; live 06:39 PST)
+
+### Model
+- **New input: greenness vs normal** (Terra + Aqua NDVI anomaly, 2003–2020 normal). The strongest
+  single input in v3.7: it earns +0.011 AUROC on unseen fires (90 % CI 0.005 to 0.018). The live grid
+  reads it with the training reader for the current 16-day MODIS period.
+- **Calibrated probabilities:** a final temperature-scaling step fitted on scores neither model trained
+  on. Ranking, capture and risk tiers are unchanged; Brier skill improves from −0.000113 to −0.000019.
+- **Pre-2015 gust fill:** an airport station within 25 km and 300 m is the second gust source (weight
+  0.30), so gust is no longer blank before 2015 where a station exists.
+
+### Results (locked test: 2024–2025 plus the held-out south-high region)
+- AUROC 0.6425 (v3.6: 0.631); large fires caught in the riskiest 10 % of days 21.2 % (20.1 %); in the
+  riskiest 3 %, 7.7 % (5.2 %).
+- Beats the six official indices on ranking and capture. Over 20 years of fires the model never
+  trained on, its probabilities also beat every index on Brier and log loss.
+- **Not yet:** NWS Red Flag Warnings, judged at morning time (warnings issued before 06:00 vs FireScope
+  from day-ahead forecasts): 11.7 % vs 6.2 % of large fires in 2024–2025. Two PR-AUC ties (Burning
+  Index, Fosberg) remain open.
+- Full research record: [docs/research/v3.6-v3.7-findings.md](docs/research/v3.6-v3.7-findings.md).
+
+### Research tools
+- `/api/research/what-if`: score the live model with any of its 24 inputs changed (validated against
+  data-driven ranges); saved researcher overrides now keep all 24 inputs.
+
+### Operations
+- The grid workflow restarts a build whose start was lost to a redeploy; the status endpoint reports
+  the loaded model artifact.
 
 ## [3.6] — 2026-11-28 (promoted by the gate ratchet)
 
