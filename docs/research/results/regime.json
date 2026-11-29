@@ -1,0 +1,35 @@
+{
+ "regime_rows": {
+  "dev": 1976,
+  "dev_large": 466,
+  "b_dev": 1195,
+  "test": 255,
+  "test_large": 68
+ },
+ "baseline": {
+  "auroc": 0.6425,
+  "cap10": 0.2118,
+  "cap3": 0.0772,
+  "capture_at_rfw_rate": 0.0628,
+  "wind_driven_capture": 0.0476
+ },
+ "R1 regime model without heat": {
+  "auroc": 0.6348,
+  "cap10": 0.2011,
+  "cap3": 0.0628,
+  "capture_at_rfw_rate": 0.0544,
+  "wind_driven_capture": 0.0
+ },
+ "R2 regime model, all inputs": {
+  "auroc": 0.6359,
+  "cap10": 0.2011,
+  "cap3": 0.0682,
+  "capture_at_rfw_rate": 0.0565,
+  "wind_driven_capture": 0.0
+ },
+ "rfw": {
+  "capture": 0.1046,
+  "wind_driven_capture": 0.254,
+  "alarm_share": 0.0254
+ }
+}
