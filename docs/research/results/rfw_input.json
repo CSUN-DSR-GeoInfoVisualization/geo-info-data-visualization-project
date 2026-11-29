@@ -1,0 +1,26 @@
+{
+ "prior_warning_share": {
+  "dev large": 0.143,
+  "dev no-fire": 0.023,
+  "test rows filled": 0.875
+ },
+ "red_flag (day-level benchmark)": {
+  "capture": 0.1046
+ },
+ "v3.7": {
+  "auroc": 0.6425,
+  "cap10": 0.2118,
+  "cap3": 0.0772,
+  "capture_at_rfw_rate": 0.0628,
+  "wind_driven_capture": 0.0476,
+  "brier_skill": -1.897e-05
+ },
+ "v3.7 + issued warning": {
+  "auroc": 0.6477,
+  "cap10": 0.2154,
+  "cap3": 0.0718,
+  "capture_at_rfw_rate": 0.0669,
+  "wind_driven_capture": 0.0794,
+  "brier_skill": -1.373e-05
+ }
+}
