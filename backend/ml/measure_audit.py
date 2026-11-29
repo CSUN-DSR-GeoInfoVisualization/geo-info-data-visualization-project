@@ -199,6 +199,11 @@ def oof_scoreboard(data, growth, weights_path, out):
             continue
         r = paired(p[m], sc[m], cal[n][m], y[m], w[m], n_boot=300)
         r["rows"], r["large_fires"] = int(m.sum()), int(y[m].sum())
+        fs_b, rf_b = gates._skill(p[m], y[m], None, w[m]), gates._skill(sc[m], y[m], None, w[m])
+        r["capture top 10% / 3% (FireScope, system)"] = [[fs_b["fire capture top 10%"], rf_b["fire capture top 10%"]],
+                                                       [fs_b["fire capture top 3%"], rf_b["fire capture top 3%"]]]
+        if len(np.unique(sc[m])) <= 2:  # yes/no product: compare at its own alarm rate
+            r["own_rate"] = gates._own_rate(p[m], sc[m], y[m], w[m])
         res[n] = r
         print(n, {k: (v["verdict"], v["FireScope"], v["system"]) for k, v in r.items() if k in HIGHER_BETTER}, flush=True)
     json.dump(res, open(out, "w"), indent=1)

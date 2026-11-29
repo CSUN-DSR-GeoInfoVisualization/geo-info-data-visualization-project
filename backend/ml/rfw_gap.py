@@ -352,6 +352,10 @@ def rfw_input_test(data, growth, weights_path, rfw_dir, out):
                                    "test rows filled": round(float(np.mean(~np.isnan(pr))), 3)},
            "red_flag (day-level benchmark)": {"capture": round(float(w[known & (rfw == 1) & (y == 1)].sum() / w[known & (y == 1)].sum()), 4)}}
     cols0, cst0 = list(T.COLS), list(T.CST)
+    # research only: the leakage gate (correctly) forbids benchmark-derived inputs; exempt this one
+    # column inside this experiment; the production gate is untouched, so shipping needs a gate change
+    leak0 = T.gates.leakage_failures
+    T.gates.leakage_failures = lambda cols: [f for f in leak0(cols) if not f.startswith("rfw_prior ")]
     try:
         for name, extra in (("v3.7", None), ("v3.7 + issued warning", "rfw_prior")):
             T.COLS[:], T.CST[:] = cols0 + ([extra] if extra else []), cst0 + ([1] if extra else [])
@@ -366,5 +370,6 @@ def rfw_input_test(data, growth, weights_path, rfw_dir, out):
             print(name, res[name], flush=True)
     finally:
         T.COLS[:], T.CST[:] = cols0, cst0
+        T.gates.leakage_failures = leak0
     json.dump(res, open(out, "w"), indent=1)
     print(json.dumps(res, indent=1))
