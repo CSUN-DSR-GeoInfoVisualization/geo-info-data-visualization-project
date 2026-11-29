@@ -10,6 +10,11 @@ on:
   schedule:
     - cron: '0 14 * * *'
     - cron: '0 22 * * *'
+    # backups: GitHub's scheduler can run hours late or skip (2026-11-29: the 14:00 UTC run never
+    # fired; the 22:00 one ran 4 h 50 min late). A scheduled run skips if a grid was built in the
+    # last 90 min, so whichever fires first builds and the budget stays at 2 builds a day.
+    - cron: '45 14 * * *'
+    - cron: '45 22 * * *'
   workflow_dispatch:
 
 permissions:
@@ -27,12 +32,24 @@ jobs:
       API_BASE: https://firescope-api.onrender.com/api/research
       INTERNAL_CRON_TOKEN: ${{ secrets.INTERNAL_CRON_TOKEN }}
     steps:
+      - name: Skip if a grid was just built (scheduled runs only)
+        id: gate
+        run: |
+          skip=false
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            built=$(curl -s --max-time 60 "$API_BASE/admin/v35-status" | python3 -c "import sys,json; print(json.load(sys.stdin).get('built_at') or '')" || true)
+            if [ -n "$built" ] && [ $(( $(date -u +%s) - $(date -u -d "$built" +%s) )) -lt 5400 ]; then skip=true; fi
+          fi
+          echo "built_at=${built:-none} skip=$skip"
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
       - name: Start the grid build
+        if: steps.gate.outputs.skip != 'true'
         run: |
           http=$(curl -s -X POST -H "X-Internal-Token: $INTERNAL_CRON_TOKEN" -o /tmp/start.json -w '%{http_code}' --max-time 60 "$API_BASE/admin/build-v35-grid")
           cat /tmp/start.json; echo
           [ "$http" = "202" ] || [ "$http" = "409" ] || { echo "::error::build start returned $http"; exit 1; }
       - name: Wait for today's grid (fails only on a build error or a 20-minute stall)
+        if: steps.gate.outputs.skip != 'true'
         run: |
           start_ts=$(date -u +%s); last_update=""; last_change=$start_ts; restarts=0; last_start=$start_ts
           for i in $(seq 1 230); do
