@@ -69,7 +69,7 @@ def get_locations():
         row = _serialize(loc)
         zones = resolve_all(loc.lat, loc.lon)
         risk_obj = {}
-        for key in ('county', 'zip', 'neighborhood', 'census_tract', 'place'):
+        for key in ('county', 'zip', 'neighborhood', 'census_tract'):
             z = zones.get(key)
             if not z:
                 risk_obj[key] = None
@@ -163,7 +163,7 @@ def risk_by_all_zones(loc_id):
     zones = resolve_all(loc.lat, loc.lon)
 
     out = {'location_id': loc.id, 'name': loc.name, 'lat': loc.lat, 'lon': loc.lon}
-    for key in ('county', 'zip', 'neighborhood', 'census_tract', 'place'):
+    for key in ('county', 'zip', 'neighborhood', 'census_tract'):
         z = zones.get(key)
         if not z:
             out[key] = None

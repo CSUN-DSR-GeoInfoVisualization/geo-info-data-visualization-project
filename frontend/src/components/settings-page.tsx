@@ -566,7 +566,7 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
                   <h3 className="font-semibold text-sm">Geographic Boundaries</h3>
                 </div>
                 <div className="px-6 py-4 text-sm text-muted-foreground">
-                  Risk zones are available at five levels: 58 counties, 1,769 ZIP codes, 8,041 census tracts, 1,622 cities &amp; towns (U.S. Census places, latest TIGER) and 1,234 neighborhoods in 25 cities (official San Jose and San Francisco layers, Zillow neighborhoods under CC BY-SA 3.0 elsewhere; more cities being added). Every zone shows the same full breakdown of model inputs.
+                  Risk zones are available at four levels: 58 counties, 1,769 ZIP codes, 8,041 census tracts, and 2,834 cities &amp; neighborhoods. That last level merges every California city and town (U.S. Census places, latest TIGER) with real neighborhoods: 25 cities are split into their 1,212 neighborhoods (official San Jose and San Francisco layers, Zillow neighborhoods under CC BY-SA 3.0 elsewhere; more cities being added), each clipped to its city so no two zones overlap. Every zone shows the same full breakdown of model inputs.
                 </div>
               </div>
             </div>

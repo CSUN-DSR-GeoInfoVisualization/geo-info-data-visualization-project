@@ -222,7 +222,7 @@ interface GoogleRiskMapProps {
   height?: string;
 }
 
-type ZoneLevel = "counties" | "zip-codes" | "census-tracts" | "neighborhoods" | "places";
+type ZoneLevel = "counties" | "zip-codes" | "census-tracts" | "neighborhoods";
 
 interface SelectedZone extends V35Zone {
   name: string;
@@ -269,8 +269,7 @@ export function GoogleRiskMap({
   const levelLabel: Record<ZoneLevel, string> = {
     "counties": "Counties (58)",
     "zip-codes": "ZIP Codes (1,769)",
-    "neighborhoods": "Neighborhoods (1,234)",
-    "places": "Cities & towns (1,622)",
+    "neighborhoods": "Cities & neighborhoods (2,834)",
     "census-tracts": "Census Tracts (8,041)",
   };
 
@@ -325,15 +324,7 @@ export function GoogleRiskMap({
           {zoneLevel === "neighborhoods" && (
             <NeighborhoodRiskOverlay
               onZoneClick={(name, risk) =>
-                setSelectedZone({ ...risk, name, level: "Neighborhood" })
-              }
-            />
-          )}
-          {zoneLevel === "places" && (
-            <NeighborhoodRiskOverlay
-              zoneType="places"
-              onZoneClick={(name, risk) =>
-                setSelectedZone({ ...risk, name, level: "City / town" })
+                setSelectedZone({ ...risk, name, level: "City / neighborhood" })
               }
             />
           )}

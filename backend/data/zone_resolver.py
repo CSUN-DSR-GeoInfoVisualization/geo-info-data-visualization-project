@@ -174,5 +174,4 @@ def resolve_all(lat: float, lon: float) -> dict[str, Optional[ZoneHit]]:
         # cache lookup always missed for neighborhoods.
         "neighborhood": _resolve_polygon_zone(lat, lon, "neighborhoods",  "zone"),
         "census_tract": _resolve_polygon_zone(lat, lon, "census-tracts",  "tract"),
-        "place":        _resolve_polygon_zone(lat, lon, "places",         "zone"),
     }
