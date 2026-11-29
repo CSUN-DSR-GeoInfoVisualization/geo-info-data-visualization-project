@@ -963,7 +963,7 @@ def v35_status():
     return jsonify({'model': g.get('model', 'v3.5'), 'date': g['date'], 'built_at': g['built_at'], 'tiles': len(labels),
                     'inputs_filled_mean': g['inputs_filled_mean'],
                     'tiers': {k: labels.count(k) for k in ("Low", "Moderate", "High", "Very High", "Extreme")},
-                    'build': build, 'open_meteo_today': open_meteo.snapshot()})
+                    'build': build, 'artifact': os.path.basename(v35.ARTIFACT), 'open_meteo_today': open_meteo.snapshot()})
 
 
 @research_bp.route('/admin/prewarm-tiles', methods=['POST'])
