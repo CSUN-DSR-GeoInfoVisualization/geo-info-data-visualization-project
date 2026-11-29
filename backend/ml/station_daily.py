@@ -211,16 +211,19 @@ def qc_daily(rows):
     return rows
 
 
-def collect(day):
+def collect(day, networks=NETWORKS + ("RAWS",)):
+    """networks: which to fetch. RAWS first in a catch-up: FEMS drops data after 14 days, while IEM
+    keeps its full archive and can be filled in any time."""
     rows, counts = [], {}
-    for net in NETWORKS:
+    for net in [n for n in NETWORKS if n in networks]:
         got = iem_network(net, day)
         rows += got
         counts[net] = len(got)
         time.sleep(60)  # IEM rate-limits quick successive requests
-    got = fems_raws(day)
-    rows += got
-    counts["RAWS"] = len(got)
+    if "RAWS" in networks:
+        got = fems_raws(day)
+        rows += got
+        counts["RAWS"] = len(got)
     qc_daily(rows)
     counts["values_blanked_by_qc"] = sum(len(r["qc_flags"].split(";")) for r in rows if r["qc_flags"])
     return rows, counts
@@ -230,8 +233,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", default=str(dt.date.today() - dt.timedelta(days=1)))
     ap.add_argument("--out", required=True)
+    ap.add_argument("--networks", default=",".join(NETWORKS + ("RAWS",)), help="comma list, e.g. RAWS")
     a = ap.parse_args()
-    rows, counts = collect(a.date)
+    rows, counts = collect(a.date, tuple(a.networks.split(",")))
     with open(a.out, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=COLS)
         w.writeheader()

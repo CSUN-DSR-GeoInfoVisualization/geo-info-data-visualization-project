@@ -14,7 +14,10 @@ on:
   workflow_dispatch:
     inputs:
       dates:
-        description: "Space-separated YYYY-MM-DD dates (default: yesterday and 3 days ago)"
+        description: "Space-separated YYYY-MM-DD dates (default: yesterday and 3 days ago); run oldest first"
+        required: false
+      networks:
+        description: "Comma list (default all: CA_ASOS,CA_RWIS,CA_DCP,CA_COOP,RAWS). Catch-ups: RAWS first (FEMS keeps 14 days; IEM keeps everything)"
         required: false
 
 permissions:
@@ -27,7 +30,7 @@ concurrency:
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 330   # IEM rate limits make a full day ~20 min; a 14-day catch-up needs hours
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -41,13 +44,18 @@ jobs:
         run: |
           dates="${{ github.event.inputs.dates }}"
           [ -z "$dates" ] && dates="$(TZ=America/Los_Angeles date -d yesterday +%F) $(TZ=America/Los_Angeles date -d '3 days ago' +%F)"
+          dates=$(echo $dates | tr ' ' '\n' | sort | tr '\n' ' ')   # oldest first: FEMS drops the oldest day first
+          nets="${{ github.event.inputs.networks }}"
           fail=0
           for d in $dates; do
-            (cd backend && PYTHONPATH=. python -W ignore -m ml.station_daily --date "$d" --out "../stations_$d.csv") || { echo "::error::station fetch failed for $d"; fail=1; continue; }
+            (cd backend && PYTHONPATH=. python -W ignore -m ml.station_daily --date "$d" ${nets:+--networks "$nets"} --out "../stations_$d.csv") || { echo "::error::station fetch failed for $d"; fail=1; continue; }
             gzip -f "stations_$d.csv"
             tag="stations-${d:0:7}"
             gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --prerelease --title "Station truth ${d:0:7}" \
               --notes "Daily California station observations (IEM ASOS, RWIS, HADS, COOP; USFS FEMS RAWS) in FireScope's daily definitions (D13b)."
+            if [ -n "$nets" ]; then  # a partial (e.g. RAWS-only) fetch never overwrites a fuller file
+              gh release view "$tag" --json assets -q '.assets[].name' | grep -qx "stations_$d.csv.gz" && { echo "kept fuller stations_$d.csv.gz; saved partial as stations_${d}_partial.csv.gz"; mv "stations_$d.csv.gz" "stations_${d}_partial.csv.gz"; gh release upload "$tag" "stations_${d}_partial.csv.gz" --clobber; continue; }
+            fi
             gh release upload "$tag" "stations_$d.csv.gz" --clobber
             echo "archived stations_$d.csv.gz to $tag"
           done
