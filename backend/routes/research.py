@@ -1038,3 +1038,32 @@ def prewarm_tiles():
     logger.info("prewarm-tiles: wrote=%d failed=%d total=%d elapsed=%ss",
                 wrote, failed, len(points), elapsed)
     return jsonify({"wrote": wrote, "failed": failed, "total": len(points), "elapsed_s": elapsed})
+
+
+@research_bp.route('/what-if/inputs', methods=['GET'])
+def what_if_inputs():
+    """Slider metadata for the live model: every input it uses, grouped by factor."""
+    from ml import v35
+    return jsonify({"model": v35.load()["meta"].get("version"), "inputs": v35.what_if_meta()})
+
+
+from services.rate_limit import rate_limited as _rate_limited
+
+
+@research_bp.route('/what-if', methods=['POST'])
+@_rate_limited('what-if', 120, 60)
+def what_if():
+    """Score the live model on a zone's inputs with any of them changed (researcher sliders).
+    Body: {lat, inputs: {key: number|null}, date?}. Every value is validated against its slider range."""
+    from ml import v35
+    data = request.get_json(silent=True) or {}
+    lat, inputs, err = v35.clean_what_if(data.get("lat"), data.get("inputs"))
+    if err:
+        return jsonify({"error": err}), 400
+    date = data.get("date")
+    if date is not None:
+        try:
+            date = datetime.strptime(str(date)[:10], "%Y-%m-%d").date()
+        except ValueError:
+            return jsonify({"error": "date must be YYYY-MM-DD"}), 400
+    return jsonify(v35.what_if(lat, inputs, date))

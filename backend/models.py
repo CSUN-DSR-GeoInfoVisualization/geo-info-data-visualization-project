@@ -283,6 +283,9 @@ class UserOverride(db.Model):
     humidity = db.Column(db.Float, nullable=False)
     elevation = db.Column(db.Float, nullable=False)
     kbdi = db.Column(db.Float, nullable=False)
+    # v3.7 researcher sliders: every live-model input + the zone point (nullable; legacy rows have none).
+    inputs = db.Column(db.JSON, nullable=True)
+    lat = db.Column(db.Float, nullable=True)
     # Result frozen at save time.
     risk_score = db.Column(db.Float, nullable=False)
     label = db.Column(db.String(32), nullable=False)
