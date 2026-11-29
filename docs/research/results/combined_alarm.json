@@ -1,0 +1,9 @@
+{
+ "alarm_share": 0.0254,
+ "rows": 1791,
+ "Red Flag (day-level)": 0.1046,
+ "Red Flag (issued before 06:00)": 0.0649,
+ "FireScope alone": 0.0607,
+ "combined alarm": 0.0816,
+ "combined alarm share used": 0.0266
+}
