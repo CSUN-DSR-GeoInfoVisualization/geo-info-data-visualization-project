@@ -1,0 +1,29 @@
+{
+ "filled": 0.998,
+ "gradient alone AUROC (test)": 0.5005,
+ "gradient alone AUROC (test, wind-driven)": 0.5437,
+ "v3.7": {
+  "auroc": 0.6425,
+  "cap10": 0.2118,
+  "cap3": 0.0772,
+  "capture_at_rfw_rate": 0.0628,
+  "wind_driven_capture": 0.0476,
+  "brier_skill": -1.897e-05
+ },
+ "+ offshore_gradient": {
+  "auroc": 0.644,
+  "cap10": 0.1957,
+  "cap3": 0.0682,
+  "capture_at_rfw_rate": 0.0565,
+  "wind_driven_capture": 0.0476,
+  "brier_skill": -1.879e-05
+ },
+ "+ both gradients": {
+  "auroc": 0.646,
+  "cap10": 0.2118,
+  "cap3": 0.0628,
+  "capture_at_rfw_rate": 0.0502,
+  "wind_driven_capture": 0.0317,
+  "brier_skill": -1.318e-05
+ }
+}
