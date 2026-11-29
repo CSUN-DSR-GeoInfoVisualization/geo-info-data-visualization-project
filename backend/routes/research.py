@@ -1075,3 +1075,17 @@ def what_if():
         except ValueError:
             return jsonify({"error": "date must be YYYY-MM-DD"}), 400
     return jsonify(v35.what_if(lat, inputs, date))
+
+
+@research_bp.route('/admin/v35-grid-export', methods=['GET'])
+def v35_grid_export():
+    """Daily tile log (D13a): today's grid as CSV, every input per tile. Internal token only."""
+    import hmac
+    from ml import v35
+    if not hmac.compare_digest(request.headers.get('X-Internal-Token', ''), os.getenv('INTERNAL_CRON_TOKEN') or '\0'):
+        return jsonify({'error': 'invalid X-Internal-Token'}), 401
+    grid = _v35_grid()
+    if not grid:
+        return jsonify({'error': 'no current grid'}), 404
+    return Response(v35.grid_to_csv(grid), mimetype='text/csv',
+                    headers={'Content-Disposition': f'attachment; filename="tiles_{grid.get("date")}.csv"'})

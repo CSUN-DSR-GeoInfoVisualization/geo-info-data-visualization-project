@@ -172,3 +172,19 @@ def test_cache_write_retries_a_dropped_connection(app, monkeypatch):
         R._save_cache_to_db("retry_test", {"ok": 1})
         monkeypatch.setattr(db.session, "commit", real)
         assert calls["n"] == 2 and ZoneRiskCache.query.get("retry_test").payload == {"ok": 1}
+
+
+def test_grid_csv_has_every_input_per_tile():
+    import csv, io
+    from ml import v35
+    grid = {"date": "2026-11-29", "built_at": "2026-11-29T14:39:10+00:00", "model": "v3.7", "tiles": {
+        "34.1,-118.2": {"label": "Low", "probability": 1e-6, "percentile": 12.0, "risk_score": 0.04, "inputs_filled": 1.0,
+                        "features": {"evi": 0.3, "kbdi": 50}, "inputs": {"gust_event": 7.1, "built": 0.2},
+                        "official": {"erc": 20, "bi": 30, "fm100": 15, "fm1000": 18}}}}
+    rows = list(csv.DictReader(io.StringIO(v35.grid_to_csv(grid))))
+    assert len(rows) == 1 and rows[0]["gust_event"] == "7.1" and rows[0]["evi"] == "0.3" and rows[0]["official_erc"] == "20"
+    assert all(k in rows[0] for k, *_ in v35.WHAT_IF_INPUTS)  # all 24 columns present, blank when missing
+
+
+def test_grid_export_requires_the_internal_token(client):
+    assert client.get("/api/research/admin/v35-grid-export").status_code == 401
