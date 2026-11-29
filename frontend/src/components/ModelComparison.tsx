@@ -18,6 +18,16 @@ const SYSTEMS: { key: string; label: string; who: string }[] = [
   { key: "Hot-Dry-Windy", label: "Hot-Dry-Windy Index (HDW)", who: "USDA Forest Service research index (Srock et al., 2018) combining heat, dryness and wind." },
   { key: "Fosberg FFWI", label: "Fosberg Fire Weather Index", who: "Fosberg (1978); used in NOAA Storm Prediction Center fire-weather verification." },
 ];
+// What beating each official system means in practice (Ido 2026-11-29).
+const BEAT: Record<string, string> = {
+  "100h fuel moisture": "It measures how dry dead branches are. Beating it means FireScope picks out the days and places where large fires start better than fuel dryness alone, because it also weighs wind, humidity, terrain and where people are.",
+  "USFS ERC": "It measures how much heat a fire could release given how dry the fuels are; it is the standard measure of how dangerous the season is. Beating it means FireScope says which specific days and places will see a large fire start, not only how dry the season is.",
+  "1000h fuel moisture": "It tracks the slow, seasonal drying of logs and large fuels. Beating it means FireScope adds the day-to-day weather and local conditions that decide whether a fire actually starts and grows.",
+  "USFS Burning Index": "It estimates how intense a fire would be (flame length) once burning. Beating it means FireScope is better at predicting where large fires will start and grow, not only how fiercely they would burn.",
+  "NWS Red Flag Warning": "Forecasters issue it when strong wind and very dry air are expected together. Beating it means that, using only what is known by 6 am and raising the same number of alarms, FireScope's alarms would cover more of the large-fire starts than the warnings issued by 6 am.",
+  "Hot-Dry-Windy": "It combines heat, dryness and wind in the air above the ground. Beating it means adding what weather alone misses: how dry the fuels are, the terrain, and where people start fires.",
+  "Fosberg FFWI": "It rates short-term fire weather from wind, humidity and temperature. Beating it means FireScope also accounts for fuels, drought, terrain and people, so its alarms land on more of the real large fires.",
+};
 const COLS: { key: string; label: string; fmt: (v: number) => string }[] = [
   { key: "AUROC", label: "AUROC", fmt: (v) => v.toFixed(3) },
   { key: "fire capture top 20%", label: "Caught, riskiest 20 %", fmt: (v) => `${(v * 100).toFixed(1)} %` },
@@ -109,9 +119,11 @@ export function ModelComparison() {
       <div>
         <div style={{ fontWeight: 600, marginTop: 4, marginBottom: 4 }}>What the scores mean</div>
         <ul style={{ listStyle: "disc", paddingLeft: 20, display: "grid", gap: 4 }}>
-          <li><strong>AUROC:</strong> the chance that a random day-and-place where a large fire started is ranked riskier than a random one where none did. 0.5 is a coin flip, 1.0 is perfect.</li>
-          <li><strong>Caught, riskiest X %:</strong> if you raised the alarm only on the riskiest X % of tile-days, the share of large-fire starts inside that alarm.</li>
-          <li><strong>Brier:</strong> how close the stated probability is to what happened. At a real-world rate of a few in ten thousand tile-days, every system sits near the climatology baseline.</li>
+          <li><strong>AUROC:</strong> the chance that a random day-and-place where a large fire started is ranked riskier than a random one where none did. 0.5 is a coin flip, 1.0 is perfect. <em>Beating a system here means</em> FireScope more often tells a real large-fire day and place apart from an ordinary one.</li>
+          <li><strong>Caught, riskiest X %:</strong> if you raised the alarm only on the riskiest X % of tile-days, the share of large-fire starts inside that alarm. <em>Beating a system here means</em> that with the same number of alarms (the same patrols, crews or warnings), more of the real fires fall inside them, so fewer are missed for the same workload.</li>
+          <li><strong>PR-AUC:</strong> of the places flagged as riskiest, how many really had a large fire. <em>Beating a system here means</em> fewer false alarms at the top of the list. At this rarity it is decided by a handful of rows, so ties are common.</li>
+          <li><strong>Brier and log loss:</strong> how close the stated chance is to what happened (log loss punishes confident misses harder). <em>Beating a system here means</em> FireScope's "1 in N" chances can be taken at face value for planning. At a real-world rate of a few in ten thousand tile-days, every system sits close to the long-run average.</li>
+          <li><strong>Red Flag, at morning time:</strong> warnings are yes/no, so they are compared at their own alarm rate, using only what each side knew by 6 am. <em>Beating it here means</em> FireScope's morning alarms would cover more large-fire starts than the morning's warnings, with the same number of alarms.</li>
         </ul>
       </div>
 
@@ -119,6 +131,13 @@ export function ModelComparison() {
         <div style={{ fontWeight: 600, marginTop: 4, marginBottom: 4 }}>Who uses each system</div>
         <ul style={{ listStyle: "disc", paddingLeft: 20, display: "grid", gap: 4 }}>
           {SYSTEMS.slice(1).map((s) => <li key={s.key}><strong>{s.label}:</strong> {s.who}</li>)}
+        </ul>
+      </div>
+
+      <div>
+        <div style={{ fontWeight: 600, marginTop: 4, marginBottom: 4 }}>What beating each system means</div>
+        <ul style={{ listStyle: "disc", paddingLeft: 20, display: "grid", gap: 4 }}>
+          {SYSTEMS.slice(1).map((s) => BEAT[s.key] && <li key={s.key}><strong>{s.label}:</strong> {BEAT[s.key]}</li>)}
         </ul>
       </div>
 
