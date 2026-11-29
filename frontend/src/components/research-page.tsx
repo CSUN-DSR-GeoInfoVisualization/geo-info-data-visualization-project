@@ -178,6 +178,7 @@ interface UnifiedOverlayProps {
 
 // 5-tier shared palette — lib/riskTiers.ts
 import { riskRgba as getRiskColor, tierForScore } from "../lib/riskTiers";
+import { WhatIfSliders, type WhatIfInput } from "./WhatIfSliders";
 import { ZoneV35Details } from "./ZoneV35Details";
 
 function UnifiedResearchOverlay({ features, zoneGeoJson, zoneRiskData, zoneNameKey, onZoneClick, nifcPerimeters, showPerimeters, onPerimeterClick, shelters = [], showShelters = false, onShelterClick }: UnifiedOverlayProps) {
@@ -411,27 +412,23 @@ function ResearchMapView() {
   const [nifcPerimeters, setNifcPerimeters] = useState<any>(null);
   const [selectedPerimeter, setSelectedPerimeter] = useState<any>(null);
   const [useOverrides, setUseOverrides] = useState(false);
-  const [eviSlider, setEviSlider] = useState(0.3); // EVI is 0–1 (matches the model's training scale)
-  const [lstSlider, setLstSlider] = useState(14000);
-  const [windSlider, setWindSlider] = useState(7);
-  const [elevSlider, setElevSlider] = useState(500);
-  const [kbdiSlider, setKbdiSlider] = useState(200); // Keetch-Byram Drought Index, 0-800
-  // Extended tracking parameters — the current ML model only consumes EVI/LST/
-  // wind/elevation, but the UI exposes the full feature set that the upcoming
-  // retrain (option 3 — ActiveFireSnapshot) will consume: Date, Latitude,
-  // Longitude, NDVI (vegetation cover), and Fire (the
-  // binary outcome label). The extra fields travel with the override payload
-  // so the snapshot-capture job can log them verbatim for training data.
-  const [dateSlider, setDateSlider] = useState<number>(() => {
-    const start = new Date(new Date().getFullYear(), 0, 0);
-    const diff = Date.now() - start.getTime();
-    return Math.floor(diff / 86400000);
-  });
-  const [latSlider, setLatSlider] = useState(36.7); // California centroid
-  const [lonSlider, setLonSlider] = useState(-119.4);
-  const [ndviSlider, setNdviSlider] = useState(0.3); // -1 to 1 in theory; 0-1 for vegetation cover
-  const [fireBinary, setFireBinary] = useState(false); // binary fire occurrence outcome label
-  const [zoneOverrides, setZoneOverrides] = useState<Record<string, { evi: number; lst: number; wind: number; elevation: number; kbdi?: number; humidity?: number; date?: number; latitude?: number; longitude?: number; ndvi?: number; fire?: boolean }>>({});
+  // What-if sliders: every input the live model uses (served by the API), the selected zone's current
+  // values, and per-zone overrides (all inputs) that recolor the map through /research/what-if.
+  const [whatIfMeta, setWhatIfMeta] = useState<WhatIfInput[]>([]);
+  const [inputs, setInputs] = useState<Record<string, number | undefined>>({});
+  const [zoneOverrides, setZoneOverrides] = useState<Record<string, Record<string, number>>>({});
+  // Slider drags settle for 250 ms before the map re-scores (one request per pause, not per tick).
+  const [scoredOverrides, setScoredOverrides] = useState(zoneOverrides);
+  useEffect(() => {
+    const t = setTimeout(() => setScoredOverrides(zoneOverrides), 250);
+    return () => clearTimeout(t);
+  }, [zoneOverrides]);
+  useEffect(() => {
+    apiFetch("/research/what-if/inputs")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (Array.isArray(d?.inputs)) setWhatIfMeta(d.inputs); })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -505,35 +502,20 @@ function ResearchMapView() {
       .then(async (data) => {
         const zones = { ...(data?.counties || data?.zones || {}) };
         // Apply per-zone overrides
-        const overrideEntries = Object.entries(zoneOverrides);
+        const overrideEntries = Object.entries(scoredOverrides);
         if (useOverrides && overrideEntries.length > 0) {
           const results = await Promise.all(
             overrideEntries.map(async ([name, ov]) => {
+              const lat = zoneLat(name);
+              if (lat == null) return null;
               try {
-                // New ML model signature (feature/ml-model-improvements merge):
-                // expects evi, air_temp_encoded, wind, humidity, elevation.
-                // Our sliders still carry the legacy `lst` name — remap it to
-                // air_temp_encoded (same Kelvin*50 scale) and supply a
-                // reasonable humidity default until that slider is exposed.
-                const payload: any = {
-                  evi: ov.evi,
-                  air_temp_encoded: ov.lst,
-                  // humidity isn't a slider — use the override's stored value
-                  // (set at save time) or the zone's live value, NOT a flat 50,
-                  // so the in-session color matches the saved/reloaded color.
-                  wind: ov.wind,
-                  humidity: (ov as any).humidity ?? liveFeatures(name)?.humidity ?? 50,
-                  elevation: ov.elevation,
-                  kbdi: (ov as any).kbdi ?? liveFeatures(name)?.kbdi ?? 200,  // the zone's real drought, like humidity
-                  zone_name: name,
-                };
-                const r = await apiFetch("/predict-custom", {
+                const r = await apiFetch("/research/what-if", {
                   method: "POST",
-                  body: JSON.stringify(payload),
+                  body: JSON.stringify({ lat, inputs: ov }),
                 });
                 if (r.ok) {
                   const resp = await r.json();
-                  return { name, risk_score: resp.risk_score, label: resp.label };
+                  return { name, ...resp };
                 }
               } catch {}
               return null;
@@ -542,7 +524,8 @@ function ResearchMapView() {
           for (const r of results) {
             // Preserve the zone's live `features` block so Reset can snap the
             // sliders back to live values even while an override is applied.
-            if (r) zones[r.name] = { ...zones[r.name], risk_score: r.risk_score, label: r.label };
+            if (r) zones[r.name] = { ...zones[r.name], risk_score: r.risk_score, label: r.label,
+                                     probability: r.probability, percentile: r.percentile };
           }
         }
         setZoneRiskData(zones);
@@ -553,7 +536,7 @@ function ResearchMapView() {
         }
       })
       .catch((e) => console.warn("Risk data load failed:", e));
-  }, [zoneGeoJson, zoneLevel, useOverrides, zoneOverrides]);
+  }, [zoneGeoJson, zoneLevel, useOverrides, scoredOverrides]);
 
   // Which zones the user has explicitly "Saved for 24 hours" (server-side).
   // Maps zone name -> { id, expiresAt } so we can show the saved state and
@@ -605,12 +588,11 @@ function ResearchMapView() {
           byType[o.scope] = (byType[o.scope] || 0) + 1;
           if (o.scope !== scope) continue;  // only hydrate the current type's sliders
           const key = o.zone_name || o.zone_id;
-          // Server stores air_temp_encoded; the sliders still use the legacy
-          // `lst` name (same scale) — remap on the way in.
-          map[key] = {
-            evi: o.evi, lst: o.air_temp_encoded, wind: o.wind,
-            elevation: o.elevation, kbdi: o.kbdi, humidity: o.humidity,
-          };
+          // New saves carry every model input; older saves only the six legacy ones.
+          map[key] = o.inputs && typeof o.inputs === "object"
+            ? o.inputs
+            : { evi: o.evi, air_temp_encoded: o.air_temp_encoded, wind: o.wind,
+                elevation: o.elevation, kbdi: o.kbdi, humidity: o.humidity };
           saved[key] = { id: o.id, expiresAt: o.expires_at };
         }
         setZoneOverrides(map);
@@ -624,21 +606,29 @@ function ResearchMapView() {
 
   const zoneNameKey = zoneLevel === "counties" ? "name" : zoneLevel === "zip-codes" ? "zip" : zoneLevel === "census-tracts" ? "tract" : "zone";
 
-  // The live (non-overridden) model-input values for a zone, as returned in the
-  // risk payload's `features` block. Used to seed/reset the sliders so they
-  // always reflect the zone the researcher is actually looking at.
-  const liveFeatures = (name: string): any => (zoneRiskData as any)?.[name]?.features;
-
-  // Set every slider to a zone's live feature values (any of the 4 zone types).
-  const applyLiveFeatures = (name: string) => {
-    const f = liveFeatures(name);
-    if (!f) return;
-    if (typeof f.evi === "number") setEviSlider(f.evi);
-    if (typeof f.air_temp_encoded === "number") setLstSlider(f.air_temp_encoded);
-    if (typeof f.wind === "number") setWindSlider(f.wind);
-    if (typeof f.elevation === "number") setElevSlider(f.elevation);
-    if (typeof f.kbdi === "number") setKbdiSlider(f.kbdi);
+  // The live (non-overridden) value of every model input for a zone: the risk payload's base
+  // `features` plus its v3.x `inputs` (together, all inputs the live model reads).
+  const liveInputs = (name: string): Record<string, number | undefined> => {
+    const z = (zoneRiskData as any)?.[name] || {};
+    const all = { ...(z.features || {}), ...(z.inputs || {}) };
+    const out: Record<string, number | undefined> = {};
+    for (const m of whatIfMeta) out[m.key] = typeof all[m.key] === "number" ? all[m.key] : undefined;
+    return out;
   };
+
+  // A zone's representative latitude (bounding-box centre): the live model's region and
+  // base rate depend on it.
+  const zoneLat = (name: string): number | null => {
+    const f = zoneGeoJson?.features?.find((x: any) => x?.properties?.[zoneNameKey] === name);
+    if (!f?.geometry?.coordinates) return null;
+    let lo = Infinity, hi = -Infinity;
+    const walk = (c: any) => { if (typeof c[0] === "number") { lo = Math.min(lo, c[1]); hi = Math.max(hi, c[1]); } else c.forEach(walk); };
+    walk(f.geometry.coordinates);
+    return Number.isFinite(lo) ? (lo + hi) / 2 : null;
+  };
+
+  // Set every slider to a zone's live values (any of the 4 zone types).
+  const applyLiveFeatures = (name: string) => setInputs(liveInputs(name));
 
   // Explicitly persist the selected zone's current slider values for 24h.
   // Triggered by the "Save for 24 hours" button — NOT on every slider move, so
@@ -648,18 +638,12 @@ function ResearchMapView() {
     if (!scope) return;
     setSavingZone(name);
     setSaveError(null);
-    const f = liveFeatures(name);
+    const values = Object.fromEntries(Object.entries({ ...liveInputs(name), ...(zoneOverrides[name] || {}) })
+      .filter(([, v]) => typeof v === "number"));
     try {
       const r = await apiFetch("/overrides", {
         method: "POST",
-        body: JSON.stringify({
-          scope, zone_id: name, zone_name: name,
-          evi: eviSlider, air_temp_encoded: lstSlider, wind: windSlider,
-          // No humidity slider — carry the zone's live humidity so the saved
-          // score matches the model, defaulting only if it's unavailable.
-          humidity: typeof f?.humidity === "number" ? f.humidity : 50,
-          elevation: elevSlider, kbdi: kbdiSlider,
-        }),
+        body: JSON.stringify({ scope, zone_id: name, zone_name: name, lat: zoneLat(name), inputs: values }),
       });
       if (r.ok) {
         const o = await r.json();
@@ -708,22 +692,24 @@ function ResearchMapView() {
 
   const updateZoneOverride = (field: string, val: number) => {
     if (!selectedZone || !useOverrides) return;
-    setZoneOverrides((prev) => ({
-      ...prev,
-      [selectedZone]: {
-        // Seed humidity from the zone's live value (no slider for it) so the
-        // override colors with the same humidity that save/reload will use.
-        evi: eviSlider, lst: lstSlider, wind: windSlider, elevation: elevSlider, kbdi: kbdiSlider,
-        humidity: liveFeatures(selectedZone)?.humidity ?? 50,
-        ...prev[selectedZone],
-        [field]: val,
-      },
-    }));
+    const base = zoneOverrides[selectedZone] || (Object.fromEntries(
+      Object.entries(liveInputs(selectedZone)).filter(([, v]) => typeof v === "number")) as Record<string, number>);
+    const next = { ...base, [field]: val };
+    setZoneOverrides((prev) => ({ ...prev, [selectedZone]: next }));
+    setInputs((prev) => ({ ...prev, [field]: val }));
   };
 
-  // Convert LST encoded value to Celsius for display
-  const lstCelsius = Math.round((lstSlider * 0.02 - 273.15) * 10) / 10;
-  const lstFahrenheit = Math.round((lstCelsius * 9 / 5 + 32) * 10) / 10;
+  // Reset some inputs of the selected zone to their live values (a group's reset link).
+  const resetKeys = (keys: string[]) => {
+    if (!selectedZone) return;
+    const live = liveInputs(selectedZone);
+    setInputs((prev) => { const n = { ...prev }; keys.forEach((k) => { n[k] = live[k]; }); return n; });
+    setZoneOverrides((prev) => {
+      const cur = { ...(prev[selectedZone] || {}) };
+      keys.forEach((k) => { if (typeof live[k] === "number") cur[k] = live[k] as number; else delete cur[k]; });
+      return { ...prev, [selectedZone]: cur };
+    });
+  };
 
   return (
     <div className="space-y-6">
@@ -764,11 +750,7 @@ function ResearchMapView() {
                   setUseOverrides(true);
                   const ov = zoneOverrides[name];
                   if (ov) {
-                    setEviSlider(ov.evi);
-                    setLstSlider(ov.lst);
-                    setWindSlider(ov.wind);
-                    setElevSlider(ov.elevation);
-                    if (typeof ov.kbdi === "number") setKbdiSlider(ov.kbdi);
+                    setInputs({ ...liveInputs(name), ...ov });
                   } else {
                     // No override yet — seed the sliders with this zone's live
                     // values so they reflect the zone you're actually on.
@@ -1080,39 +1062,21 @@ function ResearchMapView() {
                       )}
                     </div>
 
-                    <div className="space-y-3">
-                      <div>
-                        <label className="text-xs font-medium flex justify-between">🌿 Vegetation (EVI) <span className="text-muted-foreground">{eviSlider.toFixed(2)}</span></label>
-                        <input type="range" min={0} max={1} step={0.01} value={eviSlider} onChange={(e) => { const v = Number(e.target.value); setEviSlider(v); updateZoneOverride("evi", v); }} disabled={!useOverrides || !selectedZone} className="w-full mt-1 accent-green-500 disabled:opacity-40" />
-                      </div>
-                      <div>
-                        <label className="text-xs font-medium flex justify-between">🌡️ Temperature <span className="text-muted-foreground">{lstFahrenheit}°F</span></label>
-                        <input type="range" min={13000} max={15500} step={50} value={lstSlider} onChange={(e) => { const v = Number(e.target.value); setLstSlider(v); updateZoneOverride("lst", v); }} disabled={!useOverrides || !selectedZone} className="w-full mt-1 accent-orange-500 disabled:opacity-40" />
-                      </div>
-                      <div>
-                        <label className="text-xs font-medium flex justify-between">💨 Wind <span className="text-muted-foreground">{windSlider} m/s</span></label>
-                        <input type="range" min={0} max={30} step={1} value={windSlider} onChange={(e) => { const v = Number(e.target.value); setWindSlider(v); updateZoneOverride("wind", v); }} disabled={!useOverrides || !selectedZone} className="w-full mt-1 accent-blue-500 disabled:opacity-40" />
-                      </div>
-                      <div>
-                        <label className="text-xs font-medium flex justify-between">⛰️ Elevation <span className="text-muted-foreground">{elevSlider}m</span></label>
-                        <input type="range" min={0} max={3000} step={50} value={elevSlider} onChange={(e) => { const v = Number(e.target.value); setElevSlider(v); updateZoneOverride("elevation", v); }} disabled={!useOverrides || !selectedZone} className="w-full mt-1 accent-gray-500 disabled:opacity-40" />
-                      </div>
-                      <div>
-                        <label className="text-xs font-medium flex justify-between" title="Keetch-Byram Drought Index: 0 = saturated soil, 800 = severe drought">🥵 Drought (KBDI) <span className="text-muted-foreground">{kbdiSlider}</span></label>
-                        <input type="range" min={0} max={800} step={10} value={kbdiSlider} onChange={(e) => { const v = Number(e.target.value); setKbdiSlider(v); updateZoneOverride("kbdi", v); }} disabled={!useOverrides || !selectedZone} className="w-full mt-1 accent-amber-600 disabled:opacity-40" />
-                      </div>
-                      <div>
-                        <label className="text-xs font-medium flex justify-between">🌳 NDVI (Vegetation cover) <span className="text-muted-foreground">{ndviSlider.toFixed(2)}</span></label>
-                        <input type="range" min={-1} max={1} step={0.01} value={ndviSlider} onChange={(e) => { const v = Number(e.target.value); setNdviSlider(v); updateZoneOverride("ndvi", v); }} disabled={!useOverrides || !selectedZone} className="w-full mt-1 accent-emerald-500 disabled:opacity-40" />
-                      </div>
-                      <label className="flex items-center justify-between gap-2 text-xs cursor-pointer pt-1">
-                        <span className="font-medium">🔥 Fire (binary outcome)</span>
-                        <input type="checkbox" checked={fireBinary} onChange={(e) => { const v = e.target.checked; setFireBinary(v); updateZoneOverride("fire", v as any); }} disabled={!useOverrides || !selectedZone} className="accent-red-500 disabled:opacity-40" />
-                      </label>
-                      <p className="text-[10px] text-muted-foreground">
-                        EVI · Temperature · Wind · Elevation · Drought (KBDI) drive the model; humidity comes from the zone's live value. NDVI and Fire are logged with the override for research, not used by the model yet.
-                      </p>
-                    </div>
+                    {whatIfMeta.length > 0 ? (
+                      <WhatIfSliders
+                        inputs={whatIfMeta}
+                        values={inputs}
+                        live={selectedZone ? liveInputs(selectedZone) : {}}
+                        disabled={!useOverrides || !selectedZone}
+                        onChange={(k, v) => updateZoneOverride(k, v)}
+                        onResetKeys={resetKeys}
+                      />
+                    ) : (
+                      <p className="text-[10px] text-muted-foreground">Loading the model's inputs…</p>
+                    )}
+                    <p className="text-[10px] text-muted-foreground">
+                      These are every input the live model uses. Moving one re-scores this zone with the live model; the map recolors to match.
+                    </p>
 
                     {useOverrides && selectedZone && (() => {
                       // The 20-cap is a TOTAL across all 4 zone types.
