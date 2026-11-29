@@ -1,7 +1,7 @@
 """v3.7 input experiments (B6b step 4): retrain the combined A x B model with some inputs removed
 and score each variant on the locked test against every official system (same weights, same rows).
 
-  python -m ml.experiments --data merged_v37.csv --growth growth_merged.csv --weights event_weights_v0.json --out exp_heat.json
+  python -m ml.input_experiments --data merged_v37.csv --growth growth_merged.csv --weights event_weights_v0.json --out exp_heat.json
 """
 import argparse
 import json
