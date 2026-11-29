@@ -62,11 +62,6 @@ function chance(p: number) {
   return `1 in ${Math.round(n).toLocaleString()}`;
 }
 
-/** One-line summary for the chip row: "82nd percentile". */
-export function v35Headline(z: V35Zone) {
-  return typeof z.percentile === "number" ? `${ordinal(z.percentile)} percentile` : null;
-}
-
 export function ZoneV35Details({ zone }: { zone: V35Zone }) {
   const [all, setAll] = useState(false);
   if (!zone.model || !zone.model.startsWith("v3.") || zone.model === "v3.4") return null;

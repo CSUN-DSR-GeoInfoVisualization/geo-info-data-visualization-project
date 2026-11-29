@@ -7,7 +7,7 @@ import { CountyRiskOverlay } from './CountyRiskOverlay';
 import { ZipCodeRiskOverlay } from './ZipCodeRiskOverlay';
 import { CensusTractRiskOverlay } from './CensusTractRiskOverlay';
 import { NeighborhoodRiskOverlay } from './NeighborhoodRiskOverlay';
-import { ZoneV35Details, v35Headline, type V35Zone } from "./ZoneV35Details";
+import { ZoneV35Details, type V35Zone } from "./ZoneV35Details";
 
 interface SavedLocation { id: number; name: string; lat: number; lon: number; }
 
@@ -364,7 +364,7 @@ export function GoogleRiskMap({
               <span style={{ background: labelColor(selectedZone.label), color: 'white', padding: '2px 8px', borderRadius: 999, fontSize: 11, fontWeight: 600 }}>
                 {selectedZone.label}
               </span>
-              <span style={{ color: '#374151', fontWeight: 600 }}>{v35Headline(selectedZone) ?? `${(selectedZone.risk_score * 100).toFixed(0)}% risk`}</span>
+              <span style={{ color: '#374151', fontWeight: 600 }}>{`${(selectedZone.risk_score * 100).toFixed(0)}% risk`}</span>
               {selectedZone.data_quality === 'default' && (
                 <span title="Some features fell back to interpolated defaults; cache is warming" style={{ background: '#fef3c7', color: '#92400e', padding: '2px 6px', borderRadius: 6, fontSize: 10, fontWeight: 600 }}>approx</span>
               )}
