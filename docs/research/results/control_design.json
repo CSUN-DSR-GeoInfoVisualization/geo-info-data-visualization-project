@@ -1,0 +1,18 @@
+{
+ "large fires vs SAME-PLACE controls (only the day differs)": {
+  "FireScope": 0.645,
+  "pressure gradient": 0.519,
+  "gust": 0.566,
+  "Red Flag Warning": 0.545,
+  "lowest humidity (inverted)": 0.648,
+  "rows": 1090
+ },
+ "large fires vs RANDOM-SPOT controls (only the place differs)": {
+  "FireScope": 0.639,
+  "pressure gradient": 0.473,
+  "gust": 0.491,
+  "Red Flag Warning": 0.532,
+  "lowest humidity (inverted)": 0.492,
+  "rows": 906
+ }
+}
