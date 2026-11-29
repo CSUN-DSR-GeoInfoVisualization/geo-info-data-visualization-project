@@ -1,0 +1,32 @@
+{
+ "red_flag_before_0600": 0.0649,
+ "alarm_share": 0.016,
+ "v3.7": {
+  "auroc": 0.6425,
+  "same_place_day_auroc": 0.6452,
+  "cap10": 0.2118,
+  "cap3": 0.0772,
+  "capture_at_red_flag_pre0600_rate": 0.0377
+ },
+ "same-place controls x2": {
+  "auroc": 0.6414,
+  "same_place_day_auroc": 0.6601,
+  "cap10": 0.2118,
+  "cap3": 0.0772,
+  "capture_at_red_flag_pre0600_rate": 0.0418
+ },
+ "same-place controls x3": {
+  "auroc": 0.64,
+  "same_place_day_auroc": 0.6653,
+  "cap10": 0.2083,
+  "cap3": 0.0898,
+  "capture_at_red_flag_pre0600_rate": 0.0502
+ },
+ "no random-spot controls": {
+  "auroc": 0.609,
+  "same_place_day_auroc": 0.6555,
+  "cap10": 0.158,
+  "cap3": 0.0395,
+  "capture_at_red_flag_pre0600_rate": 0.0251
+ }
+}

@@ -491,3 +491,41 @@ def day_model_test(data, growth, weights_path, out):
                      "brier_skill": float(f"{1 - bs / (base * (1 - base)):.4g}")}
     json.dump(res, open(out, "w"), indent=1)
     print(json.dumps(res, indent=1))
+
+
+def day_contrast_test(data, growth, weights_path, rfw_dir, out):
+    """D12 proof (2026-11-29): before backfilling new same-place controls, test whether MORE day
+    contrast helps, by up-weighting the existing same-place controls (row copies, same 5-year group)
+    or dropping the same-date random-spot controls. Locked test; Red Flag compared at its pre-06:00 rate."""
+    from sklearn.metrics import roc_auc_score
+    weights = json.load(open(weights_path))["weights"]
+    d = pd.read_csv(data, low_memory=False, dtype={"lat": str, "lon": str})
+    d["pair_key"] = d["lat"] + "," + d["lon"] + "," + d["acq_date"]
+    d["lat"], d["lon"] = pd.to_numeric(d["lat"]), pd.to_numeric(d["lon"])
+    d = T.build_inputs(d, weights)
+    g = pd.read_csv(growth, low_memory=False)
+    g["control_type"] = ""
+    g = pd.concat([T.build_inputs(g, weights), d[d["source"].eq("fpa_fod")]], ignore_index=True)
+    a, b, locked, b_locked = T.combined_rows(d, g)
+    dev, test, b_dev = a[~locked], a[locked], b[~b_locked]
+    y, w = test["large_start"].values, T._population_weights(test)
+    prior = rfw_prior(test, rfw_dir)
+    k = ~np.isnan(prior)
+    share = float(w[k & (prior == 1)].sum() / w[k].sum())
+    same = (y == 1) | test["control_type"].fillna("").eq("same_place").values
+    res = {"red_flag_before_0600": round(float(w[k & (prior == 1) & (y == 1)].sum() / w[k & (y == 1)].sum()), 4),
+           "alarm_share": round(share, 4)}
+    sp = dev["control_type"].fillna("").eq("same_place")
+    rnd = dev["control_type"].fillna("").eq("spatial")
+    for name, dv in (("v3.7", dev), ("same-place controls x2", pd.concat([dev, dev[sp]])),
+                     ("same-place controls x3", pd.concat([dev, dev[sp], dev[sp]])),
+                     ("no random-spot controls", dev[~rnd])):
+        comb = T.fit_combined(dv, b_dev)
+        p = comb.predict_proba(test[comb.cols].values, pi=T._row_pi(test))[:, 1]
+        res[name] = {"auroc": round(float(roc_auc_score(y, p, sample_weight=w)), 4),
+                     "same_place_day_auroc": round(float(roc_auc_score(y[same], p[same], sample_weight=w[same])), 4),
+                     "cap10": round(capture(p, y, w, 0.10), 4), "cap3": round(capture(p, y, w, 0.03), 4),
+                     "capture_at_red_flag_pre0600_rate": round(capture(p, y, w, share, k), 4)}
+        print(name, res[name], flush=True)
+    json.dump(res, open(out, "w"), indent=1)
+    print(json.dumps(res, indent=1))
