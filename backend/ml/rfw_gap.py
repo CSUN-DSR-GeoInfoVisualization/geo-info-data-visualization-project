@@ -291,3 +291,80 @@ def ignition_matched(data, rfw_dir, fpa_db, out):
     res["capture issued-before-discovery"] = round(res["warned before discovery"] / max(n, 1), 3)
     json.dump(res, open(out, "w"), indent=1)
     print(res)
+
+
+def rfw_prior(df, rfw_dir):
+    """1 when an NWS Red Flag Warning covering the row's tile was issued before 06:00 Pacific on the
+    row's date (what the 14:00 UTC morning run can know) and had not expired by the start of that
+    day; 0 otherwise; blank before the archive (2006) or with no tile file."""
+    import datetime as _dt
+    import os
+    from ml import red_flag as R
+    cache, out = {}, []
+    for la, lo, ds in zip(df["lat"], df["lon"], df["acq_date"]):
+        if str(ds) < R.START:
+            out.append(np.nan)
+            continue
+        t = R._tile(la, lo)
+        if t not in cache:
+            p = os.path.join(rfw_dir, f"{t}.json")
+            ev = json.load(open(p)) if os.path.exists(p) else None
+            if ev is not None:
+                ev = [(_dt.datetime.fromisoformat(e["issue"].replace("Z", "+00:00")),
+                       _dt.datetime.fromisoformat(e["expire"].replace("Z", "+00:00"))) for e in ev]
+                ev = [(a, max(a, b)) for a, b in ev]
+            cache[t] = ev
+        ev = cache[t]
+        if ev is None:
+            out.append(np.nan)
+            continue
+        day = _dt.datetime.fromisoformat(str(ds)[:10]).replace(tzinfo=R.PACIFIC)
+        cut = day.replace(hour=6)
+        out.append(float(any(a <= cut and b >= day for a, b in ev)))
+    return np.array(out)
+
+
+def rfw_input_test(data, growth, weights_path, rfw_dir, out):
+    """D6 (2026-11-29, research only): the issued warning (before the morning run) as a +1 input."""
+    from sklearn.metrics import roc_auc_score
+    weights = json.load(open(weights_path))["weights"]
+    d = pd.read_csv(data, low_memory=False, dtype={"lat": str, "lon": str})
+    d["pair_key"] = d["lat"] + "," + d["lon"] + "," + d["acq_date"]
+    d["lat"], d["lon"] = pd.to_numeric(d["lat"]), pd.to_numeric(d["lon"])
+    d = T.build_inputs(d, weights)
+    g = pd.read_csv(growth, low_memory=False)
+    g["control_type"] = ""
+    g = pd.concat([T.build_inputs(g, weights), d[d["source"].eq("fpa_fod")]], ignore_index=True)
+    for df in (d, g):
+        df["rfw_prior"] = rfw_prior(df, rfw_dir)
+    a, b, locked, b_locked = T.combined_rows(d, g)
+    dev, test, b_dev = a[~locked], a[locked], b[~b_locked]
+    y, w = test["large_start"].values, T._population_weights(test)
+    rfw = pd.to_numeric(test["bench_rfw"], errors="coerce").values
+    known = ~np.isnan(rfw)
+    share = float(w[known & (rfw == 1)].sum() / w[known].sum())
+    month = test["acq_date"].str[5:7].astype(int).values
+    windy = np.isin(month, [9, 10, 11, 12, 1]) & (test["offshore_event"].values >= np.nanpercentile(dev["offshore_event"], 75))
+    base = float(np.average(y, weights=w))
+    pr = test["rfw_prior"].values
+    res = {"prior_warning_share": {"dev large": round(float(np.nanmean(dev.loc[dev.large_start == 1, "rfw_prior"])), 3),
+                                   "dev no-fire": round(float(np.nanmean(dev.loc[dev.fire == 0, "rfw_prior"])), 3),
+                                   "test rows filled": round(float(np.mean(~np.isnan(pr))), 3)},
+           "red_flag (day-level benchmark)": {"capture": round(float(w[known & (rfw == 1) & (y == 1)].sum() / w[known & (y == 1)].sum()), 4)}}
+    cols0, cst0 = list(T.COLS), list(T.CST)
+    try:
+        for name, extra in (("v3.7", None), ("v3.7 + issued warning", "rfw_prior")):
+            T.COLS[:], T.CST[:] = cols0 + ([extra] if extra else []), cst0 + ([1] if extra else [])
+            comb = T.fit_combined(dev, b_dev)
+            p = comb.predict_proba(test[comb.cols].values, pi=T._row_pi(test))[:, 1]
+            bs = np.average((p - y) ** 2, weights=w)
+            res[name] = {"auroc": round(float(roc_auc_score(y, p, sample_weight=w)), 4),
+                         "cap10": round(capture(p, y, w, 0.10), 4), "cap3": round(capture(p, y, w, 0.03), 4),
+                         "capture_at_rfw_rate": round(capture(p, y, w, share, known), 4),
+                         "wind_driven_capture": round(capture(p, y, w, share, known & windy), 4),
+                         "brier_skill": float(f"{1 - bs / (base * (1 - base)):.4g}")}
+            print(name, res[name], flush=True)
+    finally:
+        T.COLS[:], T.CST[:] = cols0, cst0
+    json.dump(res, open(out, "w"), indent=1)
+    print(json.dumps(res, indent=1))

@@ -158,6 +158,52 @@ def calibration_experiment(data, growth, weights_path, out):
     json.dump(res, open(out, "w"), indent=1)
 
 
+def oof_scoreboard(data, growth, weights_path, out):
+    """D7 (2026-11-29): the open ties are power-limited (~50 large fires in the locked test). Score
+    every development 5-year group with a model trained WITHOUT it, pool the out-of-fold
+    predictions (~20 years of unseen fires), and rerun the paired bootstrap vs every system;
+    each reference calibrated on the same training folds. Evidence only; the locked test stays the
+    promotion gate."""
+    weights = json.load(open(weights_path))["weights"]
+    d = pd.read_csv(data, low_memory=False, dtype={"lat": str, "lon": str})
+    d["pair_key"] = d["lat"] + "," + d["lon"] + "," + d["acq_date"]
+    d["lat"], d["lon"] = pd.to_numeric(d["lat"]), pd.to_numeric(d["lon"])
+    d = T.build_inputs(d, weights)
+    g = pd.read_csv(growth, low_memory=False)
+    g["control_type"] = ""
+    g = pd.concat([T.build_inputs(g, weights), d[d["source"].eq("fpa_fod")]], ignore_index=True)
+    a, b, locked, b_locked = T.combined_rows(d, g)
+    dev, b_dev = a[~locked].copy(), b[~b_locked]
+    names = list(T._refs(dev))
+    p = np.full(len(dev), np.nan)
+    cal = {n: np.full(len(dev), np.nan) for n in names}
+    for grp in sorted(dev["_grp"].unique()):
+        te = (dev["_grp"] == grp).values
+        tr_a, tr_b = dev[~te], b_dev[b_dev["_grp"] != grp]
+        if tr_a["large_start"].sum() < 20 or dev.loc[te, "large_start"].sum() == 0:
+            continue
+        comb = T.fit_combined(tr_a, tr_b)
+        p[te] = comb.predict_proba(dev.loc[te, comb.cols].values, pi=T._row_pi(dev[te]))[:, 1]
+        rp = gates.fit_reference_probs(T._refs(tr_a), tr_a["large_start"].values, T._refs(dev[te]), T._population_weights(tr_a))
+        for n, v in rp.items():
+            cal[n][te] = v
+        print("fold", grp, "large fires", int(dev.loc[te, "large_start"].sum()), flush=True)
+    ok = ~np.isnan(p)
+    y, w = dev["large_start"].values, T._population_weights(dev)
+    refs = T._refs(dev)
+    res = {"rows": int(ok.sum()), "large_fires": int(y[ok].sum())}
+    for n in names:
+        sc = np.asarray(refs[n], float)
+        m = ok & ~np.isnan(sc) & ~np.isnan(cal[n])
+        if m.sum() < 200 or len(np.unique(y[m])) < 2:
+            continue
+        r = paired(p[m], sc[m], cal[n][m], y[m], w[m], n_boot=300)
+        r["rows"], r["large_fires"] = int(m.sum()), int(y[m].sum())
+        res[n] = r
+        print(n, {k: (v["verdict"], v["FireScope"], v["system"]) for k, v in r.items() if k in HIGHER_BETTER}, flush=True)
+    json.dump(res, open(out, "w"), indent=1)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     for k in ("--data", "--growth", "--weights", "--out"):
