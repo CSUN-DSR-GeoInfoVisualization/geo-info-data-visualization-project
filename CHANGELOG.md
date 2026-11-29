@@ -6,6 +6,17 @@ All notable changes to FireScope are documented here. The format is based on
 
 ## [Unreleased]
 
+### Research page
+- **What-if sliders for every input the live model uses (24, was 6)**, grouped into wind, heat,
+  moisture and drought, vegetation, terrain, and people and infrastructure.
+  - Each slider shows a plain label, a one-line reason it matters, its value in real units, and the
+    live value it was changed from.
+  - Moving a slider re-scores the zone with the live model (v3.7) after a 250 ms pause.
+  - Saved overrides keep every input for 24 hours.
+  - Keyboard operable, with labeled values for screen readers (WCAG 2.2 AA).
+  - Four controls the model never used (NDVI, a fire yes/no box, date, latitude/longitude) were removed.
+- Known issue: below about 640 px wide, the research side panel covers most of the map.
+
 ### Fixed
 - News: a feed that refuses access (HTTP 401/403) is paused and retried after 3 hours instead of
   failing on every run. Cal OES News sits behind an Azure firewall that intermittently blocks the
