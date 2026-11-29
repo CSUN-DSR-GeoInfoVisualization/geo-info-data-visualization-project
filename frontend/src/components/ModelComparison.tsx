@@ -28,11 +28,23 @@ const BEAT: Record<string, string> = {
   "Hot-Dry-Windy": "It combines heat, dryness and wind in the air above the ground. Beating it means adding what weather alone misses: how dry the fuels are, the terrain, and where people start fires.",
   "Fosberg FFWI": "It rates short-term fire weather from wind, humidity and temperature. Beating it means FireScope also accounts for fuels, drought, terrain and people, so its alarms land on more of the real large fires.",
 };
-const COLS: { key: string; label: string; fmt: (v: number) => string }[] = [
-  { key: "AUROC", label: "AUROC", fmt: (v) => v.toFixed(3) },
-  { key: "fire capture top 20%", label: "Caught, riskiest 20 %", fmt: (v) => `${(v * 100).toFixed(1)} %` },
-  { key: "fire capture top 10%", label: "Caught, riskiest 10 %", fmt: (v) => `${(v * 100).toFixed(1)} %` },
-  { key: "fire capture top 3%", label: "Caught, riskiest 3 %", fmt: (v) => `${(v * 100).toFixed(1)} %` },
+type Col = { key: string; label: string; fmt: (v: number) => string; binaryOk?: boolean };
+const sci = (v: number) => (Math.abs(v) < 0.001 && v !== 0 ? v.toExponential(2) : v.toFixed(4));
+const pct = (v: number) => `${(v * 100).toFixed(1)} %`;
+// Every measure of the verification scoreboard, in two tables so each stays readable.
+const COLS: Col[] = [  // ranking and fires caught
+  { key: "AUROC", label: "AUROC", fmt: (v) => v.toFixed(3), binaryOk: true },
+  { key: "PR-AUC", label: "PR-AUC", fmt: sci, binaryOk: true },
+  { key: "fire capture top 20%", label: "Caught, riskiest 20 %", fmt: pct },
+  { key: "fire capture top 10%", label: "Caught, riskiest 10 %", fmt: pct },
+  { key: "fire capture top 3%", label: "Caught, riskiest 3 %", fmt: pct },
+];
+const COLS2: Col[] = [  // probability accuracy and alarm quality at the riskiest 10 %
+  { key: "Brier skill", label: "Brier skill", fmt: sci, binaryOk: true },
+  { key: "log loss", label: "Log loss", fmt: sci, binaryOk: true },
+  { key: "CSI top 10%", label: "CSI", fmt: sci },
+  { key: "Heidke top 10%", label: "Heidke skill", fmt: sci },
+  { key: "lift top 10%", label: "Lift", fmt: (v) => `${v.toFixed(2)}×` },
 ];
 const NAMES: Record<string, string> = {
   evi: "Vegetation greenness (EVI)", air_temp_encoded: "Air temperature", wind: "Wind (7-day)", humidity: "Humidity (7-day)",
@@ -94,7 +106,7 @@ export function ModelComparison() {
                   <td className="py-2 pr-3">{s.label}</td>
                   {COLS.map((c) => (
                     <td key={c.key} className="py-2 px-2 text-right tabular-nums">
-                      {binary && c.key !== "AUROC" ? "—" : c.fmt(r[c.key])}
+                      {(binary && !c.binaryOk) || typeof r[c.key] !== "number" ? "—" : c.fmt(r[c.key])}
                     </td>
                   ))}
                   <td className="py-2 pl-3">
@@ -113,9 +125,44 @@ export function ModelComparison() {
           </tbody>
         </table>
       </div>
+      <div style={{ fontWeight: 600, marginTop: 4 }}>Probability accuracy and alarm quality</div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs">
+          <thead>
+            <tr className="text-left text-muted-foreground border-b">
+              <th className="py-2 pr-3 font-medium">System</th>
+              {COLS2.map((c) => <th key={c.key} className="py-2 px-2 font-medium text-right">{c.label}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {SYSTEMS.map((s) => {
+              const r = board[s.key];
+              if (!r) return null;
+              const binary = !!r.own_rate;
+              return (
+                <tr key={s.key} className="border-b" style={s.key === "FireScope" ? { background: "#fef2f2", fontWeight: 600 } : undefined}>
+                  <td className="py-2 pr-3">{s.label}</td>
+                  {COLS2.map((c) => (
+                    <td key={c.key} className="py-2 px-2 text-right tabular-nums">
+                      {(binary && !c.binaryOk) || typeof r[c.key] !== "number" ? "—" : c.fmt(r[c.key])}
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
       <p className="text-muted-foreground" style={{ fontSize: 12 }}>
-        <strong>Beats it?</strong> is Yes only if FireScope wins on every measure against that system: AUROC, PR-AUC, Brier,
-        log loss and fire capture. Each measure uses the 2024–2025 test, or 20 years of fires the model never saw where the
+        CSI, Heidke skill and lift are measured at the riskiest 10 % of tile-days (alarm level). The false-alarm ratio is not a
+        separate column: at this rarity it reads 0.9999 for every system, and at a fixed alarm level it equals 1 − lift × the
+        base rate, so the higher lift is the lower false-alarm ratio. Yes/no products (Red Flag) have no riskiest-10 % values;
+        they are compared at their own alarm rate below.
+      </p>
+      <p className="text-muted-foreground" style={{ fontSize: 12 }}>
+        <strong>Beats it?</strong> is Yes only if FireScope wins on every measure against that system: AUROC, PR-AUC, fire
+        capture at 20 / 10 / 3 %, Brier skill, log loss, false-alarm ratio, CSI, Heidke skill and lift (for Red Flag: capture
+        and CSI at its own alarm rate). Each measure uses the 2024–2025 test, or 20 years of fires the model never saw where the
         test is too small to separate the two; Red Flag Warnings are judged on what each side knew by 6 am. A statistical
         tie counts as No: it stays an open target until FireScope clearly wins.
       </p>
@@ -145,6 +192,9 @@ export function ModelComparison() {
           <li><strong>Caught, riskiest X %:</strong> if you raised the alarm only on the riskiest X % of tile-days, the share of large-fire starts inside that alarm. <em>Beating a system here means</em> that with the same number of alarms (the same patrols, crews or warnings), more of the real fires fall inside them, so fewer are missed for the same workload.</li>
           <li><strong>PR-AUC:</strong> of the places flagged as riskiest, how many really had a large fire. <em>Beating a system here means</em> fewer false alarms at the top of the list. At this rarity it is decided by a handful of rows, so ties are common.</li>
           <li><strong>Brier and log loss:</strong> how close the stated chance is to what happened (log loss punishes confident misses harder). <em>Beating a system here means</em> FireScope's "1 in N" chances can be taken at face value for planning. At a real-world rate of a few in ten thousand tile-days, every system sits close to the long-run average.</li>
+          <li><strong>CSI (critical success index), at the riskiest 10 %:</strong> real fires caught divided by fires caught plus false alarms plus missed fires; the standard score for warnings. <em>Beating a system here means</em> FireScope's alarms balance catches against misses and false alarms better.</li>
+          <li><strong>Heidke skill, at the riskiest 10 %:</strong> how much better the alarms are than random alarms at the same rate (0 is no better than chance). <em>Beating a system here means</em> more of FireScope's skill is real rather than luck.</li>
+          <li><strong>Lift, at the riskiest 10 %:</strong> how many times more likely a large fire is inside the alarm than on an average tile-day. <em>Beating a system here means</em> each FireScope alarm is more likely to be a real fire, which is the same as a lower false-alarm ratio.</li>
           <li><strong>Red Flag, at morning time:</strong> warnings are yes/no, so they are compared at their own alarm rate, using only what each side knew by 6 am. <em>Beating it here means</em> FireScope's morning alarms would cover more large-fire starts than the morning's warnings, with the same number of alarms.</li>
         </ul>
       </div>
