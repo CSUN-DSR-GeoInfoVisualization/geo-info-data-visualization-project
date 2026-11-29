@@ -82,7 +82,7 @@ interface WeatherStation {
 
 // Old square grid removed — using county/zip/tract/neighborhood overlays
 
-type ZoneLevel = "counties" | "zip-codes" | "census-tracts" | "neighborhoods" | "places";
+type ZoneLevel = "counties" | "zip-codes" | "census-tracts" | "neighborhoods";
 
 async function fetchCalFireIncidents(): Promise<FireIncident[]> {
   try {
@@ -360,15 +360,7 @@ export function RiskMap() {
                     {zoneLevel === "neighborhoods" && (
                       <NeighborhoodRiskOverlay
                         onZoneClick={(name, risk) =>
-                          setSelectedZone({ ...risk, name, level: "Neighborhood" })
-                        }
-                      />
-                    )}
-                    {zoneLevel === "places" && (
-                      <NeighborhoodRiskOverlay
-                        zoneType="places"
-                        onZoneClick={(name, risk) =>
-                          setSelectedZone({ ...risk, name, level: "City / town" })
+                          setSelectedZone({ ...risk, name, level: "City / neighborhood" })
                         }
                       />
                     )}
@@ -513,8 +505,7 @@ export function RiskMap() {
                 <select value={zoneLevel} onChange={(e) => setZoneLevel(e.target.value as ZoneLevel)} className="w-full text-sm border rounded px-2 py-1.5 bg-background">
                   <option value="counties">Counties (58)</option>
                   <option value="zip-codes">ZIP Codes (1,769)</option>
-                  <option value="neighborhoods">Neighborhoods (1,234)</option>
-                  <option value="places">Cities &amp; towns (1,622)</option>
+                  <option value="neighborhoods">Cities &amp; neighborhoods (2,834)</option>
                   <option value="census-tracts">Census Tracts (8,041)</option>
                 </select>
               </CardContent>

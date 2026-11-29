@@ -24,7 +24,7 @@ research_bp = Blueprint('research', __name__)
 logger = logging.getLogger(__name__)
 
 _BOUNDARIES_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'data', 'boundaries')
-_VALID_BOUNDARIES = {'zip-codes', 'census-tracts', 'neighborhoods', 'places'}
+_VALID_BOUNDARIES = {'zip-codes', 'census-tracts', 'neighborhoods'}
 
 # Risk grid cache (expensive computation)
 _grid_cache: dict = {"expires": 0.0, "data": None, "params": None}
@@ -211,7 +211,6 @@ _ZONE_TYPE_TO_CACHE_KEY = {
     "zip":          "zip-codes",
     "neighborhood": "neighborhoods",
     "census_tract": "census-tracts",
-    "place":        "places",   # cities & towns (Census places, N1)
 }
 
 
@@ -295,8 +294,8 @@ def _compute_zone_risk(zone_type: str) -> dict | None:
     with open(filepath) as f:
         geo = json_mod.load(f)
 
-    # neighborhoods / places key by 'zone' (unique: 'Name, City' / 'Name CDP, County'; N3 2026-11-29)
-    name_key = 'zip' if zone_type == 'zip-codes' else 'zone' if zone_type in ('neighborhoods', 'places') else 'tract'
+    # 'Cities & neighborhoods' (zone type 'neighborhoods') keys by its unique 'zone' name (2026-11-29)
+    name_key = 'zip' if zone_type == 'zip-codes' else 'zone' if zone_type == 'neighborhoods' else 'tract'
 
     features_list = geo.get('features', [])
     max_samples = 120 if zone_type == 'census-tracts' else 200
@@ -879,7 +878,7 @@ def build_v35_grid():
                     _save_cache_to_db(fuel_key, fuel)
                 _save_cache_to_db(v35.GRID_KEY, grid)
                 _V35_MEM.update(grid=grid, loaded=time.time())
-                for key in ("zip-codes", "neighborhoods", "census-tracts", "places"):
+                for key in ("zip-codes", "neighborhoods", "census-tracts"):
                     data = _compute_zone_risk(key)
                     if data is not None:
                         _zone_risk_cache[key] = _build_cache_entry(data, time.time() + _GRID_CACHE_TTL)

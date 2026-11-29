@@ -95,8 +95,8 @@ const DEFAULT_LOCATION: SavedLocation = {
 
 // Map's selector uses the cache-key form; risk-by-all-zones uses a tighter
 // camel-ish form. Convert once here so every downstream widget agrees.
-export type MapZoneLevel = "counties" | "zip-codes" | "neighborhoods" | "census-tracts" | "places";
-export type ApiZoneKey   = "county"   | "zip"       | "neighborhood"  | "census_tract" | "place";
+export type MapZoneLevel = "counties" | "zip-codes" | "neighborhoods" | "census-tracts";
+export type ApiZoneKey   = "county"   | "zip"       | "neighborhood"  | "census_tract";
 
 export function apiKeyForMapZone(z: MapZoneLevel): ApiZoneKey {
   switch (z) {
@@ -104,7 +104,6 @@ export function apiKeyForMapZone(z: MapZoneLevel): ApiZoneKey {
     case "zip-codes":     return "zip";
     case "neighborhoods": return "neighborhood";
     case "census-tracts": return "census_tract";
-    case "places":        return "place";
   }
 }
 
@@ -213,7 +212,7 @@ export function Dashboard({ onAddLocation }: DashboardProps) {
           <Info className="h-4 w-4 text-zinc-500 shrink-0 mt-0.5" />
           <p className="text-xs text-zinc-700 leading-relaxed">
             Risk values on this page now reflect the{" "}
-            <strong>{mapZoneLevel === "zip-codes" ? "ZIP code" : mapZoneLevel === "neighborhoods" ? "neighborhood" : "census tract"}</strong>{" "}
+            <strong>{mapZoneLevel === "zip-codes" ? "ZIP code" : mapZoneLevel === "neighborhoods" ? "city or neighborhood" : "census tract"}</strong>{" "}
             your saved location sits inside — the same value shown on the map polygon. Switch the dropdown above the map to compare different scopes.
           </p>
         </div>

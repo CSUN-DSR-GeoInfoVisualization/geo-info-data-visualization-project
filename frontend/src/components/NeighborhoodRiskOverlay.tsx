@@ -1,7 +1,7 @@
 /**
- * Neighborhood and Cities & towns risk zone overlay for Google Maps (one component, two levels):
- * zoneType "neighborhoods" = real city neighborhoods (N2), "places" = Census cities & towns (N1).
- * Both key their zones by the unique `zone` property ("Name, City" / "Name CDP, County").
+ * "Cities & neighborhoods" risk zone overlay for Google Maps: every California city and town, with
+ * 25 cities split into their real neighborhoods (scripts/build_cities_neighborhoods.py). Zones key
+ * by the unique `zone` property.
  */
 import { useEffect, useRef, useState } from "react";
 import { useMap } from "@vis.gl/react-google-maps";
@@ -21,12 +21,11 @@ interface ZoneRisk {
 }
 interface Props {
   onZoneClick?: (name: string, risk: ZoneRisk) => void;
-  zoneType?: "neighborhoods" | "places";
+  zoneType?: "neighborhoods";
 }
 
 const _cache: Record<string, { geo: any; risk: Record<string, ZoneRisk> }> = {
   neighborhoods: { geo: null, risk: {} },
-  places: { geo: null, risk: {} },
 };
 
 export function NeighborhoodRiskOverlay({ onZoneClick, zoneType = "neighborhoods" }: Props) {

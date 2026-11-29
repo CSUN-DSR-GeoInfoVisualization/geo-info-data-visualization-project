@@ -5,7 +5,6 @@ def test_neighborhood_and_place_resolve_to_unique_zone_keys():
     z = resolve_all(37.7599, -122.4148)  # Mission District, San Francisco
     assert z["neighborhood"] and z["neighborhood"]["id"].endswith(", San Francisco")
     assert z["neighborhood"]["id"] == z["neighborhood"]["name"]
-    assert z["place"] and z["place"]["name"].startswith("San Francisco")
     assert z["county"]["name"] == "San Francisco"
 
 
