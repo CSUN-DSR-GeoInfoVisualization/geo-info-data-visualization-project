@@ -1,0 +1,15 @@
+{
+ "rows": 800,
+ "large_fires": 179,
+ "morning_alarm_share (RFW issued before 06:00)": 0.0312,
+ "Red Flag issued before 06:00": 0.1173,
+ "FireScope morning-time": 0.0615,
+ "FireScope end-of-day (for reference)": 0.0559,
+ "Red Flag day-level (for reference)": 0.1788,
+ "AUROC morning-time": 0.6456,
+ "AUROC end-of-day": 0.6516,
+ "FireScope minus Red Flag, 90 % CI": [
+  -0.1061,
+  -0.0056
+ ]
+}
