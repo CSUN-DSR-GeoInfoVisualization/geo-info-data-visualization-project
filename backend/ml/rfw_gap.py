@@ -373,3 +373,64 @@ def rfw_input_test(data, growth, weights_path, rfw_dir, out):
         T.gates.leakage_failures = leak0
     json.dump(res, open(out, "w"), indent=1)
     print(json.dumps(res, indent=1))
+
+
+def add_gradients(df, daily):
+    """Per row: peak of the fire day and the day before, mean of the ERA5 + ASOS sources;
+    offshore_gradient = Santa Ana (TPH-LAX) south of 36 N, Diablo (WMC-SFO) north of it."""
+    day = pd.to_datetime(df["acq_date"].astype(str).str[:10])
+    for pair in ("santa_ana", "diablo"):
+        both = daily[[f"{pair}_era5", f"{pair}_asos"]].mean(axis=1, skipna=True)
+        both.index = pd.to_datetime(both.index)
+        win = pd.concat([both, both.shift(1, freq="D")], axis=1).max(axis=1)  # day and the day before
+        df[f"grad_{pair}"] = day.map(win).values
+    df["offshore_gradient"] = np.where(pd.to_numeric(df["lat"]) < 36, df["grad_santa_ana"], df["grad_diablo"])
+    return df
+
+
+def synoptic_test(data, growth, weights_path, synoptic_csv, out):
+    """D8 (2026-11-29): do synoptic offshore pressure gradients close the Red Flag gap?"""
+    from sklearn.metrics import roc_auc_score
+    weights = json.load(open(weights_path))["weights"]
+    daily = pd.read_csv(synoptic_csv, index_col="date")
+    d = pd.read_csv(data, low_memory=False, dtype={"lat": str, "lon": str})
+    d["pair_key"] = d["lat"] + "," + d["lon"] + "," + d["acq_date"]
+    d["lat"], d["lon"] = pd.to_numeric(d["lat"]), pd.to_numeric(d["lon"])
+    d = T.build_inputs(d, weights)
+    g = pd.read_csv(growth, low_memory=False)
+    g["control_type"] = ""
+    g = pd.concat([T.build_inputs(g, weights), d[d["source"].eq("fpa_fod")]], ignore_index=True)
+    for df in (d, g):
+        add_gradients(df, daily)
+    a, b, locked, b_locked = T.combined_rows(d, g)
+    dev, test, b_dev = a[~locked], a[locked], b[~b_locked]
+    y, w = test["large_start"].values, T._population_weights(test)
+    rfw = pd.to_numeric(test["bench_rfw"], errors="coerce").values
+    known = ~np.isnan(rfw)
+    share = float(w[known & (rfw == 1)].sum() / w[known].sum())
+    month = test["acq_date"].str[5:7].astype(int).values
+    windy = np.isin(month, [9, 10, 11, 12, 1]) & (test["offshore_event"].values >= np.nanpercentile(dev["offshore_event"], 75))
+    base = float(np.average(y, weights=w))
+    og = test["offshore_gradient"].values
+    res = {"filled": round(float(np.mean(~np.isnan(og))), 3),
+           "gradient alone AUROC (test)": round(float(roc_auc_score(y[~np.isnan(og)], og[~np.isnan(og)], sample_weight=w[~np.isnan(og)])), 4),
+           "gradient alone AUROC (test, wind-driven)": round(float(roc_auc_score(y[windy & ~np.isnan(og)], og[windy & ~np.isnan(og)], sample_weight=w[windy & ~np.isnan(og)])), 4)
+           if len(np.unique(y[windy & ~np.isnan(og)])) == 2 else None}
+    cols0, cst0 = list(T.COLS), list(T.CST)
+    try:
+        for name, extra in (("v3.7", []), ("+ offshore_gradient", ["offshore_gradient"]),
+                            ("+ both gradients", ["grad_santa_ana", "grad_diablo"])):
+            T.COLS[:], T.CST[:] = cols0 + extra, cst0 + [1] * len(extra)
+            comb = T.fit_combined(dev, b_dev)
+            p = comb.predict_proba(test[comb.cols].values, pi=T._row_pi(test))[:, 1]
+            bs = np.average((p - y) ** 2, weights=w)
+            res[name] = {"auroc": round(float(roc_auc_score(y, p, sample_weight=w)), 4),
+                         "cap10": round(capture(p, y, w, 0.10), 4), "cap3": round(capture(p, y, w, 0.03), 4),
+                         "capture_at_rfw_rate": round(capture(p, y, w, share, known), 4),
+                         "wind_driven_capture": round(capture(p, y, w, share, known & windy), 4),
+                         "brier_skill": float(f"{1 - bs / (base * (1 - base)):.4g}")}
+            print(name, res[name], flush=True)
+    finally:
+        T.COLS[:], T.CST[:] = cols0, cst0
+    json.dump(res, open(out, "w"), indent=1)
+    print(json.dumps(res, indent=1))

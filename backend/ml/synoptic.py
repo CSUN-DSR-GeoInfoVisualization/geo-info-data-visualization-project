@@ -97,7 +97,9 @@ def main():
         e, s = era5_year(y), asos_year(y)
         parts.append(e.join(s, how="outer"))
         print(y, len(e), len(s), flush=True)
-    out = pd.concat(parts).sort_index()
+    # yearly chunks are cut in UTC, so a year-end Pacific date appears in two chunks with different
+    # hours: the day's peak is the larger of the two partial peaks
+    out = pd.concat(parts).groupby(level=0).max().sort_index()
     out.index.name = "date"
     out.to_csv(a.out)
     print(out.describe().round(2).to_string())
