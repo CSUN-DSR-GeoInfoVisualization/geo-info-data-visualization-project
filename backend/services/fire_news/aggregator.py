@@ -384,6 +384,9 @@ def _fetch_nws_atom() -> list[dict[str, Any]]:
     return out
 
 
+_DECLINED: dict[str, str] = {}  # feed url -> UTC date it refused us (401/403)
+
+
 def _fetch_rss_feed(
     feed_url: str,
     source_bucket: str,
@@ -391,12 +394,21 @@ def _fetch_rss_feed(
     default_category: str,
 ) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
+    from datetime import datetime as _dtm, timezone as _tz
+    today = _dtm.now(_tz.utc).date().isoformat()
+    if _DECLINED.get(feed_url) == today:
+        return out  # the source refused us today; never work around a block, just skip it
     try:
         r = requests.get(
             feed_url,
             timeout=_REQUEST_TIMEOUT,
             headers={"User-Agent": "FireScopeNews/1.0"},
         )
+        if r.status_code in (401, 403):
+            _DECLINED[feed_url] = today
+            logger.warning("RSS source refused access (%s) %s: skipped until tomorrow (no workaround, by policy)",
+                           r.status_code, feed_url)
+            return out
         r.raise_for_status()
         parsed = feedparser.parse(r.content)
     except Exception as e:
