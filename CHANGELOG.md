@@ -38,7 +38,7 @@ All notable changes to FireScope are documented here. The format is based on
   at `/api/research/admin/v35-status`.
 
 ### In progress
-- v3.8 candidate: same-place controls on other days, so the model learns which days are dangerous (D12b).
+- v3.8 candidate: more same-zone comparisons on other days, to sharpen which days are dangerous at each zone (D12b). FireScope already scores every zone every day; this strengthens its day-to-day skill within a zone.
 - Red Flag Warning benchmark (B3) and OpenStreetMap distribution lines.
 
 ## [3.7] — 2026-11-29 (promoted by the gate ratchet; live 06:39 PST)
