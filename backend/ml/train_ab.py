@@ -361,6 +361,9 @@ class _Combined:
             from ml.absolute_risk import _logit
             pi = np.full(len(p), self.pi_ref) if pi is None else np.asarray(pi, float)
             p = self.cal.predict(np.log(np.clip(p, 1e-6, 1)), _logit(pi))
+            temp = getattr(self, "temp", None)  # v3.7+: older artifacts have none
+            if temp is not None:
+                p = temp.predict(_logit(np.clip(p, 1e-12, 1 - 1e-12)), np.zeros(len(p)))
             return np.c_[1 - p, p]
         if self.cal is not None and getattr(self.cal, "n_features_in_", 1) == 2:
             # v3.6: calibration fitted jointly on [log product, logit pi] (King & Zeng intercept with
@@ -441,7 +444,28 @@ def fit_combined(dev, b_dev):
     # diluted the ranking (AUROC 0.638 -> 0.581, 2026-11-28); only intercept + score slope are fitted
     cal = OffsetLogit().fit(np.log(np.clip(pa_oof.values[ok] * pb_dev[ok], 1e-6, 1)), _logit(_row_pi(dev)[ok]),
                             dev["large_start"].values[ok], w_dev[ok])
-    return _Combined(ma, _Identity(), ca, mb, sb, cb, cols, cal, pi_ref=float(np.mean(_row_pi(dev))))
+    comb = _Combined(ma, _Identity(), ca, mb, sb, cb, cols, cal, pi_ref=float(np.mean(_row_pi(dev))))
+    comb.temp = _fit_temperature(dev, b_dev, pa_oof, cal, w_dev)
+    return comb
+
+
+def _fit_temperature(dev, b_dev, pa_oof, cal, w_dev):
+    """Ranking-safe probability fix (D2, 2026-11-29): p = sigmoid(c + d * z) on the final score z,
+    fitted on scores neither model trained on (B cross-fitted by 5-year group; it was in-sample, so
+    the calibration was over-confident: locked-test slope 0.34, Brier skill lost to ERC and Fosberg).
+    Monotone in z, so ranking, capture and tiers are unchanged."""
+    from ml.absolute_risk import _logit
+    pb_oof = pd.Series(np.nan, index=dev.index)
+    for grp in sorted(dev["_grp"].unique()):
+        tr = b_dev[b_dev["_grp"] != grp]
+        if tr["large"].nunique() < 2:
+            continue
+        mb, sb, cb = _fit(tr, "large", COLS, CST)
+        te = (dev["_grp"] == grp).values
+        pb_oof[te] = mb.predict_proba(sb.transform(dev.loc[te, cb].values))[:, 1]
+    ok = (pa_oof.notna() & pb_oof.notna()).values
+    z = cal.a + cal.b * np.log(np.clip(pa_oof.values * pb_oof.values, 1e-6, 1)) + _logit(_row_pi(dev))
+    return OffsetLogit().fit(z[ok], np.zeros(int(ok.sum())), dev["large_start"].values[ok], w_dev[ok])
 
 
 class OffsetLogit:

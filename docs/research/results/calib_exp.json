@@ -1,0 +1,298 @@
+{
+ "current calibration": {
+  "a": -0.897,
+  "b": 1.924,
+  "mean_pred_over_observed": 1.442,
+  "test_slope": 0.343,
+  "test_intercept": -6.531
+ },
+ "temperature on current score": {
+  "c": -4.519,
+  "d": 0.505,
+  "mean_pred_over_observed": 1.561,
+  "test_slope": 0.68,
+  "test_intercept": -3.458
+ },
+ "cross-fitted calibration": {
+  "a": -2.339,
+  "b": 1.129,
+  "mean_pred_over_observed": 1.392,
+  "test_slope": 0.431,
+  "test_intercept": -5.75
+ },
+ "climatology (offset only)": {
+  "mean_pred_over_observed": 150.537,
+  "test_slope": 0.179,
+  "test_intercept": -9.109
+ },
+ "current": {
+  "USFS ERC": {
+   "AUROC": [
+    "win",
+    0.6425,
+    0.5828
+   ],
+   "PR-AUC": [
+    "win",
+    8.955e-05,
+    5.274e-05
+   ],
+   "Brier skill": [
+    "loss",
+    -0.0001126,
+    -1.354e-05
+   ],
+   "log loss": [
+    "tie",
+    0.0004896,
+    0.000484
+   ]
+  },
+  "USFS Burning Index": {
+   "AUROC": [
+    "win",
+    0.6425,
+    0.5537
+   ],
+   "PR-AUC": [
+    "tie",
+    8.955e-05,
+    0.001847
+   ],
+   "Brier skill": [
+    "tie",
+    -0.0001126,
+    -8.303e-05
+   ],
+   "log loss": [
+    "tie",
+    0.0004896,
+    0.0004962
+   ]
+  },
+  "Fosberg FFWI": {
+   "AUROC": [
+    "win",
+    0.6425,
+    0.5011
+   ],
+   "PR-AUC": [
+    "tie",
+    8.955e-05,
+    0.001857
+   ],
+   "Brier skill": [
+    "loss",
+    -0.0001126,
+    -6.383e-06
+   ],
+   "log loss": [
+    "loss",
+    0.0004896,
+    0.0004815
+   ]
+  },
+  "Hot-Dry-Windy": {
+   "AUROC": [
+    "win",
+    0.6425,
+    0.5303
+   ],
+   "PR-AUC": [
+    "win",
+    8.955e-05,
+    4.595e-05
+   ],
+   "Brier skill": [
+    "tie",
+    -0.0001126,
+    -9.819e-05
+   ],
+   "log loss": [
+    "win",
+    0.0004896,
+    0.0005027
+   ]
+  }
+ },
+ "cross-fitted": {
+  "USFS ERC": {
+   "AUROC": [
+    "win",
+    0.6253,
+    0.5828
+   ],
+   "PR-AUC": [
+    "win",
+    6.753e-05,
+    5.274e-05
+   ],
+   "Brier skill": [
+    "tie",
+    -3.529e-05,
+    -1.354e-05
+   ],
+   "log loss": [
+    "tie",
+    0.0004823,
+    0.000484
+   ]
+  },
+  "USFS Burning Index": {
+   "AUROC": [
+    "win",
+    0.6253,
+    0.5537
+   ],
+   "PR-AUC": [
+    "tie",
+    6.753e-05,
+    0.001847
+   ],
+   "Brier skill": [
+    "win",
+    -3.529e-05,
+    -8.303e-05
+   ],
+   "log loss": [
+    "win",
+    0.0004823,
+    0.0004962
+   ]
+  },
+  "Fosberg FFWI": {
+   "AUROC": [
+    "win",
+    0.6253,
+    0.5011
+   ],
+   "PR-AUC": [
+    "tie",
+    6.753e-05,
+    0.001857
+   ],
+   "Brier skill": [
+    "loss",
+    -3.529e-05,
+    -6.383e-06
+   ],
+   "log loss": [
+    "tie",
+    0.0004823,
+    0.0004815
+   ]
+  },
+  "Hot-Dry-Windy": {
+   "AUROC": [
+    "win",
+    0.6253,
+    0.5303
+   ],
+   "PR-AUC": [
+    "win",
+    6.753e-05,
+    4.595e-05
+   ],
+   "Brier skill": [
+    "win",
+    -3.529e-05,
+    -9.819e-05
+   ],
+   "log loss": [
+    "win",
+    0.0004823,
+    0.0005027
+   ]
+  }
+ },
+ "temperature": {
+  "USFS ERC": {
+   "AUROC": [
+    "win",
+    0.6425,
+    0.5828
+   ],
+   "PR-AUC": [
+    "win",
+    8.955e-05,
+    5.274e-05
+   ],
+   "Brier skill": [
+    "tie",
+    -1.897e-05,
+    -1.354e-05
+   ],
+   "log loss": [
+    "win",
+    0.0004791,
+    0.000484
+   ]
+  },
+  "USFS Burning Index": {
+   "AUROC": [
+    "win",
+    0.6425,
+    0.5537
+   ],
+   "PR-AUC": [
+    "tie",
+    8.955e-05,
+    0.001847
+   ],
+   "Brier skill": [
+    "win",
+    -1.897e-05,
+    -8.303e-05
+   ],
+   "log loss": [
+    "win",
+    0.0004791,
+    0.0004962
+   ]
+  },
+  "Fosberg FFWI": {
+   "AUROC": [
+    "win",
+    0.6425,
+    0.5011
+   ],
+   "PR-AUC": [
+    "tie",
+    8.955e-05,
+    0.001857
+   ],
+   "Brier skill": [
+    "tie",
+    -1.897e-05,
+    -6.383e-06
+   ],
+   "log loss": [
+    "tie",
+    0.0004791,
+    0.0004815
+   ]
+  },
+  "Hot-Dry-Windy": {
+   "AUROC": [
+    "win",
+    0.6425,
+    0.5303
+   ],
+   "PR-AUC": [
+    "win",
+    8.955e-05,
+    4.595e-05
+   ],
+   "Brier skill": [
+    "win",
+    -1.897e-05,
+    -9.819e-05
+   ],
+   "log loss": [
+    "win",
+    0.0004791,
+    0.0005027
+   ]
+  }
+ }
+}
