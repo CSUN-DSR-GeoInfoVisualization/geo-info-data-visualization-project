@@ -35,12 +35,12 @@ const pct = (v: number) => `${(v * 100).toFixed(1)} %`;
 const COLS: Col[] = [  // ranking and fires caught
   { key: "AUROC", label: "AUROC", fmt: (v) => v.toFixed(3), binaryOk: true },
   { key: "PR-AUC", label: "PR-AUC", fmt: sci, binaryOk: true },
+  { key: "Brier skill", label: "Brier skill", fmt: sci, binaryOk: true },
   { key: "fire capture top 20%", label: "Caught, riskiest 20 %", fmt: pct },
   { key: "fire capture top 10%", label: "Caught, riskiest 10 %", fmt: pct },
   { key: "fire capture top 3%", label: "Caught, riskiest 3 %", fmt: pct },
 ];
-const COLS2: Col[] = [  // probability accuracy and alarm quality at the riskiest 10 %
-  { key: "Brier skill", label: "Brier skill", fmt: sci, binaryOk: true },
+const COLS2: Col[] = [  // log loss and alarm quality at the riskiest 10 %
   { key: "log loss", label: "Log loss", fmt: sci, binaryOk: true },
   { key: "CSI top 10%", label: "CSI", fmt: sci },
   { key: "Heidke top 10%", label: "Heidke skill", fmt: sci },
@@ -65,6 +65,15 @@ const WHY: Record<string, string> = {
 };
 const FS = board["FireScope"];
 const best = (k: string) => Math.max(...SYSTEMS.slice(1).map((s) => (board[s.key]?.[k] as number) ?? -1).filter((v) => v >= 0 && v < 1));
+
+function BeatsCell({ sys }: { sys: string }) {
+  const b = (card as any).beats?.[sys];
+  if (!b) return null;
+  return b.yes
+    ? <span style={{ color: "#047857", fontWeight: 600 }}>Yes</span>
+    : <span><span style={{ color: "#b91c1c", fontWeight: 600 }}>No</span>
+        <span className="text-muted-foreground" style={{ fontSize: 12 }}> (open: {b.open.join(", ")})</span></span>;
+}
 
 function verdict(i: any) {
   // ml.input_weights_oof stores the verdict itself (decided on 20 years of unseen fires, two measures)
@@ -109,29 +118,21 @@ export function ModelComparison() {
                       {(binary && !c.binaryOk) || typeof r[c.key] !== "number" ? "—" : c.fmt(r[c.key])}
                     </td>
                   ))}
-                  <td className="py-2 pl-3">
-                    {(() => {
-                      const b = (card as any).beats?.[s.key];
-                      if (!b) return null;
-                      return b.yes
-                        ? <span style={{ color: "#047857", fontWeight: 600 }}>Yes</span>
-                        : <span><span style={{ color: "#b91c1c", fontWeight: 600 }}>No</span>
-                            <span className="text-muted-foreground" style={{ fontSize: 12 }}> (open: {b.open.join(", ")})</span></span>;
-                    })()}
-                  </td>
+                  <td className="py-2 pl-3"><BeatsCell sys={s.key} /></td>
                 </tr>
               );
             })}
           </tbody>
         </table>
       </div>
-      <div style={{ fontWeight: 600, marginTop: 4 }}>Probability accuracy and alarm quality</div>
+      <div style={{ fontWeight: 600, marginTop: 4 }}>Log loss and alarm quality</div>
       <div className="overflow-x-auto">
         <table className="w-full text-xs">
           <thead>
             <tr className="text-left text-muted-foreground border-b">
               <th className="py-2 pr-3 font-medium">System</th>
               {COLS2.map((c) => <th key={c.key} className="py-2 px-2 font-medium text-right">{c.label}</th>)}
+              <th className="py-2 pl-3 font-medium">Beats it?</th>
             </tr>
           </thead>
           <tbody>
@@ -147,6 +148,7 @@ export function ModelComparison() {
                       {(binary && !c.binaryOk) || typeof r[c.key] !== "number" ? "—" : c.fmt(r[c.key])}
                     </td>
                   ))}
+                  <td className="py-2 pl-3"><BeatsCell sys={s.key} /></td>
                 </tr>
               );
             })}
