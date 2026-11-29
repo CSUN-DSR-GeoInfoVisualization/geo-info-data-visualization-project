@@ -18,7 +18,10 @@ class RateLimited(RuntimeError):
 # its own ceiling, so fallbacks can never starve the live map; a "Daily API request limit
 # exceeded" reply stops every caller until 00:00 UTC instead of retrying into it.
 LIMITS = {"live": 9500, "grid": 8500, "ingest": 7500, "fallback": 6000}
-_budget = {"day": None, "used": 0.0, "exhausted": None}
+DAILY_CAP = 10000
+WARN_AT = (0.7, 0.9)   # shares of DAILY_CAP that log a WARNING (reaches the failure log + digest)
+_budget = {"day": None, "used": 0.0, "exhausted": None, "by": {}, "warned": []}
+_log = __import__("logging").getLogger(__name__)
 _budget_lock = threading.Lock()
 
 
@@ -41,12 +44,37 @@ def charge(params, priority):
     today = _dt.datetime.now(_dt.timezone.utc).date()
     with _budget_lock:
         if _budget["day"] != today:
-            _budget.update(day=today, used=0.0, exhausted=None)
+            _budget.update(day=today, used=0.0, exhausted=None, by={}, warned=[])
         if _budget["exhausted"] == today:
             raise RateLimited("Open-Meteo daily limit already reached today (stopped until 00:00 UTC)")
         if _budget["used"] + w > LIMITS[priority]:
             raise RateLimited(f"Open-Meteo budget for '{priority}' spent ({_budget['used']:.0f} of {LIMITS[priority]})")
         _budget["used"] += w
+        _budget["by"][priority] = _budget["by"].get(priority, 0.0) + w
+        for share in WARN_AT:
+            if _budget["used"] >= share * DAILY_CAP and share not in _budget["warned"]:
+                _budget["warned"].append(share)
+                _log.warning("Open-Meteo free tier at %d%% of today's %d (by priority: %s)", share * 100,
+                             DAILY_CAP, {k: round(v) for k, v in _budget["by"].items()})
+
+
+def snapshot():
+    """Today's usage, for /admin/v35-status and the DB copy that survives redeploys."""
+    with _budget_lock:
+        return {"day": str(_budget["day"]) if _budget["day"] else None, "used": round(_budget["used"], 1),
+                "by": {k: round(v, 1) for k, v in _budget["by"].items()}, "cap": DAILY_CAP,
+                "exhausted": str(_budget["exhausted"]) if _budget["exhausted"] else None}
+
+
+def restore(saved):
+    """Seed today's counter from the DB copy after a redeploy (a fresh counter forgot the spend, 2026-11-28)."""
+    today = str(_dt.datetime.now(_dt.timezone.utc).date())
+    if not saved or saved.get("day") != today:
+        return
+    with _budget_lock:
+        _budget.update(day=_dt.date.fromisoformat(today), used=float(saved.get("used", 0.0)),
+                       by=dict(saved.get("by") or {}), warned=[s for s in WARN_AT if saved.get("used", 0) >= s * DAILY_CAP],
+                       exhausted=_dt.date.fromisoformat(today) if saved.get("exhausted") == today else None)
 
 
 def note(response):

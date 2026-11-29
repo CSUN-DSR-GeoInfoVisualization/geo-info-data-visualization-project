@@ -119,12 +119,29 @@ def persist():
             logging.getLogger(__name__).error("failure log write failed: %s", e)
 
 
+def save_open_meteo_budget():
+    """Keep today's Open-Meteo spend in the DB so a redeploy does not reset it."""
+    if _app is None:
+        return
+    from data import open_meteo
+    snap = open_meteo.snapshot()
+    if not snap["day"]:
+        return
+    with _app.app_context():
+        try:
+            from routes.research import _save_cache_to_db
+            _save_cache_to_db("om_budget", snap)
+        except Exception as e:
+            logging.getLogger(__name__).error("open-meteo budget save failed: %s", e)
+
+
 def _loop():
     last_mail = time.time()
     while True:
         time.sleep(PERSIST_SECONDS)
         try:
             persist()
+            save_open_meteo_budget()
             if time.time() - last_mail >= DIGEST_SECONDS:
                 last_mail = time.time()
                 flush()
@@ -142,3 +159,12 @@ def install(app=None):
     threading.Thread(target=_loop, daemon=True, name="failure-digest").start()
     atexit.register(flush)
     atexit.register(persist)  # LIFO: the shutdown buffer is written to failure_log, then emailed
+    atexit.register(save_open_meteo_budget)
+    if app is not None:  # a redeploy continues today's Open-Meteo count instead of starting at 0
+        try:
+            with app.app_context():
+                from routes.research import _load_cache_from_db
+                from data import open_meteo
+                open_meteo.restore((_load_cache_from_db("om_budget") or {}).get("data"))
+        except Exception as e:
+            logging.getLogger(__name__).error("open-meteo budget restore failed: %s", e)
