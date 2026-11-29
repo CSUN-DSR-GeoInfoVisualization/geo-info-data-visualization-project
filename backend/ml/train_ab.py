@@ -42,6 +42,11 @@ CST = ([0, 1, 1, -1, 0, 1] + [1, 1, -1, 1, -1]      # base six; gust, offshore, 
        + [-1, -1, 1, -1, -1, 0, 0]                 # fm100, fm1000, temp_anom, rh_anom, soil, slope, southness
        + [0, 0, 0, 0, 0]                           # human: people raise ignitions but also speed suppression
        + [0])                                      # veg_anom
+# v3.8 (D14, 2026-11-29): drop the two inputs over-fitted on 20 years of unseen fires on both measures
+# (7-day mean wind, power-line distance). Dropping them lifts 20-year AUROC and PR-AUC 5.5x (D15).
+V38_DROP = ("wind", "tline_m")
+CST = [c for col, c in zip(COLS, CST) if col not in V38_DROP]
+COLS = [c for c in COLS if c not in V38_DROP]
 ERA = {"gust_event": GUST_PAIRS_FROM}  # soil has 2 sources from 2001 with GLDAS (G-SM)
 
 
