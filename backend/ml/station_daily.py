@@ -28,8 +28,22 @@ FEMS = "https://fems.fs2c.usda.gov/api/climatology/download-weather"
 NETWORKS = ("CA_ASOS", "CA_RWIS", "CA_DCP", "CA_COOP")
 RAWS_LIST = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "stations", "ca_raws.csv")
 UA = {"User-Agent": "FireScope-research/1.0"}
-COLS = ["date", "network", "station", "lat", "lon", "tmax_c", "tmin_c", "precip_mm", "rh_min", "rh_mean",
-        "wind_max_ms", "gust_max_ms", "offshore_max_ms", "vpd_max_kpa", "n_obs"]
+COLS = ["date", "network", "station", "lat", "lon", "elev_m", "tmax_c", "tmin_c", "precip_mm", "rh_min", "rh_mean",
+        "wind_max_ms", "gust_max_ms", "offshore_max_ms", "vpd_max_kpa", "n_obs", "qc_dropped", "qc_flags"]
+# Daily QC (2026-11-29). Range limits as ml/station_truth.RANGE; a value far from the median of its
+# neighbours (>= 3 stations within 60 km and 300 m of elevation) is blanked and named in qc_flags.
+# Caught on the first run: RAWS 40105 read 36.7 C max / 31.1 C min in late November while its 26
+# neighbours' median max was 15.6 C (a biased sensor all day, which an hourly spike filter misses).
+DAILY_RANGE = {"tmax_c": (-40, 55), "tmin_c": (-40, 55), "rh_min": (1, 100), "rh_mean": (1, 100),
+               "wind_max_ms": (0, 60), "gust_max_ms": (0, 75), "precip_mm": (0, 500)}
+# Neighbour checks remove real weather in California's terrain and coast (first run, 424 RAWS):
+# islands and fog sites are legitimately more humid than mainland neighbours, ridge and valley gusts
+# legitimately differ by 20 m/s in wind events (the signal the model needs), and night inversions
+# reverse lapse-rate adjustments. So the only neighbour rule is a gross all-day temperature fault:
+# max AND min both > 15 C from the raw median of >= 3 stations within 60 km (RAWS 40105: 36.7 / 31.1 C
+# in late November, 21 / 29 C off). Everything else is caught by range limits and the hourly rules.
+TEMP_FAULT_C = 15.0
+BUDDY_KM, BUDDY_MIN = 60.0, 3
 KT, MPH = 0.514444, 0.44704
 
 
@@ -58,7 +72,7 @@ def iem_network(net, day):
     meta = {}
     for f in __import__("json").loads(_get(IEM_NETWORK.format(net), {}))["features"]:
         lo, la = f["geometry"]["coordinates"][:2]
-        meta[f["properties"]["sid"]] = (round(la, 5), round(lo, 5))
+        meta[f["properties"]["sid"]] = (round(la, 5), round(lo, 5), _f(f["properties"].get("elevation")))
     y, m, d = day.split("-")
     text = _get(IEM_DAILY, [("network", net), ("stations", "_ALL"), ("year1", y), ("month1", m), ("day1", d),
                             ("year2", y), ("month2", m), ("day2", d), ("na", "blank"), ("format", "csv")]
@@ -66,9 +80,9 @@ def iem_network(net, day):
                                         "max_wind_speed_kts", "max_wind_gust_kts")])
     out = []
     for r in csv.DictReader(io.StringIO(text)):
-        la, lo = meta.get(r["station"], (None, None))
+        la, lo, el = meta.get(r["station"], (None, None, None))
         f2c = lambda x: None if _f(x) is None else round((_f(x) - 32) * 5 / 9, 2)
-        row = {"date": day, "network": net, "station": r["station"], "lat": la, "lon": lo,
+        row = {"date": day, "network": net, "station": r["station"], "lat": la, "lon": lo, "elev_m": el,
                "tmax_c": f2c(r.get("max_temp_f")), "tmin_c": f2c(r.get("min_temp_f")),
                "precip_mm": None if _f(r.get("precip_in")) is None else round(_f(r["precip_in"]) * 25.4, 2),
                "rh_min": _f(r.get("min_rh")), "rh_mean": _f(r.get("avg_rh")),
@@ -86,11 +100,30 @@ def _vpd(t_c, rh):
 def raws_daily(hourly_rows, day):
     """Hourly FEMS rows for one Pacific day -> one daily row per station (pure; unit-tested)."""
     from routes.ml_ingest import OFFSHORE_FROM_DEG
+    from ml.station_truth import MIN_OBS, _qc
     by = {}
     for r in hourly_rows:
         by.setdefault(r["StationId"], []).append(r)
     out = []
     for sid, rows in by.items():
+        rows = sorted(rows, key=lambda r: r.get("DateTime", ""))
+        # hourly QC, the training rules (ml/station_truth._qc): range, then single-reading spikes
+        series = {"temperature_celsius": [(i, (_f(r.get("Temperature(F)")) - 32) * 5 / 9) for i, r in enumerate(rows)
+                                          if _f(r.get("Temperature(F)")) is not None],
+                  "humidity": [(i, _f(r.get("RelativeHumidity(%)"))) for i, r in enumerate(rows) if _f(r.get("RelativeHumidity(%)")) is not None],
+                  "wind_speed": [(i, _f(r.get("WindSpeed(mph)")) * MPH) for i, r in enumerate(rows) if _f(r.get("WindSpeed(mph)")) is not None]}
+        kept, dropped = {}, 0
+        for k, obs in series.items():
+            kk, dd = _qc(k, obs)
+            kept[k] = {i for i, _ in kk}
+            dropped += len(dd)
+        for i, r in enumerate(rows):  # blank dropped hourly readings so every daily value below uses only kept ones
+            if i not in kept["temperature_celsius"]:
+                r["Temperature(F)"] = ""
+            if i not in kept["humidity"]:
+                r["RelativeHumidity(%)"] = ""
+            if i not in kept["wind_speed"]:
+                r["WindSpeed(mph)"] = ""
         t = [_f(r.get("Temperature(F)")) for r in rows]
         t = [(x - 32) * 5 / 9 for x in t if x is not None]
         rh = [_f(r.get("RelativeHumidity(%)")) for r in rows]
@@ -103,7 +136,14 @@ def raws_daily(hourly_rows, day):
         rhv = [x for x in rh if x is not None]
         speeds = [s * MPH for s, _ in ws if s is not None]
         gusts = [g * MPH for g in gs if g is not None] + speeds  # a missing gust means "not gusty"
-        out.append({"date": day, "network": "RAWS", "station": sid, "lat": None, "lon": None,
+        full = len(t) >= MIN_OBS  # same completeness rule as the training station truth
+        stuck = full and max(t) == min(t)
+        if not full or stuck:
+            t, vpd = [], []
+        if len(rhv) < MIN_OBS or (rhv and max(rhv) == min(rhv)):
+            rhv = []
+        out.append({"date": day, "network": "RAWS", "station": sid, "lat": None, "lon": None, "elev_m": None,
+                    "qc_dropped": dropped,
                     "tmax_c": round(max(t), 2) if t else None, "tmin_c": round(min(t), 2) if t else None,
                     "precip_mm": round(sum(x for x in pr if x is not None) * 25.4, 2) if any(x is not None for x in pr) else None,
                     "rh_min": min(rhv) if rhv else None, "rh_mean": round(sum(rhv) / len(rhv), 1) if rhv else None,
@@ -131,9 +171,44 @@ def fems_raws(day, batch=50):
         rows += [r for r in csv.DictReader(io.StringIO(text)) if r.get("StationId")]
         time.sleep(2)
     out = raws_daily(rows, day)
+    elev = {s["station_id"]: _f(s["elevation"]) for s in stations}
     for r in out:
         r["lat"], r["lon"] = meta.get(str(r["station"]), (None, None))
+        e = elev.get(str(r["station"]))
+        r["elev_m"] = None if e is None else round(e * 0.3048, 1)  # list is in feet
     return out
+
+
+def qc_daily(rows):
+    """Range limits, then the neighbour check (pure; unit-tested). Blanks bad values in place and
+    names them in qc_flags."""
+    import statistics
+    for r in rows:
+        flags = []
+        for k, (lo, hi) in DAILY_RANGE.items():
+            v = r.get(k)
+            if v is not None and not (lo <= v <= hi):
+                r[k] = None
+                flags.append(k)
+        if r.get("tmax_c") is not None and r.get("tmin_c") is not None and r["tmax_c"] < r["tmin_c"]:
+            r["tmax_c"] = r["tmin_c"] = None
+            flags += ["tmax_c", "tmin_c"]
+        r["qc_flags"] = flags
+    pts = [r for r in rows if r.get("lat") is not None and r.get("lon") is not None and r.get("elev_m") is not None]
+
+    def km(a, b):
+        return math.hypot((a["lat"] - b["lat"]) * 111.0, (a["lon"] - b["lon"]) * 111.0 * math.cos(math.radians(b["lat"])))
+
+    def temp_offset(r, k):
+        nb = [x[k] for x in pts if x is not r and x.get(k) is not None and km(x, r) <= BUDDY_KM]
+        return abs(r[k] - statistics.median(nb)) if r.get(k) is not None and len(nb) >= BUDDY_MIN else 0.0
+    faults = [r for r in pts if temp_offset(r, "tmax_c") > TEMP_FAULT_C and temp_offset(r, "tmin_c") > TEMP_FAULT_C]
+    for r in faults:  # decided on the unmodified values, then applied
+        r["tmax_c"] = r["tmin_c"] = None
+        r["qc_flags"] += ["tmax_c", "tmin_c"]
+    for r in rows:
+        r["qc_flags"] = ";".join(r.get("qc_flags", []))
+    return rows
 
 
 def collect(day):
@@ -146,6 +221,8 @@ def collect(day):
     got = fems_raws(day)
     rows += got
     counts["RAWS"] = len(got)
+    qc_daily(rows)
+    counts["values_blanked_by_qc"] = sum(len(r["qc_flags"].split(";")) for r in rows if r["qc_flags"])
     return rows, counts
 
 
@@ -160,7 +237,7 @@ def main():
         w.writeheader()
         for r in rows:
             w.writerow({c: r.get(c) for c in COLS})
-    print(a.date, counts, "total", sum(counts.values()))
+    print(a.date, counts, "stations", sum(v for k, v in counts.items() if k != "values_blanked_by_qc"))
 
 
 if __name__ == "__main__":
