@@ -166,21 +166,29 @@ def _load_cache_from_db(cache_key: str) -> dict | None:
 
 
 def _save_cache_to_db(cache_key: str, payload: dict) -> None:
-    """Persist a payload so it survives Render redeploys. Never raises."""
-    try:
-        row = ZoneRiskCache.query.get(cache_key)
-        if row is None:
-            row = ZoneRiskCache(cache_key=cache_key, payload=payload)
-            db.session.add(row)
-        else:
-            row.payload = payload
-        db.session.commit()
-    except Exception as e:
-        logger.warning("zone_risk_cache DB write failed for %s: %s", cache_key, e)
+    """Persist a payload so it survives Render redeploys. Never raises. One retry when the
+    database connection itself dropped (2026-11-29: an SSL "bad record mac" lost the day's fuel
+    cache, so the next grid build re-fetched ~1,300 Open-Meteo calls)."""
+    from sqlalchemy.exc import OperationalError
+    for attempt in (1, 2):
         try:
-            db.session.rollback()
-        except Exception:
-            pass
+            row = ZoneRiskCache.query.get(cache_key)
+            if row is None:
+                row = ZoneRiskCache(cache_key=cache_key, payload=payload)
+                db.session.add(row)
+            else:
+                row.payload = payload
+            db.session.commit()
+            return
+        except Exception as e:
+            try:
+                db.session.rollback()
+            except Exception:
+                pass
+            if attempt == 1 and isinstance(e, OperationalError):
+                continue  # dropped connection: the pool hands out a fresh one
+            logger.warning("zone_risk_cache DB write failed for %s: %s", cache_key, e)
+            return
 
 
 def _spawn_background_refresh(app, cache_key: str, recompute_fn) -> None:

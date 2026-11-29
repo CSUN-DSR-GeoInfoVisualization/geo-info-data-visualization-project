@@ -152,3 +152,23 @@ def test_override_saves_all_model_inputs(client):
     bad = client.post("/api/overrides", headers=auth_headers,
                       json={"scope": "county", "zone_id": "Alameda", "lat": 37.6, "inputs": {**full, "gust_event": 999}})
     assert bad.status_code == 400
+
+
+def test_cache_write_retries_a_dropped_connection(app, monkeypatch):
+    from sqlalchemy.exc import OperationalError
+    from models import db
+    from models import ZoneRiskCache
+    from routes import research as R
+    real = db.session.commit
+    calls = {"n": 0}
+
+    def flaky():
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise OperationalError("SELECT 1", {}, Exception("SSL error: bad record mac"))
+        return real()
+    with app.app_context():
+        monkeypatch.setattr(db.session, "commit", flaky)
+        R._save_cache_to_db("retry_test", {"ok": 1})
+        monkeypatch.setattr(db.session, "commit", real)
+        assert calls["n"] == 2 and ZoneRiskCache.query.get("retry_test").payload == {"ok": 1}
