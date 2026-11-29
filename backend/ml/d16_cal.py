@@ -21,7 +21,7 @@ from sklearn.metrics import roc_auc_score
 
 from ml import train_ab as T
 
-V37_EXTRA = [("wind", 1), ("tline_m", 0)]  # constraints as in v3.7 (wind +1, human free)
+V37_EXTRA = [x for x in (("wind", 1), ("tline_m", 0)) if x[0] not in T.COLS]  # v3.7 recipe (wind +1, human free) on top of COLS
 
 
 def _rows(data, growth, weights):
