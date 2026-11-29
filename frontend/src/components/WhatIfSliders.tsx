@@ -1,6 +1,4 @@
 import { useState } from "react";
-import { Wind, Thermometer, Droplets, Leaf, Mountain, Users, RotateCcw } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
 
 /**
  * Research-page what-if sliders: every input the live model uses (served by
@@ -14,13 +12,14 @@ export type WhatIfInput = {
 };
 type Values = Record<string, number | undefined>;
 
-const GROUPS: { key: string; label: string; icon: LucideIcon }[] = [
-  { key: "wind", label: "Wind", icon: Wind },
-  { key: "heat", label: "Heat", icon: Thermometer },
-  { key: "moisture", label: "Moisture and drought", icon: Droplets },
-  { key: "vegetation", label: "Vegetation", icon: Leaf },
-  { key: "terrain", label: "Terrain", icon: Mountain },
-  { key: "human", label: "People and infrastructure", icon: Users },
+// Emoji icons, as in the zone popups (Ido 2026-11-29); aria-hidden so screen readers read the label.
+const GROUPS: { key: string; label: string; icon: string }[] = [
+  { key: "wind", label: "Wind", icon: "💨" },
+  { key: "heat", label: "Heat", icon: "🌡️" },
+  { key: "moisture", label: "Moisture and drought", icon: "💧" },
+  { key: "vegetation", label: "Vegetation", icon: "🌿" },
+  { key: "terrain", label: "Terrain", icon: "⛰️" },
+  { key: "human", label: "People and infrastructure", icon: "🏘️" },
 ];
 
 const WHY: Record<string, string> = {
@@ -149,14 +148,14 @@ export function WhatIfSliders({ inputs, values, live, disabled, onChange, onRese
 }) {
   return (
     <div className="space-y-2">
-      {GROUPS.map(({ key: g, label, icon: Icon }) => {
+      {GROUPS.map(({ key: g, label, icon }) => {
         const rows = inputs.filter((i) => i.group === g);
         if (!rows.length) return null;
         const changed = rows.filter((r) => differs(values[r.key], live[r.key])).map((r) => r.key);
         return (
           <details key={g} className="rounded-md border bg-background" open={g === "wind" || g === "moisture"}>
             <summary className="flex items-center gap-2 px-3 py-2 text-xs font-medium cursor-pointer select-none rounded-md" style={{ minHeight: 44 }}>
-              <Icon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+              <span aria-hidden="true">{icon}</span>
               <span>{label}</span>
               <span className="text-muted-foreground font-normal">{rows.length} inputs</span>
               {changed.length > 0 && (
@@ -204,7 +203,7 @@ export function WhatIfSliders({ inputs, values, live, disabled, onChange, onRese
                   className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground rounded"
                   style={{ minHeight: 44 }}
                 >
-                  <RotateCcw className="h-3 w-3" aria-hidden="true" /> Reset {label.toLowerCase()} to live
+                  <span aria-hidden="true">🔄</span> Reset {label.toLowerCase()} to live
                 </button>
               )}
             </div>
