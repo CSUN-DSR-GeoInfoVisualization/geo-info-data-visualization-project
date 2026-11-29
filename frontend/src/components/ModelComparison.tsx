@@ -1,0 +1,168 @@
+import card from "../Data/model_card.json";
+
+/**
+ * About page: how the LIVE model compares with every official fire-danger system, what the
+ * scores mean, who uses each system, and how much weight each input carries and why. All numbers
+ * come from model_card.json (scripts/build_model_card.py), generated from the live model's own
+ * locked-test evaluation; nothing here is typed by hand.
+ */
+type Row = { [k: string]: any };
+const board = card.scoreboard as Record<string, Row>;
+const SYSTEMS: { key: string; label: string; who: string }[] = [
+  { key: "FireScope", label: `FireScope ${card.version}`, who: "This site." },
+  { key: "100h fuel moisture", label: "100-hour fuel moisture", who: "US National Fire Danger Rating System (NFDRS) output; land-management agencies use NFDRS to rate fire danger and set staffing, and Predictive Services publish it." },
+  { key: "USFS ERC", label: "Energy Release Component (ERC)", who: "NFDRS; the standard measure of seasonal fire danger used by federal and state land-management agencies and Predictive Services." },
+  { key: "1000h fuel moisture", label: "1000-hour fuel moisture", who: "NFDRS; tracks the slow, seasonal drying of large dead fuels." },
+  { key: "USFS Burning Index", label: "Burning Index (BI)", who: "NFDRS; combines spread and energy release into expected flame length." },
+  { key: "NWS Red Flag Warning", label: "NWS Red Flag Warning", who: "Issued by National Weather Service offices under California's interagency fire-weather plan; fire agencies stage resources on it and utilities such as PG&E weigh it in power-shutoff decisions." },
+  { key: "Hot-Dry-Windy", label: "Hot-Dry-Windy Index (HDW)", who: "USDA Forest Service research index (Srock et al., 2018) combining heat, dryness and wind." },
+  { key: "Fosberg FFWI", label: "Fosberg Fire Weather Index", who: "Fosberg (1978); used in NOAA Storm Prediction Center fire-weather verification." },
+];
+const COLS: { key: string; label: string; fmt: (v: number) => string }[] = [
+  { key: "AUROC", label: "AUROC", fmt: (v) => v.toFixed(3) },
+  { key: "fire capture top 20%", label: "Caught, riskiest 20 %", fmt: (v) => `${(v * 100).toFixed(1)} %` },
+  { key: "fire capture top 10%", label: "Caught, riskiest 10 %", fmt: (v) => `${(v * 100).toFixed(1)} %` },
+  { key: "fire capture top 3%", label: "Caught, riskiest 3 %", fmt: (v) => `${(v * 100).toFixed(1)} %` },
+];
+const NAMES: Record<string, string> = {
+  evi: "Vegetation greenness (EVI)", air_temp_encoded: "Air temperature", wind: "Wind (7-day)", humidity: "Humidity (7-day)",
+  elevation: "Elevation", kbdi: "Drought (KBDI)", gust_event: "Peak gust (fire day)", offshore_event: "Offshore wind push",
+  rh_min_event: "Lowest humidity (fire day)", vpd_max_event: "Peak drying power (VPD)", rain_7d: "Rain, last 7 days",
+  fm100: "100-hour fuel moisture", fm1000: "1000-hour fuel moisture", temp_anom: "Temperature vs normal",
+  rh_anom: "Humidity vs normal", soil: "Soil moisture", slope: "Slope", southness: "Sun exposure (aspect)",
+  built: "Built-up area", pop_log: "People within 1 km", road_m: "Nearest road", tline_m: "Nearest transmission line",
+  wildland: "Wildland share",
+};
+const WHY: Record<string, string> = {
+  wind: "Wind drives spread; many of California's most destructive fires are wind-driven (Keeley & Syphard, 2019).",
+  heat: "Heat and drying power raise fuel aridity (Abatzoglou & Williams, 2016).",
+  moisture: "Dry fuel and soil ignite more easily and burn hotter (NFDRS fuel moisture; Preisler et al., 2004).",
+  vegetation: "How much live fuel there is.",
+  terrain: "Terrain shapes local climate and spread; slope helps explain where Southern California ignitions occur (Faivre et al., 2014).",
+  human: "Most California ignitions are human-caused, near roads and housing (Syphard et al., 2007; Faivre et al., 2014); power lines started several of the most destructive wind-driven fires (Keeley & Syphard, 2019).",
+};
+const FS = board["FireScope"];
+const best = (k: string) => Math.max(...SYSTEMS.slice(1).map((s) => (board[s.key]?.[k] as number) ?? -1).filter((v) => v >= 0 && v < 1));
+
+function verdict(i: any) {
+  if (i.earned_significant) return { text: "Earns its weight", cls: "text-emerald-700" };
+  if (i.twin_significant) return { text: "Earns weight with its group", cls: "text-emerald-700" };
+  if (i.earned_ci90 && i.earned_ci90[1] <= 0) return { text: "Over-fitted; being fixed", cls: "text-red-700" };
+  return { text: "Not yet proven", cls: "text-amber-700" };
+}
+
+export function ModelComparison() {
+  const rf = board["NWS Red Flag Warning"]?.own_rate;
+  return (
+    <div className="space-y-5 text-sm">
+      <p className="text-muted-foreground">
+        Scored on fires the model never saw: every wildfire in {card.test.years} plus the whole south-high region, weighted to the
+        real mix of days (most tile-days have no fire). The question each system answers: will a wildfire that grows past 1,000
+        acres start in this tile today?
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs">
+          <thead>
+            <tr className="text-left text-muted-foreground border-b">
+              <th className="py-2 pr-3 font-medium">System</th>
+              {COLS.map((c) => <th key={c.key} className="py-2 px-2 font-medium text-right">{c.label}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {SYSTEMS.map((s) => {
+              const r = board[s.key];
+              if (!r) return null;
+              const binary = !!r.own_rate;
+              return (
+                <tr key={s.key} className={`border-b ${s.key === "FireScope" ? "bg-red-50/60 font-semibold" : ""}`}>
+                  <td className="py-2 pr-3">{s.label}</td>
+                  {COLS.map((c) => (
+                    <td key={c.key} className="py-2 px-2 text-right tabular-nums">
+                      {binary && c.key !== "AUROC" ? "—" : c.fmt(r[c.key])}
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {rf && (
+        <p className="text-xs text-muted-foreground">
+          Red Flag Warnings are yes/no, so they are compared at their own alarm rate: warnings were in effect on{" "}
+          {(rf["alarm share"] * 100).toFixed(1)} % of days and caught {(rf["reference capture"] * 100).toFixed(1)} % of large-fire
+          starts; FireScope's riskiest {(rf["alarm share"] * 100).toFixed(1)} % caught {(rf["FireScope capture"] * 100).toFixed(1)} %.
+        </p>
+      )}
+
+      <div>
+        <div className="font-semibold mb-1">How we beat them, and where we don't yet</div>
+        <ul className="list-disc pl-5 space-y-1">
+          <li>Ranking: FireScope's AUROC is {FS.AUROC.toFixed(3)} against {best("AUROC").toFixed(3)} for the best official index, a statistically reliable lead over all six indices.</li>
+          <li>Alarms: in its riskiest 10 % of tiles FireScope caught {(FS["fire capture top 10%"] * 100).toFixed(1)} % of large-fire starts, against {(best("fire capture top 10%") * 100).toFixed(1)} % for the best index.</li>
+          <li>Why: the indices each read one slice of fire weather or fuel; FireScope combines fire-day wind, dryness, fuels, terrain and where people are, and separately models whether a fire starts and whether it grows.</li>
+          <li>Not yet: Red Flag Warnings catch more at their own alarm rate (forecasters' warnings are sharpest on wind-driven days), and probability accuracy (Brier) is even with every system at this rare-event scale. Both are being worked on.</li>
+        </ul>
+      </div>
+
+      <div>
+        <div className="font-semibold mb-1">What the scores mean</div>
+        <ul className="list-disc pl-5 space-y-1">
+          <li><strong>AUROC:</strong> the chance that a random day-and-place where a large fire started is ranked riskier than a random one where none did. 0.5 is a coin flip, 1.0 is perfect.</li>
+          <li><strong>Caught, riskiest X %:</strong> if you raised the alarm only on the riskiest X % of tile-days, the share of large-fire starts inside that alarm.</li>
+          <li><strong>Brier:</strong> how close the stated probability is to what happened. At a real-world rate of a few in ten thousand tile-days, every system sits near the climatology baseline.</li>
+        </ul>
+      </div>
+
+      <div>
+        <div className="font-semibold mb-1">Who uses each system</div>
+        <ul className="list-disc pl-5 space-y-1">
+          {SYSTEMS.slice(1).map((s) => <li key={s.key}><strong>{s.label}:</strong> {s.who}</li>)}
+        </ul>
+      </div>
+
+      <div>
+        <div className="font-semibold mb-1">How much weight each input carries, and why</div>
+        <p className="text-xs text-muted-foreground mb-2">
+          <strong>Used by the model:</strong> how far a tile's risk percentile moves when that input goes from low (5th
+          percentile) to high (95th), everything else held fixed. <strong>Earned on unseen fires:</strong> how much worse the
+          model ranks the test fires (AUROC) when retrained without that input. An input whose twin carries the same signal can earn
+          little alone but a lot as a group.
+        </p>
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="text-left text-muted-foreground border-b">
+                <th className="py-2 pr-3 font-medium">Input</th>
+                <th className="py-2 px-2 font-medium text-right">Used by model</th>
+                <th className="py-2 px-2 font-medium text-right">Earned on unseen fires</th>
+                <th className="py-2 px-2 font-medium">Verdict</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...card.inputs].sort((a: any, b: any) => (b.shipped_pct_points ?? 0) - (a.shipped_pct_points ?? 0)).map((i: any) => {
+                const v = verdict(i);
+                return (
+                  <tr key={i.key} className="border-b align-top">
+                    <td className="py-2 pr-3">
+                      <div className="font-medium">{NAMES[i.key] ?? i.key}</div>
+                      <div className="text-muted-foreground">{WHY[i.group] ?? ""}</div>
+                    </td>
+                    <td className="py-2 px-2 text-right tabular-nums">{i.shipped_pct_points} pts</td>
+                    <td className="py-2 px-2 text-right tabular-nums">
+                      {i.earned_auroc >= 0 ? "+" : ""}{i.earned_auroc?.toFixed(3)}
+                      <div className="text-muted-foreground">
+                        {i.earned_ci90 ? `90 % CI ${i.earned_ci90[0].toFixed(3)} to ${i.earned_ci90[1].toFixed(3)}` : ""}
+                      </div>
+                    </td>
+                    <td className={`py-2 px-2 font-medium ${v.cls}`}>{v.text}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}

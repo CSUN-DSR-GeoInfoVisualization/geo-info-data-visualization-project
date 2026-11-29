@@ -1,3 +1,4 @@
+import { ModelComparison } from "./ModelComparison";
 import { useEffect, useState } from "react";
 import { User, MapPin, Bell, Shield, ChevronRight, Info, Satellite, Building2, Newspaper, Map, Brain, CloudSun } from "lucide-react";
 import { Badge } from "./ui/badge";
@@ -466,10 +467,21 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
                   />
                   <AboutItem
                     name="Weekly monitoring & gated auto-promotion"
-                    description="Every Sunday night the system scans the ingested data for statistical outliers and distribution drift, back-tests the live model against recent real fires, and cross-checks cached terrain data, emailing the team on any problem. It then retrains and evaluates the candidate against the gate (physics monotonicity plus AUROC/Brier non-regression on a leak-free holdout). Promotion is done by hand after review; the current model, promoted 2026-11-26 and trained on 2001 to the present, scores AUROC 0.594 on held-out recent fires against 0.521 for the model it replaced."
+                    description="Every check, the autopilot reads the server failure log and fixes problems at the root. Candidate models are judged by the gates on fires they never saw (held-out years, places and a locked 2024–25 test) against every official fire-danger system. A candidate goes live automatically only when gates 1–9 pass and it beats the live model; after the first model beats every official system, all gates are required. After each release a post-deploy check verifies the live map, and the previous model stays on disk as the rollback. The live model is v3.6 (released 2026-11-29)."
                     badge="Auto · weekly"
                     badgeColor="bg-red-100 text-red-700"
                   />
+                </div>
+              </div>
+
+              {/* How FireScope compares */}
+              <div className="border rounded-xl bg-white overflow-hidden">
+                <div className="px-6 py-4 border-b bg-muted/30 flex items-center gap-2">
+                  <Brain className="h-4 w-4 text-red-500" />
+                  <h3 className="font-semibold text-sm">How FireScope compares (live model)</h3>
+                </div>
+                <div className="px-6 py-5">
+                  <ModelComparison />
                 </div>
               </div>
 
