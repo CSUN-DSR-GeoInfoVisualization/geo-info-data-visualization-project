@@ -1,6 +1,7 @@
 /**
- * Neighborhood (Census Places) risk zone overlay for Google Maps.
- * Loads boundaries + bulk risk from dedicated backend endpoint.
+ * Neighborhood and Cities & towns risk zone overlay for Google Maps (one component, two levels):
+ * zoneType "neighborhoods" = real city neighborhoods (N2), "places" = Census cities & towns (N1).
+ * Both key their zones by the unique `zone` property ("Name, City" / "Name CDP, County").
  */
 import { useEffect, useRef, useState } from "react";
 import { useMap } from "@vis.gl/react-google-maps";
@@ -16,15 +17,22 @@ interface ZoneRisk {
   risk_score: number;
   label: string;
   features?: { evi: number; lst: number; wind: number; elevation: number };
+  [k: string]: any;  // v3.5+ fields: inputs, official, percentile, probability, model
 }
 interface Props {
   onZoneClick?: (name: string, risk: ZoneRisk) => void;
+  zoneType?: "neighborhoods" | "places";
 }
 
-let _cachedGeo: any = null;
-let _cachedRisk: Record<string, ZoneRisk> = {};
+const _cache: Record<string, { geo: any; risk: Record<string, ZoneRisk> }> = {
+  neighborhoods: { geo: null, risk: {} },
+  places: { geo: null, risk: {} },
+};
 
-export function NeighborhoodRiskOverlay({ onZoneClick }: Props) {
+export function NeighborhoodRiskOverlay({ onZoneClick, zoneType = "neighborhoods" }: Props) {
+  const c = _cache[zoneType];
+  let _cachedGeo = c.geo;
+  let _cachedRisk = c.risk;
   const map = useMap();
   const overlayRef = useRef<GoogleMapsOverlay | null>(null);
   const riskDataRef = useRef<Record<string, ZoneRisk>>(_cachedRisk);
@@ -40,15 +48,15 @@ export function NeighborhoodRiskOverlay({ onZoneClick }: Props) {
       setGeoData(_cachedGeo); setRiskData(_cachedRisk); return;
     }
     Promise.all([
-      _cachedGeo ? Promise.resolve(_cachedGeo) : apiFetch("/research/boundaries/neighborhoods").then((r) => r.json()),
-      Object.keys(_cachedRisk).length > 0 ? Promise.resolve({ zones: _cachedRisk }) : apiFetch("/research/risk-by-zone/neighborhoods").then((r) => r.json()),
+      _cachedGeo ? Promise.resolve(_cachedGeo) : apiFetch(`/research/boundaries/${zoneType}`).then((r) => r.json()),
+      Object.keys(_cachedRisk).length > 0 ? Promise.resolve({ zones: _cachedRisk }) : apiFetch(`/research/risk-by-zone/${zoneType}`).then((r) => r.json()),
     ])
       .then(([geo, risk]) => {
-        if (geo?.features) { _cachedGeo = geo; setGeoData(geo); }
-        if (risk?.zones) { _cachedRisk = risk.zones; setRiskData(risk.zones); }
+        if (geo?.features) { c.geo = _cachedGeo = geo; setGeoData(geo); }
+        if (risk?.zones) { c.risk = _cachedRisk = risk.zones; setRiskData(risk.zones); }
       })
-      .catch((e) => console.warn("Neighborhood overlay load failed:", e));
-  }, []);
+      .catch((e) => console.warn(`${zoneType} overlay load failed:`, e));
+  }, [zoneType]);
 
   useEffect(() => {
     if (!map) return;
@@ -63,7 +71,7 @@ export function NeighborhoodRiskOverlay({ onZoneClick }: Props) {
     const enriched = {
       ...geoData,
       features: geoData.features.map((f: any) => {
-        const name = f.properties?.name || "";
+        const name = f.properties?.zone || f.properties?.name || "";
         const risk = riskData[name] || { risk_score: 0, label: "Low" };
         return { ...f, properties: { ...f.properties, risk_score: risk.risk_score, risk_label: risk.label } };
       }),
@@ -80,12 +88,13 @@ export function NeighborhoodRiskOverlay({ onZoneClick }: Props) {
         onClick: (info: any) => {
           const cb = onClickRef.current;
           if (cb && info.object) {
-            const name = info.object.properties?.name || "";
+            const name = info.object.properties?.zone || info.object.properties?.name || "";
             const r = riskDataRef.current[name];
+            // pass the whole zone payload (inputs, official indices, percentile...) like the county overlay
             cb(name, {
+              ...r,
               risk_score: r?.risk_score ?? info.object.properties?.risk_score ?? 0,
               label: r?.label ?? info.object.properties?.risk_label ?? "Low",
-              features: r?.features,
             });
           }
         },

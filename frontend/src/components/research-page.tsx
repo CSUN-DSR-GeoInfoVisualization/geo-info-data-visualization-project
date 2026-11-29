@@ -361,6 +361,7 @@ const ZONE_SCOPE: Record<string, string> = {
   "zip-codes": "zip",
   "neighborhoods": "neighborhood",
   "census-tracts": "tract",
+  "places": "place",
 };
 
 // Human label for each of the 4 zone types (for the header readout).
@@ -369,6 +370,7 @@ const ZONE_LABEL: Record<string, string> = {
   "zip-codes": "ZIP Codes",
   "neighborhoods": "Neighborhoods",
   "census-tracts": "Census Tracts",
+  "places": "Cities & towns",
 };
 
 function ResearchMapView() {
@@ -401,7 +403,7 @@ function ResearchMapView() {
   const [loading, setLoading] = useState(false);
   const [activeLayer, setActiveLayer] = useState<"fires" | "zones" | "mixed">("mixed");
   const showZones = activeLayer !== "fires";
-  const [zoneLevel, setZoneLevel] = useState<"counties" | "zip-codes" | "census-tracts" | "neighborhoods">("counties");
+  const [zoneLevel, setZoneLevel] = useState<"counties" | "zip-codes" | "census-tracts" | "neighborhoods" | "places">("counties");
   const [selectedZone, setSelectedZone] = useState<string | null>(null);
   const [selectedZoneRisk, setSelectedZoneRisk] = useState<{ risk_score: number; label: string } | null>(null);
   const [zoneGeoJson, setZoneGeoJson] = useState<any>(countyGeoJson);
@@ -622,7 +624,7 @@ function ResearchMapView() {
     return () => { cancelled = true; };
   }, [zoneLevel]);
 
-  const zoneNameKey = zoneLevel === "counties" ? "name" : zoneLevel === "zip-codes" ? "zip" : zoneLevel === "census-tracts" ? "tract" : "name";
+  const zoneNameKey = zoneLevel === "counties" ? "name" : zoneLevel === "zip-codes" ? "zip" : zoneLevel === "census-tracts" ? "tract" : "zone";
 
   // The live (non-overridden) model-input values for a zone, as returned in the
   // risk payload's `features` block. Used to seed/reset the sliders so they
@@ -1027,7 +1029,8 @@ function ResearchMapView() {
                       >
                         <option value="counties">Counties (58)</option>
                         <option value="zip-codes">ZIP Codes (1,769)</option>
-                        <option value="neighborhoods">Neighborhoods (1,521)</option>
+                        <option value="neighborhoods">Neighborhoods (1,234)</option>
+                        <option value="places">Cities &amp; towns (1,622)</option>
                         <option value="census-tracts">Census Tracts (8,041)</option>
                       </select>
                     </div>

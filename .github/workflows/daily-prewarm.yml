@@ -86,13 +86,14 @@ jobs:
             [zip-codes]="$API_BASE/risk-by-zone/zip-codes"
             [neighborhoods]="$API_BASE/risk-by-zone/neighborhoods"
             [census-tracts]="$API_BASE/risk-by-zone/census-tracts"
+            [places]="$API_BASE/risk-by-zone/places"
           )
 
           declare -A times
           declare -A statuses
           declare -A sizes
 
-          for zone in counties zip-codes neighborhoods census-tracts; do
+          for zone in counties zip-codes neighborhoods census-tracts places; do
             url="${endpoints[$zone]}?cb=$(date +%s)"
             start=$(date +%s)
             http=$(curl -s -o "/tmp/${zone}.json" -w '%{http_code}' --max-time 180 "$url")
@@ -107,7 +108,7 @@ jobs:
           echo
           echo "===== Pre-warm summary ====="
           fail=0
-          for zone in counties zip-codes neighborhoods census-tracts; do
+          for zone in counties zip-codes neighborhoods census-tracts places; do
             if [ "${statuses[$zone]}" != "200" ]; then
               echo "FAIL $zone HTTP=${statuses[$zone]} (${times[$zone]}s)"
               fail=1
@@ -117,7 +118,7 @@ jobs:
           done
 
           # Verify kbdi field present in at least one zone of each endpoint
-          for zone in counties zip-codes neighborhoods census-tracts; do
+          for zone in counties zip-codes neighborhoods census-tracts places; do
             [ "${statuses[$zone]}" = "200" ] || continue
             has_kbdi=$(python3 -c "
           import json
