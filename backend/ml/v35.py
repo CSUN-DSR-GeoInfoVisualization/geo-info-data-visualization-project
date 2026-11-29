@@ -26,7 +26,7 @@ from ml import gates
 logger = logging.getLogger(__name__)
 _MODELS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models")
 # newest shipped A x B release; the previous artifact stays on disk as the rollback (gate 12)
-ARTIFACT = next(p for p in (os.path.join(_MODELS, "v36_ab.pkl"), os.path.join(_MODELS, "v35_ab.pkl")) if os.path.exists(p))
+ARTIFACT = next(p for p in (os.path.join(_MODELS, "v37_ab.pkl"), os.path.join(_MODELS, "v36_ab.pkl"), os.path.join(_MODELS, "v35_ab.pkl")) if os.path.exists(p))
 TILE_STATIC = os.path.join(_MODELS, "tile_static_v1.json")  # B2 human + power-line inputs per tile (static layers)
 GRID_KEY = "v35_grid"
 GRID_MAX_AGE_H = 36
@@ -38,7 +38,7 @@ def _progress(stage, done=0, total=0):
     PROGRESS.update(stage=stage, done=done, total=total, updated_at=now)
     PROGRESS.setdefault("started_at", now)
 V35_INPUTS = ("gust_event", "offshore_event", "rh_min_event", "vpd_max_event", "rain_7d", "fm100", "fm1000",
-              "temp_anom", "rh_anom", "soil", "slope", "southness", "built", "pop_log", "road_m", "tline_m", "wildland")
+              "temp_anom", "rh_anom", "soil", "slope", "southness", "built", "pop_log", "road_m", "tline_m", "wildland", "veg_anom")
 PCT_CUTS = [0, 60, 80, 90, 97, 100]          # percentile class edges (Ido, 2026-11-26)
 DISPLAY = [0, 0.2, 0.4, 0.6, 0.8, 1.0]       # the site's Low/Moderate/High/Very High/Extreme bands
 
@@ -214,10 +214,18 @@ def raw_grid(date, get_feature, fuel=None, power=None):
             soil.setdefault(k, {}).update({c: x for c, x in v.items() if c in need})
         need -= got
     norm = _chunked(lambda p: fd.normals_at(date.month, p), pts)
+    # v3.7 veg_anom: the training reader for today's 16-day MODIS period (newest completed composite)
+    _progress("vegetation")
+    try:
+        y, per = fd.veg_period(ds)
+        veg = _chunked(lambda p: fd.veg_at(f"{y}-{per}", p), pts)
+    except Exception as e:  # the build continues; the input stays blank and the failure log records it
+        logger.warning("v35 grid: vegetation anomaly unavailable for %s: %s", ds, e)
+        veg = {}
     rain = _latest(lambda s: _gridmet_rain_7d(s, pts), date)
     for i in range(len(tiles)):
         k = str(i)
-        for src in (gm.get(k, {}), soil.get(k, {}), norm.get(k, {})):
+        for src in (gm.get(k, {}), soil.get(k, {}), norm.get(k, {}), veg.get(k, {})):
             for c, v in src.items():
                 if c != "k" and v is not None:
                     df.loc[i, c] = v

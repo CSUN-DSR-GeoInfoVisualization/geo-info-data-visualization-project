@@ -34,7 +34,7 @@ jobs:
           [ "$http" = "202" ] || [ "$http" = "409" ] || { echo "::error::build start returned $http"; exit 1; }
       - name: Wait for today's grid (fails only on a build error or a 20-minute stall)
         run: |
-          start_ts=$(date -u +%s); last_update=""; last_change=$start_ts
+          start_ts=$(date -u +%s); last_update=""; last_change=$start_ts; restarts=0; last_start=$start_ts
           for i in $(seq 1 230); do
             sleep 30
             curl -s --max-time 30 "$API_BASE/admin/v35-status" -o /tmp/status.json || continue
@@ -43,6 +43,13 @@ jobs:
           print(d.get('built_at') or '-', b.get('stage') or '-', b.get('updated_at') or '-', b.get('error') or '-')")"
             echo "$(date -u +%H:%M) stage=$stage updated=$updated"
             if [ "$built" != "-" ] && [ "$(date -u -d "$built" +%s)" -ge "$start_ts" ]; then cat /tmp/status.json; echo; exit 0; fi
+            # no build visible 3 min after a start: it landed on an instance a deploy replaced
+            # (2026-11-29 run 46217631567); start again (a running build answers 409), at most 3 times
+            if [ "$stage" = "-" ] && [ $(( $(date -u +%s) - last_start )) -gt 180 ] && [ $restarts -lt 3 ]; then
+              restarts=$((restarts + 1)); last_start=$(date -u +%s); last_change=$last_start
+              echo "no build visible; restart $restarts"
+              curl -s -X POST -H "X-Internal-Token: $INTERNAL_CRON_TOKEN" --max-time 60 "$API_BASE/admin/build-v35-grid"; echo
+            fi
             if [ "$stage" = "failed" ]; then echo "::error::grid build failed ($err); v3.4 keeps serving"; exit 1; fi
             if [ "$updated" != "$last_update" ]; then last_update=$updated; last_change=$(date -u +%s); fi
             if [ $(( $(date -u +%s) - last_change )) -gt 1200 ]; then echo "::error::grid build stalled 20 min at $stage"; exit 1; fi
