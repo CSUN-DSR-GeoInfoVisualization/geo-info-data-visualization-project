@@ -1,0 +1,24 @@
+{
+ "regime_term": 0.502,
+ "intercept": 0.053,
+ "base": {
+  "auroc": 0.6425,
+  "cap10": 0.2118,
+  "cap3": 0.0772,
+  "capture_at_rfw_rate": 0.0628,
+  "wind_driven_capture": 0.0476,
+  "brier_skill": -0.000113
+ },
+ "with regime term": {
+  "auroc": 0.6415,
+  "cap10": 0.1939,
+  "cap3": 0.0736,
+  "capture_at_rfw_rate": 0.0544,
+  "wind_driven_capture": 0.0794,
+  "brier_skill": -0.000144
+ },
+ "rfw": {
+  "capture": 0.1046,
+  "alarm_share": 0.0254
+ }
+}

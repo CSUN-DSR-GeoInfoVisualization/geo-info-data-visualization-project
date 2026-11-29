@@ -1,0 +1,271 @@
+{
+ "baseline": {
+  "auroc": 0.631,
+  "logloss": 0.000489
+ },
+ "inputs": {
+  "evi": {
+   "auroc_loss": 0.0031,
+   "logloss_gain": 1e-07,
+   "auroc_loss_ci90": [
+    -0.0023,
+    0.0083
+   ],
+   "significant": false
+  },
+  "air_temp_encoded": {
+   "auroc_loss": -0.0033,
+   "logloss_gain": -2e-06,
+   "auroc_loss_ci90": [
+    -0.0068,
+    0.0009
+   ],
+   "significant": false
+  },
+  "wind": {
+   "auroc_loss": -0.002,
+   "logloss_gain": -1.1e-06,
+   "auroc_loss_ci90": [
+    -0.0051,
+    0.0005
+   ],
+   "significant": false
+  },
+  "humidity": {
+   "auroc_loss": -0.0018,
+   "logloss_gain": -5e-07,
+   "auroc_loss_ci90": [
+    -0.0042,
+    0.0008
+   ],
+   "significant": false
+  },
+  "elevation": {
+   "auroc_loss": 0.0074,
+   "logloss_gain": -3.8e-06,
+   "auroc_loss_ci90": [
+    0.0027,
+    0.0125
+   ],
+   "significant": true
+  },
+  "kbdi": {
+   "auroc_loss": 0.0,
+   "logloss_gain": 2e-07,
+   "auroc_loss_ci90": [
+    -0.0031,
+    0.0032
+   ],
+   "significant": false
+  },
+  "gust_event": {
+   "auroc_loss": 0.005,
+   "logloss_gain": -4e-07,
+   "auroc_loss_ci90": [
+    -0.0017,
+    0.0113
+   ],
+   "significant": false
+  },
+  "offshore_event": {
+   "auroc_loss": -0.0021,
+   "logloss_gain": -6e-07,
+   "auroc_loss_ci90": [
+    -0.0049,
+    0.0014
+   ],
+   "significant": false
+  },
+  "rh_min_event": {
+   "auroc_loss": 0.0029,
+   "logloss_gain": 1.4e-06,
+   "auroc_loss_ci90": [
+    -0.0015,
+    0.007
+   ],
+   "significant": false
+  },
+  "vpd_max_event": {
+   "auroc_loss": -0.0042,
+   "logloss_gain": -7e-07,
+   "auroc_loss_ci90": [
+    -0.0076,
+    -0.0
+   ],
+   "significant": false
+  },
+  "rain_7d": {
+   "auroc_loss": 0.0003,
+   "logloss_gain": -5e-07,
+   "auroc_loss_ci90": [
+    -0.0016,
+    0.0023
+   ],
+   "significant": false
+  },
+  "fm100": {
+   "auroc_loss": -0.0,
+   "logloss_gain": 7e-07,
+   "auroc_loss_ci90": [
+    -0.0018,
+    0.0023
+   ],
+   "significant": false
+  },
+  "fm1000": {
+   "auroc_loss": 0.0003,
+   "logloss_gain": 2e-07,
+   "auroc_loss_ci90": [
+    -0.0023,
+    0.0027
+   ],
+   "significant": false
+  },
+  "temp_anom": {
+   "auroc_loss": 0.0009,
+   "logloss_gain": 5e-07,
+   "auroc_loss_ci90": [
+    -0.0042,
+    0.0063
+   ],
+   "significant": false
+  },
+  "rh_anom": {
+   "auroc_loss": 0.0017,
+   "logloss_gain": -1.4e-06,
+   "auroc_loss_ci90": [
+    -0.002,
+    0.0049
+   ],
+   "significant": false
+  },
+  "soil": {
+   "auroc_loss": -0.0008,
+   "logloss_gain": 8e-07,
+   "auroc_loss_ci90": [
+    -0.0045,
+    0.0029
+   ],
+   "significant": false
+  },
+  "slope": {
+   "auroc_loss": -0.0038,
+   "logloss_gain": -1.3e-06,
+   "auroc_loss_ci90": [
+    -0.0081,
+    -0.0
+   ],
+   "significant": false
+  },
+  "southness": {
+   "auroc_loss": -0.0008,
+   "logloss_gain": 0.0,
+   "auroc_loss_ci90": [
+    -0.0036,
+    0.0026
+   ],
+   "significant": false
+  },
+  "built": {
+   "auroc_loss": -0.0016,
+   "logloss_gain": -3e-07,
+   "auroc_loss_ci90": [
+    -0.0046,
+    0.0016
+   ],
+   "significant": false
+  },
+  "pop_log": {
+   "auroc_loss": -0.0048,
+   "logloss_gain": 1e-06,
+   "auroc_loss_ci90": [
+    -0.009,
+    0.0005
+   ],
+   "significant": false
+  },
+  "road_m": {
+   "auroc_loss": 0.0041,
+   "logloss_gain": 1e-07,
+   "auroc_loss_ci90": [
+    -0.0004,
+    0.0091
+   ],
+   "significant": false
+  },
+  "tline_m": {
+   "auroc_loss": -0.0052,
+   "logloss_gain": -1.6e-06,
+   "auroc_loss_ci90": [
+    -0.0092,
+    -0.0007
+   ],
+   "significant": false
+  },
+  "wildland": {
+   "auroc_loss": 0.007,
+   "logloss_gain": 4e-07,
+   "auroc_loss_ci90": [
+    0.0035,
+    0.0104
+   ],
+   "significant": true
+  },
+  "veg_anom": {
+   "auroc_loss": 0.0,
+   "logloss_gain": 0.0,
+   "auroc_loss_ci90": [
+    0.0,
+    0.0
+   ],
+   "significant": false
+  }
+ },
+ "twin_groups": {
+  "moisture_twins": {
+   "auroc_loss": 0.0023,
+   "logloss_gain": 1.6e-06,
+   "auroc_loss_ci90": [
+    -0.0018,
+    0.0066
+   ],
+   "significant": false
+  },
+  "humidity_twins": {
+   "auroc_loss": 0.0062,
+   "logloss_gain": -2e-07,
+   "auroc_loss_ci90": [
+    0.0,
+    0.0122
+   ],
+   "significant": true
+  },
+  "wind_twins": {
+   "auroc_loss": 0.0044,
+   "logloss_gain": -6e-07,
+   "auroc_loss_ci90": [
+    -0.0039,
+    0.012
+   ],
+   "significant": false
+  },
+  "heat_twins": {
+   "auroc_loss": -0.0124,
+   "logloss_gain": -5.3e-06,
+   "auroc_loss_ci90": [
+    -0.0245,
+    -0.0026
+   ],
+   "significant": false
+  },
+  "human_twins": {
+   "auroc_loss": 0.0194,
+   "logloss_gain": -0.0,
+   "auroc_loss_ci90": [
+    0.0089,
+    0.0287
+   ],
+   "significant": true
+  }
+ }
+}

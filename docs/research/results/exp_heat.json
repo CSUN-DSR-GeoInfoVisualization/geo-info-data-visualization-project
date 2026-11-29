@@ -1,0 +1,64 @@
+{
+ "baseline": {
+  "auroc": 0.6425,
+  "cap10": 0.2118,
+  "cap3": 0.0772,
+  "csi10": 9.09e-05,
+  "brier_skill": -0.0001126,
+  "rfw_own_rate_capture": 0.06067,
+  "rfw_capture": 0.1046,
+  "dropped": []
+ },
+ "heat as anomalies only (drop air temp, VPD)": {
+  "auroc": 0.6502,
+  "cap10": 0.1975,
+  "cap3": 0.05925,
+  "csi10": 8.476e-05,
+  "brier_skill": -0.0001087,
+  "rfw_own_rate_capture": 0.05439,
+  "rfw_capture": 0.1046,
+  "dropped": [
+   "air_temp_encoded",
+   "vpd_max_event"
+  ]
+ },
+ "drop VPD only": {
+  "auroc": 0.6455,
+  "cap10": 0.1993,
+  "cap3": 0.06643,
+  "csi10": 8.56e-05,
+  "brier_skill": -0.0001123,
+  "rfw_own_rate_capture": 0.05649,
+  "rfw_capture": 0.1046,
+  "dropped": [
+   "vpd_max_event"
+  ]
+ },
+ "drop air temp only": {
+  "auroc": 0.6436,
+  "cap10": 0.1957,
+  "cap3": 0.06463,
+  "csi10": 8.403e-05,
+  "brier_skill": -9.765e-05,
+  "rfw_own_rate_capture": 0.05858,
+  "rfw_capture": 0.1046,
+  "dropped": [
+   "air_temp_encoded"
+  ]
+ },
+ "heat anomalies + drop noisy human (population, power line)": {
+  "auroc": 0.6511,
+  "cap10": 0.2029,
+  "cap3": 0.06104,
+  "csi10": 8.703e-05,
+  "brier_skill": -9.74e-05,
+  "rfw_own_rate_capture": 0.04812,
+  "rfw_capture": 0.1046,
+  "dropped": [
+   "air_temp_encoded",
+   "vpd_max_event",
+   "pop_log",
+   "tline_m"
+  ]
+ }
+}

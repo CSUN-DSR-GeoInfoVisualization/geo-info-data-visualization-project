@@ -1,0 +1,34 @@
+{
+ "alarm_share": 0.0254,
+ "firescope_capture_at_rfw_rate": 0.0628,
+ "rfw_capture": 0.1046,
+ "H1": {
+  "capture_place_only": 0.0356,
+  "top_alarm_overlap_with_place_only": 0.171,
+  "corr_full_vs_place_rank": 0.637
+ },
+ "H2": {
+  "wind-driven": {
+   "large_fires_weight_share": 0.132,
+   "firescope_capture": 0.0476,
+   "rfw_capture": 0.254
+  },
+  "other": {
+   "large_fires_weight_share": 0.868,
+   "firescope_capture": 0.0651,
+   "rfw_capture": 0.0819
+  }
+ },
+ "H3": {
+  "large_under_warning": 50,
+  "missed_by_firescope": 40,
+  "missed_median_pct": 71.2,
+  "missed_gust_ms": 13.44,
+  "caught_gust_ms": 15.63,
+  "missed_offshore": 2.47,
+  "all_controls_gust_ms": 10.08
+ },
+ "H4": {
+  "capture_forecast_like": 0.046
+ }
+}

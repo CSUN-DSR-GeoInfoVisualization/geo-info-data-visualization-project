@@ -338,6 +338,7 @@ Alembic · scikit-learn · PostgreSQL · Resend / SMTP · Docker · Render · Ne
 
 - [Architecture](docs/ARCHITECTURE.md) — system design, data flow, components, deploy topology
 - [Session handoff](docs/SESSION_HANDOFF.md) — authoritative working notes + per-release detail
+- [Model research: v3.6 / v3.7 findings](docs/research/v3.6-v3.7-findings.md) — input weights, heat over-fitting, Red Flag gap, wind-regime tests, with raw results
 - [Risk model](backend/ml/README.md) · [Backend](backend/README.md) · [Email setup](backend/SETUP_EMAIL.md)
 - [Software requirements spec](software-requirements-specification.md)
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md)

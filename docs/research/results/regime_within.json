@@ -1,0 +1,48 @@
+{
+ "regime_test_rows": 255,
+ "regime_test_large": 68,
+ "base model": {
+  "auroc_within_regime": 0.669,
+  "vs_base_ci90": [
+   0.0,
+   0.0
+  ],
+  "capture_top25pct_within": 0.4853
+ },
+ "regime model, all inputs": {
+  "auroc_within_regime": 0.6292,
+  "vs_base_ci90": [
+   -0.0737,
+   -0.0025
+  ],
+  "capture_top25pct_within": 0.4265
+ },
+ "regime model, no heat": {
+  "auroc_within_regime": 0.6269,
+  "vs_base_ci90": [
+   -0.0944,
+   0.0031
+  ],
+  "capture_top25pct_within": 0.4412
+ },
+ "gust_event alone": {
+  "auroc_within_regime": 0.5562,
+  "vs_base_ci90": [
+   -0.1971,
+   -0.0285
+  ],
+  "capture_top25pct_within": 0.4265
+ },
+ "offshore_event alone": {
+  "auroc_within_regime": 0.5128,
+  "vs_base_ci90": [
+   -0.2468,
+   -0.0483
+  ],
+  "capture_top25pct_within": 0.2794
+ },
+ "NWS Red Flag (within regime)": {
+  "auroc_within_regime": 0.5903,
+  "warning_share": 0.073
+ }
+}
