@@ -39,6 +39,7 @@ const INPUTS: [InputKey, string, string, (v: number | null | undefined) => strin
   ["slope", "⛰️ Slope", "Fire runs faster uphill", (v) => fmt(v, 0, "°")],
   ["southness", "🧭 Sun exposure", "South-facing slopes dry out first",
     (v) => (typeof v === "number" ? (v > 0.33 ? "South-facing" : v < -0.33 ? "North-facing" : "East/West") : "—")],
+  ["built", "🏙️ Built-up area", "Share of built-up surface (GHSL + NLCD)", (v) => (typeof v === "number" ? `${Math.round(v * 100)}%` : "—")],
   ["pop_log", "🏘️ People within 1 km", "Most fires are started by people", (v) => (typeof v === "number" ? Math.round(Math.expm1(v)).toLocaleString() : "—")],
   ["road_m", "🛣️ Nearest road", "Roadsides are common ignition points", (v) => (typeof v === "number" ? (v >= 1000 ? `${(v / 1000).toFixed(1)} km` : `${Math.round(v)} m`) : "—")],
   ["tline_m", "⚡ Nearest power line", "Transmission lines (CEC + HIFLD)", (v) => (typeof v === "number" ? (v >= 1000 ? `${(v / 1000).toFixed(1)} km` : `${Math.round(v)} m`) : "—")],
