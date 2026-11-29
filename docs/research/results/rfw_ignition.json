@@ -1,0 +1,9 @@
+{
+ "fires": 53,
+ "with discovery time": 53,
+ "day-level warned": 14,
+ "warned before discovery": 12,
+ "warned only after discovery (same day)": 2,
+ "capture day-level": 0.264,
+ "capture issued-before-discovery": 0.226
+}

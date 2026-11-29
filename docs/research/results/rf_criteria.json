@@ -1,0 +1,34 @@
+{
+ "red_flag": {
+  "capture": 0.1046,
+  "wind_driven_capture": 0.254
+ },
+ "criteria_met_share": {
+  "dev large": 0.273,
+  "dev no-fire": 0.169
+ },
+ "baseline": {
+  "auroc": 0.6425,
+  "cap10": 0.2118,
+  "cap3": 0.0772,
+  "capture_at_rfw_rate": 0.0628,
+  "wind_driven_capture": 0.0476,
+  "brier_skill": -1.897e-05
+ },
+ "+ criteria (continuous)": {
+  "auroc": 0.6471,
+  "cap10": 0.2065,
+  "cap3": 0.0718,
+  "capture_at_rfw_rate": 0.0607,
+  "wind_driven_capture": 0.0317,
+  "brier_skill": -1.741e-05
+ },
+ "+ criteria (yes/no)": {
+  "auroc": 0.6446,
+  "cap10": 0.2011,
+  "cap3": 0.0718,
+  "capture_at_rfw_rate": 0.0649,
+  "wind_driven_capture": 0.0635,
+  "brier_skill": -1.998e-05
+ }
+}
