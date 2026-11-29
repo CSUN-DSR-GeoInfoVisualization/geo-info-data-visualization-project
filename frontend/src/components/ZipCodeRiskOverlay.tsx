@@ -16,6 +16,7 @@ interface ZoneRisk {
   risk_score: number;
   label: string;
   features?: { evi: number; lst: number; wind: number; elevation: number };
+  [k: string]: any;  // v3.5+ fields: inputs, official, percentile, probability, model
 }
 interface Props {
   onZoneClick?: (zip: string, risk: ZoneRisk) => void;
@@ -86,10 +87,11 @@ export function ZipCodeRiskOverlay({ onZoneClick }: Props) {
           if (cb && info.object) {
             const zip = info.object.properties?.zip || "";
             const r = riskDataRef.current[zip];
+            // pass the whole zone payload (inputs, official indices, percentile...) like the county overlay
             cb(`ZIP ${zip}`, {
+              ...r,
               risk_score: r?.risk_score ?? info.object.properties?.risk_score ?? 0,
               label: r?.label ?? info.object.properties?.risk_label ?? "Low",
-              features: r?.features,
             });
           }
         },

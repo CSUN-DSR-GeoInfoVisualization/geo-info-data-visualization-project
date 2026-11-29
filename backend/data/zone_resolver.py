@@ -90,7 +90,7 @@ _boundary_cache: dict[str, dict] = {}
 
 
 def _load(zone_type: str) -> dict:
-    """zone_type ∈ {'zip-codes', 'neighborhoods', 'census-tracts'}."""
+    """zone_type ∈ {'zip-codes', 'neighborhoods', 'census-tracts', 'places'}."""
     if zone_type in _boundary_cache:
         return _boundary_cache[zone_type]
     path = os.path.join(_BOUNDARIES_DIR, f"{zone_type}.json")
@@ -107,7 +107,7 @@ def _resolve_polygon_zone(lat: float, lon: float, zone_type: str, id_key: str) -
         if _feature_contains(feat, lon, lat):
             props = feat.get("properties") or {}
             zid = str(props.get(id_key, ""))
-            name = str(props.get("name", zid))
+            name = str(props.get("zone") or props.get("name", zid))
             clat, clon = _feature_centroid(feat)
             return {"id": zid, "name": name, "centroid_lat": clat, "centroid_lon": clon}
     return None
@@ -172,6 +172,7 @@ def resolve_all(lat: float, lon: float) -> dict[str, Optional[ZoneHit]]:
         # Cache keys neighborhoods by the 'name' property, not 'id' — see
         # _compute_zone_risk's name_key selector. Using 'id' here meant the
         # cache lookup always missed for neighborhoods.
-        "neighborhood": _resolve_polygon_zone(lat, lon, "neighborhoods",  "name"),
+        "neighborhood": _resolve_polygon_zone(lat, lon, "neighborhoods",  "zone"),
         "census_tract": _resolve_polygon_zone(lat, lon, "census-tracts",  "tract"),
+        "place":        _resolve_polygon_zone(lat, lon, "places",         "zone"),
     }

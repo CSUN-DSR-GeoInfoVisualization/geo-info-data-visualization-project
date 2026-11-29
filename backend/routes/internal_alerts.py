@@ -24,7 +24,7 @@ from data.zone_resolver import resolve_all
 from routes.research import get_cached_zone_risk
 
 
-_ZONE_LABEL = {"county": "County", "zip": "ZIP", "neighborhood": "Neighborhood", "census_tract": "Census tract"}
+_ZONE_LABEL = {"county": "County", "zip": "ZIP", "neighborhood": "Neighborhood", "census_tract": "Census tract", "place": "City/town"}
 
 
 def _zones_for_location(loc):
@@ -38,7 +38,7 @@ def _zones_for_location(loc):
     from routes.locations import _label_for
     zones = resolve_all(loc.lat, loc.lon)
     out = []
-    for key in ("county", "zip", "neighborhood", "census_tract"):
+    for key in ("county", "zip", "neighborhood", "census_tract", "place"):
         z = zones.get(key)
         if not z:
             continue

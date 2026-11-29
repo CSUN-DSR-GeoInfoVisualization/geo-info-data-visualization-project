@@ -47,6 +47,7 @@ import { CountyRiskOverlay } from "./CountyRiskOverlay";
 import { ZipCodeRiskOverlay } from "./ZipCodeRiskOverlay";
 import { CensusTractRiskOverlay } from "./CensusTractRiskOverlay";
 import { NeighborhoodRiskOverlay } from "./NeighborhoodRiskOverlay";
+import { ZoneV35Details, type V35Zone } from "./ZoneV35Details";
 
 interface MapLayer {
   id: string;
@@ -81,7 +82,7 @@ interface WeatherStation {
 
 // Old square grid removed — using county/zip/tract/neighborhood overlays
 
-type ZoneLevel = "counties" | "zip-codes" | "census-tracts" | "neighborhoods";
+type ZoneLevel = "counties" | "zip-codes" | "census-tracts" | "neighborhoods" | "places";
 
 async function fetchCalFireIncidents(): Promise<FireIncident[]> {
   try {
@@ -191,7 +192,7 @@ function WeatherStationMarker({ station, selected, onClick }: { station: Weather
   return null;
 }
 
-interface SelectedZone {
+interface SelectedZone extends V35Zone {
   name: string;
   risk_score: number;
   label: string;
@@ -338,28 +339,36 @@ export function RiskMap() {
                     {zoneLevel === "counties" && (
                       <CountyRiskOverlay
                         onCountyClick={(name, risk) =>
-                          setSelectedZone({ name, risk_score: risk.risk_score, label: risk.label, features: risk.features, level: "County" })
+                          setSelectedZone({ ...risk, name, level: "County" })
                         }
                       />
                     )}
                     {zoneLevel === "zip-codes" && (
                       <ZipCodeRiskOverlay
                         onZoneClick={(name, risk) =>
-                          setSelectedZone({ name, risk_score: risk.risk_score, label: risk.label, features: risk.features, level: "ZIP Code" })
+                          setSelectedZone({ ...risk, name, level: "ZIP Code" })
                         }
                       />
                     )}
                     {zoneLevel === "census-tracts" && (
                       <CensusTractRiskOverlay
                         onZoneClick={(name, risk) =>
-                          setSelectedZone({ name, risk_score: risk.risk_score, label: risk.label, features: risk.features, level: "Census Tract" })
+                          setSelectedZone({ ...risk, name, level: "Census Tract" })
                         }
                       />
                     )}
                     {zoneLevel === "neighborhoods" && (
                       <NeighborhoodRiskOverlay
                         onZoneClick={(name, risk) =>
-                          setSelectedZone({ name, risk_score: risk.risk_score, label: risk.label, features: risk.features, level: "Neighborhood" })
+                          setSelectedZone({ ...risk, name, level: "Neighborhood" })
+                        }
+                      />
+                    )}
+                    {zoneLevel === "places" && (
+                      <NeighborhoodRiskOverlay
+                        zoneType="places"
+                        onZoneClick={(name, risk) =>
+                          setSelectedZone({ ...risk, name, level: "City / town" })
                         }
                       />
                     )}
@@ -384,6 +393,8 @@ export function RiskMap() {
                         padding: 14,
                         minWidth: 240,
                         maxWidth: 320,
+                        maxHeight: '75vh',
+                        overflowY: 'auto',
                         boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -4px rgba(0,0,0,0.05)',
                         fontSize: 12,
                         lineHeight: 1.55,
@@ -434,6 +445,9 @@ export function RiskMap() {
                         </div>
                       ) : (
                         <div style={{ fontSize: 11, color: '#6b7280' }}>Parameter breakdown loading…</div>
+                      )}
+                      {(selectedZone.model ?? 'v3.4') !== 'v3.4' && (
+                        <div style={{ marginTop: 12 }}><ZoneV35Details zone={selectedZone} /></div>
                       )}
                     </div>
                   )}
@@ -499,7 +513,8 @@ export function RiskMap() {
                 <select value={zoneLevel} onChange={(e) => setZoneLevel(e.target.value as ZoneLevel)} className="w-full text-sm border rounded px-2 py-1.5 bg-background">
                   <option value="counties">Counties (58)</option>
                   <option value="zip-codes">ZIP Codes (1,769)</option>
-                  <option value="neighborhoods">Neighborhoods (1,521)</option>
+                  <option value="neighborhoods">Neighborhoods (1,234)</option>
+                  <option value="places">Cities &amp; towns (1,622)</option>
                   <option value="census-tracts">Census Tracts (8,041)</option>
                 </select>
               </CardContent>
