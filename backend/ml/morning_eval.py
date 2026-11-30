@@ -195,11 +195,17 @@ def score(data, growth, weights_path, cache, rfw_dir, out, years=None, correctio
            "AUROC morning-time": round(float(roc_auc_score(y[k], p_am[k], sample_weight=w[k])), 4),
            "AUROC end-of-day": round(float(roc_auc_score(y[k], p_eod[k], sample_weight=w[k])), 4)}
     # paired bootstrap on the morning-time capture difference (fires resampled)
+    # D37 (2026-11-29): fires resampled by EVENT (same date, same region count once): one dry-lightning
+    # day gave 11 of 19 Red Flag-only catches in 2021-23, so fire-by-fire draws overstated certainty
     rng = np.random.default_rng(0)
     fires, ctl = np.flatnonzero(k & (y == 1)), np.flatnonzero(k & (y == 0))
+    ev = pd.Series(list(zip(test["acq_date"].values[fires], region[fires]))).factorize()[0]
+    groups = [fires[ev == e] for e in range(ev.max() + 1)]
+    res["fire events (date x region)"] = len(groups)
     diffs = []
     for _ in range(1000):
-        ii = np.concatenate([rng.choice(fires, len(fires)), rng.choice(ctl, len(ctl))])
+        pick = rng.integers(0, len(groups), len(groups))
+        ii = np.concatenate([np.concatenate([groups[j] for j in pick]), rng.choice(ctl, len(ctl))])
         yy, ww, pp, pr = y[ii], w[ii], p_am[ii], prior[ii]
         cut = _wq(pp, ww, 1 - share)
         fs = ww[(pp >= cut) & (yy == 1)].sum() / ww[yy == 1].sum()
