@@ -1,0 +1,15 @@
+{
+ "fires Aug 16-18 2020": 204,
+ "full: fires with lightning within 25 km": 133,
+ "full median": 19.0,
+ "1-in-10": {
+  "fires with lightning": 113,
+  "agree with full": 184,
+  "median (scaled)": 10.0
+ },
+ "1-in-30": {
+  "fires with lightning": 90,
+  "agree with full": 161,
+  "median (scaled)": 0.0
+ }
+}

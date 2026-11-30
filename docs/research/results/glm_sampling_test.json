@@ -1,0 +1,35 @@
+{
+ "2023-08-15": {
+  "satellite": "goes18",
+  "files": 4320,
+  "flashes CA (full)": 13441,
+  "flashes CA (sampled x30)": 13170,
+  "cells with lightning (full)": 334,
+  "of those also seen when sampled": 137,
+  "cells with >=10 flashes (full)": 179,
+  "of those seen when sampled": 118,
+  "log-count correlation": 0.757
+ },
+ "2021-11-01": {
+  "satellite": "goes17",
+  "files": 4306,
+  "flashes CA (full)": 79,
+  "flashes CA (sampled x30)": 150,
+  "cells with lightning (full)": 10,
+  "of those also seen when sampled": 3,
+  "cells with >=10 flashes (full)": 3,
+  "of those seen when sampled": 1,
+  "log-count correlation": 0.561
+ },
+ "2020-08-16": {
+  "satellite": "goes17",
+  "files": 4320,
+  "flashes CA (full)": 16200,
+  "flashes CA (sampled x30)": 15600,
+  "cells with lightning (full)": 480,
+  "of those also seen when sampled": 211,
+  "cells with >=10 flashes (full)": 268,
+  "of those seen when sampled": 182,
+  "log-count correlation": 0.708
+ }
+}
