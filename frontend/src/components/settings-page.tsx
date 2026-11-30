@@ -306,6 +306,18 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
                     badgeColor="bg-emerald-100 text-emerald-700"
                   />
                   <AboutItem
+                    name="Daily station archive (every California network)"
+                    description="Since November 15, 2026, every day's observations from about 4,700 California stations are saved in FireScope's daily definitions: Iowa Environmental Mesonet hydro and climate gauges (HADS, about 3,800), airports (ASOS, about 150), cooperative observers (COOP, about 250), road-weather sensors (RWIS, about 40) and USFS fire-weather stations (RAWS, about 424 of 436). Each value passes range, spike, stuck-sensor and neighbour checks; failed values are blanked and flagged, never guessed. RAWS history is only public for 14 days, so pulling daily is what builds it."
+                    badge="Daily stations"
+                    badgeColor="bg-emerald-100 text-emerald-700"
+                  />
+                  <AboutItem
+                    name="Daily tile log (every input, every tile)"
+                    description="Every grid build (06:00 and 14:00 PST) saves all 24 model inputs and the risk for all 4,142 California tiles. This is the record a weekly retrain will learn from (being built), so the model trains on exactly what it saw live."
+                    badge="Daily inputs"
+                    badgeColor="bg-emerald-100 text-emerald-700"
+                  />
+                  <AboutItem
                     name="NOAA U.S. Climate Reference Network (USCRN)"
                     description="Seven reference-grade climate stations in California, independent of the airport network, used as a second check on temperature and humidity skill."
                     badge="Reference stations"
