@@ -133,6 +133,9 @@ def score(data, growth, weights_path, cache, rfw_dir, out):
             if v.get("era5_" + k) is not None:
                 morning.iat[i, morning.columns.get_loc(k)] = v["era5_" + k]
         have[i] = True
+    if "wind_people" in comb.cols:  # derived from gust: recompute from the forecast gust, never the observed one
+        from ml.d18_parts import wind_people
+        morning["wind_people"] = wind_people(morning)
     p_am = comb.predict_proba(morning[comb.cols].values, pi=T._row_pi(test))[:, 1]
     prior = rfw_prior(test, rfw_dir)
     rfw = pd.to_numeric(test["bench_rfw"], errors="coerce").values
