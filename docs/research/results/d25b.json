@@ -1,0 +1,96 @@
+{
+ "share 1.0": {
+  "day controls trained on": 26489,
+  "AUROC overall": 0.8011,
+  "AUROC which day": 0.8134,
+  "PR-AUC": 0.001106,
+  "Brier skill overall": 0.0001489,
+  "Brier skill by 5-year group": {
+   "2000-2004": 5.754e-05,
+   "2003-2009": 9.303e-05,
+   "2008-2014": 7.061e-05,
+   "2013-2019": 0.000101,
+   "2018-2023": 0.0002579
+  },
+  "established design": {
+   "AUROC": 0.7029,
+   "Brier skill": -7.221e-05
+  }
+ },
+ "share 0.5": {
+  "day controls trained on": 13187,
+  "AUROC overall": 0.7961,
+  "AUROC which day": 0.8068,
+  "PR-AUC": 0.001089,
+  "Brier skill overall": 0.0001319,
+  "Brier skill by 5-year group": {
+   "2000-2004": 5.618e-05,
+   "2003-2009": 8.431e-05,
+   "2008-2014": 7.318e-05,
+   "2013-2019": 0.0001105,
+   "2018-2023": 0.000204
+  },
+  "established design": {
+   "AUROC": 0.7086,
+   "Brier skill": 3.976e-06
+  }
+ },
+ "share 0.25": {
+  "day controls trained on": 6492,
+  "AUROC overall": 0.7914,
+  "AUROC which day": 0.8027,
+  "PR-AUC": 0.001397,
+  "Brier skill overall": 0.000106,
+  "Brier skill by 5-year group": {
+   "2000-2004": 4.889e-05,
+   "2003-2009": 7.409e-05,
+   "2008-2014": 7.565e-05,
+   "2013-2019": 9.174e-05,
+   "2018-2023": 0.0001426
+  },
+  "established design": {
+   "AUROC": 0.7012,
+   "Brier skill": 2.165e-05
+  }
+ },
+ "share 0.1": {
+  "day controls trained on": 2663,
+  "AUROC overall": 0.7843,
+  "AUROC which day": 0.7936,
+  "PR-AUC": 0.0006479,
+  "Brier skill overall": 8.952e-05,
+  "Brier skill by 5-year group": {
+   "2000-2004": 4.501e-05,
+   "2003-2009": 6.738e-05,
+   "2008-2014": 7.223e-05,
+   "2013-2019": 8.092e-05,
+   "2018-2023": 0.0001051
+  },
+  "established design": {
+   "AUROC": 0.7068,
+   "Brier skill": 3.517e-05
+  }
+ },
+ "share 0.0": {
+  "day controls trained on": 0,
+  "AUROC overall": 0.7644,
+  "AUROC which day": 0.7692,
+  "PR-AUC": 0.0002459,
+  "Brier skill overall": 7.081e-05,
+  "Brier skill by 5-year group": {
+   "2000-2004": 3.914e-05,
+   "2003-2009": 5.363e-05,
+   "2008-2014": 5.919e-05,
+   "2013-2019": 6.704e-05,
+   "2018-2023": 7.245e-05
+  },
+  "established design": {
+   "AUROC": 0.7204,
+   "Brier skill": 4.383e-05
+  }
+ },
+ "live v3.7 recipe, established design (D27)": {
+  "AUROC": 0.7204,
+  "Brier skill": 4.383e-05
+ }
+}
