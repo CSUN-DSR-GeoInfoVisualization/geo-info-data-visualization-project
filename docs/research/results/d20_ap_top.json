@@ -1,0 +1,74 @@
+{
+ "USFS Burning Index": {
+  "AP": 0.001189,
+  "share of AP from the best 3 thresholds": 0.915,
+  "top thresholds": [
+   {
+    "rows at or above": 3,
+    "fires there": 3,
+    "precision": 1.0,
+    "AP contribution": 0.000363
+   },
+   {
+    "rows at or above": 1,
+    "fires there": 1,
+    "precision": 1.0,
+    "AP contribution": 0.000363
+   },
+   {
+    "rows at or above": 2,
+    "fires there": 2,
+    "precision": 1.0,
+    "AP contribution": 0.000363
+   },
+   {
+    "rows at or above": 43282,
+    "fires there": 2732,
+    "precision": 6.64e-05,
+    "AP contribution": 2.57e-06
+   },
+   {
+    "rows at or above": 20158,
+    "fires there": 1663,
+    "precision": 8.96e-05,
+    "AP contribution": 1.46e-06
+   }
+  ]
+ },
+ "Fosberg FFWI": {
+  "AP": 0.0001169,
+  "share of AP from the best 3 thresholds": 0.236,
+  "top thresholds": [
+   {
+    "rows at or above": 8,
+    "fires there": 5,
+    "precision": 0.0315,
+    "AP contribution": 1.14e-05
+   },
+   {
+    "rows at or above": 7,
+    "fires there": 4,
+    "precision": 0.0254,
+    "AP contribution": 9.2e-06
+   },
+   {
+    "rows at or above": 6,
+    "fires there": 3,
+    "precision": 0.0192,
+    "AP contribution": 6.95e-06
+   },
+   {
+    "rows at or above": 5,
+    "fires there": 2,
+    "precision": 0.0129,
+    "AP contribution": 4.66e-06
+   },
+   {
+    "rows at or above": 4,
+    "fires there": 1,
+    "precision": 0.00647,
+    "AP contribution": 2.35e-06
+   }
+  ]
+ }
+}
