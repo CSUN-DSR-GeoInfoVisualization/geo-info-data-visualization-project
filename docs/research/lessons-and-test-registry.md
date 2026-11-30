@@ -1,0 +1,133 @@
+# FireScope research: lessons and test registry
+
+Companion to [`v3.6-v3.7-findings.md`](v3.6-v3.7-findings.md), which holds every test in full. This
+file has three parts:
+- **A.** Mistakes we made and the rule that now prevents each one.
+- **B.** A registry of every test, with its question, result and decision.
+- **C.** Where every comparison stands.
+
+Section numbers (§) point to the findings file. Results are in [`results/`](results/). Every number is
+measured on held-out data; nothing here is estimated.
+
+**Status (2026-11-29):**
+- **v3.7 is live.** The latest grid build, at 19:24 PST, was scored by v3.7.
+- **v3.8 was never promoted.** Its one-model form was retired.
+- **The v3.9 candidate is the case-crossover model** (D30–D34). It has not passed promotion yet.
+
+---
+
+## A. Mistakes and the rules that prevent them
+
+| # | What went wrong | How it was caught | Rule now |
+|---|---|---|---|
+| 1 | Compared a candidate with the **shipped** v3.7 file. The shipped file is refit on every row, including the locked test (`ml/v35.py` `train`), so it had already seen those fires. | The live file scored AUROC 0.689 on its own locked test; its recorded locked score was 0.6425 (§13l correction). | "Beats the live model" always compares **recipes**: both trained on development years only, scored on the same held-out rows. Never compare against the shipped file. |
+| 2 | Tuned calibration by looking at the locked tests repeatedly. Two variants were scored there (D17, D19). | Noticed after the second look. | Calibration and every other design choice are made on **20-year out-of-fold** data only. Each candidate gets **one** final locked-test look (§13o). |
+| 3 | Treated a PR-AUC gap as a skill gap. 91.5 % of the Burning Index's PR-AUC comes from its **3 top rows** (D20). FireScope's tie comes down to **one** no-fire row at its #2 (D21). | Broke PR-AUC down by threshold and listed the top rows. | At a base rate near 1 in 20,000, raw PR-AUC is decided by the top handful of rows. Report precision and catch at the 0.1 / 0.5 / 1 % alarm levels next to it. Whether to keep raw PR-AUC as the benchmark is **the owner's decision**; until then it stays the target. |
+| 4 | Calibrated the case-crossover score with the region × month base rate as an offset. That re-added place information the score already holds, and AUROC fell from 0.770 to 0.701 (D30). | Ranking measures changed after a step that should only rescale. | After any calibration step, check that AUROC and the capture rates are **unchanged** where the step is meant to be monotone. If they move, the step is reordering rows. |
+| 5 | Compared probability accuracy (Brier) on control mixes that are not the real world. About 60 % of the no-fire rows are same-place day controls at fire spots, and the population weights scale all controls equally. | Brier flipped sign between the two test designs for the same model (D32). | Brier is only final on a **random sample of all California tile-days** (D33 step 2, tile-log labels). Until then, Brier results are labelled provisional. Use fires vs random-spot controls as the closest available population. |
+| 6 | The merge kept **43 of 28,467** new day-control rows. A "one random spot per fire" rule keyed on `pair_of` also dropped day controls, which share their fire's `pair_of` by design. | Row counts by source after the merge (fixed in bb2fcc7). | After every merge, check row counts **by source and control type** against the inputs before training. Never train on a merge without that check. |
+| 7 | Training code was left on a held candidate's inputs (v3.8 drop of wind and power-line distance) while v3.7 was live. Any retrain would have built an unpromoted recipe. | Review after the hold decision (fixed in 2314c56). | `main` always trains the **live** recipe. Candidate recipes live in experiment scripts or switched-off flags until promotion. |
+| 8 | The morning-time Red Flag test would have scored "wind near people" from the **observed** gust while every other input used the forecast. | Read the scorer before launching (fixed in d4f1bef). | In morning-time tests, **every** derived input is recomputed from day-ahead information. |
+| 9 | Three hypotheses were wrong. Day controls were not what over-predicted the probability level (D17, D25). Day controls do not hurt Brier; fewer cost both ranking and Brier (D25). A plain blend or a place-normal day term could not separate place from day (D28, D29). | Each was tested before it was built into a model. | State the hypothesis, test it on out-of-fold data, and record a rejection as fully as a win. |
+| 10 | Inputs that help on one row design hurt on another. Wind near people lifted PR-AUC 7× on v3.7's rows but cost every measure once the day controls were in (D18b vs D26). | Re-tested on the final row design. | An input is judged on the **exact row design and recipe** it will ship with. |
+| 11 | Every experiment was judged on one test design only. "All rows" and "established design" measure different skills: which day vs which place (D27). | The day-control candidate won one and lost the other. | Every candidate is judged on **both** designs, plus fires vs random spots. FireScope must judge which zones on which days. |
+| 12 | Wrong timestamps in the runbook and plan. Times were estimated from job durations instead of read from the clock. | The clock read 18:05 while entries said 18:55–19:30. | Every timestamp comes from `TZ=America/Los_Angeles date` in the same step. |
+| 13 | Test-harness bugs. A wrapper missed `_fit`'s fifth argument (D18). A patched `_fit` produced NaN predictions (D18b, D26). Functions were appended below `__main__` (D17). | Crashes, or empty and NaN predictions. | Switch input lists per variant (as D16 does) rather than patching `_fit`. Launch long jobs only after a one-fold smoke test. |
+
+---
+
+## B. Test registry
+
+All judged on 20 years out of fold (2,758 large fires) unless marked "locked" (2024–25 plus the
+south-high region). "Live recipe" means v3.7's recipe trained the same way. Ties are open gaps, never wins.
+
+### Inputs and earlier ties (v3.6–v3.7)
+
+| ID | Question | Result | Decision | § / file |
+|---|---|---|---|---|
+| Heat | Do raw heat inputs over-fit? | Dropping them raises AUROC but cuts top-3 % capture | Keep | §3, `exp_heat.json` |
+| Regime | Separate wind-regime model? | Base model out-ranks regime models within the regime | Rejected | §5, `regime*.json` |
+| Audit | Which losses are real? | Paired bootstrap per measure; PR-AUC gaps decided by one row | Ties = open gaps | §6, `measure_audit.json` |
+| Calib v1 | Probability fix | Temperature scaling keeps ranking; full refit cost AUROC | Shipped in v3.7 | §7, `calib_exp.json` |
+| RAWS gust | Measured station gusts as input | Rank fires worse; needs accounts | Stopped | §9, `station_gust.json` |
+| RF criteria | Red Flag criteria as input | Trades away top-end capture | Rejected | §10, `rf_criteria.json` |
+| Timing | Is Red Flag's credit fair on timing? | 12 of 14 catches warned before discovery | Benchmark kept | §11, `rfw_timing.json` |
+| D6 | Issued warning as input | Capture 6.3 → 6.7 % only | Not adopted | §12, `rfw_input.json` |
+| D7 | Out-of-fold evidence for locked ties | 3 of 5 ties resolve to wins | OOF resolves ties; locked test promotes | §13, `oof_scoreboard.json` |
+| D8 | Synoptic pressure gradients | Gradient alone AUROC 0.50 | Rejected | §13b, `synoptic_test.json` |
+| D9 | Control design | Place skill strong; day skill within a zone weak | Led to D10–D12 | §13c, `control_design.json` |
+| D10 | Separate day model | Day AUROC 0.645 → 0.672; overall falls | Not adopted as is | §13d, `day_model.json` |
+| D11 | Morning-time Red Flag | 6.2 vs 11.7 %, CI excludes 0 | Owner's definition of "beat Red Flag" | §13f, `morning_eval.json` |
+| D12 | More same-place day contrast | Which-day 0.645 → 0.665 | Backfill day controls | §13g, `day_contrast.json` |
+| Truth | Does every input earn its weight? | 8 alone, 14 with group, 2 over-fitted (7-day wind, power-line distance) | Two flagged | §13h, `earned_weights_oof.json` |
+| D14 | Fix the two over-fitted inputs | Dropping both improves both 20-year measures | Tested in v3.8 | §13i, `d14.json` |
+| D15 | Why Burning Index and Fosberg tie on PR-AUC | They win only at the top 0.1 %: cool, windy fires near people | Led to D18 | §13j, `d15_top.json` |
+| D15b | Own Fosberg-style input | Adds nothing | Rejected | §13k, `d15_fix.json` |
+
+### v3.8 (one model with same-place day controls)
+
+| ID | Question | Result | Decision | § / file |
+|---|---|---|---|---|
+| V38 | Candidate vs live | First comparison invalid (mistake 1). Fair: ties ranking on established test, loses Brier on both tests | Held | §13l, `train_v38.json`, `v38_fair.json` |
+| D16 | Why does it over-predict? | Day-control rows, not the dropped inputs | — | §13l, `d16_cal.json` |
+| D17 | Period-balanced calibration; quantile map | No effect; map wins Brier on the day-control test only | Held; gate on both tests | §13m, `d17_*.json` |
+| D18 | Why wind fires near people rank low | Growth model penalises nearby people (P_A 95th pct, P_B 88th) | — | §13n, `d18_parts.json` |
+| D18 fix | Growth model without human inputs | 20-year PR-AUC 5.9×, top 0.1 % past both indices; costs ranking | Rejected | §13n, `d18_fix.json` |
+| D18b | Add "wind near people" | PR-AUC 7× (equal to Burning Index); ties locked | Kept for D19, later dropped (D26) | §13n, `d18b.json` |
+| D19 | Combined candidate | Wins all 5 on day-control locked test; narrow Brier loss on established | Held | §13o, `d19*.json` |
+| D19 sys | D19 vs all 7 systems | Beats ERC, 100 h, 1000 h, HDW, Fosberg; Burning Index PR-AUC and morning Red Flag tie | — | §13o, `oof_scoreboard_d19.json`, `morning_eval_d19.json` |
+| D20 | Why the two ties are ties | Burning Index PR-AUC = its top 3 rows; morning Red Flag = 179 fires (power) | — | §13p, `d20_*.json` |
+| D21 | What sits at each ranking's top | FireScope top 20 = 17 fires; its #2 is an extreme Santa Ana no-fire day | PR-AUC tie is a top-row lottery | §13p, `d21.json` |
+| D22 | Extreme-wind input | No change (AUROC 0.8004 vs 0.8000) | Rejected | §13p, `oof_scoreboard_d22.json` |
+| V39 cal | Calibration chosen on OOF | Brier trails live in 4 of 5 periods | Keep own probabilities | §13p, `v39_calibration.json` |
+| D25 | Fewer day controls | Costs ranking **and** Brier | Rejected | §13p, `d25.json` |
+| D26 | Wind near people with day controls | Costs AUROC, PR-AUC, Brier | Dropped | §13p, `d26.json` |
+| D27 | Candidate vs live on the same 20-year rows | All rows: wins all 5. Established: loses AUROC (0.703 vs 0.720) and Brier | One model trades place for day | §13q, `d27.json` |
+| D25b | Day-control share × both designs | Any share costs place AUROC (0 % = live 0.7204 exactly) | — | §13q, `d25b.json` |
+| D28 | Blend live + candidate | Every weight loses established AUROC | Rejected | §13q, `d28.json` |
+| D29 | Place-normal day term | Double-counts weather; worse on both | Rejected | §13q, `d29.json` |
+
+### v3.9 candidate (case-crossover)
+
+| ID | Question | Result | Decision | § / file |
+|---|---|---|---|---|
+| D30 | Place model + 3 × day model + growth | Raw ranking beats live on AUROC on **both** designs (0.770 vs 0.764; 0.728 vs 0.720) and both captures | v3.9 candidate | §13r, `d30*.json` |
+| D30 cal | Calibration | Base-rate offset breaks ranking; isotonic: no losses vs live on either design, captures win | Isotonic | §13r, `d30_cal.json`, `d30_iso.json` |
+| D31 | vs all 7 systems | Ranking wins on all; flatter probabilities → Brier ties (ERC, BI, HDW, RFW), PR-AUC ties (BI, Fosberg) | Probabilities to fix | §13r, `d31.json` |
+| D32 | Sharper probabilities | Capped per-region isotonic: all rows wins AUROC 0.790 / captures / Brier; established loses Brier | Root cause = mistake 5 | §13r, `d32*.json` |
+| D33 (1) | Fires vs random spots only | Case-crossover wins AUROC 0.745 vs 0.726, ties rest; one-model v3.8 loses 4 of 5 | Case-crossover = v3.9; v3.8 retired | §13r, `d33_spatial.json` |
+| D34 | Morning-time Red Flag | 10.1 % vs 11.7 % (tie, CI [−6.7, +3.9]); v3.7 6.2 %, D19 8.4 % | Needs more fires (D23) | §13r, `morning_eval_cc.json` |
+
+### Data and evaluation infrastructure
+
+| ID | What | State |
+|---|---|---|
+| D12b | 28,405 same-place day controls (backfill + merge) | Merged as `merged_v38` (81,715 rows); merge bug fixed (mistake 6) |
+| D13a | Tile log: 24 inputs × 4,142 tiles per grid build | Live since 2026-11-29 (`tiles-YYYY-MM` releases) |
+| D13b | Daily station archive (~4,700 stations, QC) | Live since 2026-11-15 (`stations-YYYY-MM` releases) |
+| D13c | Weekly Sunday retrain from labelled tile log | Designed; first labels possible 2026-12-13 |
+| D23 | Morning Red Flag on more years: JMA day-ahead forecasts 2018–23 (GFS before 2024 has only temperature; JMA has no gusts, so wind speed stands in) | 2021–23 download running; 2018–20 next |
+| D33 (2) | Random sample of California tile-days as the real-world population | After the Earth Engine quota resets (2026-12-01) or from tile-log labels |
+
+---
+
+## C. Where every comparison stands (best candidate per row, 20 years out of fold)
+
+| Against | AUROC | PR-AUC | Brier skill | Log loss | Catch at alarm rate | Beats it? |
+|---|---|---|---|---|---|---|
+| 100 h, 1000 h fuel moisture | win | win | win | win | win | **Yes** (D19 and D31) |
+| ERC, Hot-Dry-Windy | win | win | win (D19) / tie (D31) | win | win | **Yes** (D19) |
+| Fosberg | win | win (D19) / tie (D31) | win | win | win | **Yes** (D19) |
+| Burning Index | win | **tie** (top-row lottery, D20–D21) | win (D19) / tie (D31) | win | win | **Tie** |
+| Red Flag (20 years) | win | win | win (D19) / tie (D31) | win | — | |
+| Red Flag at morning time | — | — | — | — | **tie**, 10.1 vs 11.7 % (D34) | **Tie** |
+| Live v3.7 recipe, which place | win, raw case-crossover / tie after calibration | tie | tie | — | win at 10 % and 3 % | Not yet |
+| Live v3.7 recipe, which day | win, raw / tie after calibration | tie | tie | — | win | Not yet |
+
+**Open, in order:**
+1. Probability accuracy on the real tile-day population (D33 step 2), so the Brier rows can be final.
+2. Morning Red Flag on more fires (D23).
+3. A sharper calibration that keeps the case-crossover's ranking (D32 follow-up).
+4. One locked-test look for the final candidate.
+5. Gates 1–9 and the ratchet.
+6. Owner's call on PR-AUC as a benchmark (mistake 3).
