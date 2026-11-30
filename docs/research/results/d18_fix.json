@@ -1,0 +1,90 @@
+{
+ "live recipe (v3.7)": {
+  "established locked": {
+   "AUROC": 0.6425,
+   "PR-AUC": 8.955e-05,
+   "cap10": 0.2118,
+   "cap3": 0.0772,
+   "Brier skill": -1.897e-05
+  },
+  "day-control locked": {
+   "AUROC": 0.6307,
+   "PR-AUC": 8.859e-05,
+   "cap10": 0.1885,
+   "cap3": 0.06284,
+   "Brier skill": -1.402e-05
+  },
+  "20y OOF": {
+   "AUROC": 0.7204,
+   "PR-AUC": 0.0001613,
+   "caught top 0.1%": 0.0025,
+   "caught top 1%": 0.0493
+  }
+ },
+ "growth model without human inputs": {
+  "established locked": {
+   "AUROC": 0.6336,
+   "PR-AUC": 9.695e-05,
+   "cap10": 0.2011,
+   "cap3": 0.05925,
+   "Brier skill": -1.002e-05,
+   "fix - live, 90% CI": {
+    "AUROC": [
+     -0.0174,
+     -0.000653
+    ],
+    "PR-AUC": [
+     -6.55e-05,
+     0.00176
+    ],
+    "cap10": [
+     -0.036,
+     0.0287
+    ],
+    "cap3": [
+     -0.0288,
+     0.0144
+    ],
+    "Brier skill": [
+     3.43e-06,
+     1.55e-05
+    ]
+   }
+  },
+  "day-control locked": {
+   "AUROC": 0.5727,
+   "PR-AUC": 6.235e-05,
+   "cap10": 0.1526,
+   "cap3": 0.04668,
+   "Brier skill": -2.884e-05,
+   "fix - live, 90% CI": {
+    "AUROC": [
+     -0.0663,
+     -0.0507
+    ],
+    "PR-AUC": [
+     -0.0036,
+     -5.72e-06
+    ],
+    "cap10": [
+     -0.0646,
+     -0.0143
+    ],
+    "cap3": [
+     -0.0305,
+     0.0
+    ],
+    "Brier skill": [
+     -1.88e-05,
+     -1.08e-05
+    ]
+   }
+  },
+  "20y OOF": {
+   "AUROC": 0.7164,
+   "PR-AUC": 0.0009443,
+   "caught top 0.1%": 0.0116,
+   "caught top 1%": 0.0431
+  }
+ }
+}
