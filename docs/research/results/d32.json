@@ -1,0 +1,70 @@
+{
+ "logistic free pi": {
+  "all rows": {
+   "cand": {
+    "AUROC": 0.6787,
+    "PR-AUC": 0.00136,
+    "cap10": 0.2672,
+    "cap3": 0.1371,
+    "Brier skill": -0.002473
+   },
+   "verdict vs live": {
+    "AUROC": "loss",
+    "PR-AUC": "win",
+    "cap10": "loss",
+    "cap3": "loss",
+    "Brier skill": "loss"
+   }
+  },
+  "established": {
+   "cand": {
+    "AUROC": 0.7044,
+    "PR-AUC": 0.00178,
+    "cap10": 0.2796,
+    "cap3": 0.1334,
+    "Brier skill": -0.003211
+   },
+   "verdict vs live": {
+    "AUROC": "loss",
+    "PR-AUC": "win",
+    "cap10": "tie",
+    "cap3": "win",
+    "Brier skill": "tie"
+   }
+  }
+ },
+ "isotonic per region": {
+  "all rows": {
+   "cand": {
+    "AUROC": 0.798,
+    "PR-AUC": 0.0004916,
+    "cap10": 0.4293,
+    "cap3": 0.2136,
+    "Brier skill": -1.425
+   },
+   "verdict vs live": {
+    "AUROC": "win",
+    "PR-AUC": "tie",
+    "cap10": "win",
+    "cap3": "win",
+    "Brier skill": "loss"
+   }
+  },
+  "established": {
+   "cand": {
+    "AUROC": 0.7212,
+    "PR-AUC": 0.0002149,
+    "cap10": 0.2748,
+    "cap3": 0.1407,
+    "Brier skill": -5.649
+   },
+   "verdict vs live": {
+    "AUROC": "tie",
+    "PR-AUC": "tie",
+    "cap10": "tie",
+    "cap3": "win",
+    "Brier skill": "loss"
+   }
+  }
+ }
+}
