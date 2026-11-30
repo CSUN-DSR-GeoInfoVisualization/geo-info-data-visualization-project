@@ -1,0 +1,40 @@
+{
+ "design": "fires vs random-spot controls only (same date, random place)",
+ "rows": 14569,
+ "large fires": 2758,
+ "live recipe": {
+  "AUROC": 0.7256,
+  "PR-AUC": 0.0002268,
+  "cap10": 0.3093,
+  "cap3": 0.1327,
+  "Brier skill": 5.479e-05
+ },
+ "v3.8 one-model (day controls)": {
+  "AUROC": 0.6953,
+  "PR-AUC": 0.003797,
+  "cap10": 0.2883,
+  "cap3": 0.1128,
+  "Brier skill": -4.41e-05,
+  "verdict vs live": {
+   "AUROC": "loss",
+   "PR-AUC": "win",
+   "cap10": "loss",
+   "cap3": "loss",
+   "Brier skill": "loss"
+  }
+ },
+ "case-crossover (iso per region)": {
+  "AUROC": 0.7446,
+  "PR-AUC": 0.0003198,
+  "cap10": 0.3354,
+  "cap3": 0.1704,
+  "Brier skill": 6.432e-06,
+  "verdict vs live": {
+   "AUROC": "win",
+   "PR-AUC": "tie",
+   "cap10": "tie",
+   "cap3": "tie",
+   "Brier skill": "tie"
+  }
+ }
+}
