@@ -136,6 +136,12 @@ Details in [`backend/ml/README.md`](backend/ml/README.md) and [docs/ARCHITECTURE
 - **Weather stations (skill scoring)** — Iowa Environmental Mesonet ASOS/AWOS (161 California airport
   stations, 2001 → present, quality-controlled) and NOAA USCRN (7 reference sites): the ground truth
   each weather source is scored against
+- **Daily station archive** (since 2026-11-15, `stations-YYYY-MM` releases) — about 4,700 California
+  stations a day (e.g. 2026-11-24: 4,688): IEM HADS (3,825), ASOS (150), COOP (249), RWIS (40) and USFS
+  FEMS RAWS (424 of 436), reduced to the model's daily definitions and quality-controlled (range, spike,
+  stuck-sensor and gross neighbour checks; failures blanked and flagged)
+- **Daily tile log** (`tiles-YYYY-MM` releases) — all 24 model inputs and the risk for all 4,142 tiles
+  at every grid build (06:00 and 14:00 PST): the record a weekly retrain will learn from (being built)
 - **Terrain** — USGS 3DEP elevation, Open-Elevation backup
 - **Fire agencies** — CAL FIRE Incidents & Historic Perimeters, NIFC WFIGS, NIFC InterAgency Fire
   Perimeter History (2,475 fires CAL FIRE lacks), CAL FIRE DINS damage
