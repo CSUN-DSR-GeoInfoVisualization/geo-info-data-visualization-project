@@ -90,11 +90,18 @@ def backfill(data, out_dir, every=10, years=None):
     os.makedirs(out_dir, exist_ok=True)
     dates = sorted(pd.read_csv(data, usecols=["acq_date"])["acq_date"].unique())
     dates = [d for d in dates if d >= "2018-01-01" and (not years or d[:4] in years)]
-    todo = [d for d in dates if not os.path.exists(os.path.join(out_dir, f"glm_{d}.npz"))]
+    missing = set()
+    if os.path.exists(os.path.join(out_dir, "missing_days.txt")):
+        missing = {l.split()[0] for l in open(os.path.join(out_dir, "missing_days.txt"))}
+    todo = [d for d in dates if not os.path.exists(os.path.join(out_dir, f"glm_{d}.npz")) and d not in missing]
     print(f"{len(todo)} of {len(dates)} days to fetch (1 file in {every})", flush=True)
     for i, ds in enumerate(todo):
         day = dt.date.fromisoformat(ds)
         sat, ks = keys(day)
+        if not ks:  # no archive for this day (GOES-16 GLM starts 2018-02-13): blank, never "zero lightning"
+            with open(os.path.join(out_dir, "missing_days.txt"), "a") as fh:
+                fh.write(f"{ds} {sat} no files in the public archive\n")
+            continue
         ks = ks[::every]
         la_all, lo_all, fi_all = [], [], []
         for j, k in enumerate(ks):
