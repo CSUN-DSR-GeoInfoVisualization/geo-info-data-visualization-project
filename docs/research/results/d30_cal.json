@@ -1,0 +1,94 @@
+{
+ "all rows": {
+  "case-crossover": {
+   "AUROC": 0.7626,
+   "PR-AUC": 0.0007045,
+   "cap10": 0.3967,
+   "cap3": 0.1987,
+   "Brier skill": -8.15e-05
+  },
+  "live recipe": {
+   "AUROC": 0.7644,
+   "PR-AUC": 0.0002459,
+   "cap10": 0.3539,
+   "cap3": 0.1661,
+   "Brier skill": 7.081e-05
+  },
+  "level (mean p / true rate)": 1.036,
+  "CI": {
+   "AUROC": [
+    -0.00653,
+    0.00359
+   ],
+   "PR-AUC": [
+    -0.000254,
+    0.00265
+   ],
+   "cap10": [
+    0.0268,
+    0.0584
+   ],
+   "cap3": [
+    0.0207,
+    0.0482
+   ],
+   "Brier skill": [
+    -0.000423,
+    5.25e-05
+   ]
+  },
+  "verdict": {
+   "AUROC": "tie",
+   "PR-AUC": "tie",
+   "cap10": "win",
+   "cap3": "win",
+   "Brier skill": "tie"
+  }
+ },
+ "established design": {
+  "case-crossover": {
+   "AUROC": 0.7246,
+   "PR-AUC": 0.0021,
+   "cap10": 0.298,
+   "cap3": 0.1374,
+   "Brier skill": -0.000236
+  },
+  "live recipe": {
+   "AUROC": 0.7204,
+   "PR-AUC": 0.0001613,
+   "cap10": 0.2854,
+   "cap3": 0.116,
+   "Brier skill": 4.383e-05
+  },
+  "level (mean p / true rate)": 1.348,
+  "CI": {
+   "AUROC": [
+    -0.00224,
+    0.0103
+   ],
+   "PR-AUC": [
+    0.000379,
+    0.00417
+   ],
+   "cap10": [
+    -0.0105,
+    0.0305
+   ],
+   "cap3": [
+    0.00687,
+    0.0384
+   ],
+   "Brier skill": [
+    -0.000698,
+    5.32e-05
+   ]
+  },
+  "verdict": {
+   "AUROC": "tie",
+   "PR-AUC": "win",
+   "cap10": "tie",
+   "cap3": "win",
+   "Brier skill": "tie"
+  }
+ }
+}
