@@ -40,7 +40,8 @@ const COLS: Col[] = [  // ranking and fires caught
   { key: "fire capture top 10%", label: "Caught, riskiest 10 %", fmt: pct },
   { key: "fire capture top 3%", label: "Caught, riskiest 3 %", fmt: pct },
 ];
-const COLS2: Col[] = [  // log loss and alarm quality at the riskiest 10 %
+const COLS2: Col[] = [  // log loss and alarm quality
+  { key: "precision top 1%", label: "Precision, riskiest 1 %", fmt: sci },
   { key: "log loss", label: "Log loss", fmt: sci, binaryOk: true },
   { key: "CSI top 10%", label: "CSI", fmt: sci },
   { key: "Heidke top 10%", label: "Heidke skill", fmt: sci },
@@ -162,8 +163,8 @@ export function ModelComparison() {
         they are compared at their own alarm rate below.
       </p>
       <p className="text-muted-foreground" style={{ fontSize: 12 }}>
-        <strong>Beats it?</strong> is Yes only if FireScope wins on every measure against that system: AUROC, PR-AUC, fire
-        capture at 20 / 10 / 3 %, Brier skill, log loss, false-alarm ratio, CSI, Heidke skill and lift (for Red Flag: capture
+        <strong>Beats it?</strong> is Yes only if FireScope wins on every measure against that system: AUROC, PR-AUC, precision
+        at the riskiest 1 %, fire capture at 20 / 10 / 3 %, Brier skill, log loss, false-alarm ratio, CSI, Heidke skill and lift (for Red Flag: capture
         and CSI at its own alarm rate). Each measure uses the 2024–2025 test, or 20 years of fires the model never saw where the
         test is too small to separate the two; Red Flag Warnings are judged on what each side knew by 6 am. A statistical
         tie counts as No: it stays an open target until FireScope clearly wins.
@@ -193,6 +194,7 @@ export function ModelComparison() {
           <li><strong>AUROC:</strong> the chance that a random day-and-place where a large fire started is ranked riskier than a random one where none did. 0.5 is a coin flip, 1.0 is perfect. <em>Beating a system here means</em> FireScope more often tells a real large-fire day and place apart from an ordinary one.</li>
           <li><strong>Caught, riskiest X %:</strong> if you raised the alarm only on the riskiest X % of tile-days, the share of large-fire starts inside that alarm. <em>Beating a system here means</em> that with the same number of alarms (the same patrols, crews or warnings), more of the real fires fall inside them, so fewer are missed for the same workload.</li>
           <li><strong>PR-AUC:</strong> of the places flagged as riskiest, how many really had a large fire. <em>Beating a system here means</em> fewer false alarms at the top of the list. At this rarity it is decided by a handful of rows, so ties are common.</li>
+          <li><strong>Precision, riskiest 1 %:</strong> of the riskiest 1 % of tile-days, the share where a large fire really started. It asks the same question as PR-AUC but over hundreds of rows instead of the top few, so one unlucky row cannot decide it. Both are shown. <em>Beating a system here means</em> FireScope's highest alarms are more often real fires.</li>
           <li><strong>Brier and log loss:</strong> how close the stated chance is to what happened (log loss punishes confident misses harder). <em>Beating a system here means</em> FireScope's "1 in N" chances can be taken at face value for planning. At a real-world rate of a few in ten thousand tile-days, every system sits close to the long-run average.</li>
           <li><strong>CSI (critical success index), at the riskiest 10 %:</strong> real fires caught divided by fires caught plus false alarms plus missed fires; the standard score for warnings. <em>Beating a system here means</em> FireScope's alarms balance catches against misses and false alarms better.</li>
           <li><strong>Heidke skill, at the riskiest 10 %:</strong> how much better the alarms are than random alarms at the same rate (0 is no better than chance). <em>Beating a system here means</em> more of FireScope's skill is real rather than luck.</li>

@@ -7,6 +7,7 @@
    "verdicts": {
     "AUROC": "win",
     "PR-AUC": "win",
+    "precision top 1%": "win",
     "Brier skill": "win",
     "log loss": "win",
     "capture top 20%": "win",
@@ -26,6 +27,7 @@
    "verdicts": {
     "AUROC": "win",
     "PR-AUC": "tie",
+    "precision top 1%": "win",
     "Brier skill": "win",
     "log loss": "win",
     "capture top 20%": "win",
@@ -43,6 +45,7 @@
    "verdicts": {
     "AUROC": "win",
     "PR-AUC": "win",
+    "precision top 1%": "win",
     "Brier skill": "win",
     "log loss": "win",
     "capture top 20%": "win",
@@ -60,6 +63,7 @@
    "verdicts": {
     "AUROC": "win",
     "PR-AUC": "win",
+    "precision top 1%": "win",
     "Brier skill": "win",
     "log loss": "win",
     "capture top 20%": "win",
@@ -79,6 +83,7 @@
    "verdicts": {
     "AUROC": "win",
     "PR-AUC": "tie",
+    "precision top 1%": "win",
     "Brier skill": "win",
     "log loss": "win",
     "capture top 20%": "win",
@@ -96,6 +101,7 @@
    "verdicts": {
     "AUROC": "win",
     "PR-AUC": "win",
+    "precision top 1%": "win",
     "Brier skill": "win",
     "log loss": "win",
     "capture top 20%": "win",
@@ -110,12 +116,14 @@
   "NWS Red Flag Warning": {
    "yes": false,
    "open": [
+    "precision top 1%",
     "capture (morning time)",
     "CSI at its alarm rate"
    ],
    "verdicts": {
     "AUROC": "win",
     "PR-AUC": "win",
+    "precision top 1%": "tie",
     "Brier skill": "win",
     "log loss": "win",
     "capture (morning time)": "loss",
@@ -136,6 +144,7 @@
   "FireScope": {
    "AUROC": 0.6425,
    "PR-AUC": 8.955e-05,
+   "precision top 1%": 7.623e-05,
    "fire capture top 20%": 0.3573,
    "fire capture top 10%": 0.2118,
    "fire capture top 3%": 0.0772,
@@ -149,6 +158,7 @@
   "USFS ERC": {
    "AUROC": 0.5828,
    "PR-AUC": 5.274e-05,
+   "precision top 1%": 1.537e-05,
    "fire capture top 20%": 0.2747,
    "fire capture top 10%": 0.1275,
    "fire capture top 3%": 0.02513,
@@ -161,6 +171,7 @@
    "fs_same_rows": {
     "AUROC": 0.6425,
     "PR-AUC": 8.955e-05,
+    "precision top 1%": 7.623e-05,
     "fire capture top 20%": 0.3573,
     "fire capture top 10%": 0.2118,
     "fire capture top 3%": 0.0772,
@@ -175,6 +186,7 @@
   "USFS Burning Index": {
    "AUROC": 0.5537,
    "PR-AUC": 0.001847,
+   "precision top 1%": 0.0001061,
    "fire capture top 20%": 0.2693,
    "fire capture top 10%": 0.09336,
    "fire capture top 3%": 0.04847,
@@ -187,6 +199,7 @@
    "fs_same_rows": {
     "AUROC": 0.6425,
     "PR-AUC": 8.955e-05,
+    "precision top 1%": 7.623e-05,
     "fire capture top 20%": 0.3573,
     "fire capture top 10%": 0.2118,
     "fire capture top 3%": 0.0772,
@@ -201,6 +214,7 @@
   "100h fuel moisture": {
    "AUROC": 0.6013,
    "PR-AUC": 5.519e-05,
+   "precision top 1%": 1.382e-05,
    "fire capture top 20%": 0.2873,
    "fire capture top 10%": 0.1418,
    "fire capture top 3%": 0.02154,
@@ -213,6 +227,7 @@
    "fs_same_rows": {
     "AUROC": 0.6425,
     "PR-AUC": 8.955e-05,
+    "precision top 1%": 7.623e-05,
     "fire capture top 20%": 0.3573,
     "fire capture top 10%": 0.2118,
     "fire capture top 3%": 0.0772,
@@ -227,6 +242,7 @@
   "1000h fuel moisture": {
    "AUROC": 0.5691,
    "PR-AUC": 5.141e-05,
+   "precision top 1%": 1.258e-05,
    "fire capture top 20%": 0.2639,
    "fire capture top 10%": 0.1598,
    "fire capture top 3%": 0.01436,
@@ -239,6 +255,7 @@
    "fs_same_rows": {
     "AUROC": 0.6425,
     "PR-AUC": 8.955e-05,
+    "precision top 1%": 7.623e-05,
     "fire capture top 20%": 0.3573,
     "fire capture top 10%": 0.2118,
     "fire capture top 3%": 0.0772,
@@ -253,6 +270,7 @@
   "Fosberg FFWI": {
    "AUROC": 0.5011,
    "PR-AUC": 0.001857,
+   "precision top 1%": 0.0001051,
    "fire capture top 20%": 0.2208,
    "fire capture top 10%": 0.1221,
    "fire capture top 3%": 0.05027,
@@ -265,6 +283,7 @@
    "fs_same_rows": {
     "AUROC": 0.6425,
     "PR-AUC": 8.955e-05,
+    "precision top 1%": 7.623e-05,
     "fire capture top 20%": 0.3573,
     "fire capture top 10%": 0.2118,
     "fire capture top 3%": 0.0772,
@@ -279,6 +298,7 @@
   "Hot-Dry-Windy": {
    "AUROC": 0.5303,
    "PR-AUC": 4.595e-05,
+   "precision top 1%": 3.018e-05,
    "fire capture top 20%": 0.2011,
    "fire capture top 10%": 0.09336,
    "fire capture top 3%": 0.03232,
@@ -291,6 +311,7 @@
    "fs_same_rows": {
     "AUROC": 0.6425,
     "PR-AUC": 8.955e-05,
+    "precision top 1%": 7.623e-05,
     "fire capture top 20%": 0.3573,
     "fire capture top 10%": 0.2118,
     "fire capture top 3%": 0.0772,
@@ -305,6 +326,7 @@
   "NWS Red Flag Warning": {
    "AUROC": 0.5396,
    "PR-AUC": 5.757e-05,
+   "precision top 1%": 0.0001789,
    "fire capture top 20%": 1.0,
    "fire capture top 10%": 1.0,
    "fire capture top 3%": 1.0,
@@ -317,6 +339,7 @@
    "fs_same_rows": {
     "AUROC": 0.641,
     "PR-AUC": 9.194e-05,
+    "precision top 1%": 8.567e-05,
     "fire capture top 20%": 0.3682,
     "fire capture top 10%": 0.2113,
     "fire capture top 3%": 0.06904,
