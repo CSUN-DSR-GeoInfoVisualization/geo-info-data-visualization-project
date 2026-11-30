@@ -22,7 +22,7 @@ from ml import gates, train_ab as T  # noqa: E402
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "frontend", "src", "Data", "model_card.json")
 # Every measure of the verification scoreboard (ml.gates.scoreboard; Ido 2026-11-29: show them all)
-MEASURES = ["AUROC", "PR-AUC", "fire capture top 20%", "fire capture top 10%", "fire capture top 3%",
+MEASURES = ["AUROC", "PR-AUC", "precision top 1%", "fire capture top 20%", "fire capture top 10%", "fire capture top 3%",
             "Brier skill", "log loss", "FAR top 10%", "CSI top 10%", "Heidke top 10%", "lift top 10%"]
 LOWER_BETTER = {"log loss", "FAR top 10%"}
 
@@ -61,9 +61,9 @@ def beats(board):
     out = {}
     for sys_name in [k for k in board if k != "FireScope"]:
         verdict, open_ = {}, []
-        for m in ("AUROC", "PR-AUC", "Brier skill", "log loss"):
+        for m in ("AUROC", "PR-AUC", "precision top 1%", "Brier skill", "log loss"):
             v = (calib.get("temperature", {}).get(sys_name, {}).get(m) or [None])[0] or audit.get(sys_name, {}).get(m, {}).get("verdict")
-            if v == "tie":
+            if v is None or v == "tie":  # precision top 1% (added 2026-11-30) is judged on 20 years, event-clustered
                 v = oof.get(sys_name, {}).get(m, {}).get("verdict", "tie")
             verdict[m] = v
         ref = board[sys_name]
