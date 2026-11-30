@@ -1,0 +1,51 @@
+{
+ "fires (NW CA, Aug 14-16)": 39,
+ "25 km, 1-in-1": {
+  "fires with >=1 flash": 39,
+  "median flashes (scaled)": 359.0,
+  "agree lit/unlit with full": 39
+ },
+ "25 km, 1-in-5": {
+  "fires with >=1 flash": 39,
+  "median flashes (scaled)": 345.0,
+  "agree lit/unlit with full": 39
+ },
+ "25 km, 1-in-10": {
+  "fires with >=1 flash": 39,
+  "median flashes (scaled)": 340.0,
+  "agree lit/unlit with full": 39
+ },
+ "25 km, 1-in-30": {
+  "fires with >=1 flash": 39,
+  "median flashes (scaled)": 240.0,
+  "agree lit/unlit with full": 39
+ },
+ "25 km full": {
+  "fires with >=1 flash": 39,
+  "median flashes": 359.0
+ },
+ "50 km, 1-in-1": {
+  "fires with >=1 flash": 39,
+  "median flashes (scaled)": 1052.0,
+  "agree lit/unlit with full": 39
+ },
+ "50 km, 1-in-5": {
+  "fires with >=1 flash": 39,
+  "median flashes (scaled)": 1050.0,
+  "agree lit/unlit with full": 39
+ },
+ "50 km, 1-in-10": {
+  "fires with >=1 flash": 39,
+  "median flashes (scaled)": 1110.0,
+  "agree lit/unlit with full": 39
+ },
+ "50 km, 1-in-30": {
+  "fires with >=1 flash": 39,
+  "median flashes (scaled)": 870.0,
+  "agree lit/unlit with full": 39
+ },
+ "50 km full": {
+  "fires with >=1 flash": 39,
+  "median flashes": 1052.0
+ }
+}

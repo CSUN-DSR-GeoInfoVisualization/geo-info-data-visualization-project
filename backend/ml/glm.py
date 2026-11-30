@@ -81,6 +81,32 @@ def save_day(day, path, limit=None):
     np.savez(path, lat=np.concatenate(la_all), lon=np.concatenate(lo_all), fidx=np.concatenate(fi_all), n_files=len(ks), sat=sat)
 
 
+def backfill(data, out_dir, every=10, years=None):
+    """D36 bulk: for every fire/control date in the training table, keep every `every`-th GLM file's
+    California flashes (decided 2026-11-30: 1-in-10 matches full counts within 25 km of fires, 340 vs 359
+    median on 2023-08-15). One small .npz per UTC day; resumable (existing days are skipped)."""
+    import os
+    import pandas as pd
+    os.makedirs(out_dir, exist_ok=True)
+    dates = sorted(pd.read_csv(data, usecols=["acq_date"])["acq_date"].unique())
+    dates = [d for d in dates if d >= "2018-01-01" and (not years or d[:4] in years)]
+    todo = [d for d in dates if not os.path.exists(os.path.join(out_dir, f"glm_{d}.npz"))]
+    print(f"{len(todo)} of {len(dates)} days to fetch (1 file in {every})", flush=True)
+    for i, ds in enumerate(todo):
+        day = dt.date.fromisoformat(ds)
+        sat, ks = keys(day)
+        ks = ks[::every]
+        la_all, lo_all, fi_all = [], [], []
+        for j, k in enumerate(ks):
+            la, lo = flashes(sat, k)
+            la_all.append(la); lo_all.append(lo); fi_all.append(np.full(len(la), j))
+        np.savez(os.path.join(out_dir, f"glm_{ds}.npz"), lat=np.concatenate(la_all) if la_all else np.empty(0),
+                 lon=np.concatenate(lo_all) if lo_all else np.empty(0), fidx=np.concatenate(fi_all) if fi_all else np.empty(0),
+                 n_files=len(ks), every=every, sat=sat)
+        if i % 10 == 0:
+            print(i, ds, sat, len(ks), "files", flush=True)
+
+
 def test(out):
     import os
     res = {}
@@ -118,5 +144,13 @@ if __name__ == "__main__":
     sub = ap.add_subparsers(dest="cmd", required=True)
     t = sub.add_parser("test")
     t.add_argument("--out", required=True)
+    b = sub.add_parser("backfill")
+    b.add_argument("--data", required=True)
+    b.add_argument("--out-dir", required=True)
+    b.add_argument("--every", type=int, default=10)
+    b.add_argument("--years", nargs="+", default=None)
     a = ap.parse_args()
-    test(a.out)
+    if a.cmd == "test":
+        test(a.out)
+    else:
+        backfill(a.data, a.out_dir, a.every, a.years)
