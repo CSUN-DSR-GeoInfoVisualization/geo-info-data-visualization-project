@@ -1,0 +1,138 @@
+{
+ "method": "forecast_to_era5_v0 (morning_cache_jma)",
+ "pairs": 7753,
+ "corrections": {
+  "era5_gust_event": {
+   "all": [
+    0.9801,
+    7.2058
+   ],
+   "n": 7745,
+   "mae_before": 7.125,
+   "mae_after": 2.376,
+   "north-high": [
+    1.2195,
+    8.5612
+   ],
+   "north-low": [
+    1.3813,
+    5.2398
+   ],
+   "north-mid": [
+    0.7983,
+    8.5882
+   ],
+   "south-high": [
+    0.7205,
+    9.479
+   ],
+   "south-low": [
+    1.0539,
+    5.5769
+   ],
+   "south-mid": [
+    1.0163,
+    6.7443
+   ]
+  },
+  "era5_offshore_event": {
+   "all": [
+    0.7079,
+    -1.4436
+   ],
+   "n": 7745,
+   "mae_before": 2.593,
+   "mae_after": 2.121,
+   "north-high": [
+    0.7474,
+    -1.9037
+   ],
+   "north-low": [
+    0.9436,
+    -1.3902
+   ],
+   "north-mid": [
+    0.6335,
+    -0.9891
+   ],
+   "south-high": [
+    0.2501,
+    -0.9293
+   ],
+   "south-low": [
+    0.6012,
+    -0.9647
+   ],
+   "south-mid": [
+    0.826,
+    -2.5353
+   ]
+  },
+  "era5_rh_min_event": {
+   "all": [
+    0.8454,
+    1.7273
+   ],
+   "n": 7745,
+   "mae_before": 6.672,
+   "mae_after": 6.072,
+   "north-high": [
+    0.8296,
+    3.7864
+   ],
+   "north-low": [
+    0.9421,
+    -0.561
+   ],
+   "north-mid": [
+    0.8374,
+    1.942
+   ],
+   "south-high": [
+    0.7075,
+    6.838
+   ],
+   "south-low": [
+    0.8287,
+    1.1113
+   ],
+   "south-mid": [
+    0.7624,
+    2.9803
+   ]
+  },
+  "era5_vpd_max_event": {
+   "all": [
+    1.0449,
+    0.1296
+   ],
+   "n": 7745,
+   "mae_before": 0.535,
+   "mae_after": 0.491,
+   "north-high": [
+    0.9134,
+    0.1003
+   ],
+   "north-low": [
+    1.0693,
+    0.0893
+   ],
+   "north-mid": [
+    1.0259,
+    0.1607
+   ],
+   "south-high": [
+    0.7805,
+    0.2295
+   ],
+   "south-low": [
+    1.0768,
+    0.2087
+   ],
+   "south-mid": [
+    0.9765,
+    0.3774
+   ]
+  }
+ }
+}
