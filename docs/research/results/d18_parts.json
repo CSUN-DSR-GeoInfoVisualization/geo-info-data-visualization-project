@@ -1,0 +1,26 @@
+{
+ "BI catches, FireScope misses": {
+  "fires": 26,
+  "median percentile, P_A (start)": 0.952,
+  "median percentile, P_B (grows > 1,000 ac)": 0.879,
+  "median percentile, FireScope": 0.859,
+  "median pop_log": 1.95,
+  "median gust_event": 22.3
+ },
+ "FireScope catches": {
+  "fires": 136,
+  "median percentile, P_A (start)": 0.913,
+  "median percentile, P_B (grows > 1,000 ac)": 0.994,
+  "median percentile, FireScope": 0.996,
+  "median pop_log": 0.05,
+  "median gust_event": 14.6
+ },
+ "all large fires": {
+  "fires": 2758,
+  "median percentile, P_A (start)": 0.713,
+  "median percentile, P_B (grows > 1,000 ac)": 0.703,
+  "median percentile, FireScope": 0.769,
+  "median pop_log": 0.03,
+  "median gust_event": 10.6
+ }
+}
