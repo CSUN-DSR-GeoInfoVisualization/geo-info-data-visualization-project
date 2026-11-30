@@ -81,7 +81,7 @@ def save_day(day, path, limit=None):
     np.savez(path, lat=np.concatenate(la_all), lon=np.concatenate(lo_all), fidx=np.concatenate(fi_all), n_files=len(ks), sat=sat)
 
 
-def backfill(data, out_dir, every=10, years=None):
+def backfill(data, out_dir, every=10, years=None, shard=None):
     """D36 bulk: for every fire/control date in the training table, keep every `every`-th GLM file's
     California flashes (decided 2026-11-30: 1-in-10 matches full counts within 25 km of fires, 340 vs 359
     median on 2023-08-15). One small .npz per UTC day; resumable (existing days are skipped)."""
@@ -94,6 +94,9 @@ def backfill(data, out_dir, every=10, years=None):
     if os.path.exists(os.path.join(out_dir, "missing_days.txt")):
         missing = {l.split()[0] for l in open(os.path.join(out_dir, "missing_days.txt"))}
     todo = [d for d in dates if not os.path.exists(os.path.join(out_dir, f"glm_{d}.npz")) and d not in missing]
+    if shard:  # "i/n": this worker takes every n-th day starting at i (6 workers ~ 2 days instead of ~13)
+        i0, n = map(int, shard.split("/"))
+        todo = todo[i0::n]
     print(f"{len(todo)} of {len(dates)} days to fetch (1 file in {every})", flush=True)
     for i, ds in enumerate(todo):
         day = dt.date.fromisoformat(ds)
@@ -156,8 +159,9 @@ if __name__ == "__main__":
     b.add_argument("--out-dir", required=True)
     b.add_argument("--every", type=int, default=10)
     b.add_argument("--years", nargs="+", default=None)
+    b.add_argument("--shard", default=None, help="i/n: take every n-th remaining day from i")
     a = ap.parse_args()
     if a.cmd == "test":
         test(a.out)
     else:
-        backfill(a.data, a.out_dir, a.every, a.years)
+        backfill(a.data, a.out_dir, a.every, a.years, a.shard)
