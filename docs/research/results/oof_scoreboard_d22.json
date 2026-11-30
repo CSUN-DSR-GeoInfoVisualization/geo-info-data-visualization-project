@@ -1,0 +1,361 @@
+{
+ "rows": 44015,
+ "large_fires": 2758,
+ "USFS ERC": {
+  "AUROC": {
+   "FireScope": 0.8004,
+   "system": 0.6853,
+   "diff_ci90": [
+    0.106,
+    0.123
+   ],
+   "verdict": "win"
+  },
+  "PR-AUC": {
+   "FireScope": 0.0007344,
+   "system": 0.0001164,
+   "diff_ci90": [
+    0.000225,
+    0.00565
+   ],
+   "verdict": "win"
+  },
+  "Brier skill": {
+   "FireScope": 0.0001404,
+   "system": -9.419e-05,
+   "diff_ci90": [
+    0.000216,
+    0.000254
+   ],
+   "verdict": "win"
+  },
+  "log loss": {
+   "FireScope": 0.0006567,
+   "system": 0.0007129,
+   "diff_ci90": [
+    -5.89e-05,
+    -5.35e-05
+   ],
+   "verdict": "win"
+  },
+  "rows": 44014,
+  "large_fires": 2758,
+  "capture top 10% / 3% (FireScope, system)": [
+   [
+    0.4148,
+    0.2186
+   ],
+   [
+    0.2041,
+    0.05584
+   ]
+  ]
+ },
+ "USFS Burning Index": {
+  "AUROC": {
+   "FireScope": 0.8004,
+   "system": 0.611,
+   "diff_ci90": [
+    0.178,
+    0.198
+   ],
+   "verdict": "win"
+  },
+  "PR-AUC": {
+   "FireScope": 0.0007344,
+   "system": 0.001189,
+   "diff_ci90": [
+    -0.0019,
+    0.00451
+   ],
+   "verdict": "tie"
+  },
+  "Brier skill": {
+   "FireScope": 0.0001404,
+   "system": -8.691e-06,
+   "diff_ci90": [
+    0.000132,
+    0.000167
+   ],
+   "verdict": "win"
+  },
+  "log loss": {
+   "FireScope": 0.0006567,
+   "system": 0.0007026,
+   "diff_ci90": [
+    -4.84e-05,
+    -4.36e-05
+   ],
+   "verdict": "win"
+  },
+  "rows": 44014,
+  "large_fires": 2758,
+  "capture top 10% / 3% (FireScope, system)": [
+   [
+    0.4148,
+    0.1693
+   ],
+   [
+    0.2041,
+    0.05801
+   ]
+  ]
+ },
+ "100h fuel moisture": {
+  "AUROC": {
+   "FireScope": 0.8004,
+   "system": 0.7081,
+   "diff_ci90": [
+    0.0838,
+    0.0995
+   ],
+   "verdict": "win"
+  },
+  "PR-AUC": {
+   "FireScope": 0.0007344,
+   "system": 0.0001337,
+   "diff_ci90": [
+    0.000208,
+    0.00564
+   ],
+   "verdict": "win"
+  },
+  "Brier skill": {
+   "FireScope": 0.0001404,
+   "system": -0.01482,
+   "diff_ci90": [
+    0.0107,
+    0.019
+   ],
+   "verdict": "win"
+  },
+  "log loss": {
+   "FireScope": 0.0006567,
+   "system": 0.0008282,
+   "diff_ci90": [
+    -0.00018,
+    -0.000161
+   ],
+   "verdict": "win"
+  },
+  "rows": 44014,
+  "large_fires": 2758,
+  "capture top 10% / 3% (FireScope, system)": [
+   [
+    0.4148,
+    0.2429
+   ],
+   [
+    0.2041,
+    0.08376
+   ]
+  ]
+ },
+ "1000h fuel moisture": {
+  "AUROC": {
+   "FireScope": 0.8004,
+   "system": 0.7011,
+   "diff_ci90": [
+    0.0909,
+    0.107
+   ],
+   "verdict": "win"
+  },
+  "PR-AUC": {
+   "FireScope": 0.0007344,
+   "system": 0.0001231,
+   "diff_ci90": [
+    0.000217,
+    0.00565
+   ],
+   "verdict": "win"
+  },
+  "Brier skill": {
+   "FireScope": 0.0001404,
+   "system": -0.01276,
+   "diff_ci90": [
+    0.00977,
+    0.0163
+   ],
+   "verdict": "win"
+  },
+  "log loss": {
+   "FireScope": 0.0006567,
+   "system": 0.0008298,
+   "diff_ci90": [
+    -0.000182,
+    -0.000163
+   ],
+   "verdict": "win"
+  },
+  "rows": 44014,
+  "large_fires": 2758,
+  "capture top 10% / 3% (FireScope, system)": [
+   [
+    0.4148,
+    0.2379
+   ],
+   [
+    0.2041,
+    0.0533
+   ]
+  ]
+ },
+ "Fosberg FFWI": {
+  "AUROC": {
+   "FireScope": 0.8004,
+   "system": 0.5382,
+   "diff_ci90": [
+    0.25,
+    0.273
+   ],
+   "verdict": "win"
+  },
+  "PR-AUC": {
+   "FireScope": 0.0007344,
+   "system": 0.0001169,
+   "diff_ci90": [
+    8.04e-05,
+    0.00568
+   ],
+   "verdict": "win"
+  },
+  "Brier skill": {
+   "FireScope": 0.0001404,
+   "system": -0.0001951,
+   "diff_ci90": [
+    0.00031,
+    0.000363
+   ],
+   "verdict": "win"
+  },
+  "log loss": {
+   "FireScope": 0.0006567,
+   "system": 0.0007347,
+   "diff_ci90": [
+    -8.2e-05,
+    -7.49e-05
+   ],
+   "verdict": "win"
+  },
+  "rows": 44015,
+  "large_fires": 2758,
+  "capture top 10% / 3% (FireScope, system)": [
+   [
+    0.4148,
+    0.1313
+   ],
+   [
+    0.2041,
+    0.05765
+   ]
+  ]
+ },
+ "Hot-Dry-Windy": {
+  "AUROC": {
+   "FireScope": 0.8004,
+   "system": 0.5801,
+   "diff_ci90": [
+    0.21,
+    0.229
+   ],
+   "verdict": "win"
+  },
+  "PR-AUC": {
+   "FireScope": 0.0007344,
+   "system": 8.02e-05,
+   "diff_ci90": [
+    0.000258,
+    0.0057
+   ],
+   "verdict": "win"
+  },
+  "Brier skill": {
+   "FireScope": 0.0001404,
+   "system": -3.133e-05,
+   "diff_ci90": [
+    0.000154,
+    0.000189
+   ],
+   "verdict": "win"
+  },
+  "log loss": {
+   "FireScope": 0.0006567,
+   "system": 0.0007117,
+   "diff_ci90": [
+    -5.79e-05,
+    -5.24e-05
+   ],
+   "verdict": "win"
+  },
+  "rows": 44015,
+  "large_fires": 2758,
+  "capture top 10% / 3% (FireScope, system)": [
+   [
+    0.4148,
+    0.1327
+   ],
+   [
+    0.2041,
+    0.04025
+   ]
+  ]
+ },
+ "NWS Red Flag Warning": {
+  "AUROC": {
+   "FireScope": 0.8059,
+   "system": 0.5996,
+   "diff_ci90": [
+    0.197,
+    0.215
+   ],
+   "verdict": "win"
+  },
+  "PR-AUC": {
+   "FireScope": 0.0008419,
+   "system": 0.0001775,
+   "diff_ci90": [
+    0.000193,
+    0.00735
+   ],
+   "verdict": "win"
+  },
+  "Brier skill": {
+   "FireScope": 0.0001554,
+   "system": -6.694e-05,
+   "diff_ci90": [
+    0.000203,
+    0.000242
+   ],
+   "verdict": "win"
+  },
+  "log loss": {
+   "FireScope": 0.0007481,
+   "system": 0.0008192,
+   "diff_ci90": [
+    -7.39e-05,
+    -6.78e-05
+   ],
+   "verdict": "win"
+  },
+  "rows": 32864,
+  "large_fires": 2353,
+  "capture top 10% / 3% (FireScope, system)": [
+   [
+    0.422,
+    1.0
+   ],
+   [
+    0.1934,
+    0.2342
+   ]
+  ],
+  "own_rate": {
+   "alarm share": 0.035,
+   "reference capture": 0.2342,
+   "reference CSI": 0.0005082,
+   "FireScope capture": 0.2231,
+   "FireScope CSI": 0.0004839
+  }
+ }
+}
