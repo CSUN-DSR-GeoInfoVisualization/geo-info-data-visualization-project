@@ -1,0 +1,47 @@
+{
+ "counts": {
+  "large": 285,
+  "RFW only": 19,
+  "FireScope only": 5,
+  "both": 3
+ },
+ "RFW catches, FireScope misses": {
+  "n": 19,
+  "FireScope morning percentile (median)": 0.808,
+  "gust_event": 12.14,
+  "offshore_event": 2.7,
+  "rh_min_event": 13.59,
+  "vpd_max_event": 3.97,
+  "fm100": 7.15,
+  "kbdi": 489.67,
+  "temp_anom": 4.49,
+  "pop_log": 0.0,
+  "elevation": 1353.75
+ },
+ "FireScope catches": {
+  "n": 8,
+  "FireScope morning percentile (median)": 0.993,
+  "gust_event": 10.66,
+  "offshore_event": 3.13,
+  "rh_min_event": 12.4,
+  "vpd_max_event": 5.43,
+  "fm100": 6.06,
+  "kbdi": 473.01,
+  "temp_anom": 7.18,
+  "pop_log": 0.0,
+  "elevation": 1114.76
+ },
+ "all large fires": {
+  "n": 285,
+  "FireScope morning percentile (median)": 0.694,
+  "gust_event": 10.5,
+  "offshore_event": 1.94,
+  "rh_min_event": 15.6,
+  "vpd_max_event": 3.68,
+  "fm100": 7.67,
+  "kbdi": 426.26,
+  "temp_anom": 2.35,
+  "pop_log": 0.01,
+  "elevation": 1178.6
+ }
+}

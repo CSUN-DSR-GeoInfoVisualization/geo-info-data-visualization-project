@@ -32,6 +32,7 @@ measured on held-out data; nothing here is estimated.
 | 10 | Inputs that help on one row design hurt on another. Wind near people lifted PR-AUC 7× on v3.7's rows but cost every measure once the day controls were in (D18b vs D26). | Re-tested on the final row design. | An input is judged on the **exact row design and recipe** it will ship with. |
 | 11 | Every experiment was judged on one test design only. "All rows" and "established design" measure different skills: which day vs which place (D27). | The day-control candidate won one and lost the other. | Every candidate is judged on **both** designs, plus fires vs random spots. FireScope must judge which zones on which days. |
 | 12 | Wrong timestamps in the runbook and plan. Times were estimated from job durations instead of read from the clock. | The clock read 18:05 while entries said 18:55–19:30. | Every timestamp comes from `TZ=America/Los_Angeles date` in the same step. |
+| 14 | Bootstrap intervals treated each fire as independent. 11 of the 19 2021–23 fires Red Flag caught came from one dry-lightning day (2023-08-15), so one weather event counted as 11 draws (D35). | Listed the missed fires by date. | Resample by **fire-day event** (fires on the same date within one weather system count once) for every comparison. Re-check earlier verdicts that hinge on clustered fires. |
 | 13 | Test-harness bugs. A wrapper missed `_fit`'s fifth argument (D18). A patched `_fit` produced NaN predictions (D18b, D26). Functions were appended below `__main__` (D17). | Crashes, or empty and NaN predictions. | Switch input lists per variant (as D16 does) rather than patching `_fit`. Launch long jobs only after a one-fold smoke test. |
 
 ---
@@ -96,6 +97,8 @@ south-high region). "Live recipe" means v3.7's recipe trained the same way. Ties
 | D31 | vs all 7 systems | Ranking wins on all; flatter probabilities → Brier ties (ERC, BI, HDW, RFW), PR-AUC ties (BI, Fosberg) | Probabilities to fix | §13r, `d31.json` |
 | D32 | Sharper probabilities | Capped per-region isotonic: all rows wins AUROC 0.790 / captures / Brier; established loses Brier | Root cause = mistake 5 | §13r, `d32*.json` |
 | D33 (1) | Fires vs random spots only | Case-crossover wins AUROC 0.745 vs 0.726, ties rest; one-model v3.8 loses 4 of 5 | Case-crossover = v3.9; v3.8 retired | §13r, `d33_spatial.json` |
+| D23 | Morning Red Flag on 2021–23 (JMA day-ahead) | Red Flag 7.7 % vs case-crossover 2.8 % (loss); live 0.35 %; end of day 4.9 % | Not the forecasts | §13r, `morning_eval_cc_2021_23.json` |
+| D35 | Which fires Red Flag catches and FireScope misses | 11 of 19 = one dry-lightning day (2023-08-15); FireScope has no lightning input | D36 lightning input, D37 event bootstrap | §13r, `d35.json` |
 | D34 | Morning-time Red Flag | 10.1 % vs 11.7 % (tie, CI [−6.7, +3.9]); v3.7 6.2 %, D19 8.4 % | Needs more fires (D23) | §13r, `morning_eval_cc.json` |
 
 ### Data and evaluation infrastructure
