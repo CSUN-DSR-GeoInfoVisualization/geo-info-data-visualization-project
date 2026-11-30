@@ -1,0 +1,47 @@
+{
+ "share 1.0": {
+  "day controls trained on": 26489,
+  "AUROC overall": 0.8,
+  "AUROC which day": 0.8119,
+  "PR-AUC": 0.0007458,
+  "Brier skill overall": 0.0001429,
+  "Brier skill by 5-year group": {
+   "2000-2004": 4.895e-05,
+   "2003-2009": 9.166e-05,
+   "2008-2014": 7.6e-05,
+   "2013-2019": 8.791e-05,
+   "2018-2023": 0.0002489
+  }
+ },
+ "share 0.5": {
+  "day controls trained on": 13187,
+  "AUROC overall": 0.7941,
+  "AUROC which day": 0.8044,
+  "PR-AUC": 0.001095,
+  "Brier skill overall": 0.0001242,
+  "Brier skill by 5-year group": {
+   "2000-2004": 4.95e-05,
+   "2003-2009": 8.146e-05,
+   "2008-2014": 7.925e-05,
+   "2013-2019": 0.0001038,
+   "2018-2023": 0.0001858
+  }
+ },
+ "share 0.25": {
+  "day controls trained on": 6492,
+  "AUROC overall": 0.7906,
+  "AUROC which day": 0.8012,
+  "PR-AUC": 0.0006846,
+  "Brier skill overall": 0.0001049,
+  "Brier skill by 5-year group": {
+   "2000-2004": 4.621e-05,
+   "2003-2009": 7.373e-05,
+   "2008-2014": 7.965e-05,
+   "2013-2019": 8.947e-05,
+   "2018-2023": 0.0001401
+  }
+ },
+ "live recipe (V39, same rows)": {
+  "Brier skill overall": 0.0001489
+ }
+}
