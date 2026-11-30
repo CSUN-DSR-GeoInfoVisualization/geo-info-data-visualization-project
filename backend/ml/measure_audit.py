@@ -20,7 +20,13 @@ from sklearn.metrics import average_precision_score, log_loss, roc_auc_score
 from ml import gates
 from ml import train_ab as T
 
-HIGHER_BETTER = {"AUROC": True, "PR-AUC": True, "Brier skill": True, "log loss": False}
+HIGHER_BETTER = {"AUROC": True, "PR-AUC": True, "precision top 1%": True, "Brier skill": True, "log loss": False}
+
+
+def _precision_top(score, y, w, top):
+    """Share of the riskiest `top` (weighted) of rows that are large fires: a sturdier companion to PR-AUC."""
+    alarm = score >= gates._weighted_quantile(score, w, 1 - top)
+    return float(w[alarm & (y == 1)].sum() / max(w[alarm].sum(), 1e-12))
 
 
 def _measures(score, prob, y, w):
@@ -29,6 +35,7 @@ def _measures(score, prob, y, w):
     b = np.average((prob - y) ** 2, weights=w)
     return {"AUROC": roc_auc_score(y, score, sample_weight=w),
             "PR-AUC": average_precision_score(y, score, sample_weight=w),
+            "precision top 1%": _precision_top(score, y, w, 0.01),
             "Brier skill": 1 - b / (base * (1 - base)),
             "log loss": log_loss(y, prob, sample_weight=w, labels=[0, 1])}
 

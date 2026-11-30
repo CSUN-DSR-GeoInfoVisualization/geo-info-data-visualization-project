@@ -208,6 +208,11 @@ def _skill(score, y, prob=None, w=None):
             out["CSI top 10%"] = hits / max(hits + fa + miss, 1e-12)
             out["Heidke top 10%"] = (hits + cn - exp) / max(n - exp, 1e-12)
             out["lift top 10%"] = (hits / max(hits + fa, 1e-12)) / max(base, 1e-12)
+    # owner 2026-11-30: a sturdier companion to PR-AUC (which a handful of top rows decides, D20-D21):
+    # of the riskiest 1 % of tile-days, the share that are large fires (real-world weights)
+    cut = np.quantile(score, 0.99) if uniform else _weighted_quantile(score, w, 0.99)
+    alarm = score >= cut
+    out["precision top 1%"] = w[alarm & (y == 1)].sum() / max(w[alarm].sum(), 1e-12)
     # 4 significant digits: rare-event CSI/FAR live below 1e-3 and 4 decimals tied them (2026-11-28)
     return {k: float(f"{float(v):.4g}") for k, v in out.items()}
 
