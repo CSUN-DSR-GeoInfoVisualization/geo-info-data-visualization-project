@@ -33,7 +33,7 @@ def _key(cell, day):
     return f"{cell[0]:.2f}_{cell[1]:.2f}_{day}"
 
 
-def fetch(data, cache, years=("2024", "2025"), model=None):
+def fetch(data, cache, years=("2024", "2025"), model=None, max_calls=None):
     """One request per 0.25-degree cell x fire date, cached on disk. Default: the locked-test years with
     the default model. D23: earlier years need a model archived that far back (GFS from 2021-03, JMA
     from 2018) and a cache of their own, so forecasts from different models never mix."""
@@ -43,6 +43,8 @@ def fetch(data, cache, years=("2024", "2025"), model=None):
     d = d[d.acq_date.str[:4].isin(list(years))]
     todo = sorted({(L.cell_of(la, lo), ds) for la, lo, ds in zip(d.lat, d.lon, d.acq_date)})
     todo = [(c, ds) for c, ds in todo if not os.path.exists(os.path.join(cache, _key(c, ds) + ".json"))]
+    if max_calls:  # stay under the free tier's 10,000 calls/day per IP (2026-11-30: hit it at ~10,400)
+        todo = todo[:max_calls]
     print(f"{len(todo)} cell-days to fetch", flush=True)
     hourly = ",".join([v for v in VARS] + [f"{v}_previous_day1" for v in VARS])
     for i, (c, ds) in enumerate(todo):
@@ -58,6 +60,8 @@ def fetch(data, cache, years=("2024", "2025"), model=None):
                 print(f"retry {i} {c} {ds}: {type(e).__name__}", flush=True)
                 time.sleep(10 * (attempt + 1))
                 continue
+            if r.status_code == 429 and "Daily" in r.text:  # daily quota gone: retrying only burns skips
+                raise SystemExit(f"STOPPED at {i}: daily Open-Meteo limit reached; rerun after 00:00 UTC (16:00 PST) to resume")
             if r.status_code == 429:  # the archive endpoint weighs these calls more: back off, and say so
                 print(f"429 at {i}: {r.text[:120]}", flush=True)
                 time.sleep(60 * (attempt + 1))
@@ -227,6 +231,7 @@ if __name__ == "__main__":
     f.add_argument("--cache", required=True)
     f.add_argument("--years", nargs="+", default=["2024", "2025"])
     f.add_argument("--model", default=None, help="Open-Meteo model, e.g. gfs_seamless (archived from 2021-03)")
+    f.add_argument("--max-calls", type=int, default=None, help="cap per run (free tier: 10,000 calls/day per IP)")
     c = sub.add_parser("correction")
     for k in ("--data", "--cache", "--out"):
         c.add_argument(k, required=True)
@@ -238,7 +243,7 @@ if __name__ == "__main__":
     s.add_argument("--correction", default=None)
     a = ap.parse_args()
     if a.cmd == "fetch":
-        fetch(a.data, a.cache, a.years, a.model)
+        fetch(a.data, a.cache, a.years, a.model, a.max_calls)
     elif a.cmd == "correction":
         fit_correction(a.data, a.cache, a.years, a.out)
     else:
