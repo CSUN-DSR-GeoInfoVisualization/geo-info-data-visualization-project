@@ -33,13 +33,21 @@ def _measures(score, prob, y, w):
             "log loss": log_loss(y, prob, sample_weight=w, labels=[0, 1])}
 
 
-def paired(p, sc, cal, y, w, n_boot=500, seed=0):
+def paired(p, sc, cal, y, w, n_boot=500, seed=0, events=None):
+    """events (optional, one id per row): fires sharing an id (same date x region) are resampled together
+    (D37, 2026-11-29: one dry-lightning day gave 11 of 19 Red Flag-only catches; fire-by-fire draws
+    overstate certainty). None keeps the old fire-by-fire draw."""
     rng = np.random.default_rng(seed)
     fires, ctl = np.flatnonzero(y == 1), np.flatnonzero(y == 0)
+    if events is not None:
+        ev = pd.factorize(np.asarray(events)[fires])[0]
+        groups = [fires[ev == e] for e in range(ev.max() + 1)]
     fs, rf = _measures(p, p, y, w), _measures(sc, cal, y, w)
     diffs = {k: [] for k in HIGHER_BETTER}
     for _ in range(n_boot):
-        i = np.concatenate([rng.choice(fires, len(fires)), rng.choice(ctl, len(ctl))])
+        fi = (np.concatenate([groups[j] for j in rng.integers(0, len(groups), len(groups))]) if events is not None
+              else rng.choice(fires, len(fires)))
+        i = np.concatenate([fi, rng.choice(ctl, len(ctl))])
         a, b = _measures(p[i], p[i], y[i], w[i]), _measures(sc[i], cal[i], y[i], w[i])
         for k in diffs:
             diffs[k].append(a[k] - b[k])
@@ -191,13 +199,14 @@ def oof_scoreboard(data, growth, weights_path, out):
     ok = ~np.isnan(p)
     y, w = dev["large_start"].values, T._population_weights(dev)
     refs = T._refs(dev)
+    ev = dev["acq_date"].astype(str).values + "|" + gates.region_of(dev["lat"].values, pd.to_numeric(dev["elevation"]).fillna(0).values)  # D37 fire events
     res = {"rows": int(ok.sum()), "large_fires": int(y[ok].sum())}
     for n in names:
         sc = np.asarray(refs[n], float)
         m = ok & ~np.isnan(sc) & ~np.isnan(cal[n])
         if m.sum() < 200 or len(np.unique(y[m])) < 2:
             continue
-        r = paired(p[m], sc[m], cal[n][m], y[m], w[m], n_boot=300)
+        r = paired(p[m], sc[m], cal[n][m], y[m], w[m], n_boot=300, events=ev[m])
         r["rows"], r["large_fires"] = int(m.sum()), int(y[m].sum())
         fs_b, rf_b = gates._skill(p[m], y[m], None, w[m]), gates._skill(sc[m], y[m], None, w[m])
         r["capture top 10% / 3% (FireScope, system)"] = [[fs_b["fire capture top 10%"], rf_b["fire capture top 10%"]],

@@ -9,6 +9,7 @@ import argparse
 import json
 
 import numpy as np
+import pandas as pd
 from sklearn.isotonic import IsotonicRegression
 
 from ml import gates, train_ab as T
@@ -47,13 +48,14 @@ def main(v38, growth, weights_path, oof, out):
     ok = ~np.isnan(p)
     y, w = dev["large_start"].values, T._population_weights(dev)
     refs = T._refs(dev)
+    ev = dev["acq_date"].astype(str).values + "|" + gates.region_of(dev["lat"].values, pd.to_numeric(dev["elevation"]).fillna(0).values)  # D37 fire events
     res = {"rows": int(ok.sum()), "large_fires": int(y[ok].sum())}
     for n in names:
         sc = np.asarray(refs[n], float)
         m = ok & ~np.isnan(sc) & ~np.isnan(cal[n])
         if m.sum() < 200 or len(np.unique(y[m])) < 2:
             continue
-        r = paired(p[m], sc[m], cal[n][m], y[m], w[m], n_boot=300)
+        r = paired(p[m], sc[m], cal[n][m], y[m], w[m], n_boot=300, events=ev[m])
         r["rows"], r["large_fires"] = int(m.sum()), int(y[m].sum())
         fs_b, rf_b = gates._skill(p[m], y[m], None, w[m]), gates._skill(sc[m], y[m], None, w[m])
         r["capture top 10% / 3% (FireScope, system)"] = [[fs_b["fire capture top 10%"], rf_b["fire capture top 10%"]],
