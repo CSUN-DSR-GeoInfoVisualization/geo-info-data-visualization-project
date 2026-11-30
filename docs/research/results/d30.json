@@ -1,0 +1,120 @@
+{
+ "beta=0.0": {
+  "all rows": {
+   "AUROC": 0.6871,
+   "PR-AUC": 0.0001568,
+   "cap10": 0.2737,
+   "cap3": 0.1178,
+   "verdict vs live": {
+    "AUROC": "loss",
+    "PR-AUC": "tie",
+    "cap10": "loss",
+    "cap3": "loss"
+   }
+  },
+  "established design": {
+   "AUROC": 0.7264,
+   "PR-AUC": 0.001292,
+   "cap10": 0.2893,
+   "cap3": 0.1229,
+   "verdict vs live": {
+    "AUROC": "tie",
+    "PR-AUC": "tie",
+    "cap10": "tie",
+    "cap3": "tie"
+   }
+  }
+ },
+ "beta=0.5": {
+  "all rows": {
+   "AUROC": 0.721,
+   "PR-AUC": 0.0002357,
+   "cap10": 0.3361,
+   "cap3": 0.1588,
+   "verdict vs live": {
+    "AUROC": "loss",
+    "PR-AUC": "tie",
+    "cap10": "loss",
+    "cap3": "tie"
+   }
+  },
+  "established design": {
+   "AUROC": 0.7371,
+   "PR-AUC": 0.001293,
+   "cap10": 0.3209,
+   "cap3": 0.1439,
+   "verdict vs live": {
+    "AUROC": "win",
+    "PR-AUC": "tie",
+    "cap10": "win",
+    "cap3": "win"
+   }
+  }
+ },
+ "beta=1.0": {
+  "all rows": {
+   "AUROC": 0.741,
+   "PR-AUC": 0.0006616,
+   "cap10": 0.3684,
+   "cap3": 0.1831,
+   "verdict vs live": {
+    "AUROC": "loss",
+    "PR-AUC": "tie",
+    "cap10": "win",
+    "cap3": "win"
+   }
+  },
+  "established design": {
+   "AUROC": 0.7394,
+   "PR-AUC": 0.00131,
+   "cap10": 0.3176,
+   "cap3": 0.1465,
+   "verdict vs live": {
+    "AUROC": "win",
+    "PR-AUC": "tie",
+    "cap10": "win",
+    "cap3": "win"
+   }
+  }
+ },
+ "beta=1.5": {
+  "all rows": {
+   "AUROC": 0.7533,
+   "PR-AUC": 0.0007034,
+   "cap10": 0.3901,
+   "cap3": 0.1991,
+   "verdict vs live": {
+    "AUROC": "loss",
+    "PR-AUC": "tie",
+    "cap10": "win",
+    "cap3": "win"
+   }
+  },
+  "established design": {
+   "AUROC": 0.7379,
+   "PR-AUC": 0.0009509,
+   "cap10": 0.3104,
+   "cap3": 0.1458,
+   "verdict vs live": {
+    "AUROC": "win",
+    "PR-AUC": "tie",
+    "cap10": "win",
+    "cap3": "win"
+   }
+  }
+ },
+ "live recipe": {
+  "all rows": {
+   "AUROC": 0.7644,
+   "PR-AUC": 0.0002459,
+   "cap10": 0.3539,
+   "cap3": 0.1661
+  },
+  "established design": {
+   "AUROC": 0.7204,
+   "PR-AUC": 0.0001613,
+   "cap10": 0.2854,
+   "cap3": 0.116
+  }
+ }
+}
