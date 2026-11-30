@@ -33,12 +33,14 @@ def _key(cell, day):
     return f"{cell[0]:.2f}_{cell[1]:.2f}_{day}"
 
 
-def fetch(data, cache):
-    """One request per 0.25-degree cell x fire date (locked-test years), cached on disk."""
+def fetch(data, cache, years=("2024", "2025"), model=None):
+    """One request per 0.25-degree cell x fire date, cached on disk. Default: the locked-test years with
+    the default model. D23: earlier years need a model archived that far back (GFS from 2021-03, JMA
+    from 2018) and a cache of their own, so forecasts from different models never mix."""
     from ml import live_features as L
     os.makedirs(cache, exist_ok=True)
     d = pd.read_csv(data, low_memory=False, usecols=["lat", "lon", "acq_date"])
-    d = d[d.acq_date.str[:4].isin(["2024", "2025"])]
+    d = d[d.acq_date.str[:4].isin(list(years))]
     todo = sorted({(L.cell_of(la, lo), ds) for la, lo, ds in zip(d.lat, d.lon, d.acq_date)})
     todo = [(c, ds) for c, ds in todo if not os.path.exists(os.path.join(cache, _key(c, ds) + ".json"))]
     print(f"{len(todo)} cell-days to fetch", flush=True)
@@ -50,7 +52,8 @@ def fetch(data, cache):
             try:
                 r = requests.get(API, params={"latitude": c[0], "longitude": c[1], "hourly": hourly,
                                               "start_date": str(day - dt.timedelta(days=1)), "end_date": ds,
-                                              "timezone": "America/Los_Angeles", "wind_speed_unit": "ms"}, timeout=60)
+                                              "timezone": "America/Los_Angeles", "wind_speed_unit": "ms",
+                                              **({"models": model} if model else {})}, timeout=60)
             except requests.RequestException as e:  # read timeouts happen; one must not end the whole job
                 print(f"retry {i} {c} {ds}: {type(e).__name__}", flush=True)
                 time.sleep(10 * (attempt + 1))
@@ -90,6 +93,8 @@ def morning_events(js, fire_day):
         dr = h.get("wind_direction_10m" + suffix, [None])[i]
         r = h.get("relative_humidity_2m" + suffix, [None])[i]
         tc = h.get("temperature_2m" + suffix, [None])[i]
+        if g is None:
+            g = s  # D23: JMA archives no gusts; peak wind speed stands in, mapped by its own fitted correction
         if g is not None:
             gust.append(g)
         if s is not None and dr is not None:
@@ -102,12 +107,48 @@ def morning_events(js, fire_day):
             "era5_rh_min_event": min(rh, default=None), "era5_vpd_max_event": max(vpd, default=None)}
 
 
-def score(data, growth, weights_path, cache, rfw_dir, out):
+def fit_correction(data, cache, years, out):
+    """Forecast -> ERA5 linear map per region (the v0 format) for one model's cache, from the rows' own
+    ERA5 event values (inputs only, no fire labels)."""
+    from ml import gates, live_features as L
+    d = pd.read_csv(data, low_memory=False)
+    d = d[d.acq_date.str[:4].isin(list(years))]
+    region = gates.region_of(d["lat"].values, pd.to_numeric(d["elevation"], errors="coerce").fillna(0).values)
+    rows = []
+    for (la, lo, ds), r in zip(zip(d.lat, d.lon, d.acq_date), region):
+        f = os.path.join(cache, _key(L.cell_of(la, lo), ds) + ".json")
+        if os.path.exists(f):
+            rows.append((r, morning_events(json.load(open(f)), ds)))
+    keys = ("era5_gust_event", "era5_offshore_event", "era5_rh_min_event", "era5_vpd_max_event")
+    have = d.assign(_r=region)[[os.path.exists(os.path.join(cache, _key(L.cell_of(a, b), s) + ".json"))
+                                for a, b, s in zip(d.lat, d.lon, d.acq_date)]]
+    res = {"method": f"forecast_to_era5_v0 ({os.path.basename(os.path.normpath(cache))})", "pairs": len(rows), "corrections": {}}
+    for k in keys:
+        fx = np.array([v.get(k) if v.get(k) is not None else np.nan for _, v in rows], float)
+        ex = pd.to_numeric(have[k], errors="coerce").values
+        rg = have["_r"].values
+        ok = ~np.isnan(fx) & ~np.isnan(ex)
+        if ok.sum() < 30:
+            continue
+        slope, icpt = np.polyfit(fx[ok], ex[ok], 1)
+        c = {"all": [round(float(slope), 4), round(float(icpt), 4)], "n": int(ok.sum()),
+             "mae_before": round(float(np.mean(np.abs(fx[ok] - ex[ok]))), 3),
+             "mae_after": round(float(np.mean(np.abs(slope * fx[ok] + icpt - ex[ok]))), 3)}
+        for r in np.unique(rg[ok]):
+            m = ok & (rg == r)
+            if m.sum() >= 30:
+                c[r] = [round(float(x), 4) for x in np.polyfit(fx[m], ex[m], 1)]
+        res["corrections"][k] = c
+    json.dump(res, open(out, "w"), indent=1)
+    print(json.dumps(res, indent=1))
+
+
+def score(data, growth, weights_path, cache, rfw_dir, out, years=None, correction=None):
     from sklearn.metrics import roc_auc_score
     from ml import gates, live_features as L, train_ab as T
     from ml.rfw_gap import rfw_prior, capture, _wq
     weights = json.load(open(weights_path))["weights"]
-    corr = json.load(open(os.path.join(os.path.dirname(__file__), "models", "forecast_correction_v0.json")))
+    corr = json.load(open(correction or os.path.join(os.path.dirname(__file__), "models", "forecast_correction_v0.json")))
     d = pd.read_csv(data, low_memory=False, dtype={"lat": str, "lon": str})
     d["pair_key"] = d["lat"] + "," + d["lon"] + "," + d["acq_date"]
     d["lat"], d["lon"] = pd.to_numeric(d["lat"]), pd.to_numeric(d["lon"])
@@ -117,6 +158,10 @@ def score(data, growth, weights_path, cache, rfw_dir, out):
     g = pd.concat([T.build_inputs(g, weights), d[d["source"].eq("fpa_fod")]], ignore_index=True)
     a, b, locked, b_locked = T.combined_rows(d, g)
     dev, test, b_dev = a[~locked], a[locked].copy(), b[~b_locked]
+    if years:  # D23: development years, scored out of fold (model trained without their 5-year groups)
+        test = dev[dev["acq_date"].str[:4].isin(list(years))].copy()
+        held = set(test["_grp"].unique())
+        dev, b_dev = dev[~dev["_grp"].isin(held)], b_dev[~b_dev["_grp"].isin(held)]
     comb = T.fit_combined(dev, b_dev)
     y, w = test["large_start"].values, T._population_weights(test)
     p_eod = comb.predict_proba(test[comb.cols].values, pi=T._row_pi(test))[:, 1]
@@ -171,11 +216,21 @@ if __name__ == "__main__":
     f = sub.add_parser("fetch")
     f.add_argument("--data", required=True)
     f.add_argument("--cache", required=True)
+    f.add_argument("--years", nargs="+", default=["2024", "2025"])
+    f.add_argument("--model", default=None, help="Open-Meteo model, e.g. gfs_seamless (archived from 2021-03)")
+    c = sub.add_parser("correction")
+    for k in ("--data", "--cache", "--out"):
+        c.add_argument(k, required=True)
+    c.add_argument("--years", nargs="+", required=True)
     s = sub.add_parser("score")
     for k in ("--data", "--growth", "--weights", "--cache", "--rfw", "--out"):
         s.add_argument(k, required=True)
+    s.add_argument("--years", nargs="+", default=None, help="development years, scored out of fold")
+    s.add_argument("--correction", default=None)
     a = ap.parse_args()
     if a.cmd == "fetch":
-        fetch(a.data, a.cache)
+        fetch(a.data, a.cache, a.years, a.model)
+    elif a.cmd == "correction":
+        fit_correction(a.data, a.cache, a.years, a.out)
     else:
-        score(a.data, a.growth, a.weights, a.cache, a.rfw, a.out)
+        score(a.data, a.growth, a.weights, a.cache, a.rfw, a.out, a.years, a.correction)
