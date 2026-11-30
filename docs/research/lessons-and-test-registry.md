@@ -120,10 +120,10 @@ south-high region). "Live recipe" means v3.7's recipe trained the same way. Ties
 |---|---|---|---|---|---|---|
 | 100 h, 1000 h fuel moisture | win | win | win | win | win | **Yes** (D19 and D31) |
 | ERC, Hot-Dry-Windy | win | win | win (D19) / tie (D31) | win | win | **Yes** (D19) |
-| Fosberg | win | win (D19) / tie (D31) | win | win | win | **Yes** (D19) |
-| Burning Index | win | **tie** (top-row lottery, D20–D21) | win (D19) / tie (D31) | win | win | **Tie** |
+| Fosberg | win | **tie** (D19 and D31, event-clustered) | win | win | win | **Tie** (was Yes before D37) |
+| Burning Index | win | **tie** (D19) / **loss** (D31), event-clustered; top-row lottery (D20–D21) | win (D19) / tie (D31) | win | win | **Tie** |
 | Red Flag (20 years) | win | win | win (D19) / tie (D31) | win | — | |
-| Red Flag at morning time | — | — | — | — | **tie**, 10.1 vs 11.7 % (D34) | **Tie** |
+| Red Flag at morning time | — | — | — | — | 2024–25 **tie** (10.1 vs 11.7 %); 2021–23 **loss** (2.8 vs 7.7 %, one dry-lightning day) | **No** |
 | Live v3.7 recipe, which place | win, raw case-crossover / tie after calibration | tie | tie | — | win at 10 % and 3 % | Not yet |
 | Live v3.7 recipe, which day | win, raw / tie after calibration | tie | tie | — | win | Not yet |
 
