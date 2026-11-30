@@ -1,0 +1,96 @@
+{
+ "all rows (incl. day controls)": {
+  "rows": 44015,
+  "large fires": 2758,
+  "candidate": {
+   "AUROC": 0.8011,
+   "PR-AUC": 0.001106,
+   "cap10": 0.4195,
+   "cap3": 0.203,
+   "Brier skill": 0.0001489
+  },
+  "live recipe": {
+   "AUROC": 0.7644,
+   "PR-AUC": 0.0002459,
+   "cap10": 0.3539,
+   "cap3": 0.1661,
+   "Brier skill": 7.081e-05
+  },
+  "candidate - live, 90% CI": {
+   "AUROC": [
+    0.0344,
+    0.039
+   ],
+   "PR-AUC": [
+    0.000125,
+    0.00546
+   ],
+   "cap10": [
+    0.0533,
+    0.0762
+   ],
+   "cap3": [
+    0.0305,
+    0.0479
+   ],
+   "Brier skill": [
+    6.38e-05,
+    9.1e-05
+   ]
+  },
+  "verdict": {
+   "AUROC": "win",
+   "PR-AUC": "win",
+   "cap10": "win",
+   "cap3": "win",
+   "Brier skill": "win"
+  }
+ },
+ "established design (no day controls)": {
+  "rows": 17526,
+  "large fires": 2758,
+  "candidate": {
+   "AUROC": 0.7029,
+   "PR-AUC": 0.003788,
+   "cap10": 0.2716,
+   "cap3": 0.1117,
+   "Brier skill": -7.221e-05
+  },
+  "live recipe": {
+   "AUROC": 0.7204,
+   "PR-AUC": 0.0001613,
+   "cap10": 0.2854,
+   "cap3": 0.116,
+   "Brier skill": 4.383e-05
+  },
+  "candidate - live, 90% CI": {
+   "AUROC": [
+    -0.0203,
+    -0.0146
+   ],
+   "PR-AUC": [
+    0.00147,
+    0.0101
+   ],
+   "cap10": [
+    -0.0257,
+    0.000725
+   ],
+   "cap3": [
+    -0.0131,
+    0.00653
+   ],
+   "Brier skill": [
+    -0.000149,
+    -8.51e-05
+   ]
+  },
+  "verdict": {
+   "AUROC": "loss",
+   "PR-AUC": "win",
+   "cap10": "tie",
+   "cap3": "tie",
+   "Brier skill": "loss"
+  }
+ }
+}

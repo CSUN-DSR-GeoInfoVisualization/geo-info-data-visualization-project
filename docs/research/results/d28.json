@@ -1,0 +1,258 @@
+{
+ "a=0.0": {
+  "all rows": {
+   "AUROC": 0.7644,
+   "PR-AUC": 0.0002459,
+   "cap10": 0.3539,
+   "cap3": 0.1661,
+   "Brier skill": 7.081e-05
+  },
+  "established design": {
+   "AUROC": 0.7204,
+   "PR-AUC": 0.0001613,
+   "cap10": 0.2854,
+   "cap3": 0.116,
+   "Brier skill": 4.383e-05
+  }
+ },
+ "a=0.2": {
+  "all rows": {
+   "AUROC": 0.7763,
+   "PR-AUC": 0.0006425,
+   "cap10": 0.3716,
+   "cap3": 0.1827,
+   "Brier skill": 8.682e-05,
+   "verdict vs live": {
+    "AUROC": "win",
+    "PR-AUC": "win",
+    "cap10": "win",
+    "cap3": "win",
+    "Brier skill": "win"
+   }
+  },
+  "established design": {
+   "AUROC": 0.7176,
+   "PR-AUC": 0.0005546,
+   "cap10": 0.2846,
+   "cap3": 0.1218,
+   "Brier skill": 4.238e-05,
+   "verdict vs live": {
+    "AUROC": "loss",
+    "PR-AUC": "win",
+    "cap10": "tie",
+    "cap3": "tie",
+    "Brier skill": "tie"
+   }
+  }
+ },
+ "a=0.3": {
+  "all rows": {
+   "AUROC": 0.7811,
+   "PR-AUC": 0.0006622,
+   "cap10": 0.3832,
+   "cap3": 0.1882,
+   "Brier skill": 9.51e-05,
+   "verdict vs live": {
+    "AUROC": "win",
+    "PR-AUC": "win",
+    "cap10": "win",
+    "cap3": "win",
+    "Brier skill": "win"
+   }
+  },
+  "established design": {
+   "AUROC": 0.7159,
+   "PR-AUC": 0.0006522,
+   "cap10": 0.2828,
+   "cap3": 0.1197,
+   "Brier skill": 3.975e-05,
+   "verdict vs live": {
+    "AUROC": "loss",
+    "PR-AUC": "win",
+    "cap10": "tie",
+    "cap3": "tie",
+    "Brier skill": "tie"
+   }
+  }
+ },
+ "a=0.4": {
+  "all rows": {
+   "AUROC": 0.7852,
+   "PR-AUC": 0.001039,
+   "cap10": 0.3883,
+   "cap3": 0.1929,
+   "Brier skill": 0.0001035,
+   "verdict vs live": {
+    "AUROC": "win",
+    "PR-AUC": "win",
+    "cap10": "win",
+    "cap3": "win",
+    "Brier skill": "win"
+   }
+  },
+  "established design": {
+   "AUROC": 0.7141,
+   "PR-AUC": 0.001388,
+   "cap10": 0.2828,
+   "cap3": 0.1164,
+   "Brier skill": 3.533e-05,
+   "verdict vs live": {
+    "AUROC": "loss",
+    "PR-AUC": "win",
+    "cap10": "tie",
+    "cap3": "tie",
+    "Brier skill": "loss"
+   }
+  }
+ },
+ "a=0.5": {
+  "all rows": {
+   "AUROC": 0.7888,
+   "PR-AUC": 0.001053,
+   "cap10": 0.3909,
+   "cap3": 0.1962,
+   "Brier skill": 0.000112,
+   "verdict vs live": {
+    "AUROC": "win",
+    "PR-AUC": "win",
+    "cap10": "win",
+    "cap3": "win",
+    "Brier skill": "win"
+   }
+  },
+  "established design": {
+   "AUROC": 0.7122,
+   "PR-AUC": 0.002699,
+   "cap10": 0.2803,
+   "cap3": 0.1124,
+   "Brier skill": 2.858e-05,
+   "verdict vs live": {
+    "AUROC": "loss",
+    "PR-AUC": "win",
+    "cap10": "tie",
+    "cap3": "tie",
+    "Brier skill": "loss"
+   }
+  }
+ },
+ "a=0.6": {
+  "all rows": {
+   "AUROC": 0.7919,
+   "PR-AUC": 0.001069,
+   "cap10": 0.3999,
+   "cap3": 0.198,
+   "Brier skill": 0.0001203,
+   "verdict vs live": {
+    "AUROC": "win",
+    "PR-AUC": "win",
+    "cap10": "win",
+    "cap3": "win",
+    "Brier skill": "win"
+   }
+  },
+  "established design": {
+   "AUROC": 0.7103,
+   "PR-AUC": 0.002701,
+   "cap10": 0.2781,
+   "cap3": 0.1146,
+   "Brier skill": 1.883e-05,
+   "verdict vs live": {
+    "AUROC": "loss",
+    "PR-AUC": "win",
+    "cap10": "tie",
+    "cap3": "tie",
+    "Brier skill": "loss"
+   }
+  }
+ },
+ "a=0.7": {
+  "all rows": {
+   "AUROC": 0.7947,
+   "PR-AUC": 0.001078,
+   "cap10": 0.405,
+   "cap3": 0.1987,
+   "Brier skill": 0.0001285,
+   "verdict vs live": {
+    "AUROC": "win",
+    "PR-AUC": "win",
+    "cap10": "win",
+    "cap3": "win",
+    "Brier skill": "win"
+   }
+  },
+  "established design": {
+   "AUROC": 0.7084,
+   "PR-AUC": 0.002701,
+   "cap10": 0.281,
+   "cap3": 0.1157,
+   "Brier skill": 5.183e-06,
+   "verdict vs live": {
+    "AUROC": "loss",
+    "PR-AUC": "win",
+    "cap10": "tie",
+    "cap3": "tie",
+    "Brier skill": "loss"
+   }
+  }
+ },
+ "a=0.8": {
+  "all rows": {
+   "AUROC": 0.7971,
+   "PR-AUC": 0.001089,
+   "cap10": 0.4115,
+   "cap3": 0.1998,
+   "Brier skill": 0.0001362,
+   "verdict vs live": {
+    "AUROC": "win",
+    "PR-AUC": "win",
+    "cap10": "win",
+    "cap3": "win",
+    "Brier skill": "win"
+   }
+  },
+  "established design": {
+   "AUROC": 0.7066,
+   "PR-AUC": 0.003064,
+   "cap10": 0.2796,
+   "cap3": 0.116,
+   "Brier skill": -1.349e-05,
+   "verdict vs live": {
+    "AUROC": "loss",
+    "PR-AUC": "win",
+    "cap10": "tie",
+    "cap3": "tie",
+    "Brier skill": "loss"
+   }
+  }
+ },
+ "a=1.0": {
+  "all rows": {
+   "AUROC": 0.8011,
+   "PR-AUC": 0.001106,
+   "cap10": 0.4195,
+   "cap3": 0.203,
+   "Brier skill": 0.0001489,
+   "verdict vs live": {
+    "AUROC": "win",
+    "PR-AUC": "win",
+    "cap10": "win",
+    "cap3": "win",
+    "Brier skill": "win"
+   }
+  },
+  "established design": {
+   "AUROC": 0.7029,
+   "PR-AUC": 0.003788,
+   "cap10": 0.2716,
+   "cap3": 0.1117,
+   "Brier skill": -7.221e-05,
+   "verdict vs live": {
+    "AUROC": "loss",
+    "PR-AUC": "win",
+    "cap10": "tie",
+    "cap3": "tie",
+    "Brier skill": "loss"
+   }
+  }
+ }
+}

@@ -16,13 +16,15 @@ from ml.d18_parts import wind_people
 from ml.input_weights_oof import _load
 from ml.v39_calibration import _bss
 
-SHARES = (1.0, 0.5, 0.25)
+SHARES = (1.0, 0.5, 0.25, 0.1, 0.0)
+WIND_PEOPLE = False  # D26: dropped; D25b re-runs on the v3.9 candidate's inputs
 
 
 def main(data, growth, weights_path, out):
     _bi = T.build_inputs
     T.build_inputs = lambda d, w: _bi(d, w).assign(wind_people=lambda x: wind_people(x))
-    T.COLS.append("wind_people"); T.CST.append(1)
+    if WIND_PEOPLE:
+        T.COLS.append("wind_people"); T.CST.append(1)
     try:
         dev, b_dev = _load(data, growth, weights_path)
     finally:
@@ -49,6 +51,10 @@ def main(data, growth, weights_path, out):
                  "AUROC which day": round(float(roc_auc_score(y[ok & same], p[ok & same], sample_weight=w[ok & same])), 4),
                  "PR-AUC": float(f"{average_precision_score(y[ok], p[ok], sample_weight=w[ok]):.4g}"),
                  "Brier skill overall": float(f"{_bss(p[ok], y[ok], w[ok]):.4g}"), "Brier skill by 5-year group": {}}
+            est = ok & ~dayc  # established design (which place), scored with its own weights
+            we = T._population_weights(dev[est])
+            r["established design"] = {"AUROC": round(float(roc_auc_score(y[est], p[est], sample_weight=we)), 4),
+                                       "Brier skill": float(f"{_bss(p[est], y[est], we):.4g}")}
             for grp in np.unique(g[ok]):
                 m = ok & (g == grp)
                 if y[m].sum():
@@ -57,8 +63,9 @@ def main(data, growth, weights_path, out):
             res[f"share {share}"] = r
             print(share, json.dumps(r), flush=True)
     finally:
-        T.COLS.remove("wind_people"); T.CST.pop()
-    res["live recipe (V39, same rows)"] = {"Brier skill overall": 0.0001489}
+        if WIND_PEOPLE:
+            T.COLS.remove("wind_people"); T.CST.pop()
+    res["live v3.7 recipe, established design (D27)"] = {"AUROC": 0.7204, "Brier skill": 4.383e-05}
     json.dump(res, open(out, "w"), indent=1)
 
 
