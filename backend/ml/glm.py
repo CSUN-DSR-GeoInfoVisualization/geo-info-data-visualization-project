@@ -33,8 +33,15 @@ def keys(day):
             params = {"list-type": 2, "prefix": f"GLM-L2-LCFA/{day.year}/{doy:03d}/{hour:02d}/"}
             if token:
                 params["continuation-token"] = token
-            r = requests.get(f"https://noaa-{sat}.s3.amazonaws.com/", params=params, timeout=60)
-            r.raise_for_status()
+            for attempt in range(5):  # 2026-11-30: one listing ReadTimeout killed a worker; retry like downloads
+                try:
+                    r = requests.get(f"https://noaa-{sat}.s3.amazonaws.com/", params=params, timeout=60)
+                    r.raise_for_status()
+                    break
+                except requests.RequestException:
+                    if attempt == 4:
+                        raise
+                    time.sleep(10 * (attempt + 1))
             out += re.findall(r"<Key>([^<]+\.nc)</Key>", r.text)
             m = re.search(r"<NextContinuationToken>([^<]+)</NextContinuationToken>", r.text)
             if not m:
