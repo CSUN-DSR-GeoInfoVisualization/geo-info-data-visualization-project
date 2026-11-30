@@ -207,6 +207,9 @@ def score(data, growth, weights_path, cache, rfw_dir, out, years=None, correctio
         diffs.append(fs - rf)
     res["FireScope minus Red Flag, 90 % CI"] = [round(float(np.percentile(diffs, 5)), 4), round(float(np.percentile(diffs, 95)), 4)]
     json.dump(res, open(out, "w"), indent=1)
+    # per-row arrays for diagnosis (D35): which fires each side catches
+    np.savez(out.replace(".json", "_rows.npz"), idx=test.index.values, y=y, w=w, prior=prior, p_am=p_am, p_eod=p_eod,
+             have=have, cut=_wq(p_am[k], w[k], 1 - share))
     print(json.dumps(res, indent=1))
 
 
