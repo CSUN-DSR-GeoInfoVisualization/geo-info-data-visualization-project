@@ -1,0 +1,218 @@
+{
+ "USFS Burning Index": {
+  "rows": 44014,
+  "large_fires": 2758,
+  "pr_auc": {
+   "FireScope": 0.0007458,
+   "USFS Burning Index": 0.001189
+  },
+  "levels": {
+   "0.1%": {
+    "FireScope_caught": 0.0225,
+    "USFS Burning Index_caught": 0.0062,
+    "FireScope_precision": 0.001444,
+    "USFS Burning Index_precision": 0.0003613,
+    "fires_only_index_catches": 14,
+    "fires_only_FireScope_catches": 59
+   },
+   "0.5%": {
+    "FireScope_caught": 0.0638,
+    "USFS Burning Index_caught": 0.0123,
+    "FireScope_precision": 0.0008365,
+    "USFS Burning Index_precision": 0.0001616,
+    "fires_only_index_catches": 26,
+    "fires_only_FireScope_catches": 168
+   },
+   "1.0%": {
+    "FireScope_caught": 0.0964,
+    "USFS Burning Index_caught": 0.0221,
+    "FireScope_precision": 0.0006343,
+    "USFS Burning Index_precision": 0.0001445,
+    "fires_only_index_catches": 49,
+    "fires_only_FireScope_catches": 254
+   },
+   "3.0%": {
+    "FireScope_caught": 0.2016,
+    "USFS Burning Index_caught": 0.058,
+    "FireScope_precision": 0.0004419,
+    "USFS Burning Index_precision": 0.0001238,
+    "fires_only_index_catches": 114,
+    "fires_only_FireScope_catches": 510
+   }
+  },
+  "at_1pct_conditions_median": {
+   "fm100": {
+    "index_catches_FS_misses": 6.4,
+    "FS_catches": 6.19
+   },
+   "fm1000": {
+    "index_catches_FS_misses": 7.809,
+    "FS_catches": 7.39
+   },
+   "kbdi": {
+    "index_catches_FS_misses": 264.002,
+    "FS_catches": 486.097
+   },
+   "gust_event": {
+    "index_catches_FS_misses": 18.002,
+    "FS_catches": 13.079
+   },
+   "wind": {
+    "index_catches_FS_misses": 5.357,
+    "FS_catches": 4.981
+   },
+   "offshore_event": {
+    "index_catches_FS_misses": 4.797,
+    "FS_catches": 4.26
+   },
+   "rh_min_event": {
+    "index_catches_FS_misses": 9.201,
+    "FS_catches": 9.855
+   },
+   "vpd_max_event": {
+    "index_catches_FS_misses": 2.732,
+    "FS_catches": 4.473
+   },
+   "air_temp_encoded": {
+    "index_catches_FS_misses": 14578.759,
+    "FS_catches": 14851.116
+   },
+   "temp_anom": {
+    "index_catches_FS_misses": 1.919,
+    "FS_catches": 3.765
+   },
+   "elevation": {
+    "index_catches_FS_misses": 806.236,
+    "FS_catches": 959.418
+   },
+   "slope": {
+    "index_catches_FS_misses": 12.0,
+    "FS_catches": 24.0
+   },
+   "evi": {
+    "index_catches_FS_misses": 0.188,
+    "FS_catches": 0.295
+   },
+   "veg_anom": {
+    "index_catches_FS_misses": -0.002,
+    "FS_catches": 0.028
+   },
+   "wildland": {
+    "index_catches_FS_misses": 1.0,
+    "FS_catches": 1.0
+   },
+   "pop_log": {
+    "index_catches_FS_misses": 0.648,
+    "FS_catches": 0.032
+   }
+  }
+ },
+ "Fosberg FFWI": {
+  "rows": 44015,
+  "large_fires": 2758,
+  "pr_auc": {
+   "FireScope": 0.0007458,
+   "Fosberg FFWI": 0.0001169
+  },
+  "levels": {
+   "0.1%": {
+    "FireScope_caught": 0.0225,
+    "Fosberg FFWI_caught": 0.0062,
+    "FireScope_precision": 0.001444,
+    "Fosberg FFWI_precision": 0.0003979,
+    "fires_only_index_catches": 15,
+    "fires_only_FireScope_catches": 60
+   },
+   "0.5%": {
+    "FireScope_caught": 0.0638,
+    "Fosberg FFWI_caught": 0.0145,
+    "FireScope_precision": 0.0008365,
+    "Fosberg FFWI_precision": 0.0001905,
+    "fires_only_index_catches": 29,
+    "fires_only_FireScope_catches": 165
+   },
+   "1.0%": {
+    "FireScope_caught": 0.0964,
+    "Fosberg FFWI_caught": 0.0265,
+    "FireScope_precision": 0.0006343,
+    "Fosberg FFWI_precision": 0.000174,
+    "fires_only_index_catches": 49,
+    "fires_only_FireScope_catches": 242
+   },
+   "3.0%": {
+    "FireScope_caught": 0.2016,
+    "Fosberg FFWI_caught": 0.0577,
+    "FireScope_precision": 0.0004419,
+    "Fosberg FFWI_precision": 0.0001265,
+    "fires_only_index_catches": 104,
+    "fires_only_FireScope_catches": 501
+   }
+  },
+  "at_1pct_conditions_median": {
+   "fm100": {
+    "index_catches_FS_misses": 8.697,
+    "FS_catches": 6.19
+   },
+   "fm1000": {
+    "index_catches_FS_misses": 10.805,
+    "FS_catches": 7.39
+   },
+   "kbdi": {
+    "index_catches_FS_misses": 197.208,
+    "FS_catches": 486.097
+   },
+   "gust_event": {
+    "index_catches_FS_misses": 15.587,
+    "FS_catches": 13.079
+   },
+   "wind": {
+    "index_catches_FS_misses": 5.344,
+    "FS_catches": 4.981
+   },
+   "offshore_event": {
+    "index_catches_FS_misses": 6.301,
+    "FS_catches": 4.26
+   },
+   "rh_min_event": {
+    "index_catches_FS_misses": 10.323,
+    "FS_catches": 9.855
+   },
+   "vpd_max_event": {
+    "index_catches_FS_misses": 2.732,
+    "FS_catches": 4.473
+   },
+   "air_temp_encoded": {
+    "index_catches_FS_misses": 14605.404,
+    "FS_catches": 14851.116
+   },
+   "temp_anom": {
+    "index_catches_FS_misses": 1.919,
+    "FS_catches": 3.765
+   },
+   "elevation": {
+    "index_catches_FS_misses": 555.294,
+    "FS_catches": 959.418
+   },
+   "slope": {
+    "index_catches_FS_misses": 12.0,
+    "FS_catches": 24.0
+   },
+   "evi": {
+    "index_catches_FS_misses": 0.182,
+    "FS_catches": 0.295
+   },
+   "veg_anom": {
+    "index_catches_FS_misses": -0.01,
+    "FS_catches": 0.028
+   },
+   "wildland": {
+    "index_catches_FS_misses": 1.0,
+    "FS_catches": 1.0
+   },
+   "pop_log": {
+    "index_catches_FS_misses": 2.99,
+    "FS_catches": 0.032
+   }
+  }
+ }
+}
