@@ -1,0 +1,33 @@
+{
+ "none": {
+  "AUROC overall": 0.8011,
+  "AUROC which day": 0.8134,
+  "PR-AUC": 0.001106,
+  "caught top 0.1%": 0.0221,
+  "caught top 1%": 0.1015,
+  "Brier skill overall": 0.0001489,
+  "Brier skill by 5-year group": {
+   "2000-2004": 5.754e-05,
+   "2003-2009": 9.303e-05,
+   "2008-2014": 7.061e-05,
+   "2013-2019": 0.000101,
+   "2018-2023": 0.0002579
+  }
+ },
+ "both": {
+  "AUROC overall": 0.8,
+  "AUROC which day": 0.8119,
+  "PR-AUC": 0.0007458,
+  "caught top 0.1%": 0.0225,
+  "caught top 1%": 0.0964,
+  "Brier skill overall": 0.0001429,
+  "Brier skill by 5-year group": {
+   "2000-2004": 4.895e-05,
+   "2003-2009": 9.166e-05,
+   "2008-2014": 7.6e-05,
+   "2013-2019": 8.791e-05,
+   "2018-2023": 0.0002489
+  }
+ },
+ "growth": "crashed: all predictions NaN with wind_people withheld from the start model; not pursued (D26 shows wind_people does not help on these rows)"
+}
