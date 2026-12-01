@@ -143,7 +143,7 @@ export const hdw = (vpdKpa: number, windMph: number) => vpdKpa * 10 * windMph * 
 export const HDW_CLASSES = [
   { min: 0, label: 'Low', range: 'under 50', rgb: [254, 240, 138] as const },
   { min: 50, label: 'Elevated', range: '50 to 150', rgb: [251, 146, 60] as const },
-  { min: 150, label: 'High', range: '150 to 300', rgb: [220, 38, 38] as const },
+  { min: 150, label: 'Critical', range: '150 to 300', rgb: [220, 38, 38] as const }, // not 'High': that word is the model's tier
   { min: 300, label: 'Extreme', range: '300 and up', rgb: [127, 29, 29] as const },
 ];
 export const hdwClass = (v: number) => [...HDW_CLASSES].reverse().find((c) => v >= c.min)!;

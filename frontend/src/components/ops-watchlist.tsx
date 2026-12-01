@@ -48,7 +48,7 @@ export function WatchList({ f, cellCounty, tierOf, fires, unit, station, setStat
   return (
     <section aria-label="Highest heat zones, next 12 hours" className="space-y-2">
       <h3 className="text-sm font-semibold">Highest heat zones, next 12 h</h3>
-      <p className="text-xs text-muted-foreground">Priority: highest Hot-Dry-Windy in the next 12 hours; FireScope risk breaks ties, then closeness to an active fire.</p>
+      <p className="text-xs text-muted-foreground">Priority: highest Hot-Dry-Windy in the next 12 hours, weighted by how much there is to burn (desert and farmland rank lower); FireScope risk breaks ties, then closeness to an active fire.</p>
 
       <div className="space-y-1">
         <label htmlFor="ops-station-q" className="text-xs font-medium">My station</label>
@@ -113,7 +113,7 @@ export function WatchList({ f, cellCounty, tierOf, fires, unit, station, setStat
                     {r.distMi != null && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{fromStation(station!.lat, station!.lon, r.lat, r.lon)}</span>}
                   </span>
                   <span className="block text-xs tabular-nums text-muted-foreground">
-                    {dangerClass(dangerScore(r.peakHdw, r.tier))?.label ?? 'Low'} fire danger at {f.times[r.peakHour]?.slice(11, 16)} (HDW {Math.round(r.peakHdw)}) · gusts {speed(r.gust, unit)} from {compass(r.gustFrom)}{r.tier ? ` · FireScope ${r.tier}` : ''}
+                    {dangerClass(dangerScore(r.peakHdw, r.tier))?.label ?? 'Low'} fire weather at {f.times[r.peakHour]?.slice(11, 16)} (HDW {Math.round(r.peakHdw)}) · gusts {speed(r.gust, unit)} from {compass(r.gustFrom)}{r.tier ? ` · FireScope ${r.tier}` : ''}
                     {Number.isFinite(r.fireKm) && r.fireKm < 50 ? ` · ${Math.round(r.fireKm / 1.609344)} mi from an active fire` : ''}
                   </span>
                 </button>

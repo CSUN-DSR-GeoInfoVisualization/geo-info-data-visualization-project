@@ -16,7 +16,7 @@ assert.ok(forecastUrl(g).includes('models=gfs_hrrr') && forecastUrl(g).includes(
 // HDW: 2 kPa (20 hPa) x 22.369 mph (10 m/s) = 200
 assert.ok(Math.abs(hdw(2, 22.369) - 200) < 0.1);
 assert.equal(hdwClass(10).label, 'Low');
-assert.equal(hdwClass(200).label, 'High');
+assert.equal(hdwClass(200).label, 'Critical');
 assert.equal(hdwClass(300).label, 'Extreme');
 assert.equal(gustClass(19.9).label, 'Under 20 mph');
 assert.equal(gustClass(50).label, '50 mph and up');
@@ -71,7 +71,7 @@ assert.ok(Math.abs(south.hdw - (s2.hdw + s3.hdw) / 2) < 1e-3, 'linear in time');
 assert.equal(dangerClass(dangerScore(40, 'Low')), null);
 assert.equal(dangerClass(dangerScore(40, 'High'))?.label, 'Elevated', 'HDW 40 on High-tier land is raised one class');
 assert.equal(dangerClass(dangerScore(10, 'Extreme')), null, 'no weather, no zone');
-assert.equal(dangerClass(dangerScore(200, 'Low'))?.label, 'High');
+assert.equal(dangerClass(dangerScore(200, 'Low'))?.label, 'Critical');
 assert.equal(dangerClass(dangerScore(320, 'Low'))?.label, 'Extreme');
 // contours: at hour 12 the south (HDW = 4.1 kPa x 10 x 8.94 m/s = 367) is Extreme, the north is calm
 const zones = dangerZones(fd, 12, () => 'Low');
@@ -89,8 +89,10 @@ assert.ok(near.length > 0 && near.every((r) => (r.distMi ?? 99) <= 30));
 // tie-breaks: FireScope tier, then distance to a fire
 const tie = rankCells(ff, cc, (c) => (c === 'Shasta' ? 'Very High' : 'Low'), []).filter((r) => r.lat > 36);
 assert.equal(tie[0].county, 'Shasta', 'equal HDW: higher FireScope tier first');
-const tie2 = rankCells(ff, cc, () => 'Low', [{ lon: -121.75, lat: 39.75 }]).filter((r) => r.lat > 36);
-assert.ok(tie2[0].fireKm < 40, 'equal HDW and tier: closest to a fire first');
+// equal HDW x fuel and tier (2026-12-01: the rank is HDW x fuel): the cell nearer a fire comes first
+const tie2 = rankCells(ff, cc, () => 'Low', [{ lon: -121.75, lat: 39.75 }]);
+assert.ok(tie2.every((r, k, a) => k === 0 || a[k - 1].peakHdw * a[k - 1].burn !== r.peakHdw * r.burn || a[k - 1].tierRank !== r.tierRank || a[k - 1].fireKm <= r.fireKm), 'ties broken by closeness to a fire');
+assert.ok(rankCells(ff, cc, () => 'Low', []).every((r, i, a) => i === 0 || a[i - 1].peakHdw * a[i - 1].burn >= r.peakHdw * r.burn), 'ranked by HDW x fuel');
 console.log('opsField self-check passed:', zones.length, 'danger polygons at +12 h');
 
 // ---- heat map: same field as the contours, green -> red ramp, clear off land ----
@@ -212,3 +214,9 @@ console.log('heat detection self-check passed:', one.text);
     globalThis.fetch = realFetch;
   }
 })().catch((e) => { console.error(e); process.exit(1); });
+
+// 2026-12-01: the weather-only heat map fades where there is little to burn (MODIS land cover)
+import { burnAt } from '../../frontend/src/lib/opsField';
+assert.ok(burnAt(-115.5, 32.9) < 0.3, 'Imperial Valley desert/farmland fades');
+assert.ok(burnAt(-116.7, 32.9) >= 0.5, 'San Diego back-country chaparral/grass stays strong');
+console.log('burnable mask self-check passed');

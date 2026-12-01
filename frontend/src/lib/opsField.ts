@@ -2,6 +2,7 @@
 // Pure functions only; covered by tests/frontend/opsWeather.check.ts.
 import { contours } from 'd3-contour';
 import countyGeo from '../Data/california-counties.json';
+import burnTiles from '../Data/burnable_tiles.json';
 import { type OpsForecast, hdw, inCalifornia, compass, HOURS } from './opsWeather';
 
 // Regular node grid over California's bbox; forecast cells are the land nodes of this grid.
@@ -97,6 +98,20 @@ export const sampleAll = (fd: Field, lon: number, lat: number, t: number) => {
 
 // --- land mask (0.05 deg) -------------------------------------------------------------------------
 export const MASK = { lon0: -124.5, lat0: 32.5, step: 0.05, nx: 211, ny: 191 };
+// How much there is to burn (0-1) per 0.1-degree tile, from MODIS land cover (scripts/build_burnable_tiles.py):
+// the weather-only heat map fades over desert, farmland and water (owner, 2026-12-01: Imperial lit up red).
+const BURN = burnTiles as Record<string, number>;
+export const burnAt = (lon: number, lat: number) => {
+  const v = BURN[`${(Math.floor(lat * 10 + 1e-9) / 10).toFixed(1)},${(Math.floor(lon * 10 + 1e-9) / 10).toFixed(1)}`];
+  return v === undefined ? 1 : v / 100;
+};
+let burnCache: Float32Array | null = null;
+export function burnMask(): Float32Array {
+  if (burnCache) return burnCache;
+  const b = new Float32Array(MASK.nx * MASK.ny);
+  for (let j = 0; j < MASK.ny; j++) for (let i = 0; i < MASK.nx; i++) b[j * MASK.nx + i] = burnAt(MASK.lon0 + i * MASK.step, MASK.lat0 + j * MASK.step);
+  return (burnCache = b);
+}
 let maskCache: Uint8Array | null = null;
 export function landMask(): Uint8Array {
   if (maskCache) return maskCache;
@@ -115,7 +130,7 @@ export function isLand(lon: number, lat: number): boolean {
 // FireScope risk tier of the county beneath is High or above and HDW is at least 25 (weather must take part).
 export const DANGER = [
   { level: 1, label: 'Elevated', rule: 'HDW 50 to 150, or HDW 25+ on High-tier land', rgb: [245, 158, 11] as const },
-  { level: 2, label: 'High', rule: 'HDW 150 to 300, or one class up on High-tier land', rgb: [234, 88, 12] as const },
+  { level: 2, label: 'Critical', rule: 'HDW 150 to 300, or one class up on High-tier land', rgb: [234, 88, 12] as const },
   { level: 3, label: 'Extreme', rule: 'HDW 300 and up, or one class up on High-tier land', rgb: [185, 28, 28] as const },
 ];
 export const HIGH_TIERS = new Set(['High', 'Very High', 'Extreme']);
@@ -164,7 +179,8 @@ export function dangerRgb(score: number): [number, number, number] {
 
 // Contour the danger score into smooth nested zone polygons (thin outlines + labels over the heat map).
 export function dangerZones(fd: Field, t: number, tierOf: (county: string) => string, grid?: Float64Array): DangerPoly[] {
-  const vals = (grid ?? dangerGrid(fd, t, tierOf)).map((v) => (Number.isNaN(v) ? 0 : v));
+  const burn = burnMask(); // no outline or label where there is almost nothing to burn
+  const vals = (grid ?? dangerGrid(fd, t, tierOf)).map((v, k) => (Number.isNaN(v) || burn[k] < 0.25 ? 0 : v));
   const out: DangerPoly[] = [];
   // d3-contour puts value k at grid point (i, j) = (k % nx, k / nx) + 0.5: undo the half-cell offset.
   const toLL = ([x, y]: number[]) => [MASK.lon0 + (x - 0.5) * MASK.step, MASK.lat0 + (y - 0.5) * MASK.step];
@@ -223,10 +239,12 @@ export const speed = (mph: number, u: SpeedUnit) => `${Math.round(u === 'kn' ? m
 export interface WatchRow {
   cell: number; lon: number; lat: number; county: string; tier: string; tierRank: number;
   peakHdw: number; peakHour: number; gust: number; gustFrom: number; fireKm: number; distMi?: number; bearing?: number;
+  burn: number; // 0-1 mean fuel weight of the cell (MODIS land cover)
 }
 const TIER_RANK: Record<string, number> = { Low: 0, Moderate: 1, High: 2, 'Very High': 3, Extreme: 4 };
 
-// PRIORITY: peak HDW over the next 12 h, then the FireScope tier beneath, then closeness to an active fire.
+// PRIORITY: peak HDW over the next 12 h weighted by how much there is to burn in the cell (so desert and
+// farmland don't top the list), then the FireScope tier beneath, then closeness to an active fire.
 export function rankCells(f: OpsForecast, cellCounty: string[], tierOf: (c: string) => string, fires: { lon: number; lat: number }[],
   opt: { county?: string; station?: { lat: number; lon: number }; radiusMi?: number } = {}): WatchRow[] {
   const rows: WatchRow[] = [];
@@ -246,7 +264,9 @@ export function rankCells(f: OpsForecast, cellCounty: string[], tierOf: (c: stri
     }
     const fireKm = fires.reduce((m, p) => Math.min(m, distBearing(c.lat, c.lon, p.lat, p.lon).km), Infinity);
     const tier = tierOf(cellCounty[i]);
-    rows.push({ cell: i, lon: c.lon, lat: c.lat, county: cellCounty[i], tier, tierRank: TIER_RANK[tier] ?? -1, peakHdw, peakHour, gust, gustFrom, fireKm, distMi, bearing });
+    let burn = 0; // mean fuel weight over the 0.5-degree cell's 25 tiles
+    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) burn += burnAt(c.lon + b * 0.1, c.lat + a * 0.1) / 25;
+    rows.push({ cell: i, lon: c.lon, lat: c.lat, county: cellCounty[i], tier, tierRank: TIER_RANK[tier] ?? -1, peakHdw, peakHour, gust, gustFrom, fireKm, distMi, bearing, burn });
   });
-  return rows.sort((a, b) => b.peakHdw - a.peakHdw || b.tierRank - a.tierRank || a.fireKm - b.fireKm);
+  return rows.sort((a, b) => b.peakHdw * b.burn - a.peakHdw * a.burn || b.tierRank - a.tierRank || a.fireKm - b.fireKm);
 }
