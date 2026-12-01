@@ -147,7 +147,16 @@ def score(raw, date, p37=None):
     info = {"version": art["meta"]["version"], "static_file": static,
             "filled": {c: round(float(d[c].notna().mean()), 3) for c in NEW},
             "inputs_filled_mean": round(float(d[m.cols].notna().mean(axis=1).mean()), 3)}
-    return pd.DataFrame({"probability": p, "percentile": pct}, index=d.index), info
+    out = pd.DataFrame({"probability": p, "percentile": pct}, index=d.index)
+    for c in NEW:  # the live values of the v3.9 inputs (tile details + what-if sliders)
+        out[c] = d[c].values
+    return out, info
+
+
+def load():
+    if "a" not in _loaded:
+        _loaded["a"] = joblib.load(ARTIFACT)
+    return _loaded["a"]
 
 
 def train(out, scores=f"{B}/v39f_recipe_scores.npz"):
