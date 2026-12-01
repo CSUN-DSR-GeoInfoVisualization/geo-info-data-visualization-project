@@ -92,7 +92,7 @@ def save_day(day, path, limit=None):
     np.savez(path, lat=np.concatenate(la_all), lon=np.concatenate(lo_all), fidx=np.concatenate(fi_all), n_files=len(ks), sat=sat)
 
 
-def backfill(data, out_dir, every=10, years=None, shard=None):
+def backfill(data, out_dir, every=10, years=None, shard=None, dates_file=None):
     """D36 bulk: for every fire/control date in the training table, keep every `every`-th GLM file's
     California flashes (decided 2026-11-30: 1-in-10 matches full counts within 25 km of fires, 340 vs 359
     median on 2023-08-15). One small .npz per UTC day; resumable (existing days are skipped)."""
@@ -101,6 +101,9 @@ def backfill(data, out_dir, every=10, years=None, shard=None):
     os.makedirs(out_dir, exist_ok=True)
     dates = sorted(pd.read_csv(data, usecols=["acq_date"])["acq_date"].unique())
     dates = [d for d in dates if d >= "2018-01-01" and (not years or d[:4] in years)]
+    if dates_file:  # priority subset (e.g. the morning Red Flag evaluation's days), fetched before the rest
+        wanted = {l.strip() for l in open(dates_file) if l.strip()}
+        dates = [d for d in dates if d in wanted]
     missing = set()
     if os.path.exists(os.path.join(out_dir, "missing_days.txt")):
         missing = {l.split()[0] for l in open(os.path.join(out_dir, "missing_days.txt"))}
@@ -124,9 +127,11 @@ def backfill(data, out_dir, every=10, years=None, shard=None):
                 failed += 1
                 continue
             la_all.append(la); lo_all.append(lo); fi_all.append(np.full(len(la), j))
-        np.savez(os.path.join(out_dir, f"glm_{ds}.npz"), lat=np.concatenate(la_all) if la_all else np.empty(0),
+        tmp = os.path.join(out_dir, f".glm_{ds}.{os.getpid()}.npz")  # atomic: workers may overlap on a day
+        np.savez(tmp, lat=np.concatenate(la_all) if la_all else np.empty(0),
                  lon=np.concatenate(lo_all) if lo_all else np.empty(0), fidx=np.concatenate(fi_all) if fi_all else np.empty(0),
                  n_files=len(ks), n_failed=failed, every=every, sat=sat)
+        os.replace(tmp, os.path.join(out_dir, f"glm_{ds}.npz"))
         if i % 10 == 0:
             print(i, ds, sat, len(ks), "files", flush=True)
 
@@ -199,8 +204,9 @@ if __name__ == "__main__":
     b.add_argument("--every", type=int, default=10)
     b.add_argument("--years", nargs="+", default=None)
     b.add_argument("--shard", default=None, help="i/n: take every n-th remaining day from i")
+    b.add_argument("--dates-file", default=None, help="only these days (one YYYY-MM-DD per line)")
     a = ap.parse_args()
     if a.cmd == "test":
         test(a.out)
     else:
-        backfill(a.data, a.out_dir, a.every, a.years, a.shard)
+        backfill(a.data, a.out_dir, a.every, a.years, a.shard, a.dates_file)
