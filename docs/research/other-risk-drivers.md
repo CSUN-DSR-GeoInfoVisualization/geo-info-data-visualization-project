@@ -72,3 +72,18 @@ Candidates are ranked by evidence strength per unit of cost.
   - 20 years out of fold, both designs plus fires against random spots;
   - event-clustered intervals;
   - kept only if it earns its weight without costing another measure.
+
+## 4. Further candidates from a second search (2026-11-30)
+
+| # | Driver | Evidence | Free sources to check (≥ 2) |
+|---|---|---|---|
+| 9 | **Live fuel moisture** (observed water content of living plants) | Current moisture dominates fuel drying and antecedent moisture drives fuel build-up in California Random Forest studies; soil moisture and its lag were top predictors ([ScienceDirect](https://www.sciencedirect.com/science/article/abs/pii/S0048969722022483); [ResearchGate](https://www.researchgate.net/publication/359859954_High-resolution_mapping_of_wildfire_drivers_in_California_based_on_machine_learning)) | National Fuel Moisture Database site samples; satellite estimates of fuel moisture ([arXiv](https://arxiv.org/pdf/2305.11910)) |
+| 10 | **Canopy and leaf moisture index (NDMI)** | Leading environmental driver in a California WUI susceptibility study ([ScienceDirect](https://www.sciencedirect.com/science/article/pii/S2212420926003201)) | MODIS and Landsat (Earth Engine) |
+| 11 | **Fuel connectivity and biomass** (continuous vs patchy fuel) | Fuel connectivity and fire weather outrank local fuels for severity across 42 California fires ([Fire Ecology 2026](https://link.springer.com/article/10.1186/s42408-026-00610-4)); biomass cover was the top variable for the 2020 SCU Complex severity ([CDFW](https://nrm.dfg.ca.gov/FileHandler.ashx?DocumentID=202070&inline=)) | LANDFIRE fuel models and canopy cover; GEDI lidar |
+| 12 | **Dew point extremes** | Seasonal maximum and mean dew point were critical factors in California models ([Atmosphere 2025](https://doi.org/10.3390/atmos16040441)) | ERA5 and RTMA (already ingested; a new derived input) |
+| 13 | **Overnight humidity recovery** (fires grow when nights stay dry) | Standard fire-behaviour guidance; not found as a tested predictor in this search, so it needs our own test | Hourly RTMA and ERA5 (already ingested) |
+| 14 | **Atmospheric instability (Haines-type)** (plume growth) | Not found as a tested predictor in this search; needs our own test | ERA5 pressure levels; forecast lifted index (already probed for D36) |
+
+Candidates 12 and 13 reuse weather the pipeline already stores, so they are nearly free to test. Candidates 9–11
+need new sources and come after the cheap ones.
+
