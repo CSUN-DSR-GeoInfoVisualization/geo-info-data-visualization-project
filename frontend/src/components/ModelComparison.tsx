@@ -1,4 +1,5 @@
 import card from "../Data/model_card.json";
+import type { CSSProperties } from "react";
 
 /**
  * About page: how the LIVE model compares with every official fire-danger system, what the
@@ -67,94 +68,106 @@ const WHY: Record<string, string> = {
 const FS = board["FireScope"];
 const best = (k: string) => Math.max(...SYSTEMS.slice(1).map((s) => (board[s.key]?.[k] as number) ?? -1).filter((v) => v >= 0 && v < 1));
 
+const GOOD = "#047857", BAD = "#b91c1c", OPEN = "#b45309";
+const NUM: CSSProperties = { whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" };
+const H4: CSSProperties = { fontWeight: 600, marginBottom: 4 };
+const LIST: CSSProperties = { listStyle: "disc", paddingLeft: 20, display: "grid", gap: 4 };
+// Scroll region rules: index.css has no overflow-x-auto, and a focusable region needs a visible focus ring.
+const STYLES = `
+.fs-mc-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:6px}
+.fs-mc-scroll:focus-visible{outline:2px solid #b91c1c;outline-offset:2px}
+.fs-mc-hint{display:none}
+@media (max-width:1023px){.fs-mc-hint{display:block}}
+`;
+
+/** One scoreboard table; the System column stays pinned while the numbers scroll sideways. */
+function ScoreTable({ cols, label }: { cols: Col[]; label: string }) {
+  return (
+    <div className="fs-mc-scroll" role="region" aria-label={`${label} (scrolls sideways)`} tabIndex={0}>
+      <table className="w-full text-xs" style={{ borderCollapse: "separate", borderSpacing: 0 }}>
+        <thead>
+          <tr className="text-left text-muted-foreground">
+            <th scope="col" className="py-2 px-2 font-medium border-b" style={{ ...STICKY, background: "#fff" }}>System</th>
+            {cols.map((c) => <th key={c.key} scope="col" className="py-2 px-2 font-medium text-right border-b" style={{ whiteSpace: "nowrap" }}>{c.label}</th>)}
+            <th scope="col" className="py-2 px-3 font-medium border-b" style={{ whiteSpace: "nowrap" }}>Beats it?</th>
+          </tr>
+        </thead>
+        <tbody>
+          {SYSTEMS.map((s) => {
+            const r = board[s.key];
+            if (!r) return null;
+            const binary = !!r.own_rate;
+            const fs = s.key === "FireScope";
+            const bg = fs ? "#fef2f2" : "#fff";
+            return (
+              <tr key={s.key} style={fs ? { background: bg, fontWeight: 600 } : undefined}>
+                <th scope="row" className="py-2 px-2 text-left border-b" style={{ ...STICKY, background: bg, fontWeight: fs ? 600 : 400 }}>{s.label}</th>
+                {cols.map((c) => (
+                  <td key={c.key} className="py-2 px-2 text-right border-b" style={NUM}>
+                    {(binary && !c.binaryOk) || typeof r[c.key] !== "number" ? "—" : c.fmt(r[c.key])}
+                  </td>
+                ))}
+                <td className="py-2 px-3 border-b" style={{ minWidth: "10.5rem" }}><BeatsCell sys={s.key} /></td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+const STICKY: CSSProperties = { position: "sticky", left: 0, zIndex: 1, minWidth: "7rem", maxWidth: "9rem", boxShadow: "1px 0 0 var(--border)" };
+
 function BeatsCell({ sys }: { sys: string }) {
   const b = (card as any).beats?.[sys];
   if (!b) return null;
   return b.yes
-    ? <span style={{ color: "#047857", fontWeight: 600 }}>Yes</span>
-    : <span><span style={{ color: "#b91c1c", fontWeight: 600 }}>No</span>
+    ? <span style={{ color: GOOD, fontWeight: 600 }}>Yes</span>
+    : <span><span style={{ color: BAD, fontWeight: 600 }}>No</span>
         <span className="text-muted-foreground" style={{ fontSize: 12 }}> (open: {b.open.join(", ")})</span></span>;
 }
 
 function verdict(i: any) {
   // ml.input_weights_oof stores the verdict itself (decided on 20 years of unseen fires, two measures)
-  if (i.verdict === "earns its weight") return { text: "Earns its weight", cls: "text-emerald-700" };
-  if (i.verdict === "earns weight with its group") return { text: "Earns weight with its group", cls: "text-emerald-700" };
-  if (i.verdict === "over-fitted") return { text: "Over-fitted; being fixed", cls: "text-red-700" };
-  if (i.verdict === "not yet proven") return { text: "Not yet proven", cls: "text-amber-700" };
-  if (i.earned_significant) return { text: "Earns its weight", cls: "text-emerald-700" };
-  if (i.twin_significant) return { text: "Earns weight with its group", cls: "text-emerald-700" };
-  if (i.earned_ci90 && i.earned_ci90[1] <= 0) return { text: "Over-fitted; being fixed", cls: "text-red-700" };
-  return { text: "Not yet proven", cls: "text-amber-700" };
+  if (i.verdict === "earns its weight") return { text: "Earns its weight", color: GOOD };
+  if (i.verdict === "earns weight with its group") return { text: "Earns weight with its group", color: GOOD };
+  if (i.verdict === "over-fitted") return { text: "Over-fitted; being fixed", color: BAD };
+  if (i.verdict === "not yet proven") return { text: "Not yet proven", color: OPEN };
+  if (i.earned_significant) return { text: "Earns its weight", color: GOOD };
+  if (i.twin_significant) return { text: "Earns weight with its group", color: GOOD };
+  if (i.earned_ci90 && i.earned_ci90[1] <= 0) return { text: "Over-fitted; being fixed", color: BAD };
+  return { text: "Not yet proven", color: OPEN };
 }
 
 export function ModelComparison() {
   const rf = board["NWS Red Flag Warning"]?.own_rate;
   return (
-    <div className="space-y-5 text-sm">
+    <div className="text-sm" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+      <style>{STYLES}</style>
       <p className="text-muted-foreground">
         Scored on fires the model never saw: every wildfire in {card.test.years} plus the whole south-high region, weighted to the
         real mix of days (most tile-days have no fire). The question each system answers: will a wildfire that grows past 1,000
         acres start in this tile today?
       </p>
-      <div className="overflow-x-auto">
-        <table className="w-full text-xs">
-          <thead>
-            <tr className="text-left text-muted-foreground border-b">
-              <th className="py-2 pr-3 font-medium">System</th>
-              {COLS.map((c) => <th key={c.key} className="py-2 px-2 font-medium text-right">{c.label}</th>)}
-              <th className="py-2 pl-3 font-medium">Beats it?</th>
-            </tr>
-          </thead>
-          <tbody>
-            {SYSTEMS.map((s) => {
-              const r = board[s.key];
-              if (!r) return null;
-              const binary = !!r.own_rate;
-              return (
-                <tr key={s.key} className="border-b" style={s.key === "FireScope" ? { background: "#fef2f2", fontWeight: 600 } : undefined}>
-                  <td className="py-2 pr-3">{s.label}</td>
-                  {COLS.map((c) => (
-                    <td key={c.key} className="py-2 px-2 text-right tabular-nums" style={{ whiteSpace: "nowrap" }}>
-                      {(binary && !c.binaryOk) || typeof r[c.key] !== "number" ? "—" : c.fmt(r[c.key])}
-                    </td>
-                  ))}
-                  <td className="py-2 pl-3"><BeatsCell sys={s.key} /></td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+      <div>
+        <h4 style={H4}>How we beat them, and where we don't yet</h4>
+        <ul style={LIST}>
+          <li>Ranking: FireScope's AUROC is {FS.AUROC.toFixed(3)} against {best("AUROC").toFixed(3)} for the best official index, a statistically reliable lead over all six indices.</li>
+          <li>Alarms: in its riskiest 10 % of tiles FireScope caught {(FS["fire capture top 10%"] * 100).toFixed(1)} % of large-fire starts, against {(best("fire capture top 10%") * 100).toFixed(1)} % for the best index.</li>
+          <li>Why: the indices each read one slice of fire weather or fuel; FireScope combines fire-day wind, dryness, fuels, terrain and where people are, and separately models whether a fire starts and whether it grows.</li>
+          <li>Probability accuracy: across 20 years of fires the model never trained on (2,758 large fires), FireScope's probabilities beat every official index (Brier and log loss), and FireScope is the only system better than climatology. On the smaller 2024–2025 test the margin over ERC and Fosberg is not yet statistically separable.</li>
+          <li>Not yet: Red Flag Warnings, compared on what each side knew by 6 am (warnings issued before 6 am vs FireScope's forecast-based morning score), caught 11.7 % of large-fire starts in 2024–2025 against FireScope's 6.2 %. FireScope scores every zone every day, so it judges where and when together. Of those two, its weaker half is telling a dangerous day from an ordinary day at the same zone, and that is exactly where forecasters are sharpest (wind-driven days). Training is adding more same-zone comparisons on other days to strengthen it.</li>
+        </ul>
       </div>
-      <div style={{ fontWeight: 600, marginTop: 4 }}>Log loss and alarm quality</div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-xs">
-          <thead>
-            <tr className="text-left text-muted-foreground border-b">
-              <th className="py-2 pr-3 font-medium">System</th>
-              {COLS2.map((c) => <th key={c.key} className="py-2 px-2 font-medium text-right">{c.label}</th>)}
-              <th className="py-2 pl-3 font-medium">Beats it?</th>
-            </tr>
-          </thead>
-          <tbody>
-            {SYSTEMS.map((s) => {
-              const r = board[s.key];
-              if (!r) return null;
-              const binary = !!r.own_rate;
-              return (
-                <tr key={s.key} className="border-b" style={s.key === "FireScope" ? { background: "#fef2f2", fontWeight: 600 } : undefined}>
-                  <td className="py-2 pr-3">{s.label}</td>
-                  {COLS2.map((c) => (
-                    <td key={c.key} className="py-2 px-2 text-right tabular-nums" style={{ whiteSpace: "nowrap" }}>
-                      {(binary && !c.binaryOk) || typeof r[c.key] !== "number" ? "—" : c.fmt(r[c.key])}
-                    </td>
-                  ))}
-                  <td className="py-2 pl-3"><BeatsCell sys={s.key} /></td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+
+      <div style={{ display: "grid", gap: 8 }}>
+        <h4 style={H4}>Ranking and fires caught</h4>
+        <p className="fs-mc-hint text-xs text-muted-foreground">Swipe or scroll each table sideways to see every measure.</p>
+        <ScoreTable cols={COLS} label="Ranking and fires caught, by system" />
+      </div>
+      <div style={{ display: "grid", gap: 8 }}>
+        <h4 style={H4}>Log loss and alarm quality</h4>
+        <ScoreTable cols={COLS2} label="Log loss and alarm quality, by system" />
       </div>
       <p className="text-muted-foreground" style={{ fontSize: 12 }}>
         CSI, Heidke skill and lift are measured at the riskiest 10 % of tile-days (alarm level). The false-alarm ratio is not a
@@ -178,19 +191,8 @@ export function ModelComparison() {
       )}
 
       <div>
-        <div style={{ fontWeight: 600, marginTop: 4, marginBottom: 4 }}>How we beat them, and where we don't yet</div>
-        <ul style={{ listStyle: "disc", paddingLeft: 20, display: "grid", gap: 4 }}>
-          <li>Ranking: FireScope's AUROC is {FS.AUROC.toFixed(3)} against {best("AUROC").toFixed(3)} for the best official index, a statistically reliable lead over all six indices.</li>
-          <li>Alarms: in its riskiest 10 % of tiles FireScope caught {(FS["fire capture top 10%"] * 100).toFixed(1)} % of large-fire starts, against {(best("fire capture top 10%") * 100).toFixed(1)} % for the best index.</li>
-          <li>Why: the indices each read one slice of fire weather or fuel; FireScope combines fire-day wind, dryness, fuels, terrain and where people are, and separately models whether a fire starts and whether it grows.</li>
-          <li>Probability accuracy: across 20 years of fires the model never trained on (2,758 large fires), FireScope's probabilities beat every official index (Brier and log loss), and FireScope is the only system better than climatology. On the smaller 2024–2025 test the margin over ERC and Fosberg is not yet statistically separable.</li>
-          <li>Not yet: Red Flag Warnings, compared on what each side knew by 6 am (warnings issued before 6 am vs FireScope's forecast-based morning score), caught 11.7 % of large-fire starts in 2024–2025 against FireScope's 6.2 %. FireScope scores every zone every day, so it judges where and when together. Of those two, its weaker half is telling a dangerous day from an ordinary day at the same zone, and that is exactly where forecasters are sharpest (wind-driven days). Training is adding more same-zone comparisons on other days to strengthen it.</li>
-        </ul>
-      </div>
-
-      <div>
-        <div style={{ fontWeight: 600, marginTop: 4, marginBottom: 4 }}>What the scores mean</div>
-        <ul style={{ listStyle: "disc", paddingLeft: 20, display: "grid", gap: 4 }}>
+        <h4 style={H4}>What the scores mean</h4>
+        <ul style={LIST}>
           <li><strong>AUROC:</strong> the chance that a random day-and-place where a large fire started is ranked riskier than a random one where none did. 0.5 is a coin flip, 1.0 is perfect. <em>Beating a system here means</em> FireScope more often tells a real large-fire day and place apart from an ordinary one.</li>
           <li><strong>Caught, riskiest X %:</strong> if you raised the alarm only on the riskiest X % of tile-days, the share of large-fire starts inside that alarm. <em>Beating a system here means</em> that with the same number of alarms (the same patrols, crews or warnings), more of the real fires fall inside them, so fewer are missed for the same workload.</li>
           <li><strong>PR-AUC:</strong> of the places flagged as riskiest, how many really had a large fire. <em>Beating a system here means</em> fewer false alarms at the top of the list. At this rarity it is decided by a handful of rows, so ties are common.</li>
@@ -204,21 +206,21 @@ export function ModelComparison() {
       </div>
 
       <div>
-        <div style={{ fontWeight: 600, marginTop: 4, marginBottom: 4 }}>Who uses each system</div>
-        <ul style={{ listStyle: "disc", paddingLeft: 20, display: "grid", gap: 4 }}>
+        <h4 style={H4}>Who uses each system</h4>
+        <ul style={LIST}>
           {SYSTEMS.slice(1).map((s) => <li key={s.key}><strong>{s.label}:</strong> {s.who}</li>)}
         </ul>
       </div>
 
       <div>
-        <div style={{ fontWeight: 600, marginTop: 4, marginBottom: 4 }}>What beating each system means</div>
-        <ul style={{ listStyle: "disc", paddingLeft: 20, display: "grid", gap: 4 }}>
+        <h4 style={H4}>What beating each system means</h4>
+        <ul style={LIST}>
           {SYSTEMS.slice(1).map((s) => BEAT[s.key] && <li key={s.key}><strong>{s.label}:</strong> {BEAT[s.key]}</li>)}
         </ul>
       </div>
 
       <div>
-        <div style={{ fontWeight: 600, marginTop: 4, marginBottom: 4 }}>How much weight each input carries, and why</div>
+        <h4 style={H4}>How much weight each input carries, and why</h4>
         <p className="text-xs text-muted-foreground mb-2">
           <strong>Used by the model:</strong> how far a tile's risk percentile moves when that input goes from low (5th
           percentile) to high (95th), everything else held fixed. <strong>Earned on unseen fires:</strong> how much worse the
@@ -235,41 +237,41 @@ export function ModelComparison() {
           const n = (t: string) => counts[t] ?? 0;
           return (
             <ul className="text-xs" style={{ listStyle: "disc", paddingLeft: 20, display: "grid", gap: 4, marginBottom: 8 }}>
-              <li><strong className="text-emerald-700">Earns its weight</strong> ({n("Earns its weight")} inputs): retrained without this input alone, the model ranks fires it never saw clearly worse; the 90 % confidence interval of the loss sits above zero.</li>
-              <li><strong className="text-emerald-700">Earns weight with its group</strong> ({n("Earns weight with its group")}): dropping it alone barely matters because a twin input carries the same signal (for example lowest humidity and humidity vs normal), but dropping the whole group clearly hurts. The group earns the weight and its members share it.</li>
-              {n("Not yet proven") > 0 && <li><strong className="text-amber-700">Not yet proven</strong> ({n("Not yet proven")}): neither the input alone nor its group shows a reliable effect on either question yet. Each is kept for a physical reason and is being worked on.</li>}
-              <li><strong className="text-red-700">Over-fitted; being fixed</strong> ({n("Over-fitted; being fixed")}): removing it makes predictions on unseen fires better on both questions, so the model has learned noise from it. It is flagged and the next model must fix it.</li>
+              <li><strong style={{ color: GOOD }}>Earns its weight</strong> ({n("Earns its weight")} inputs): retrained without this input alone, the model ranks fires it never saw clearly worse; the 90 % confidence interval of the loss sits above zero.</li>
+              <li><strong style={{ color: GOOD }}>Earns weight with its group</strong> ({n("Earns weight with its group")}): dropping it alone barely matters because a twin input carries the same signal (for example lowest humidity and humidity vs normal), but dropping the whole group clearly hurts. The group earns the weight and its members share it.</li>
+              {n("Not yet proven") > 0 && <li><strong style={{ color: OPEN }}>Not yet proven</strong> ({n("Not yet proven")}): neither the input alone nor its group shows a reliable effect on either question yet. Each is kept for a physical reason and is being worked on.</li>}
+              <li><strong style={{ color: BAD }}>Over-fitted; being fixed</strong> ({n("Over-fitted; being fixed")}): removing it makes predictions on unseen fires better on both questions, so the model has learned noise from it. It is flagged and the next model must fix it.</li>
             </ul>
           );
         })()}
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
+        <div className="fs-mc-scroll" role="region" aria-label="Input weights (scrolls sideways)" tabIndex={0}>
+          <table className="w-full text-xs" style={{ minWidth: "34rem" }}>
             <thead>
               <tr className="text-left text-muted-foreground border-b">
-                <th className="py-2 pr-3 font-medium">Input</th>
-                <th className="py-2 px-2 font-medium text-right">Used by model</th>
-                <th className="py-2 px-2 font-medium text-right">Earned on unseen fires</th>
-                <th className="py-2 px-2 font-medium">Verdict</th>
+                <th scope="col" className="py-2 px-2 font-medium">Input</th>
+                <th scope="col" className="py-2 px-2 font-medium text-right">Used by model</th>
+                <th scope="col" className="py-2 px-2 font-medium text-right">Earned on unseen fires</th>
+                <th scope="col" className="py-2 px-2 font-medium">Verdict</th>
               </tr>
             </thead>
             <tbody>
               {[...card.inputs].sort((a: any, b: any) => (b.shipped_pct_points ?? 0) - (a.shipped_pct_points ?? 0)).map((i: any) => {
                 const v = verdict(i);
                 return (
-                  <tr key={i.key} className="border-b align-top">
-                    <td className="py-2 pr-3">
+                  <tr key={i.key} className="border-b" style={{ verticalAlign: "top" }}>
+                    <td className="py-2 px-2">
                       <div className="font-medium">{NAMES[i.key] ?? i.key}</div>
                       <div className="text-muted-foreground">{WHY[i.group] ?? ""}</div>
                     </td>
-                    <td className="py-2 px-2 text-right tabular-nums">{i.shipped_pct_points} pts</td>
-                    <td className="py-2 px-2 text-right tabular-nums">
+                    <td className="py-2 px-2 text-right" style={NUM}>{i.shipped_pct_points} pts</td>
+                    <td className="py-2 px-2 text-right" style={NUM}>
                       {i.earned_auroc >= 0 ? "+" : ""}{i.earned_auroc?.toFixed(3)}
                       {i.decided_by && <div className="text-muted-foreground">{i.decided_by.includes("overall") ? "overall" : "which day"}</div>}
                       <div className="text-muted-foreground">
                         {i.earned_ci90 ? `90 % CI ${i.earned_ci90[0].toFixed(3)} to ${i.earned_ci90[1].toFixed(3)}` : ""}
                       </div>
                     </td>
-                    <td className={`py-2 px-2 font-medium ${v.cls}`}>{v.text}</td>
+                    <td className="py-2 px-2 font-medium" style={{ color: v.color }}>{v.text}</td>
                   </tr>
                 );
               })}
