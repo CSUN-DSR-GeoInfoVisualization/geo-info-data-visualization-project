@@ -218,3 +218,32 @@ def test_station_qc_drops_a_biased_station_and_spikes():
     hourly[11]["Temperature(F)"] = "61"
     d = raws_daily(hourly, "2026-11-28")[0]
     assert d["tmax_c"] < 17 and d["qc_dropped"] >= 1
+
+
+def test_grid_build_retries_once_on_db_connection_fault(client, monkeypatch):
+    """2026-12-01: a transient Postgres SSL fault ("bad record mac") failed the whole build; it now retries once."""
+    import time
+    from sqlalchemy.exc import OperationalError
+    from routes import research as R
+    from ml import v35
+    monkeypatch.setenv("INTERNAL_CRON_TOKEN", "t0ken")
+    calls = {"n": 0}
+
+    def flaky_build(date, get_feature, fuel=None, power=None):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise OperationalError("SELECT 1", {}, Exception("SSL error: ssl/tls alert bad record mac"))
+        return {"tiles": {}, "inputs_filled_mean": 1.0, "date": str(date)}, {}
+    monkeypatch.setattr(v35, "build_grid", flaky_build)
+    monkeypatch.setattr(R, "_save_cache_to_db", lambda *a, **k: None)
+    monkeypatch.setattr(R, "_load_cache_from_db", lambda *a, **k: None)
+    monkeypatch.setattr(R, "_compute_zone_risk", lambda *a, **k: None)
+    monkeypatch.setattr(R, "_compute_county_risk", lambda *a, **k: {})
+    v35.PROGRESS.clear()
+    r = client.post("/api/research/admin/build-v35-grid", headers={"X-Internal-Token": "t0ken"})
+    assert r.status_code == 202
+    for _ in range(100):
+        if v35.PROGRESS.get("stage") in ("done", "failed"):
+            break
+        time.sleep(0.05)
+    assert calls["n"] == 2 and v35.PROGRESS.get("stage") == "done", v35.PROGRESS
