@@ -541,12 +541,6 @@ export function AuthPage({ onAuthSuccess }: AuthPageProps) {
               </p>
             </div>
           </Card>
-
-          <p className="text-center text-xs" style={{ color: "#57534e", marginTop: 20, lineHeight: 1.6 }}>
-            Wildfire Prediction Senior Research Project, California State University, Northridge
-            <br />
-            Ido Cohen, Alex Hernandez-Abrego, Sannia Jean, Ivan Lopez, Tony Song
-          </p>
         </div>
       </main>
     </div>
