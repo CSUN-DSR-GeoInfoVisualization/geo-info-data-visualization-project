@@ -961,7 +961,7 @@ function FireFacilitiesOverlay({
                 </div>
               )}
               <div className="border-t" style={SOURCE}>
-                Source: CalOES California Shelter system mirror of the FEMA NSS inventory.
+                Source: {s.source === 'red_cross' ? 'American Red Cross open shelters' : 'FEMA National Shelter System'}.
               </div>
             </div>
           );
@@ -1396,7 +1396,11 @@ export function EvacuationRoutes() {
                 {' · '}
                 <span style={{ color: TONE.purple.text }}>{evacCounts.shelterInPlace} shelter-in-place</span>
               </strong>{' '}
-              active in California now. Red zone: leave now. Orange: be ready to leave. Purple: stay indoors where you are.
+              active in California now.
+              {/* explain only the zone colors that are actually on the map (owner 2026-11-30: "0 orders · Red zone: leave now" contradicted itself) */}
+              {evacCounts.orders > 0 && ' Red zone: leave now.'}
+              {evacCounts.warnings > 0 && ' Orange zone: be ready to leave.'}
+              {evacCounts.shelterInPlace > 0 && ' Purple zone: stay indoors where you are.'}
               <SourceLine>Cal OES statewide feed, checked every minute. Lifted zones drop off automatically.</SourceLine>
             </>
           ) : (
@@ -1444,7 +1448,7 @@ export function EvacuationRoutes() {
                 <span style={{ color: TONE.amber.text }}>{' '}{shelterFeed.downSources.join(', ')} not responding, so this list may be incomplete.</span>
               )}
               <SourceLine>
-                CalOES / FEMA shelter data, checked every 5 minutes{shelterFeed.asOf ? `. Updated ${fmtPT(shelterFeed.asOf)}` : ''}.
+                FEMA and American Red Cross shelter data, checked every 5 minutes{shelterFeed.asOf ? `. Updated ${fmtPT(shelterFeed.asOf)}` : ''}.
               </SourceLine>
             </>
           )}
