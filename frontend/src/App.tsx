@@ -458,29 +458,25 @@ export default function App() {
         </main>
 
         {/* Footer */}
-        <footer className="border-t bg-muted/30 mt-12">
-          <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-              <div>
-                <div className="flex items-center mb-4">
-                  <FireScopeBrandMark height={32} variant="plain" />
-                </div>
+        {/* Compact footer (2026-12-01, owner: "far too large"; design-taste direction + impeccable + ui-ux-pro-max):
+            one band instead of three columns; links in one wrapping row; the 911 line kept prominent. */}
+        <footer className="border-t bg-muted/30 mt-10">
+          <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-5">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
+              <div className="flex items-center gap-3 min-w-0">
+                <FireScopeBrandMark height={24} variant="plain" />
                 <p className="text-sm text-muted-foreground">
-                  The daily chance that a wildfire growing past 1,000 acres starts near you, for every part of
-                  California, checked against the official fire-danger systems.
+                  Daily large-wildfire start risk for California, checked against the official fire-danger systems.
                 </p>
               </div>
-
               <nav aria-label="Footer">
-                <h2 className="font-medium mb-2 text-base">Pages</h2>
-                <ul className="text-sm">
+                <ul className="flex flex-wrap items-center gap-x-1 gap-y-0 text-sm">
                   {[...visibleNavLinks, ...extraNavLinks].map(({ page, label }) => (
                     <li key={page}>
                       <button
                         type="button"
                         onClick={() => goToPage(page)}
-                        className="text-muted-foreground hover:underline underline-offset-4 flex items-center"
-                        style={{ minHeight: 44 }}
+                        className={`fs-foot-link rounded px-2 underline-offset-4 hover:underline ${currentPage === page ? "text-foreground font-medium underline" : "text-muted-foreground"}`}
                         aria-current={currentPage === page ? "page" : undefined}
                       >
                         {label}
@@ -489,22 +485,16 @@ export default function App() {
                   ))}
                 </ul>
               </nav>
-
-              <div>
-                <h2 className="font-medium mb-4 text-base">In an emergency</h2>
-                <p className="text-sm text-muted-foreground">
-                  Call <strong className="text-foreground">911</strong>. FireScope is a planning tool, not an
-                  emergency alert service: always follow evacuation orders from local officials.
-                </p>
-              </div>
             </div>
-
-            <div className="border-t mt-8 pt-8 text-center text-sm text-muted-foreground">
+            <div className="mt-3 pt-3 border-t flex flex-col gap-1 sm:flex-row sm:justify-between text-xs text-muted-foreground">
               <p>
-                © {new Date().getFullYear()} FireScope. Weather alerts from the National Weather Service; fire history from CAL FIRE.
+                In an emergency, call <strong className="text-foreground">911</strong>. FireScope is a planning tool, not an
+                alert service: always follow evacuation orders from local officials.
               </p>
+              <p className="shrink-0">© {new Date().getFullYear()} FireScope · Weather: National Weather Service · Fire history: CAL FIRE</p>
             </div>
           </div>
+          <style>{`.fs-foot-link{min-height:32px}@media (pointer:coarse){.fs-foot-link{min-height:44px;padding-left:10px;padding-right:10px}}.fs-foot-link:focus-visible{outline:2px solid currentColor;outline-offset:2px}`}</style>
         </footer>
       </div>
     </APIProvider>
