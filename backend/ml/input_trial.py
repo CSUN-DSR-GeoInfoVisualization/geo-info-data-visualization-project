@@ -29,8 +29,14 @@ DAY_CTL = ("same_place", "same_place_day")
 B = "/home/cohedo/firescope_backfill"
 
 
-def _cc_scores(dev, b_dev):
-    """Case-crossover out-of-fold score per row (ranking) under the current T.COLS / T.CST."""
+def _cc_scores(dev, b_dev, skip=None):
+    """Case-crossover out-of-fold score per row (ranking) under the current T.COLS / T.CST.
+    skip: {"place"|"day"|"growth": [cols]} kept out of that part (a place-only input never enters the day
+    model, which compares one place across days; D38, 2026-11-30)."""
+    skip = skip or {}
+    def cc(part):
+        keep = [i for i, c in enumerate(T.COLS) if c not in skip.get(part, [])]
+        return [T.COLS[i] for i in keep], [T.CST[i] for i in keep]
     ct, fire, g = dev["control_type"].fillna("").values, dev["fire"].values == 1, dev["_grp"].values
     s = np.full(len(dev), np.nan)
     clip = lambda p: np.clip(p, 1e-9, 1 - 1e-9)
@@ -39,9 +45,9 @@ def _cc_scores(dev, b_dev):
         if dev.loc[te, "large_start"].sum() == 0:
             continue
         tr = ~te
-        mp, sp, cp = T._fit(dev[tr & (fire | np.isin(ct, PLACE_CTL))], "fire", T.COLS, T.CST)
-        md, sd, cd = T._fit(dev[tr & (fire | np.isin(ct, DAY_CTL))], "fire", T.COLS, T.CST)
-        mb, sb, cb = T._fit(b_dev[b_dev["_grp"] != grp], "large", T.COLS, T.CST)
+        mp, sp, cp = T._fit(dev[tr & (fire | np.isin(ct, PLACE_CTL))], "fire", *cc("place"))
+        md, sd, cd = T._fit(dev[tr & (fire | np.isin(ct, DAY_CTL))], "fire", *cc("day"))
+        mb, sb, cb = T._fit(b_dev[b_dev["_grp"] != grp], "large", *cc("growth"))
         X = dev[te]
         part = lambda m, sc, c: clip(m.predict_proba(sc.transform(X[c].values))[:, 1])
         s[te] = _logit(part(mp, sp, cp)) + BETA * _logit(part(md, sd, cd)) + np.log(part(mb, sb, cb))
@@ -64,7 +70,7 @@ def _met(s, p, y, w):
             "Brier skill": 1 - np.average((p - y) ** 2, weights=w) / (b * (1 - b))}
 
 
-def trial(name, add_fn, cols, cst, out, n_boot=300, data=f"{B}/merged_v38.csv"):
+def trial(name, add_fn, cols, cst, out, n_boot=300, data=f"{B}/merged_v38.csv", parts=("place", "day", "growth")):
     """add_fn(df) -> df with the new column(s); applied to training and growth rows alike."""
     _bi = T.build_inputs
     T.build_inputs = lambda d, w: add_fn(_bi(d, w))
@@ -78,7 +84,7 @@ def trial(name, add_fn, cols, cst, out, n_boot=300, data=f"{B}/merged_v38.csv"):
     try:
         for v, (c, k) in (("without", (cols0, cst0)), ("with", (cols0 + cols, cst0 + cst))):
             T.COLS[:], T.CST[:] = c, k
-            S[v] = _cc_scores(dev, b_dev)
+            S[v] = _cc_scores(dev, b_dev, {p: cols for p in ("place", "day", "growth") if p not in parts})
             print(name, v, "scored", flush=True)
     finally:
         T.COLS[:], T.CST[:] = cols0, cst0
@@ -88,7 +94,7 @@ def trial(name, add_fn, cols, cst, out, n_boot=300, data=f"{B}/merged_v38.csv"):
     ok = ~np.isnan(S["with"]) & ~np.isnan(S["without"])
     designs = {"all rows": ok, "established": ok & (ct != "same_place_day"),
                "fires vs random spots": ok & ((dev["fire"].values == 1) | (ct == "spatial"))}
-    res = {"candidate": name, "inputs": cols, "filled share": filled}
+    res = {"candidate": name, "inputs": cols, "in parts": list(parts), "filled share": filled}
     for dn, m in designs.items():
         d = dev[m]
         yy, ww, gg, ee = y[m], T._population_weights(d), g[m], ev[m]
