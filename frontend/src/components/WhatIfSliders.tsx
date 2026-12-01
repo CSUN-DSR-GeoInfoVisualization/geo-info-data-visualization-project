@@ -149,7 +149,8 @@ const WI_CSS = `
 .fs-wi-field:focus-within { border-color: ${ACCENT}; box-shadow: 0 0 0 3px ${ACCENT}33; }
 .fs-wi-input { width: 4.5rem; border: 0; outline: none; background: transparent; text-align: right; font-size: 14px;
   font-variant-numeric: tabular-nums; color: #18181b; padding: 0; }
-.fs-wi-unit { font-size: 12px; color: #71717a; white-space: nowrap; }
+.fs-wi-unit { font-size: 12px; line-height: 1; color: #71717a; white-space: nowrap; }
+.fs-wi-input { line-height: 1; }
 .fs-wi-range { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 28px; margin: 6px 0 2px;
   background: transparent; touch-action: manipulation; }
 .fs-wi-range:focus { outline: none; }
