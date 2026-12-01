@@ -679,6 +679,14 @@ export function History() {
   const [showPerimeters, setShowPerimeters] = useState(true);
   const [showDins, setShowDins] = useState(false);
   const [fireData, setFireData] = useState<any>(null); // Filtered features for the selected year
+  // The year's perimeters for the 3D view (already loaded for the 2D map); the 3D fire's own perimeter(s) flagged
+  // `_main` so they draw emphasized. Matched the same way as fire3d: by name, else by the index's `perimeters`.
+  const perims3d = useMemo(() => {
+    if (!fire3d || !fireData?.features?.length) return [];
+    const keys = new Set<string>([key3d(fire3d.name), ...(((fire3d as any).perimeters as string[] | undefined) || []).map(key3d)]);
+    if (selectedFire) keys.add(key3d(selectedFire.FIRE_NAME));
+    return fireData.features.map((f: any) => ({ ...f, properties: { ...f.properties, _main: keys.has(key3d(f.properties?.FIRE_NAME)) } }));
+  }, [fireData, fire3d, selectedFire]);
   // Fire name -> FRAP-recorded cause, so a damaged structure's popup can say what
   // started the fire that damaged it.
   const fireCauseByName = useMemo(() => {
@@ -1026,7 +1034,7 @@ export function History() {
             <CardContent>
               {show3d && fire3d && (
                 <Suspense fallback={<div className="w-full h-96 rounded-lg border flex items-center justify-center text-sm text-muted-foreground" role="status">Loading 3D view…</div>}>
-                  <History3D fire={fire3d} start={start3d} />
+                  <History3D fire={fire3d} start={start3d} perimeters={perims3d} />
                 </Suspense>
               )}
               {/* Google Map — stays mounted under the 3D view so "Back to map" returns to the same place. */}

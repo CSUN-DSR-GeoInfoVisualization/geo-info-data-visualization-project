@@ -5,9 +5,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { MapboxOverlay } from '@deck.gl/mapbox';
-import { ColumnLayer, PolygonLayer } from '@deck.gl/layers';
+import { ColumnLayer, GeoJsonLayer, PolygonLayer, ScatterplotLayer } from '@deck.gl/layers';
 import { ArrowClockwise, ArrowCounterClockwise, Angle, ArrowsOut, MagnifyingGlassPlus, X } from '@phosphor-icons/react';
 import { apiFetch } from '../services/api';
+// California outline dissolved from the risk maps' county file (scripts/build_california_outline.py).
+import caOutline from '../Data/california-outline.json';
 
 export type FootprintFire = { id: string; year: number; name: string };
 type Structure = { damage: string; address: string | null; type: string | null; category: string | null; lon: number; lat: number };
@@ -28,6 +30,17 @@ const DAMAGE: { key: string; label: string; rgb: [number, number, number] }[] = 
 const RGB = Object.fromEntries(DAMAGE.map((d) => [d.key, d.rgb])) as Record<string, [number, number, number]>;
 const colorOf = (k: string): [number, number, number, number] => [...(RGB[k] || [156, 163, 175]), 235] as [number, number, number, number];
 
+// Perimeter colors by fire size, as on the 2D History map (outline color = size).
+const SIZES: { label: string; min: number; rgb: [number, number, number] }[] = [
+  { label: '10k+ ac', min: 10000, rgb: [139, 0, 0] },
+  { label: '1k–10k ac', min: 1000, rgb: [220, 38, 38] },
+  { label: '100–1k ac', min: 100, rgb: [249, 115, 22] },
+  { label: '<100 ac', min: 0, rgb: [234, 179, 8] },
+];
+const sizeRgb = (acres: number) => (SIZES.find((z) => acres >= z.min) || SIZES[3]).rgb;
+const BORDER: [number, number, number] = [30, 41, 59]; // slate-800: reads on light basemap tiles
+// Flat layers write no depth, so the extruded buildings drawn after them always sit on top.
+const FLAT = { depthWriteEnabled: false, depthCompare: 'always' } as const;
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 // The OpenFreeMap style supplies its own OpenFreeMap / OpenMapTiles / OpenStreetMap credit.
 const ATTRIBUTION = 'Buildings: <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps</a> · Damage: CAL FIRE DINS';
@@ -43,6 +56,10 @@ const fmtDate = (t: number | null) => (t ? new Date(t).toLocaleDateString(undefi
 const MAP_CSS = `.history-3d .maplibregl-ctrl-group button { width: 44px; height: 44px; }`;
 const FOCUS ='focus-visible:ring-[3px] focus-visible:ring-ring/50 outline-none';
 const CTL = `inline-flex items-center justify-center gap-2 bg-white/95 border rounded-md shadow text-gray-800 text-sm font-medium hover:bg-gray-100 active:bg-gray-200 cursor-pointer ${FOCUS}`;
+
+// Index into `structures` of whatever was picked: dot data are the indices; footprints and columns carry `s`.
+const structureOf = (info: any): number | null =>
+  info?.object == null ? null : info.layer?.id === 'damage-dots' ? info.object : info.object.s ?? null;
 
 // Centre of the heaviest damage: the ~400 m cell (plus its neighbours) with the most damaged buildings.
 function worstDamageCentre(structures: Structure[]): [number, number] | null {
@@ -61,7 +78,7 @@ function worstDamageCentre(structures: Structure[]): [number, number] | null {
   return [sx / n, sy / n];
 }
 
-export default function History3D({ fire, start }: { fire: FootprintFire; start: { lat: number; lng: number; zoom: number } | null }) {
+export default function History3D({ fire, start, perimeters = [] }: { fire: FootprintFire; start: { lat: number; lng: number; zoom: number } | null; perimeters?: any[] }) {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const overlayRef = useRef<MapboxOverlay | null>(null);
@@ -86,6 +103,15 @@ export default function History3D({ fire, start }: { fire: FootprintFire; start:
       else if (f.geometry.type === 'MultiPolygon') for (const p of f.geometry.coordinates) polygons.push({ polygon: p, damage, height, s });
     }
     return { polygons, columns, drawn: drawn.size };
+  }, [data]);
+  const mainRgb = useMemo(() => {
+    const main = perimeters.filter((f) => f?.properties?._main);
+    return main.length ? sizeRgb(Math.max(...main.map((f) => +f.properties.GIS_ACRES || 0))) : null;
+  }, [perimeters]);
+  // Dot draw order: least to most damaged, so from far out a cluster reads by its worst damage.
+  const dotOrder = useMemo(() => {
+    const rank = Object.fromEntries(DAMAGE.map((d, i) => [d.key, DAMAGE.length - i]));
+    return (data?.structures || []).map((_, i) => i).sort((a, b) => (rank[data!.structures[a].damage] || 0) - (rank[data!.structures[b].damage] || 0));
   }, [data]);
   const worst = useMemo(() => (data ? worstDamageCentre(data.structures) : null), [data]);
 
@@ -127,14 +153,14 @@ export default function History3D({ fire, start }: { fire: FootprintFire; start:
     if (boxRef.current.clientWidth < 640) map.once('load', () => boxRef.current?.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
     const overlay = new MapboxOverlay({
       interleaved: true, layers: [], pickingRadius: 2,
-      onHover: HOVER ? (info: any) => setHovered(info?.object ? info.object.s : null) : undefined,
+      onHover: HOVER ? (info: any) => setHovered(structureOf(info)) : undefined,
     });
     map.addControl(overlay);
     // Taps and clicks go through MapLibre's own click (it fires for touch taps too), so a tap on a
     // building pins its card and a tap on empty map closes it. Fingers get a wider hit area.
     map.on('click', (e) => {
       const info = overlay.pickObject({ x: e.point.x, y: e.point.y, radius: COARSE ? 10 : 2 });
-      setPinned(info?.object ? (info.object as any).s : null);
+      setPinned(structureOf(info));
     });
     if (HOVER) map.getCanvas().addEventListener('mouseleave', () => setHovered(null));
     mapRef.current = map;
@@ -166,6 +192,27 @@ export default function History3D({ fire, start }: { fire: FootprintFire; start:
   useEffect(() => {
     overlayRef.current?.setProps({
       layers: [
+        new GeoJsonLayer({
+          id: 'ca-border', data: caOutline as any, stroked: true, filled: false,
+          getLineColor: [...BORDER, 230], lineWidthUnits: 'pixels', getLineWidth: 2, parameters: FLAT,
+        }),
+        // The year's burned areas: light fill + size-colored outline; this fire's own perimeter emphasized.
+        new GeoJsonLayer({
+          id: 'fire-perimeters', data: { type: 'FeatureCollection', features: perimeters } as any,
+          stroked: true, filled: true, lineWidthUnits: 'pixels', parameters: FLAT,
+          getFillColor: (f: any) => [...sizeRgb(+f.properties.GIS_ACRES || 0), f.properties._main ? 46 : 22] as any,
+          getLineColor: (f: any) => [...sizeRgb(+f.properties.GIS_ACRES || 0), f.properties._main ? 255 : 170] as any,
+          getLineWidth: (f: any) => (f.properties._main ? 3.5 : 1.5),
+          updateTriggers: { getFillColor: [perimeters], getLineColor: [perimeters], getLineWidth: [perimeters] },
+        }),
+        // Every inspected building as a dot, so damage clusters show from far out; up close the
+        // dots (3 m) sit under their extruded footprints.
+        new ScatterplotLayer({
+          id: 'damage-dots', data: dotOrder, pickable: true, parameters: FLAT,
+          getPosition: (i: number) => [data!.structures[i].lon, data!.structures[i].lat], getRadius: 3, radiusUnits: 'meters',
+          radiusMinPixels: 2.5, radiusMaxPixels: 6, stroked: false,
+          getFillColor: (i: number) => colorOf(data!.structures[i].damage),
+        }),
         new PolygonLayer({
           id: 'damage-footprints', data: polygons, extruded: true, wireframe: false, pickable: true,
           getPolygon: (d: any) => d.polygon, getElevation: (d: any) => d.height,
@@ -181,7 +228,7 @@ export default function History3D({ fire, start }: { fire: FootprintFire; start:
         }),
       ],
     });
-  }, [polygons, columns]);
+  }, [polygons, columns, perimeters, data, dotOrder]);
 
   const rotate = (deg: number) => mapRef.current?.easeTo({ bearing: (mapRef.current.getBearing() + deg) % 360, duration: ms(300) });
   const tilt = () => { const m = mapRef.current; if (m) m.easeTo({ pitch: m.getPitch() > 20 ? 0 : PITCH, duration: ms(300) }); };
@@ -255,6 +302,28 @@ export default function History3D({ fire, start }: { fire: FootprintFire; start:
               </li>
             ))}
           </ul>
+          <p className="text-xs text-muted-foreground mt-2">Zoomed out, each inspected building is a dot in the same colors, so you can see where to zoom in.</p>
+        </div>
+        <div>
+          <h4 className="font-bold text-sm mb-2">Map lines</h4>
+          <ul className="grid grid-cols-2 gap-2 text-xs">
+            {mainRgb && (
+              <li className="flex items-center gap-2 col-span-2">
+                <span className="shrink-0" style={{ width: 20, height: 12, border: `3px solid rgb(${mainRgb.join(',')})`, background: `rgba(${mainRgb.join(',')},0.18)`, borderRadius: 2 }} aria-hidden="true" />
+                <span>{fire.name} Fire burned area (thick outline)</span>
+              </li>
+            )}
+            {SIZES.map((z) => (
+              <li key={z.label} className="flex items-center gap-2">
+                <span className="shrink-0" style={{ width: 20, height: 12, border: `1.5px solid rgb(${z.rgb.join(',')})`, background: `rgba(${z.rgb.join(',')},0.09)`, borderRadius: 2 }} aria-hidden="true" />
+                <span>Other {fire.year} fires, {z.label}</span>
+              </li>
+            ))}
+            <li className="flex items-center gap-2 col-span-2">
+              <span className="shrink-0" style={{ width: 20, height: 0, borderTop: `2px solid rgb(${BORDER.join(',')})` }} aria-hidden="true" />
+              <span>California border</span>
+            </li>
+          </ul>
         </div>
         <p className="text-xs text-muted-foreground">
           {COARSE ? 'Two fingers to move, tilt and rotate, or use the buttons. Tap a building for its details; tap empty map to close them.'
@@ -262,7 +331,7 @@ export default function History3D({ fire, start }: { fire: FootprintFire; start:
           {' '}Short round columns are inspected buildings with no footprint on today's map (often because they were destroyed and cleared). Press Esc to go back.
         </p>
         <p className="text-xs text-muted-foreground">
-          Sources: CAL FIRE Damage Inspection (DINS) · building footprints and heights from Overture Maps Foundation · basemap OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors.
+          Sources: CAL FIRE Damage Inspection (DINS) · building footprints and heights from Overture Maps Foundation · fire perimeters from CAL FIRE FRAP and NIFC, as on the 2D map · basemap OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors.
         </p>
       </div>
     </div>
