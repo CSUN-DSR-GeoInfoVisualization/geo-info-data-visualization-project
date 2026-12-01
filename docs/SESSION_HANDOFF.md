@@ -19,7 +19,7 @@ Tiers are percentiles against ordinary days in the tile's region.
 - Code: `backend/ml/train_ab.py` (training, gates, calibration), `backend/ml/v35.py` (live grid,
   scoring, what-if), `backend/ml/gates.py` (verification gates), artifact `backend/ml/models/v37_ab.pkl`
   (`v36_ab.pkl` / `v35_ab.pkl` kept for rollback). `backend/ml/inference.py` is the v3.4 fallback only.
-- Live grid: 4,142 tiles, built twice daily by `.github/workflows/v35-grid.yml` (06:00 and 14:00 PT,
+- Live grid: 4,142 tiles, built twice daily by `.github/workflows/risk-grid.yml` (06:00 and 14:00 PT,
   with :45 backups that skip if a grid was just built). Status: `GET /api/research/admin/v35-status`.
 - Zones (counties, ZIPs, census tracts, 2,834 cities & neighborhoods) take the tile under their center;
   zone caches are keyed to their boundary file.

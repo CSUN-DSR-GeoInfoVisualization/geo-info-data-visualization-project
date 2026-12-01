@@ -1,6 +1,6 @@
-name: v3.5 risk grid
+name: Risk grid
 
-# Builds the v3.5 wildfire-risk grid (every California land tile, A x B model) on the API and
+# Builds the live model's wildfire-risk grid (every California land tile) on the API and
 # refreshes the four zone caches from it. The API runs the build in a background thread and
 # answers 202 at once; this job then polls /admin/v35-status until today's grid is live.
 # 14:00 UTC (06-07 PT) scores today from the forecast; 22:00 UTC (14-15 PT) re-scores with the
@@ -32,7 +32,7 @@ permissions:
   contents: write   # monthly tile-log releases (D13a)
 
 concurrency:
-  group: v35-grid
+  group: risk-grid
   cancel-in-progress: false
 
 jobs:
@@ -79,7 +79,7 @@ jobs:
               echo "no build visible; restart $restarts"
               curl -s -X POST -H "X-Internal-Token: $INTERNAL_CRON_TOKEN" --max-time 60 "$API_BASE/admin/build-v35-grid"; echo
             fi
-            if [ "$stage" = "failed" ]; then echo "::error::grid build failed ($err); v3.4 keeps serving"; exit 1; fi
+            if [ "$stage" = "failed" ]; then echo "::error::grid build failed ($err); the previous grid keeps serving"; exit 1; fi
             if [ "$updated" != "$last_update" ]; then last_update=$updated; last_change=$(date -u +%s); fi
             if [ $(( $(date -u +%s) - last_change )) -gt 1200 ]; then echo "::error::grid build stalled 20 min at $stage"; exit 1; fi
           done

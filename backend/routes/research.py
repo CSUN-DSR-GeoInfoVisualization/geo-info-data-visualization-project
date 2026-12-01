@@ -874,7 +874,7 @@ _V35_BUILD_LOCK = threading.Lock()
 @research_bp.route('/admin/build-v35-grid', methods=['POST'])
 def build_v35_grid():
     """Build today's v3.5 grid (every CA land tile) in the background, then refresh the four zone
-    caches from it. Called by .github/workflows/v35-grid.yml; returns 202 at once (the build
+    caches from it. Called by .github/workflows/risk-grid.yml; returns 202 at once (the build
     takes minutes, beyond gunicorn's 90 s request timeout)."""
     import hmac
     if not hmac.compare_digest(request.headers.get('X-Internal-Token', ''), os.getenv('INTERNAL_CRON_TOKEN') or '\0'):
