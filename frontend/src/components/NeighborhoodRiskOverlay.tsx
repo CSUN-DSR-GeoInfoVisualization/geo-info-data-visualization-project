@@ -20,6 +20,8 @@ interface ZoneRisk {
   [k: string]: any;  // v3.5+ fields: inputs, official, percentile, probability, model
 }
 interface Props {
+  /** false hides the zones in place (layer clone, no overlay rebuild). */
+  visible?: boolean;
   onZoneClick?: (name: string, risk: ZoneRisk) => void;
   zoneType?: "neighborhoods";
 }
@@ -28,12 +30,13 @@ const _cache: Record<string, { geo: any; risk: Record<string, ZoneRisk> }> = {
   neighborhoods: { geo: null, risk: {} },
 };
 
-export function NeighborhoodRiskOverlay({ onZoneClick, zoneType = "neighborhoods" }: Props) {
+export function NeighborhoodRiskOverlay({ onZoneClick, zoneType = "neighborhoods", visible = true }: Props) {
   const c = _cache[zoneType];
   let _cachedGeo = c.geo;
   let _cachedRisk = c.risk;
   const map = useMap();
   const overlayRef = useRef<GoogleMapsOverlay | null>(null);
+  const layerRef = useRef<GeoJsonLayer | null>(null);
   const riskDataRef = useRef<Record<string, ZoneRisk>>(_cachedRisk);
   const onClickRef = useRef(onZoneClick);
   const [geoData, setGeoData] = useState<any>(_cachedGeo);
@@ -76,7 +79,8 @@ export function NeighborhoodRiskOverlay({ onZoneClick, zoneType = "neighborhoods
       }),
     };
     overlayRef.current.setProps({
-      layers: [new GeoJsonLayer({
+      layers: [(layerRef.current = new GeoJsonLayer({
+        visible,
         id: "neighborhood-risk-zones",
         data: enriched,
         pickable: true, stroked: true, filled: true,
@@ -98,9 +102,14 @@ export function NeighborhoodRiskOverlay({ onZoneClick, zoneType = "neighborhoods
           }
         },
         updateTriggers: { getFillColor: [Object.keys(riskData).length] },
-      })],
+      }))],
     });
   }, [geoData, riskData]);
+
+  useEffect(() => {
+    const l = layerRef.current;
+    if (l && overlayRef.current && l.props.visible !== visible) overlayRef.current.setProps({ layers: [(layerRef.current = l.clone({ visible }))] });
+  }, [visible]);
 
   return null;
 }

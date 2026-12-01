@@ -19,6 +19,7 @@ import { ZipCodeRiskOverlay } from "./ZipCodeRiskOverlay";
 import { CensusTractRiskOverlay } from "./CensusTractRiskOverlay";
 import { NeighborhoodRiskOverlay } from "./NeighborhoodRiskOverlay";
 import { ZoneV35Details, type V35Zone } from "./ZoneV35Details";
+import { OpsPanel, OpsPickCard, useOpsForecast, useOpsLayers, type OpsToggles, type OpsPick } from "./fire-ops";
 
 interface MapLayer {
   id: string;
@@ -188,6 +189,21 @@ export function RiskMap() {
   const [zoneLevel, setZoneLevel] = useState<ZoneLevel>("counties");
   const [loadingFires, setLoadingFires] = useState(true);
   const [firesError, setFiresError] = useState(false);
+  const [show, setShow] = useState<OpsToggles>({ zones: true, fires: true, wind: false, heat: false, spread: false });
+  const [hour, setHour] = useState(0);
+  const [perimeters, setPerimeters] = useState<any>(null);
+  const [opsPick, setOpsPick] = useState<OpsPick | null>(null);
+  const forecast = useOpsForecast(show.wind || show.heat || show.spread);
+  // One tap reaches every overlay: a tap on a weather mark shows the weather, not also the zone.
+  const opsPickAt = useRef(0);
+  const onOpsPick = useCallback((p: OpsPick) => {
+    setOpsPick(p);
+    if (p.kind === 'cell' && p.area) return;
+    opsPickAt.current = Date.now();
+    setSelectedZone(null);
+  }, []);
+  const pickZone = (z: Parameters<typeof setSelectedZone>[0]) => { if (Date.now() - opsPickAt.current > 300) setSelectedZone(z); };
+  const opsLayers = useOpsLayers(forecast.f, hour, perimeters, show, onOpsPick);
 
   useEffect(() => {
     let cancelled = false;
@@ -287,29 +303,33 @@ export function RiskMap() {
                     {/* Risk Zone Overlay (rendered BEFORE fires so fires paint on top) */}
                     {zoneLevel === "counties" && (
                       <CountyRiskOverlay
+                        visible={show.zones}
                         onCountyClick={(name, risk) =>
-                          setSelectedZone({ ...risk, name, level: "County" })
+                          pickZone({ ...risk, name, level: "County" })
                         }
                       />
                     )}
                     {zoneLevel === "zip-codes" && (
                       <ZipCodeRiskOverlay
+                        visible={show.zones}
                         onZoneClick={(name, risk) =>
-                          setSelectedZone({ ...risk, name, level: "ZIP Code" })
+                          pickZone({ ...risk, name, level: "ZIP Code" })
                         }
                       />
                     )}
                     {zoneLevel === "census-tracts" && (
                       <CensusTractRiskOverlay
+                        visible={show.zones}
                         onZoneClick={(name, risk) =>
-                          setSelectedZone({ ...risk, name, level: "Census Tract" })
+                          pickZone({ ...risk, name, level: "Census Tract" })
                         }
                       />
                     )}
                     {zoneLevel === "neighborhoods" && (
                       <NeighborhoodRiskOverlay
+                        visible={show.zones}
                         onZoneClick={(name, risk) =>
-                          setSelectedZone({ ...risk, name, level: "City / neighborhood" })
+                          pickZone({ ...risk, name, level: "City / neighborhood" })
                         }
                       />
                     )}
@@ -317,7 +337,13 @@ export function RiskMap() {
                     {/* Live Active Fires — rendered AFTER zones so the fire canvas
                         is on top and fire polygons are easier to click. Zone clicks
                         on empty fire areas still pass through to the zone overlay. */}
-                    <FirePerimetersOverlay />
+                    <FirePerimetersOverlay
+                      showFires={show.fires}
+                      layersBelow={opsLayers.below}
+                      layersAbove={opsLayers.above}
+                      onPerimeters={setPerimeters}
+                      restackKey={zoneLevel}
+                    />
                   </GoogleMap>
                   {/* Zone popup — independent of the fire popup (which lives inside
                       FirePerimetersOverlay). Both can be open at once. */}
@@ -396,8 +422,11 @@ export function RiskMap() {
                       )}
                     </div>
                   )}
-
                 </div>
+                {opsPick && forecast.f && (
+                  <OpsPickCard pick={opsPick} f={forecast.f} hour={hour} onClose={() => setOpsPick(null)} />
+                )}
+                <OpsPanel show={show} setShow={setShow} hour={hour} setHour={setHour} forecast={forecast} />
 
                 {/* Map Legend — Risk Zones mirror the canonical NFDRS 5-tier
                     model from lib/riskTiers.ts (same scale the backend uses). */}

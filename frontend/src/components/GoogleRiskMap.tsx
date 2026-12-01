@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Map, useMap } from '@vis.gl/react-google-maps';
 import { GoogleMapsOverlay } from '@deck.gl/google-maps';
 import { GeoJsonLayer } from '@deck.gl/layers';
+import type { Layer } from '@deck.gl/core';
 import { apiFetch } from '../services/api';
 import { CountyRiskOverlay } from './CountyRiskOverlay';
 import { ZipCodeRiskOverlay } from './ZipCodeRiskOverlay';
@@ -15,6 +16,7 @@ interface SavedLocation { id: number; name: string; lat: number; lon: number; }
 // Up to 20 saved locations are rendered per map. If a user has more, only the
 // first 20 (most recently added) are drawn and the map is framed around those.
 export const MAX_SAVED_LOCATIONS = 20;
+const NO_LAYERS: Layer[] = [];
 
 export function SavedLocationsOverlay({ clickable = true }: { clickable?: boolean } = {}) {
   const map = useMap();
@@ -83,7 +85,22 @@ export function SavedLocationsOverlay({ clickable = true }: { clickable?: boolea
   return null;
 }
 
-export function FirePerimetersOverlay() {
+// One deck overlay holds the fire outlines plus any caller layers, drawn in order
+// layersBelow < fires < layersAbove. Defaults keep the plain fire-outline map.
+export function FirePerimetersOverlay({
+  showFires = true,
+  layersBelow = NO_LAYERS,
+  layersAbove = NO_LAYERS,
+  onPerimeters,
+  restackKey,
+}: {
+  showFires?: boolean;
+  layersBelow?: Layer[];
+  layersAbove?: Layer[];
+  onPerimeters?: (fc: any) => void;
+  /** Change it after another overlay mounts (zone level switch) to lift this overlay back on top. */
+  restackKey?: string;
+} = {}) {
   const map = useMap();
   const overlayRef = useRef<GoogleMapsOverlay | null>(null);
   const [nifcPerimeters, setNifcPerimeters] = useState<any>(null);
@@ -120,13 +137,32 @@ export function FirePerimetersOverlay() {
     return () => { cancelled = true; };
   }, []);
 
-  useEffect(() => {
-    if (!map || !nifcPerimeters?.features?.length) return;
+  useEffect(() => { if (!showFires) setSelectedPerimeter(null); }, [showFires]);
+  useEffect(() => { if (nifcPerimeters) onPerimeters?.(nifcPerimeters); }, [nifcPerimeters, onPerimeters]);
 
-    if (overlayRef.current) {
-      overlayRef.current.setMap(null);
-      overlayRef.current.finalize();
-    }
+  // Create the overlay ONCE per map; layers change in place via setProps below.
+  useEffect(() => {
+    if (!map) return;
+    const overlay = new GoogleMapsOverlay({ layers: [], pickingRadius: 8 });
+    overlay.setMap(map);
+    overlayRef.current = overlay;
+    return () => {
+      overlay.setMap(null);
+      overlay.finalize();
+      overlayRef.current = null;
+    };
+  }, [map]);
+
+  // Re-attach (not rebuild) so this canvas stacks above a zone overlay that mounted after it.
+  const firstStack = useRef(true);
+  useEffect(() => {
+    if (firstStack.current) { firstStack.current = false; return; }
+    const o = overlayRef.current;
+    if (o && map) { o.setMap(null); o.setMap(map); }
+  }, [restackKey, map]);
+
+  useEffect(() => {
+    if (!overlayRef.current) return;
 
     const colorForPct = (raw: any): [number, number, number, number] => {
       const pct = raw == null ? 0 : Number(raw);
@@ -136,11 +172,11 @@ export function FirePerimetersOverlay() {
       return [220, 38, 38, 240];
     };
 
-    const overlay = new GoogleMapsOverlay({
-      layers: [
-        new GeoJsonLayer({
+    const fires = nifcPerimeters?.features?.length
+      ? [new GeoJsonLayer({
           id: 'nifc-perimeters',
           data: nifcPerimeters,
+          visible: showFires,
           pickable: true,
           stroked: true,
           filled: true,
@@ -159,19 +195,10 @@ export function FirePerimetersOverlay() {
             getFillColor: [nifcPerimeters.features.length],
             getLineColor: [nifcPerimeters.features.length],
           },
-        }),
-      ],
-    });
-    overlay.setMap(map);
-    overlayRef.current = overlay;
-    return () => {
-      if (overlayRef.current) {
-        overlayRef.current.setMap(null);
-        overlayRef.current.finalize();
-        overlayRef.current = null;
-      }
-    };
-  }, [map, nifcPerimeters]);
+        })]
+      : [];
+    overlayRef.current.setProps({ layers: [...layersBelow, ...fires, ...layersAbove] });
+  }, [map, nifcPerimeters, showFires, layersBelow, layersAbove]);
 
   return (
     <>
