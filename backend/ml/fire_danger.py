@@ -262,6 +262,43 @@ def rhmax_at(date_str, points):
                      if res.get(str(k), {}).get("era5l_rhmax_night") is not None else {}) for k, _, _ in points}
 
 
+SNOW_COLS = ["era5l_swe_pct"]
+SNOW_MIN_MM = 10.0  # normal April 1 SWE below this = not a snowpack area -> blank, never "0 % of normal"
+
+
+def snow_year(date_str):
+    """Year of the most recent April 1 strictly before this date (the season in progress never leaks in)."""
+    y, md = int(date_str[:4]), date_str[5:10]
+    return y if md > "04-01" else y - 1
+
+
+def snow_at(year, points):
+    """D40 (2026-12-01): April 1 snow water equivalent as % of the 2001-2020 April 1 normal, ERA5-Land (research,
+    ONE source). Checked vs DWR statewide April 1 (2015 5 %, 2017 ~164 %, 2021 ~59 %, 2023 ~237 %): ERA5-Land
+    0-25 / 160-238 / 60-79 / 238-292 at 4 Sierra/Cascade sites; GLDAS-2.1 (565 % in 2017, 39 % in 2023) and
+    Daymet V4 (2017 69-122 %, 2021 99-137 %) failed, so neither is a second source. Next 2nd source: CDEC
+    April 1 snow courses (station truth). Snow-free areas are blank."""
+    ee = _ee()
+    y = int(year)
+    era = ee.ImageCollection("ECMWF/ERA5_LAND/DAILY_AGGR").select("snow_depth_water_equivalent")  # metres
+    def apr1(col, yy, scale):
+        return col.filterDate(f"{yy}-04-01", f"{yy}-04-02").mean().multiply(scale)
+    def norm(col, scale):
+        return ee.ImageCollection([apr1(col, yy, scale) for yy in range(2001, 2021)]).mean()
+    out_imgs = []
+    for col, scale, name in ((era, 1000.0, "era5l_swe_pct"),):
+        nrm = norm(col, scale)
+        cur = apr1(col, y, scale)
+        out_imgs.append(cur.divide(nrm).multiply(100).updateMask(nrm.gte(SNOW_MIN_MM)).rename(name))
+    have = [era.filterDate(f"{y}-04-01", f"{y}-04-02").size().getInfo()]
+    res = _reduce(ee.Image.cat(out_imgs), points, 11132)
+    o = {}
+    for k, _, _ in points:
+        r = res.get(str(k), {})
+        o[str(k)] = {c: round(r[c], 1) for i, c in enumerate(SNOW_COLS) if have[i] and r.get(c) is not None}
+    return o
+
+
 WETSEASON_COLS = ["gridmet_wet_pct", "prism_wet_pct"]
 WET_MONTHS = (10, 11, 12, 1, 2, 3, 4)
 
