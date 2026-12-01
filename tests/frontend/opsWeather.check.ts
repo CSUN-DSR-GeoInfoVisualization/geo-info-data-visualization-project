@@ -2,6 +2,7 @@
 //   npx esbuild ../tests/frontend/opsWeather.check.ts --bundle --platform=node --outfile=/tmp/ops.cjs --log-level=warning && node /tmp/ops.cjs
 import assert from 'node:assert/strict';
 import { createParticles, emberRgb, gustRgb, K } from '../../frontend/src/lib/particles';
+import { clusterDetections, knownFire, classify, frpBand, ageAlpha, footprintM, describe } from '../../frontend/src/lib/hotspots';
 import { caGrid, inCalifornia, hdw, hdwClass, gustClass, compass, downwind, hourLabel, nearestCell, spreadCone, forecastUrl, type OpsForecast } from '../../frontend/src/lib/opsWeather';
 import { countyAt, distBearing, fromStation, buildField, sampleAll, dangerScore, dangerClass, dangerZones, dangerGrid, dangerRgb, stationClass, rankCells, speed, COUNTY_NAMES, GRID } from '../../frontend/src/lib/opsField';
 
@@ -145,3 +146,27 @@ assert.deepEqual(emberRgb(0), [255, 237, 160]);
 assert.deepEqual(emberRgb(1), [139, 92, 246]);
 assert.notDeepEqual(emberRgb(0.5), gustRgb(35), 'spread palette differs from gust colors');
 console.log(`particle engine self-check passed: plume ${lo.maxKm.toFixed(1)} km (HDW 20) vs ${hi.maxKm.toFixed(1)} km (HDW 400)`);
+
+// ---- satellite heat detections ----
+const det = (lon: number, lat: number, frp: number, age: number, extra = {}) => ({ lon, lat, frp, age_h: age, acq_utc: '2026-12-01T11:04:00Z', acq_pacific: '2026-12-01T03:04-08:00', satellite: 'N21', instrument: 'VIIRS', confidence: 'nominal', daynight: 'N', ...extra });
+const hNear = [det(-119.0, 36.0, 1.7, 10), det(-119.0, 36.009, 3, 8)];      // ~1 km apart
+const hFar = [det(-118.9, 36.0, 25, 2)];                                   // ~9 km east
+const cl = clusterDetections([...hNear, ...hFar]);
+assert.equal(cl.length, 2, 'detections within 2 km join; 9 km apart stay separate');
+const big = cl.find((c) => c.count === 2)!;
+assert.ok(big.maxFrp === 3 && big.latestAge === 8);
+const perim = { features: [{ properties: { poly_IncidentName: 'Test Fire' }, geometry: { type: 'Polygon', coordinates: [[[-119.02, 35.98], [-118.98, 35.98], [-118.98, 36.02], [-119.02, 36.02], [-119.02, 35.98]]] } }] };
+assert.equal(knownFire(-119.0, 36.0, perim), 'Test Fire', 'inside the perimeter');
+assert.equal(knownFire(-118.975, 36.0, perim), 'Test Fire', 'within 1 km of the edge (perimeters lag)');
+assert.equal(knownFire(-118.9, 36.0, perim), null, '9 km out: not a known fire');
+const cls = classify([...hNear, ...hFar], perim);
+assert.ok(!cls[0].known && cls[0].count === 1, 'new heat outside known fires sorts first');
+assert.equal(frpBand(1.7).word, 'low'); assert.equal(frpBand(12).word, 'moderate'); assert.equal(frpBand(50).word, 'high'); assert.equal(frpBand(250).word, 'very high');
+assert.equal(ageAlpha(2), 1); assert.equal(ageAlpha(8), 0.65); assert.equal(ageAlpha(18), 0.4); assert.equal(ageAlpha(30), 0.25);
+assert.equal(footprintM(det(0, 0, 1, 1)), 375); assert.equal(footprintM(det(0, 0, 1, 1, { instrument: 'MODIS', satellite: 'T' })), 1000);
+const one = describe({ ...clusterDetections([det(-119.0, 36.0, 1.7, 10)])[0], known: false });
+assert.ok(one.text.startsWith('Satellite saw unusual heat here at 03:04 PST (10 h ago, night pass, VIIRS on NOAA-21).'), one.text);
+assert.ok(/Intensity 1\.7 MW: low\. Confidence: nominal\. Outside any known fire: possible new start\. Not confirmed as a fire: industrial heat, flares and hot surfaces can also trigger it\./.test(one.text), one.text);
+assert.ok(!/—/.test(one.text + describe(cls[1]).text), 'no em dashes in card copy');
+assert.ok(describe(cls[1]).text.includes('Inside a known fire (Test Fire).'));
+console.log('heat detection self-check passed:', one.text);

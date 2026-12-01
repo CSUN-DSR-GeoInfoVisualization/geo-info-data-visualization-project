@@ -80,8 +80,13 @@ export function loadOpsForecast(): Promise<OpsForecast> {
   if (inflight) return inflight;
   const cells = caGrid();
   inflight = fetch(forecastUrl(cells))
-    .then((r) => {
-      if (!r.ok) throw new Error(r.status === 429 ? 'Open-Meteo rate limit reached; try again in a minute' : `Open-Meteo ${r.status}`);
+    .then(async (r) => {
+      if (r.status === 429) {
+        // Open-Meteo says which limit: per minute (shared briefly) or per day (per network address)
+        const reason = String((await r.json().catch(() => null))?.reason ?? '');
+        throw new Error(/daily/i.test(reason) ? 'Open-Meteo daily limit reached for this network; it resets tomorrow' : 'Open-Meteo rate limit reached; try again in a minute');
+      }
+      if (!r.ok) throw new Error(`Open-Meteo ${r.status}`);
       return r.json();
     })
     .then((rows: any[]) => {

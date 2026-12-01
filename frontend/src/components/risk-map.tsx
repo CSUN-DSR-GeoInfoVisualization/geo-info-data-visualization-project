@@ -15,6 +15,8 @@ import { OpsDetail } from "./ops-detail";
 import { WatchList, useStored } from "./ops-watchlist";
 import { useFeed, feedLayers, type FeedKey } from "./ops-feeds";
 import { WindParticles, type SpreadSource } from "./WindParticles";
+import { hotspotLayers, HotspotPulse } from "./ops-hotspots";
+import { classify, describe, type HeatCluster } from "../lib/hotspots";
 import { buildField, countyAt, type SpeedUnit, type WatchRow } from "../lib/opsField";
 
 type ZoneLevel = "counties" | "zip-codes" | "census-tracts" | "neighborhoods";
@@ -73,9 +75,10 @@ export function RiskMap() {
   const [shelters, setShelters] = useState<any[] | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [zoomedIn, setZoomedIn] = useState(false); // station labels from zoom 10 (they collide below); flips only at the threshold
+  const [detailZoom, setDetailZoom] = useState(false); // heat detections: clusters below zoom 9, ground footprints from 9
   useEffect(() => {
     if (!map) return;
-    const l = map.addListener("zoom_changed", () => setZoomedIn((map.getZoom() ?? 7) >= 10));
+    const l = map.addListener("zoom_changed", () => { const z = map.getZoom() ?? 7; setZoomedIn(z >= 10); setDetailZoom(z >= 9); });
     return () => l.remove();
   }, [map]);
   const [status, setStatus] = useState<Partial<Record<OpsKey, LayerStatus>>>({});
@@ -111,14 +114,22 @@ export function RiskMap() {
       .catch((e) => mark("shelters", { state: "down", note: String(e.message) }));
   }, [show.shelters, shelters]);
   const [hifld, setHifld] = useStored<boolean>("firescope.ops.hifld", false);
+  const [hotHours, setHotHours] = useStored<number>("firescope.ops.hotHours", 24);
   const feeds = {
-    hotspots: useFeed("hotspots", show.hotspots), lightning: useFeed("lightning", show.lightning), redflag: useFeed("redflag", show.redflag),
+    // heat detections always load (about 5 kB): the page status line counts new heat outside known fires
+    hotspots: useFeed("hotspots", true, `/ops/hotspots?hours=${hotHours}`), lightning: useFeed("lightning", show.lightning), redflag: useFeed("redflag", show.redflag),
     wxstations: useFeed("wxstations", show.wxstations), smoke: useFeed("smoke", show.smoke), psps: useFeed("psps", show.outages),
     tlines: useFeed("tlines", show.tlines), outages: useFeed("outages", show.outages), // lines load only when toggled on
     facilities: useFeed("facilities", show.facilities || !!forecast.f), // also feeds the "My station" picker
   };
   const feedKeys = Object.keys(feeds) as FeedKey[];
   const allStatus = { ...status, ...Object.fromEntries(feedKeys.filter((k) => feeds[k].st).map((k) => [k, feeds[k].st])) };
+  const clusters: HeatCluster[] = useMemo(() => classify(feeds.hotspots.data?.features ?? [], perimeters), [feeds.hotspots.data, perimeters]);
+  const newHeat = clusters.filter((c) => !c.known);
+  if (feeds.hotspots.st && feeds.hotspots.data && feeds.hotspots.data.status !== 'down') {
+    allStatus.hotspots = { ...feeds.hotspots.st, note: `last ${hotHours} h · ${clusters.length} heat spot${clusters.length === 1 ? '' : 's'}${newHeat.length ? `, ${newHeat.length} new outside known fires` : ''} · ${feeds.hotspots.st.note ?? ''}` };
+  }
+  if (!show.hotspots) delete allStatus.hotspots; // still fetched for the status line, but the row reads as off
   if (feeds.tlines.st && feeds.tlines.data?.status !== 'down' && feeds.tlines.data) { // count what is drawn, not the raw total
     const all = feeds.tlines.data.features.length, cec = feeds.tlines.data.features.filter((l: any) => l.source === 'cec').length;
     allStatus.tlines = { ...feeds.tlines.st, note: (feeds.tlines.st.note ?? '').replace(/^[\d,]+ shown/, hifld ? `${all.toLocaleString()} lines shown (CEC + HIFLD)` : `${cec.toLocaleString()} CEC lines shown`) };
@@ -171,8 +182,10 @@ export function RiskMap() {
   const spreadRef = useRef<SpreadSource[]>([]);
   const hourNow = Math.round(t);
   useEffect(() => { spreadRef.current = spreadSources(perimeters, fd, hourNow); }, [perimeters, fd, hourNow]);
+  const tzShort = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", timeZoneName: "short" }).formatToParts(new Date()).find((p) => p.type === "timeZoneName")?.value ?? "PT";
+  const hotLayers = useMemo(() => hotspotLayers(clusters, show.hotspots, detailZoom, onDeckPick, tzShort), [clusters, show.hotspots, detailZoom, onDeckPick, tzShort]);
   const below = useMemo(() => [...opsLayers.below, ...fLayers.below], [opsLayers.below, fLayers.below]);
-  const above = useMemo(() => [...opsLayers.above, ...fLayers.above], [opsLayers.above, fLayers.above]);
+  const above = useMemo(() => [...opsLayers.above, ...fLayers.above, ...hotLayers], [opsLayers.above, fLayers.above, hotLayers]);
 
   const flyTo = (r: WatchRow) => {
     setPlaying(false);
@@ -194,6 +207,19 @@ export function RiskMap() {
           {calfire === undefined ? "Loading CAL FIRE incidents…" : calfire === null ? "CAL FIRE incident feed did not load." : `CAL FIRE: ${calfire} active incident${calfire === 1 ? "" : "s"}`}
           {perimeters?.features ? ` · NIFC: ${perimeters.features.length} active fire outlines` : ""}
         </p>
+        {newHeat.length > 0 && (
+          // the most actionable fact on the page: heat no known fire explains
+          <button type="button" onClick={() => {
+            const c = newHeat[0];
+            setShow({ ...show, hotspots: true });
+            setSheetOpen(false); // on phones the sheet would cover the spot we fly to
+            if (map) { map.panTo({ lat: c.lat, lng: c.lon }); if ((map.getZoom() ?? 7) < 10) map.setZoom(10); }
+            onDeckPick({ lon: c.lon, lat: c.lat, ...(() => { const d = describe(c, tzShort); return { title: d.title, text: d.text, info: d.rows }; })() });
+          }} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm font-medium hover:bg-muted" data-testid="new-heat">
+            <span aria-hidden="true" className="inline-block h-3 w-3 rounded-full" style={{ border: "3px solid rgb(34,211,238)" }} />
+            {newHeat.length} new heat spot{newHeat.length === 1 ? "" : "s"} outside known fires (last {hotHours} h): show
+          </button>
+        )}
       </div>
 
       <div className="fs-ops-grid">
@@ -213,7 +239,7 @@ export function RiskMap() {
               <option value="hybrid">Hybrid</option>
             </select>
           </div>
-          <div className="relative w-full overflow-hidden rounded-lg border" style={{ height: "clamp(340px, 64vh, 720px)" }} data-testid="ops-map"
+          <div className="fs-ops-maph relative w-full overflow-hidden rounded-lg border" data-testid="ops-map"
             onKeyDown={(e) => { if (e.key === " " && (e.target as HTMLElement).tagName !== "BUTTON") { e.preventDefault(); setPlaying(!playing); } }}>
             <GoogleMap
               id="risk-map"
@@ -242,6 +268,7 @@ export function RiskMap() {
               <FirePerimetersOverlay showFires={show.fires} layersBelow={below} layersAbove={above} onPerimeters={setPerimeters} restackKey={zoneLevel} />
               <WindParticles mode="spread" field={fd} tRef={tRef} sourcesRef={spreadRef} enabled={show.spread && motion} restackKey={zoneLevel} />
               <WindParticles field={fd} tRef={tRef} enabled={show.wind && motion} restackKey={zoneLevel} />
+              <HotspotPulse clusters={clusters} enabled={show.hotspots && motion} restackKey={zoneLevel} />
             </GoogleMap>
                   {selectedZone && (
                     <div
@@ -379,7 +406,7 @@ export function RiskMap() {
           </p>
         </div>
 
-        <OpsPanel show={show} setShow={setShow} t={t} setT={setT} playing={playing} setPlaying={setPlaying} forecast={forecast} unit={unit} setUnit={setUnit} status={allStatus} open={sheetOpen} setOpen={setSheetOpen} hifld={hifld} setHifld={setHifld}>
+        <OpsPanel show={show} setShow={setShow} t={t} setT={setT} playing={playing} setPlaying={setPlaying} forecast={forecast} unit={unit} setUnit={setUnit} status={allStatus} open={sheetOpen} setOpen={setSheetOpen} hifld={hifld} setHifld={setHifld} hotHours={hotHours} setHotHours={setHotHours}>
           {forecast.f ? (
             <WatchList f={forecast.f} cellCounty={cellCounty} tierOf={tierOf} fires={fires} unit={unit} station={station} setStation={setStation} radiusMi={radiusMi} setRadiusMi={setRadiusMi} onSelect={flyTo} facilities={feeds.facilities.data?.features ?? null} />
           ) : (
