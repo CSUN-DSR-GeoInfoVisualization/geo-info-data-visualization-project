@@ -161,10 +161,24 @@ export function Dashboard({ onAddLocation }: DashboardProps) {
     // badge + 'My Locations' widget don't need a second waterfall fetch.
     const cached = readStore<SavedLocation[]>(LOC_KEY);
     if (cached?.length) { setLocations(cached); setSelectedId(cached[0].id); setUsingDefault(false); }
+    // The plain list returns without computing risk: start the conditions from it; the risk payload replaces it.
+    let haveRisk = false;
+    apiFetch("/me/locations")
+      .then(async (r) => {
+        if (!r.ok || haveRisk) return;
+        const data: SavedLocation[] = await r.json();
+        if (data.length > 0 && !haveRisk) {
+          setLocations((cur) => (cur.length && cur[0].id > 0 ? cur : data));
+          setSelectedId((cur) => (cur != null && data.some((l) => l.id === cur) ? cur : data[0].id));
+          setUsingDefault(false);
+        }
+      })
+      .catch(() => {});
     apiFetch("/me/locations?include=risk")
       .then(async (r) => {
         if (r.ok) {
           const data: SavedLocation[] = await r.json();
+          haveRisk = true;
           if (data.length > 0) {
             writeStore(LOC_KEY, data);
             setLocations(data);
