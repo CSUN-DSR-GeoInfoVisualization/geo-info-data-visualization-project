@@ -194,6 +194,13 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
                   <p>
                     All data is sourced from publicly available APIs and open datasets. FireScope does not generate fire reports — it visualizes and analyzes data from the sources listed below. Risk labels follow the National Fire Danger Rating System (NFDRS) 5-tier scale: Low / Moderate / High / Very High / Extreme.
                   </p>
+                  <p>
+                    <span className="text-foreground" style={{ fontWeight: 600 }}>Project: </span>
+                    Wildfire Prediction Senior Research Project, California State University, Northridge.
+                    <br />
+                    <span className="text-foreground" style={{ fontWeight: 600 }}>Team: </span>
+                    Ido Cohen, Alex Hernandez-Abrego, Sannia Jean, Ivan Lopez, Tony Song.
+                  </p>
                   <div className="flex flex-wrap text-xs pt-4 border-t" style={{ columnGap: 24, rowGap: 4 }}>
                     <div>
                       <span className="text-foreground" style={{ fontWeight: 600 }}>Website: </span>
