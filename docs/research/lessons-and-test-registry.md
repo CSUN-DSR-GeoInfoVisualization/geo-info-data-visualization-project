@@ -112,6 +112,7 @@ south-high region). "Live recipe" means v3.7's recipe trained the same way. Ties
 | D40 | April 1 snowpack % of normal (ERA5-Land, 1 source) | Ranking wins, Brier losses (18 % coverage) | Rejected | `d40.json` |
 | D43 | Tree stress, LCMS class 12, 5 prior years (1 source) | AUROC +0.018/+0.025/+0.043, wins nearly all | **Kept (candidate; needs 2nd source)** | `d43.json` |
 | V39b | CC + years since fire + overnight RH (2 src) + wet-season precip (2 src) | No losses; 33/35 vs systems (BI PR-AUC loss, Fosberg PR-AUC tie) | Candidate | `v39b_*.json` |
+| V39d | V39b + tree stress (LCMS + USFS IDS) | 34/35 vs systems, BI PR-AUC tie; AUROC .795/.764/.755 | **v3.9 release candidate** | `v39d_*.json` |
 | V39c | V39b + tree stress (1 src) | Order-kept calibration: 34/35 vs systems (BI PR-AUC tie) | Candidate (needs tree 2nd source) | `v39c_*.json` |
 | D44 | Coastal SST anomaly (detrended) | Ranking wins, Brier losses | Rejected | §13s, `d44.json` |
 | D42 | Weekends, holidays, July 4 | No effect | Rejected | §13s, `d42.json` |
