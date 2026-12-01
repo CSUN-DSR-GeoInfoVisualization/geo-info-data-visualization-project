@@ -16,7 +16,7 @@ export interface V35Zone {
   official?: { erc?: number | null; bi?: number | null; fm100?: number | null; fm1000?: number | null };
 }
 
-type InputKey =
+export type InputKey =
   | "gust_event" | "offshore_event" | "rh_min_event" | "vpd_max_event" | "rain_7d" | "fm100" | "fm1000"
   | "temp_anom" | "rh_anom" | "soil" | "slope" | "southness" | "built" | "pop_log" | "road_m" | "tline_m" | "wildland" | "veg_anom"
   | "rh_max_overnight" | "wet_pct" | "tree_stress" | "years_since_fire";
@@ -30,7 +30,7 @@ const signed = (v: number | null | undefined, digits: number, unit: string) =>
   typeof v === "number" && Number.isFinite(v) ? `${v > 0 ? "+" : ""}${v.toFixed(digits)}${unit}` : "—";
 
 // [key, icon, label, hint, render]; the first four are shown by default (highest-weight inputs)
-const INPUTS: [InputKey, Icon, string, string, (v: number | null | undefined) => string][] = [
+export const INPUTS: [InputKey, Icon, string, string, (v: number | null | undefined) => string][] = [
   ["gust_event", Wind, "Peak gust", "Strongest gust, today and yesterday", (v) => fmt(v, 1, " m/s")],
   ["rh_min_event", Drop, "Lowest humidity", "Driest hour, today and yesterday", (v) => fmt(v, 0, "%")],
   ["rh_max_overnight", Drop, "Overnight humidity recovery", "How damp it got overnight; low means fuel never recovered", (v) => fmt(v, 0, "%")],

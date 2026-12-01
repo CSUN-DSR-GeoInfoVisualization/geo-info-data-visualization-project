@@ -107,7 +107,7 @@ export const HDW_CLASSES = [
   { min: 0, label: 'Low', range: 'under 50', rgb: [254, 240, 138] as const },
   { min: 50, label: 'Elevated', range: '50 to 150', rgb: [251, 146, 60] as const },
   { min: 150, label: 'High', range: '150 to 300', rgb: [220, 38, 38] as const },
-  { min: 300, label: 'Very high', range: '300 and up', rgb: [127, 29, 29] as const },
+  { min: 300, label: 'Extreme', range: '300 and up', rgb: [127, 29, 29] as const },
 ];
 export const hdwClass = (v: number) => [...HDW_CLASSES].reverse().find((c) => v >= c.min)!;
 
@@ -156,9 +156,3 @@ export function spreadCone(lon: number, lat: number, radiusKm: number, bearing: 
   pts.push(offset(lon, lat, bearing + 90, radiusKm * 0.6));
   return pts;
 }
-
-// Square polygon for a grid cell (the heat surface).
-export const cellSquare = (c: Cell, step = GRID_STEP): [number, number][] => {
-  const h = step / 2;
-  return [[c.lon - h, c.lat - h], [c.lon + h, c.lat - h], [c.lon + h, c.lat + h], [c.lon - h, c.lat + h]];
-};

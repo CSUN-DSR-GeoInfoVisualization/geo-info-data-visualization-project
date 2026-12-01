@@ -229,3 +229,10 @@ FIRE incidents + historic perimeters, NIFC WFIGS, CAL FIRE DINS damage — all A
 weather & news (Open-Meteo, NOAA NWS ATOM, GNews + Google Programmable Search) · terrain + boundaries
 (USGS 3DEP elevation; U.S. Census TIGER/Line: 58 counties, 1,769 ZIPs, 8,041 tracts, 1,521
 neighborhoods).
+
+Risk Map operations view (browser-side, never through our API): hourly 12-hour forecast from
+Open-Meteo `models=gfs_hrrr` (NOAA HRRR blended with GFS) on a 0.5° California grid, with the HRRR
+run time from Open-Meteo's `ncep_hrrr_conus` metadata. Live operations layers and the "My station"
+picker read `/api/ops/*` (see `docs/ops-layers.md`); stations and air bases come from
+`/api/ops/facilities` (USGS National Structures Dataset, public domain, plus CAL FIRE air attack and
+helitack bases).
