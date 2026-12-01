@@ -126,6 +126,8 @@ const CSS = `
 @media (prefers-reduced-motion: no-preference) { .fs-ops-legend { animation: fs-ops-legend-in .18s cubic-bezier(.25,1,.5,1); } }
 `;
 
+const HAS_LEGEND = new Set<OpsKey>(['hotspots', 'danger', 'wind', 'spread', 'wxstations', 'fuel', 'tlines', 'outages', 'evac']);
+
 const Swatch = ({ rgb, a = 1 }: { rgb: readonly number[]; a?: number }) => (
   <span aria-hidden="true" className="inline-block h-3 w-4 shrink-0 rounded-sm border border-gray-400" style={{ background: `rgba(${rgb.join(',')},${a})` }} />
 );
@@ -212,7 +214,7 @@ export function OpsPanel({ show, setShow, t, setT, playing, setPlaying, forecast
           </div>
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span className="tabular-nums" data-testid="ops-source">
-              {!f ? 'The 12-hour forecast loads when Wind, Fire danger or Spread is on.' : runAt ? `HRRR run ${pacific(runAt)}` : 'HRRR'}{times[h] ? ` · valid ${times[h].slice(11, 16)} ${tz}` : ''}{f ? ` · fetched ${pacific(f.fetchedAt)}` : ''}{f?.stale ? ' · forecast service unavailable, showing this older forecast' : ''}
+              {!f ? 'The 12-hour forecast loads when Wind, Fire danger or Spread is on.' : runAt ? `HRRR run ${pacific(runAt)}` : 'HRRR'}{times[h] ? ` · valid ${times[h].slice(11, 16)} ${tz}` : ''}{f?.stale ? ' · forecast service unavailable, showing this older forecast' : ''}
             </span>
             <span role="group" aria-label="Wind speed units" className="inline-flex overflow-hidden rounded-md border">
               {(['mph', 'kn'] as const).map((u) => (
@@ -262,7 +264,7 @@ export function OpsPanel({ show, setShow, t, setT, playing, setPlaying, forecast
                             <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-4' : 'translate-x-0.5'}`} />
                           </span>
                         </button>
-                        {key && on && (
+                        {key && on && HAS_LEGEND.has(key) && (
                           // the layer's legend lives in its own row and only while it is on (owner, 2026-12-01)
                           <div id={`ops-legend-${key}`} className="fs-ops-legend pb-3 pl-[42px] pr-3">
                             <Legends only={[key]} show={show} unit={unit} hifld={hifld} setHifld={setHifld} hotHours={hotHours} setHotHours={setHotHours} />
@@ -343,7 +345,7 @@ function Legends({ only, show, unit, hifld, setHifld, hotHours, setHotHours }: {
         <div>
           <div className="h-2.5 rounded-full border" aria-hidden="true" style={{ background: `linear-gradient(to right, ${[0, 0.3, 0.65, 1].map((a) => `rgb(${emberRgb(a).join(',')}) ${a * 100}%`).join(', ')})` }} />
           <div className="flex justify-between text-muted-foreground"><span>at the fire edge</span><span>farther downwind</span></div>
-          <p>{SPREAD_NOTE}. Embers leave each active fire's edge and drift with the forecast wind; they travel farther where Hot-Dry-Windy is higher (about 30 km at most). With reduced motion: a static wedge. No acreage or rate of spread.</p></div>
+          <p className="text-muted-foreground">{SPREAD_NOTE}. Embers leave each active fire's edge and drift with the forecast wind; they travel farther where Hot-Dry-Windy is higher (about 30 km at most). With reduced motion: a static wedge. No acreage or rate of spread.</p></div>
       )}
       {on('wxstations') && (
         <div>
