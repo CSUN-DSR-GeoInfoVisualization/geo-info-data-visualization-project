@@ -260,6 +260,8 @@ def cell_weather(cells, date_str, per_request=20, state=None):
                  "era5_vpd_max_event": max(ev("vapour_pressure_deficit_max"), default=None),
                  "era5_rain_7d": sum(rain) if len(rain) == 7 else None,
                  "wind": mean("wind_speed_10m_max"), "humidity": mean("relative_humidity_2m_mean"),
+                 # v3.9: the date's daily max RH, half of the live overnight-humidity blend (with RTMA night max)
+                 "om_rh_max": x["relative_humidity_2m_max"][i],
                  "air_temp_encoded": (temp + 273.15) / 0.02 if temp is not None else None}
             out[cell] = {k: val for k, val in v.items() if val is not None}
     return out
