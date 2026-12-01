@@ -118,7 +118,7 @@ function pageFromUrl(): Page {
   if (typeof window === "undefined") return "dashboard";
   const p = new URLSearchParams(window.location.search).get("page");
   const valid = new Set([
-    "dashboard", "evacuation-routes", "news", "history", "risk-map",
+    "dashboard", "evacuation-routes", "news", "alerts", "history", "risk-map",
     "research", "settings", "admin",
   ]);
   return (p && valid.has(p) ? p : "dashboard") as Page;
@@ -241,8 +241,25 @@ export default function App() {
   // deep links like ?page=news#article-<id> still scroll to their target.
   const [firstPage] = useState(currentPage);
   useEffect(() => {
-    if (currentPage !== firstPage || window.location.hash === "") window.scrollTo(0, 0);
+    if (currentPage !== firstPage) window.scrollTo(0, 0);
   }, [currentPage, firstPage]);
+
+  // Keep the page in the address bar (2026-12-01, owner: a reload always went back to the dashboard, because
+  // navigation never wrote ?page=). A reload now reopens the same page and the browser restores its scroll;
+  // Back / Forward move between pages.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("page") === currentPage) return;
+    url.searchParams.set("page", currentPage);
+    if (currentPage !== firstPage) url.hash = "";  // a deep-link #anchor belongs to the page it was opened on
+    const first = !new URL(window.location.href).searchParams.has("page");  // first visit: no extra Back step
+    window.history[first ? "replaceState" : "pushState"]({ page: currentPage }, "", url);
+  }, [currentPage, firstPage]);
+  useEffect(() => {
+    const onPop = () => setCurrentPage(pageFromUrl());
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
   const goToPage = (page: Page) => {
     setCurrentPage(page);
