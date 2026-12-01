@@ -129,6 +129,12 @@ const COARSE_POINTER = typeof window !== 'undefined' && !!window.matchMedia?.('(
 // Normalise FRAP FIRE_NAME / DINS INCIDENTNAME for fuzzy matching.
 // FRAP uses upper-case names sometimes with " FIRE" or "(COMPLEX)" suffix;
 // DINS uses mixed case. Collapse to a comparable key.
+// 3D index match key (2026-12-01): CAL FIRE's damage records and the perimeters spell names differently
+// ("LNU Lightning Cmplx" vs "LNU LIGHTNING COMPLEX", "Saddleridge" vs "SADDLE RIDGE"); 77 of 334 never matched.
+const key3d = (s: any): string => String(s || '').toUpperCase().replace(/\s*\([^)]*\)\s*$/, '')
+  .replace(/\bCMPLX\b/g, 'COMPLEX').replace(/\b(FIRE|COMPLEX)\b/g, '').replace(/[^A-Z0-9]/g, '');
+const damaged = (c?: Record<string, number>) => Object.entries(c || {}).reduce((a, [k, v]) => a + (k === 'No Damage' ? 0 : v), 0);
+
 const normFireName = (s: any): string => String(s || '')
   .toUpperCase()
   .replace(/\s+FIRE\b/g, '')
@@ -631,20 +637,28 @@ export function History() {
   const [show3d, setShow3d] = useState(false);
   const [start3d, setStart3d] = useState<{ lat: number; lng: number; zoom: number } | null>(null);
   useEffect(() => {
-    apiFetch('/history/footprints/index')
+    apiFetch('/history/footprints/index?v=2')  // bump v when the index format changes (browsers cache it 1 h)
       .then((r) => (r.ok ? r.json() : { fires: [] }))
       .then((d: any) => setFootprintIndex(Array.isArray(d?.fires) ? d.fires : []))
       .catch(() => setFootprintIndex([]));
   }, []);
   const fire3d = useMemo(() => {
-    if (!selectedFire) return null;
-    const name = normFireName(selectedFire.FIRE_NAME);
-    const year = Number(selectedFire.YEAR_);
-    return footprintIndex.find((f) => f.year === year && normFireName(f.name) === name) || null;
-  }, [selectedFire, footprintIndex]);
-  const reason3d = !selectedFire
-    ? 'Pick a fire that damaged buildings to see them in 3D.'
-    : !fire3d ? 'No 3D building data for this fire (it may not have damaged buildings).' : null;
+    const year = Number(selectedFire?.YEAR_ ?? selectedYear);
+    const sameYear = footprintIndex.filter((f) => f.year === year);
+    if (!sameYear.length) return null;
+    // "All fires": the year's fire with the most damaged buildings (owner: the button must always be usable)
+    if (!selectedFire) return sameYear.reduce((a, b) => (damaged(b.counts) > damaged(a.counts) ? b : a));
+    const k = key3d(selectedFire.FIRE_NAME);
+    // By name first; else by the perimeters that actually contain the fire's inspected buildings (index
+    // `perimeters`, built from the DINS points): complexes are split in the perimeter data (LNU 2020 =
+    // Hennessey + Walbridge), and bounding boxes matched unrelated neighbours.
+    return sameYear.find((f) => key3d(f.name) === k)
+      || sameYear.find((f) => ((f as any).perimeters as string[] | undefined)?.some((n) => key3d(n) === k))
+      || null;
+  }, [selectedFire, selectedYear, footprintIndex]);
+  const reason3d = !fire3d
+    ? (selectedFire ? 'No 3D building data for this fire (CAL FIRE recorded no damaged buildings).' : `No fire in ${selectedYear} has CAL FIRE building inspections.`)
+    : !selectedFire ? `3D view opens the ${fire3d.name} Fire, which damaged the most buildings in ${selectedYear}. Pick a fire to see another.` : null;
   const open3d = () => {
     const m = googleMapRef.current;
     const c = m?.getCenter();

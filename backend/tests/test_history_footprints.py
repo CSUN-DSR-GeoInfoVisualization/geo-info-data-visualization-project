@@ -59,3 +59,23 @@ def test_missing_index_lists_nothing(tmp_path, monkeypatch, client):
     monkeypatch.setattr(fp, "INDEX_PATH", str(tmp_path / "gone.json"))
     assert client.get("/api/history/footprints/index").get_json() == {"fires": []}
     assert client.get("/api/history/footprints?fire=eaton&year=2025").status_code == 404
+
+
+def test_link_records_perimeters_that_hold_the_fires_buildings(tmp_path, monkeypatch):
+    """link(): a perimeter is listed only if it contains enough of the fire's inspected buildings."""
+    import gzip, json
+    from data import footprints as fp
+    monkeypatch.setattr(fp, "FOOTPRINT_DIR", str(tmp_path))
+    monkeypatch.setattr(fp, "INDEX_PATH", str(tmp_path / "index.json"))
+    pts = [{"lon": -122.0 + i * 0.001, "lat": 38.0, "damage": "Destroyed"} for i in range(10)]
+    with gzip.open(fp.path_for(2020, "lnu"), "wt") as f:
+        json.dump({"structures": pts + [{"lon": -121.5, "lat": 38.5, "damage": "Minor"}]}, f)
+    json.dump({"fires": [{"id": "lnu", "year": 2020, "name": "LNU Lightning Cmplx", "bytes": 1}]}, open(fp.INDEX_PATH, "w"))
+    sq = lambda x0, y0, x1, y1: {"type": "Polygon", "coordinates": [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]]}
+    perims = tmp_path / "per"; perims.mkdir()
+    json.dump([{"properties": {"FIRE_NAME": "HENNESSEY"}, "geometry": sq(-122.01, 37.99, -121.98, 38.01)},
+               {"properties": {"FIRE_NAME": "STRAY"}, "geometry": sq(-121.51, 38.49, -121.49, 38.51)},
+               {"properties": {"FIRE_NAME": "FAR"}, "geometry": sq(-120.0, 36.0, -119.9, 36.1)}],
+              open(perims / "perimeters_2020.json", "w"))
+    fp.link(str(perims))
+    assert json.load(open(fp.INDEX_PATH))["fires"][0]["perimeters"] == ["HENNESSEY"]  # STRAY holds 1 point < 3
