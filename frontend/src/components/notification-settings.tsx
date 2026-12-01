@@ -1,7 +1,5 @@
 import { useEffect, useId, useState } from "react";
-import {
-  BellOff, BellRing, Flame, Newspaper, Siren, MapPin, AlertCircle, CheckCircle2,
-} from "lucide-react";
+import { BellSlash, BellRinging, Fire, Newspaper, Siren, MapPin, WarningCircle, CheckCircle } from "@phosphor-icons/react";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import { Input } from "./ui/input";
@@ -195,7 +193,7 @@ export function NotificationSettings({ onNavigateToLocations }: NotificationSett
         <h1 className="text-2xl font-bold">Alert Settings</h1>
         <div role="alert" className="rounded-xl border bg-card p-4 space-y-3">
           <div className="flex items-start gap-2" style={ERROR_TEXT}>
-            <AlertCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <WarningCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
             <div>
               <div style={SEMIBOLD}>We couldn't load your alert settings.</div>
               <p className="text-sm text-muted-foreground mt-1">
@@ -234,9 +232,9 @@ export function NotificationSettings({ onNavigateToLocations }: NotificationSett
             : { color: "#3f3f46", borderColor: "#e4e4e7", backgroundColor: "#fafafa" }}
         >
           {on ? (
-            <BellRing className="h-4 w-4 mr-1" aria-hidden="true" />
+            <BellRinging className="h-4 w-4 mr-1" aria-hidden="true" />
           ) : (
-            <BellOff className="h-4 w-4 mr-1" aria-hidden="true" />
+            <BellSlash className="h-4 w-4 mr-1" aria-hidden="true" />
           )}
           {on ? "Email alerts on" : "Email alerts off"}
         </Badge>
@@ -301,7 +299,7 @@ export function NotificationSettings({ onNavigateToLocations }: NotificationSett
         <CardContent>
           <ChannelRow
             first
-            icon={<Flame className="h-4 w-4 text-red-500" aria-hidden="true" />}
+            icon={<Fire className="h-4 w-4 text-red-500" aria-hidden="true" />}
             title="High fire risk at my saved places"
             summary="Email when fire risk at one of your saved places reaches High or above."
             details="Checked every 30 min. Triggers when any of the 4 zone types (county, ZIP code, city or neighborhood, census tract) reaches High (40%+) on the 5-tier NFDRS scale: Low, Moderate, High, Very High, Extreme. Every email lists all 4 zones."
@@ -334,7 +332,7 @@ export function NotificationSettings({ onNavigateToLocations }: NotificationSett
           />
 
           <ChannelRow
-            icon={<Flame className="h-4 w-4 text-orange-500" aria-hidden="true" />}
+            icon={<Fire className="h-4 w-4 text-orange-500" aria-hidden="true" />}
             title="Wildfires in my saved places' counties"
             summary="Email when CAL FIRE reports an active wildfire in a county with one of your saved places, and when it changes."
             details="Checked every 10 min. Updates go out for every 10% of containment, each new 100-acre size bracket, or a status change. One email per county, with a link to the live fire perimeter map."
@@ -351,11 +349,11 @@ export function NotificationSettings({ onNavigateToLocations }: NotificationSett
         <div className="text-sm min-w-0" aria-live="polite">
           {error ? (
             <span role="alert" className="flex items-start gap-1" style={ERROR_TEXT}>
-              <AlertCircle className="h-4 w-4 shrink-0 mt-1" aria-hidden="true" /> {error}
+              <WarningCircle className="h-4 w-4 shrink-0 mt-1" aria-hidden="true" /> {error}
             </span>
           ) : message && !dirty ? (
             <span className="flex items-center gap-1" style={SUCCESS_TEXT}>
-              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" /> {message}
+              <CheckCircle className="h-4 w-4 shrink-0" aria-hidden="true" /> {message}
             </span>
           ) : dirty ? (
             <span className="text-muted-foreground">You have unsaved changes.</span>

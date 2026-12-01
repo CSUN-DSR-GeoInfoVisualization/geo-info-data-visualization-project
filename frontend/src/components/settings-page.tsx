@@ -1,6 +1,6 @@
 import { ModelComparison } from "./ModelComparison";
 import { useEffect, useState, type CSSProperties, type ElementType, type ReactNode } from "react";
-import { User, MapPin, Bell, Shield, ChevronRight, Info, Satellite, Building2, Newspaper, Map, Brain, CloudSun } from "lucide-react";
+import { User, MapPin, BellRinging, Shield, CaretRight, Info, GlobeHemisphereWest, Buildings, Newspaper, MapTrifold, Brain, CloudSun } from "@phosphor-icons/react";
 import { Skeleton } from "./ui/skeleton";
 import { MyLocations } from "./my-locations";
 import { NotificationSettings } from "./notification-settings";
@@ -44,7 +44,7 @@ const ROLE_DESCRIPTIONS: Record<string, string> = {
 const NAV_ITEMS: { id: Tab; label: string; icon: ElementType; description: string }[] = [
   { id: "profile", label: "Profile", icon: User, description: "Your account details" },
   { id: "locations", label: "My Locations", icon: MapPin, description: "Saved places & risk" },
-  { id: "notifications", label: "Alert Preferences", icon: Bell, description: "Notification settings" },
+  { id: "notifications", label: "Alert Preferences", icon: BellRinging, description: "Notification settings" },
   { id: "about", label: "About", icon: Info, description: "Data sources & credits" },
 ];
 
@@ -114,7 +114,7 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
                   <span className="block text-sm font-medium">{label}</span>
                   <span className="fs-set-desc text-xs text-muted-foreground">{description}</span>
                 </span>
-                {activeTab === id && <ChevronRight className="fs-set-chev h-4 w-4 shrink-0" aria-hidden="true" />}
+                {activeTab === id && <CaretRight className="fs-set-chev h-4 w-4 shrink-0" aria-hidden="true" />}
               </button>
             ))}
           </nav>
@@ -228,7 +228,7 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
               </Panel>
 
               {/* Satellite Data */}
-              <Panel icon={Satellite} iconColor="#3b82f6" title="Satellite Data">
+              <Panel icon={GlobeHemisphereWest} iconColor="#3b82f6" title="Satellite Data">
                   <AboutItem
                     name="NASA FIRMS (VIIRS NOAA-20 + archive)"
                     description="Real-time satellite fire detection: active fire hotspots with latitude, longitude, confidence level, and Fire Radiative Power (FRP), updated multiple times daily. Training labels come from the FIRMS standard-processing archive, vegetation fires only: MODIS (1 km) for 2001–2011, VIIRS S-NPP and NOAA-20 (375 m) from 2012."
@@ -344,7 +344,7 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
               </Panel>
 
               {/* Fire Agencies */}
-              <Panel icon={Building2} iconColor="#f97316" title="Fire Agencies">
+              <Panel icon={Buildings} iconColor="#f97316" title="Fire Agencies">
                   <AboutItem
                     name="CAL FIRE Incidents API"
                     description="California Department of Forestry and Fire Protection active incident data — fire name, county, acres, percent contained, latitude/longitude. Powers three things: (1) the Active Fires list, (2) containment-enrichment when NIFC perimeters report null containment, and (3) circle-polygon fallbacks on every fire map (dashboard, risk map, evacuation routes, research) for incidents from the alerts/news feed that don't yet have a WFIGS perimeter — radius is computed from AcresBurned (equal-area circle, 400 m floor)."
@@ -412,7 +412,7 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
               </Panel>
 
               {/* Mapping & Visualization */}
-              <Panel icon={Map} iconColor="#10b981" title="Mapping & Visualization">
+              <Panel icon={MapTrifold} iconColor="#10b981" title="Mapping & Visualization">
                   <AboutItem
                     name="Google Maps Platform"
                     description="Interactive base maps, geocoding, and satellite imagery powering all map views throughout the application."
@@ -487,7 +487,7 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
               </Panel>
 
               {/* Alerts System */}
-              <Panel icon={Brain} iconColor="#d97706" title="Alerts System">
+              <Panel icon={BellRinging} iconColor="#d97706" title="Alerts System">
                   <AboutItem
                     name="Resend (transactional email)"
                     description="All alert emails are sent from alerts@firescope.dev through Resend, with DKIM + SPF + MX records published on the firescope.dev domain (Porkbun DNS). Free tier covers up to 3,000 sends/month — well above our current volume. Subjects and bodies are rendered server-side from backend/routes/internal_alerts.py templates."
@@ -496,7 +496,7 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
                   />
                   <AboutItem
                     name="High-Risk Zone Alerts (every 30 min)"
-                    description="GitHub Actions workflow .github/workflows/alerts-high-risk.yml hits POST /api/internal/alerts/high-risk on a */30 * * * * schedule. For every opted-in user with high_risk_enabled, the cron scores each saved location across all four zone types (county / ZIP / neighborhood / census tract) and emails when any zone crosses the Very High (60%+) threshold. Body lists every zone's 5-tier label and percentage; state-driven dedup so users only get re-emailed when the picture actually changes."
+                    description="GitHub Actions workflow .github/workflows/alerts-high-risk.yml hits POST /api/internal/alerts/high-risk on a */30 * * * * schedule. For every opted-in user with high_risk_enabled, the cron scores each saved location across all four zone types (county / ZIP / neighborhood / census tract) and emails when any zone reaches the High (40%+) threshold or above. Body lists every zone's 5-tier label and percentage; state-driven dedup so users only get re-emailed when the picture actually changes."
                     badge="Cron · 30 min"
                     tone="red"
                   />
@@ -515,7 +515,7 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
               </Panel>
 
               {/* Infrastructure */}
-              <Panel icon={Building2} iconColor="#71717a" title="Infrastructure">
+              <Panel icon={Buildings} iconColor="#71717a" title="Infrastructure">
                   <AboutItem
                     name="Custom domain — firescope.dev"
                     description="Domain purchased on Porkbun, DNS points at Netlify (ALIAS apex + CNAME www). HTTPS via Let's Encrypt; .dev is HSTS-preloaded so all traffic is forced over TLS."

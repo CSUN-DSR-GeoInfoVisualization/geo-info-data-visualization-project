@@ -1,17 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import {
-  MapPin,
-  Navigation,
-  Shield,
-  Phone,
-  AlertTriangle,
-  Car,
-  Users,
-  Clock,
-  CheckCircle,
-  ExternalLink,
-  Flame
-} from "lucide-react";
+import { MapPin, Phone, Warning, Car, Clock, CheckCircle, Fire, HouseLine, Path, ClipboardText, Siren, type Icon } from "@phosphor-icons/react";
+import { shelterPinSvg } from "../lib/shelter-pin-icons";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
@@ -183,12 +172,12 @@ const EMERGENCY_CONTACTS = [
 
 type ChecklistLevel = keyof typeof safetyChecklist;
 const CHECKLIST_LEVELS: Array<{
-  key: ChecklistLevel; emoji: string; label: string; hint: string; tone: Tone; activeBg: string; activeFg: string;
+  key: ChecklistLevel; icon: Icon; label: string; hint: string; tone: Tone; activeBg: string; activeFg: string;
 }> = [
-  { key: 'prepare', emoji: '📋', label: 'Prepare', hint: 'Before fire season: do these once, ahead of time.', tone: 'zinc', activeBg: '#0f172a', activeFg: '#ffffff' },
-  { key: 'fireWatch', emoji: '⚠️', label: 'Fire Watch', hint: 'High fire danger or a fire nearby: get ready to leave quickly.', tone: 'yellow', activeBg: '#fbbf24', activeFg: '#422006' },
-  { key: 'evacuationWarning', emoji: '🚨', label: 'Warning', hint: 'Evacuation warning for your zone: be ready to go; leave now if you need extra time.', tone: 'orange', activeBg: '#c2410c', activeFg: '#ffffff' },
-  { key: 'evacuateNow', emoji: '🔥', label: 'Evacuate Now', hint: 'Evacuation order for your zone: leave immediately.', tone: 'red', activeBg: '#b91c1c', activeFg: '#ffffff' },
+  { key: 'prepare', icon: ClipboardText, label: 'Prepare', hint: 'Before fire season: do these once, ahead of time.', tone: 'zinc', activeBg: '#0f172a', activeFg: '#ffffff' },
+  { key: 'fireWatch', icon: Warning, label: 'Fire Watch', hint: 'High fire danger or a fire nearby: get ready to leave quickly.', tone: 'yellow', activeBg: '#fbbf24', activeFg: '#422006' },
+  { key: 'evacuationWarning', icon: Siren, label: 'Warning', hint: 'Evacuation warning for your zone: be ready to go; leave now if you need extra time.', tone: 'orange', activeBg: '#c2410c', activeFg: '#ffffff' },
+  { key: 'evacuateNow', icon: Fire, label: 'Evacuate Now', hint: 'Evacuation order for your zone: leave immediately.', tone: 'red', activeBg: '#b91c1c', activeFg: '#ffffff' },
 ];
 
 // Deck.gl overlay component with clustering
@@ -343,12 +332,12 @@ function FireFacilitiesOverlay({
   // Shelter facility type icons and colors based on usage code
   const getFacilityStyle = (usageCode: string, facilityType: string) => {
     // EVAC = Evacuation only, POST = Post-impact only, BOTH = Both uses
-    const styles: { [key: string]: { icon: string; color: [number, number, number] } } = {
-      'EVAC': { icon: '🏃', color: [59, 130, 246] }, // Evacuation - Blue
-      'POST': { icon: '🏠', color: [34, 197, 94] }, // Post-Impact - Green
-      'BOTH': { icon: '🏛️', color: [147, 51, 234] }, // Both - Purple
+    const styles: { [key: string]: { color: [number, number, number] } } = {
+      'EVAC': { color: [59, 130, 246] }, // Evacuation - Blue
+      'POST': { color: [34, 197, 94] }, // Post-Impact - Green
+      'BOTH': { color: [147, 51, 234] }, // Both - Purple
     };
-    return styles[usageCode] || { icon: '🏢', color: [156, 163, 175] }; // Default gray
+    return styles[usageCode] || { color: [156, 163, 175] }; // Default gray
   };
 
   const getFacilityTypeName = (usageCode: string) => {
@@ -664,7 +653,7 @@ function FireFacilitiesOverlay({
             } else {
               const style = getFacilityStyle(d.properties.facility_usage_code, d.properties.facility_type);
               if (smallDots) {
-                // Small mode: plain colored dot, no emoji
+                // Small mode: plain colored dot, no icon
                 const size = 10;
                 const radius = 4;
                 return {
@@ -678,17 +667,13 @@ function FireFacilitiesOverlay({
                   anchorY: size
                 };
               }
-              // Normal mode: circle with emoji
+              // Normal mode: circle with the shelter-type Phosphor icon
               const size = 40;
               const radius = 16;
-              const fontSize = 18;
               return {
-                url: `data:image/svg+xml;utf8,${encodeURIComponent(`
-                  <svg width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">
-                    <circle cx="${size/2}" cy="${size/2}" r="${radius}" fill="rgb(${style.color.join(',')})" stroke="white" stroke-width="2"/>
-                    <text x="${size/2}" y="${size/2 + fontSize/2.5}" font-size="${fontSize}" text-anchor="middle" fill="white">${style.icon}</text>
-                  </svg>
-                `)}`,
+                url: `data:image/svg+xml;utf8,${encodeURIComponent(
+                  shelterPinSvg(d.properties.facility_usage_code, `rgb(${style.color.join(',')})`, size, radius, 20)
+                )}`,
                 width: size,
                 height: size,
                 anchorY: size
@@ -1203,7 +1188,7 @@ function DirectionsPanel({
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
           <CardTitle className="text-sm flex items-center gap-2">
-            <Navigation className="h-4 w-4" /> Evacuation Directions
+            <Path className="h-4 w-4" /> Evacuation Directions
           </CardTitle>
           <Button variant="ghost" size="sm" style={TOUCH} onClick={onClose}>Close</Button>
         </div>
@@ -1388,7 +1373,7 @@ export function EvacuationRoutes() {
           tone={evacCounts === undefined ? 'zinc' : evacCounts === null ? 'amber'
             : evacCounts.orders > 0 ? 'red' : evacCounts.warnings > 0 ? 'orange'
             : evacCounts.shelterInPlace > 0 ? 'purple' : 'zinc'}
-          icon={<AlertTriangle className="h-4 w-4" />}
+          icon={<Warning className="h-4 w-4" />}
           action={zoneTotal > 0 ? (
             <Button size="sm" variant="destructive" style={TOUCH} onClick={() => { scrollToMap(); fitZonesRef.current?.(); }}>
               Show zones on map
@@ -1425,7 +1410,7 @@ export function EvacuationRoutes() {
 
         <StatusBanner
           tone={shelterFeed === undefined ? 'zinc' : shelterFeed === 'error' ? 'amber' : shelterFeed.count > 0 ? 'emerald' : 'zinc'}
-          icon={<Shield className="h-4 w-4" />}
+          icon={<HouseLine className="h-4 w-4" />}
           action={shelters && shelters.count > 0 ? (
             <Button size="sm" style={{ ...TOUCH, background: '#047857', color: 'white' }} onClick={() => { scrollToMap(); fitSheltersRef.current?.(); }}>
               Show shelters on map
@@ -1467,7 +1452,7 @@ export function EvacuationRoutes() {
 
         <StatusBanner
           tone={activeFireCount === undefined ? 'zinc' : activeFireCount === null ? 'amber' : activeFireCount > 0 ? 'red' : 'zinc'}
-          icon={<Flame className="h-4 w-4" />}
+          icon={<Fire className="h-4 w-4" />}
         >
           {activeFireCount === undefined ? (
             <strong>Checking for active fires…</strong>
@@ -1722,7 +1707,7 @@ export function EvacuationRoutes() {
                     }}
                   >
                     <span className="flex items-center gap-1">
-                      <span aria-hidden="true">{lv.emoji}</span>
+                      <lv.icon size={14} aria-hidden="true" />
                       <span>{lv.label}</span>
                     </span>
                     <span style={{ fontSize: 11, marginTop: 2 }}>
@@ -1821,7 +1806,7 @@ export function EvacuationRoutes() {
             </p>
 
             <Alert role="note">
-              <AlertTriangle className="h-4 w-4" />
+              <Warning className="h-4 w-4" />
               <AlertDescription className="text-sm">
                 Save these numbers in your phone and write them down.
                 Cell towers may be overloaded during emergencies.

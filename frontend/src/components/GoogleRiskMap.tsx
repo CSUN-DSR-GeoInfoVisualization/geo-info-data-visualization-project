@@ -1,3 +1,4 @@
+import { Leaf, ThermometerHot, Wind, Drop, Mountains, Sun, X } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from 'react';
 import { Map, useMap } from '@vis.gl/react-google-maps';
 import { GoogleMapsOverlay } from '@deck.gl/google-maps';
@@ -193,8 +194,9 @@ export function FirePerimetersOverlay() {
         >
           <button
             onClick={() => setSelectedPerimeter(null)}
+            aria-label="Close"
             style={{ position: 'absolute', top: 4, right: 8, background: 'none', border: 'none', cursor: 'pointer', fontSize: 16, color: '#6b7280' }}
-          >×</button>
+          ><X size={14} aria-hidden="true" /></button>
           <div style={{ fontWeight: 700, marginBottom: 4, paddingRight: 16 }}>{selectedPerimeter.poly_IncidentName || selectedPerimeter.attr_IncidentName || 'Fire Perimeter'}</div>
           {selectedPerimeter.poly_GISAcres != null && <div><strong>Acres:</strong> {Number(selectedPerimeter.poly_GISAcres).toLocaleString(undefined, { maximumFractionDigits: 2 })}</div>}
           {(() => {
@@ -355,7 +357,7 @@ export function GoogleRiskMap({
               onClick={() => setSelectedZone(null)}
               aria-label="Close"
               style={{ position: 'absolute', top: 6, right: 10, background: 'none', border: 'none', cursor: 'pointer', fontSize: 18, color: '#6b7280' }}
-            >×</button>
+            ><X size={16} aria-hidden="true" /></button>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, paddingRight: 20 }}>
               <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.5, color: '#6b7280' }}>{selectedZone.level}</span>
             </div>
@@ -374,27 +376,27 @@ export function GoogleRiskMap({
                 <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.5, color: '#6b7280', marginBottom: 6 }}>Why this risk — model inputs</div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 6 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                    <span><strong>🌿 Vegetation (EVI):</strong><br /><span style={{ color: '#6b7280', fontSize: 11 }}>Greener = more fuel</span></span>
+                    <span><strong><Leaf size={14} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> Vegetation (EVI):</strong><br /><span style={{ color: '#6b7280', fontSize: 11 }}>Greener = more fuel</span></span>
                     <span style={{ fontVariantNumeric: 'tabular-nums' }}>{selectedZone.features.evi?.toFixed(3)}</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                    <span><strong>🌡️ Air Temperature:</strong><br /><span style={{ color: '#6b7280', fontSize: 11 }}>Hotter air dries fuel</span></span>
+                    <span><strong><ThermometerHot size={14} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> Air Temperature:</strong><br /><span style={{ color: '#6b7280', fontSize: 11 }}>Hotter air dries fuel</span></span>
                     <span style={{ fontVariantNumeric: 'tabular-nums' }}>{Number.isFinite(selectedZone.features.air_temp_encoded) ? ((((selectedZone.features.air_temp_encoded as number) * 0.02) - 273.15) * 9 / 5 + 32).toFixed(1) + '°F' : '—'}</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                    <span><strong>💨 Wind Speed:</strong><br /><span style={{ color: '#6b7280', fontSize: 11 }}>Faster wind spreads fire</span></span>
+                    <span><strong><Wind size={14} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> Wind Speed:</strong><br /><span style={{ color: '#6b7280', fontSize: 11 }}>Faster wind spreads fire</span></span>
                     <span style={{ fontVariantNumeric: 'tabular-nums' }}>{selectedZone.features.wind?.toFixed(1) ?? '—'} m/s</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                    <span><strong>💧 Humidity:</strong><br /><span style={{ color: '#6b7280', fontSize: 11 }}>Moist air slows ignition</span></span>
+                    <span><strong><Drop size={14} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> Humidity:</strong><br /><span style={{ color: '#6b7280', fontSize: 11 }}>Moist air slows ignition</span></span>
                     <span style={{ fontVariantNumeric: 'tabular-nums' }}>{selectedZone.features.humidity?.toFixed(0) ?? '—'}%</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                    <span><strong>⛰️ Elevation:</strong><br /><span style={{ color: '#6b7280', fontSize: 11 }}>Slope + altitude affect burn</span></span>
+                    <span><strong><Mountains size={14} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> Elevation:</strong><br /><span style={{ color: '#6b7280', fontSize: 11 }}>Slope + altitude affect burn</span></span>
                     <span style={{ fontVariantNumeric: 'tabular-nums' }}>{Math.round(selectedZone.features.elevation ?? 0)} m</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                    <span><strong>🥵 Drought (KBDI):</strong><br /><span style={{ color: '#6b7280', fontSize: 11 }}>0=saturated, 800=severe</span></span>
+                    <span><strong><Sun size={14} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> Drought (KBDI):</strong><br /><span style={{ color: '#6b7280', fontSize: 11 }}>0=saturated, 800=severe</span></span>
                     <span style={{ fontVariantNumeric: 'tabular-nums' }}>{selectedZone.features.kbdi?.toFixed(0) ?? '—'}</span>
                   </div>
                 </div>

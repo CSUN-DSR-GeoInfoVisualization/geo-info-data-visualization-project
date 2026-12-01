@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { MapPin, Loader2, Plus } from "lucide-react";
+import { MapPin, CircleNotch, Plus } from "@phosphor-icons/react";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { apiFetch } from "../services/api";
 
@@ -153,7 +153,7 @@ export function SavedLocationsWidget({ onAddLocation, zoneKey = "county", locati
       <CardContent>
         {loading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground py-3">
-            <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+            <CircleNotch className="h-4 w-4 animate-spin" /> Loading…
           </div>
         ) : locations.length === 0 ? (
           <div className="text-center text-muted-foreground" style={{ paddingBlock: 24 }}>
@@ -192,7 +192,7 @@ export function SavedLocationsWidget({ onAddLocation, zoneKey = "county", locati
 
                   <div className="shrink-0">
                     {predicting && !pred ? (
-                      <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                      <CircleNotch className="h-4 w-4 animate-spin text-muted-foreground" />
                     ) : pred ? (
                       <span className={`text-xs px-2 py-1 rounded-full border ${colorForLabel(pred.risk_level)}`} style={{ fontWeight: 600 }}>
                         {pred.risk_level}

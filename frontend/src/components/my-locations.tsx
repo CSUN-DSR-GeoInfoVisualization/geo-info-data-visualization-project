@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { MapPin, Plus, Trash2, Loader2, RefreshCw, Home, Building2, School, Briefcase } from "lucide-react";
+import { MapPin, Plus, Trash, CircleNotch, ArrowsClockwise, House, Buildings, GraduationCap, Briefcase } from "@phosphor-icons/react";
 import { useMapsLibrary } from "@vis.gl/react-google-maps";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -54,10 +54,10 @@ function colorForLabel(label: string | null): string {
 }
 
 const QUICK_LABELS = [
-  { label: "Home", icon: Home },
+  { label: "Home", icon: House },
   { label: "Work", icon: Briefcase },
-  { label: "School", icon: School },
-  { label: "Other", icon: Building2 },
+  { label: "School", icon: GraduationCap },
+  { label: "Other", icon: Buildings },
 ];
 
 export function MyLocations() {
@@ -234,8 +234,8 @@ export function MyLocations() {
               disabled={runningPredictions}
             >
               {runningPredictions
-                ? <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                : <RefreshCw className="h-4 w-4 mr-2" />}
+                ? <CircleNotch className="h-4 w-4 animate-spin mr-2" />
+                : <ArrowsClockwise className="h-4 w-4 mr-2" />}
               Refresh risk
             </Button>
           </div>
@@ -299,7 +299,7 @@ export function MyLocations() {
           {formError && <p className="text-xs text-red-500">{formError}</p>}
 
           <Button type="submit" disabled={adding} size="sm" className="bg-red-500 hover:bg-red-600">
-            {adding ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
+            {adding ? <CircleNotch className="h-4 w-4 animate-spin mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
             Save location
           </Button>
         </form>
@@ -310,7 +310,7 @@ export function MyLocations() {
       {/* Saved locations list */}
       {loadingLocations ? (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading locations…
+          <CircleNotch className="h-4 w-4 animate-spin" /> Loading locations…
         </div>
       ) : locations.length === 0 ? (
         <div className="text-center py-10 text-muted-foreground">
@@ -346,7 +346,7 @@ export function MyLocations() {
 
                 <div className="flex items-center gap-3 shrink-0">
                   {runningPredictions && !all ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                    <CircleNotch className="h-4 w-4 animate-spin text-muted-foreground" />
                   ) : zone && zone.label && zone.risk_pct != null ? (
                     <div className="text-right">
                       <span className={`text-xs font-semibold px-2 py-1 rounded-full border ${colorForLabel(zone.label)}`}>
@@ -366,7 +366,7 @@ export function MyLocations() {
                     onClick={() => handleDelete(loc.id)}
                     className="text-muted-foreground hover:text-red-500"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash className="h-4 w-4" />
                   </Button>
                 </div>
               </div>

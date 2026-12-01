@@ -1,11 +1,11 @@
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
-import { LucideIcon } from "lucide-react";
+import { ArrowRight, TrendDown, TrendUp, type Icon } from "@phosphor-icons/react";
 
 interface ConditionCardProps {
   title: string;
   value: string;
   unit?: string;
-  icon: LucideIcon;
+  icon: Icon;
   trend?: "up" | "down" | "stable";
   trendValue?: string;
 }
@@ -35,13 +35,13 @@ export function ConditionCard({
   const getTrendIcon = () => {
     switch (trend) {
       case "up":
-        return "↗";
+        return <TrendUp className="h-3 w-3" />;
       case "down":
-        return "↘";
+        return <TrendDown className="h-3 w-3" />;
       case "stable":
-        return "→";
+        return <ArrowRight className="h-3 w-3" />;
       default:
-        return "";
+        return null;
     }
   };
 
@@ -66,7 +66,7 @@ export function ConditionCard({
         </div>
         {trendValue && (
           <div className={`flex items-center text-xs ${trend ? getTrendColor() : "text-muted-foreground"} mt-1`}>
-            {trend && <span className="mr-1" aria-hidden="true">{getTrendIcon()}</span>}
+            {trend && <span className="mr-1 inline-flex" aria-hidden="true">{getTrendIcon()}</span>}
             {trendValue}
           </div>
         )}

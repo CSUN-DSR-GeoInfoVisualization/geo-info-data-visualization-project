@@ -4,7 +4,7 @@ import {
   useMemo,
   type ReactNode,
 } from "react";
-import { Loader2 } from "lucide-react";
+import { CircleNotch } from "@phosphor-icons/react";
 import { APIProvider } from "@vis.gl/react-google-maps";
 
 export type MapsConfigValue = {
@@ -64,7 +64,7 @@ export function MapsKeyLoadingPlaceholder({
     <div
       className={`flex items-center justify-center text-muted-foreground ${className}`}
     >
-      <Loader2 className="h-8 w-8 animate-spin" aria-label="Loading map" />
+      <CircleNotch className="h-8 w-8 animate-spin" aria-label="Loading map" />
     </div>
   );
 }

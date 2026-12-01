@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ArrowCounterClockwise, Drop, Leaf, Mountains, ThermometerHot, UsersThree, Wind, type Icon } from "@phosphor-icons/react";
 
 /**
  * Research-page what-if sliders: every input the live model uses (served by
@@ -12,14 +13,14 @@ export type WhatIfInput = {
 };
 type Values = Record<string, number | undefined>;
 
-// Emoji icons, as in the zone popups (Ido 2026-11-29); aria-hidden so screen readers read the label.
-const GROUPS: { key: string; label: string; icon: string }[] = [
-  { key: "wind", label: "Wind", icon: "💨" },
-  { key: "heat", label: "Heat", icon: "🌡️" },
-  { key: "moisture", label: "Moisture and drought", icon: "💧" },
-  { key: "vegetation", label: "Vegetation", icon: "🌿" },
-  { key: "terrain", label: "Terrain", icon: "⛰️" },
-  { key: "human", label: "People and infrastructure", icon: "🏘️" },
+// Phosphor Duotone icons, as in the zone popups; aria-hidden so screen readers read the label.
+const GROUPS: { key: string; label: string; icon: Icon }[] = [
+  { key: "wind", label: "Wind", icon: Wind },
+  { key: "heat", label: "Heat", icon: ThermometerHot },
+  { key: "moisture", label: "Moisture and drought", icon: Drop },
+  { key: "vegetation", label: "Vegetation", icon: Leaf },
+  { key: "terrain", label: "Terrain", icon: Mountains },
+  { key: "human", label: "People and infrastructure", icon: UsersThree },
 ];
 
 const WHY: Record<string, string> = {
@@ -149,14 +150,14 @@ export function WhatIfSliders({ inputs, values, live, disabled, onChange, onRese
 }) {
   return (
     <div className="space-y-2">
-      {GROUPS.map(({ key: g, label, icon }) => {
+      {GROUPS.map(({ key: g, label, icon: GroupIcon }) => {
         const rows = inputs.filter((i) => i.group === g);
         if (!rows.length) return null;
         const changed = rows.filter((r) => differs(values[r.key], live[r.key])).map((r) => r.key);
         return (
           <details key={g} className="rounded-md border bg-background" open={g === "wind" || g === "moisture"}>
             <summary className="flex items-center gap-2 px-3 py-2 text-xs font-medium cursor-pointer select-none rounded-md" style={{ minHeight: 44 }}>
-              <span aria-hidden="true">{icon}</span>
+              <GroupIcon size={16} aria-hidden="true" />
               <span>{label}</span>
               <span className="text-muted-foreground" style={{ fontWeight: 400 }}>{rows.length} inputs</span>
               {changed.length > 0 && (
@@ -205,7 +206,7 @@ export function WhatIfSliders({ inputs, values, live, disabled, onChange, onRese
                   className="inline-flex items-center gap-1 text-xs text-muted-foreground rounded"
                   style={{ minHeight: 44 }}
                 >
-                  <span aria-hidden="true">🔄</span> Reset {label.toLowerCase()} to live
+                  <ArrowCounterClockwise size={16} aria-hidden="true" /> Reset {label.toLowerCase()} to live
                 </button>
               )}
             </div>

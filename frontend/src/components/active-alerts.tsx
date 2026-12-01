@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Alert, AlertDescription } from "./ui/alert";
 import { Badge } from "./ui/badge";
-import { AlertTriangle, Flame, Wind, Loader2 } from "lucide-react";
+import { Warning, Fire, Wind, CircleNotch } from "@phosphor-icons/react";
 import { fetchNews, type NewsArticleDTO } from "../services/newsApi";
 
 function formatTimeAgo(iso: string): string {
@@ -21,8 +21,8 @@ const PACIFIC_TIME = new Intl.DateTimeFormat("en-US", {
 const CLAMP_3 = { display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" } as const;
 
 function getAlertIcon(category: string) {
-  if (category === "breaking") return AlertTriangle;
-  if (category === "updates") return Flame;
+  if (category === "breaking") return Warning;
+  if (category === "updates") return Fire;
   return Wind;
 }
 
@@ -58,9 +58,9 @@ export function ActiveAlerts() {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <AlertTriangle className="h-5 w-5 text-orange-500" />
+          <Warning className="h-5 w-5 text-orange-500" />
           Active Alerts
-          {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+          {loading && <CircleNotch className="h-4 w-4 animate-spin" />}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
