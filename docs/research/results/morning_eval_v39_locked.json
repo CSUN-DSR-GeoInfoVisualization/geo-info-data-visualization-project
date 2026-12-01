@@ -1,0 +1,21 @@
+{
+ "rows": 1582,
+ "large_fires": 179,
+ "morning_alarm_share (RFW issued before 06:00)": 0.025,
+ "Red Flag issued before 06:00": 0.1173,
+ "FireScope morning-time": 0.1229,
+ "FireScope end-of-day (for reference)": 0.1173,
+ "Red Flag day-level (for reference)": 0.1788,
+ "AUROC morning-time": 0.6274,
+ "AUROC end-of-day": 0.6549,
+ "overnight RH map (forecast -> gridMET)": [
+  0.705,
+  24.62
+ ],
+ "pairs": 1588,
+ "fire events (date x region)": 145,
+ "FireScope minus Red Flag, 90 % CI": [
+  -0.053,
+  0.0591
+ ]
+}

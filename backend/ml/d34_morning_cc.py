@@ -20,11 +20,15 @@ DAY_CTL = ("same_place", "same_place_day")
 class CaseCrossover:
     """place model + BETA x day model + growth model, as one score (ranking only)."""
 
+    SKIP = {}  # {"place"|"day"|"growth": [cols]} kept out of that part (e.g. place-only inputs out of the day model)
+
     def __init__(self, dev, b_dev):
         ct, fire = dev["control_type"].fillna("").values, dev["fire"].values == 1
-        self.p = T._fit(dev[fire | np.isin(ct, PLACE_CTL)], "fire", T.COLS, T.CST)
-        self.d = T._fit(dev[fire | np.isin(ct, DAY_CTL)], "fire", T.COLS, T.CST)
-        self.b = T._fit(b_dev, "large", T.COLS, T.CST)
+        cc = lambda part: ([c for c in T.COLS if c not in self.SKIP.get(part, [])],
+                           [k for c, k in zip(T.COLS, T.CST) if c not in self.SKIP.get(part, [])])
+        self.p = T._fit(dev[fire | np.isin(ct, PLACE_CTL)], "fire", *cc("place"))
+        self.d = T._fit(dev[fire | np.isin(ct, DAY_CTL)], "fire", *cc("day"))
+        self.b = T._fit(b_dev, "large", *cc("growth"))
         self.cols = list(T.COLS)
 
     def predict_proba(self, X, pi=None):
