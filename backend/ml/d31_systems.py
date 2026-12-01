@@ -9,6 +9,7 @@ import argparse
 import json
 
 import numpy as np
+from ml.measure_audit import iso_keep_order
 import pandas as pd
 from sklearn.isotonic import IsotonicRegression
 
@@ -28,7 +29,7 @@ def case_crossover_oof(dev, oof):
     ok = ~np.isnan(s)
     for grp in np.unique(g[ok]):
         tr, te = ok & (g != grp), ok & (g == grp)
-        p[te] = IsotonicRegression(out_of_bounds="clip", y_min=1e-7).fit(s[tr], y[tr], sample_weight=w[tr]).predict(s[te])
+        p[te] = iso_keep_order(s[tr], y[tr], w[tr], s[te], y_max=1.0)  # keeps the ranking (ties broken by raw score)
     return p
 
 
