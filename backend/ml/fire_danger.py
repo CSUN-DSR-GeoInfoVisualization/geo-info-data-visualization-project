@@ -299,6 +299,30 @@ def snow_at(year, points):
     return o
 
 
+LCMS_COLS = ["lcms_stress_5y"]
+
+
+def lcms_stress_at(year, points):
+    """D43 (2026-12-01): share of the 1 km around each point that USFS LCMS (v2024-10, 30 m) classed as
+    "Insect, Disease, or Drought Stress" (Change class 12) in any of the 5 years BEFORE the row's year (past only).
+    Checked: southern Sierra die-off rises 2012 -> 2019 (Shaver Lake 0.01 -> 0.29), LA basin / coast 0.
+    A row whose 5 prior years are not all published is blank. Second source (2021+ only): USFS IDS mortality polygons."""
+    ee = _ee()
+    y = int(year)
+    col = ee.ImageCollection("USFS/GTAC/LCMS/v2024-10").filter(ee.Filter.eq("study_area", "CONUS")).select("Change") \
+        .filter(ee.Filter.rangeContains("year", y - 5, y - 1))
+    if col.size().getInfo() < 5:
+        return {str(k): {} for k, _, _ in points}
+    fc = ee.FeatureCollection([ee.Feature(ee.Geometry.Point(lon, lat).buffer(1000), {"k": str(k)}) for k, lat, lon in points])
+    res = col.map(lambda i: i.eq(12)).max().reduceRegions(fc, ee.Reducer.mean(), 30).getInfo()["features"]
+    out = {str(k): {} for k, _, _ in points}
+    for f in res:
+        v = f["properties"].get("mean")
+        if v is not None:
+            out[f["properties"]["k"]] = {"lcms_stress_5y": round(v, 4)}
+    return out
+
+
 WETSEASON_COLS = ["gridmet_wet_pct", "prism_wet_pct"]
 WET_MONTHS = (10, 11, 12, 1, 2, 3, 4)
 
