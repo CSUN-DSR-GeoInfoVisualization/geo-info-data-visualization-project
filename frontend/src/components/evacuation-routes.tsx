@@ -181,6 +181,12 @@ const CHECKLIST_LEVELS: Array<{
 ];
 
 // Deck.gl overlay component with clustering
+// Owner 2026-11-30: business icons are hidden on the Shelters map so a store is never mistaken for a shelter;
+// everything else Google draws stays visible but is never clickable (clickableIcons=false on the Map).
+const SHELTER_MAP_STYLES: google.maps.MapTypeStyle[] = [
+  { featureType: 'poi.business', stylers: [{ visibility: 'off' }] },
+];
+
 function FireFacilitiesOverlay({
   smallDots = false,
   onRouteTo,
@@ -1537,6 +1543,7 @@ export function EvacuationRoutes() {
               gestureHandling={coarsePointer ? 'cooperative' : 'greedy'}
               disableDefaultUI={false}
               clickableIcons={false}  // owner 2026-11-30: no Google place icons; only shelters, zones and fires are clickable
+              styles={SHELTER_MAP_STYLES}
             >
               <FireFacilitiesOverlay
                 smallDots={smallDots}
