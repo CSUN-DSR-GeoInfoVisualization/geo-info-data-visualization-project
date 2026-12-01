@@ -159,6 +159,12 @@ export function Dashboard({ onAddLocation }: DashboardProps) {
   useEffect(() => {
     // include=risk inlines the 4-zone risk payload on every row so the
     // badge + 'My Locations' widget don't need a second waterfall fetch.
+    // guests have no saved places: use the default location at once instead of waiting on a request that can only
+    // say "not signed in" (that request sat 2-15 s behind other traffic when switching back from History, 2026-12-01)
+    if (!localStorage.getItem("token")) {
+      setLocations([DEFAULT_LOCATION]); setSelectedId(DEFAULT_LOCATION.id); setUsingDefault(true);
+      return;
+    }
     const cached = readStore<SavedLocation[]>(LOC_KEY);
     if (cached?.length) { setLocations(cached); setSelectedId(cached[0].id); setUsingDefault(false); }
     // The plain list returns without computing risk: start the conditions from it; the risk payload replaces it.
