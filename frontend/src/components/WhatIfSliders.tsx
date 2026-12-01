@@ -25,6 +25,10 @@ const GROUPS: { key: string; label: string; icon: Icon }[] = [
 
 const WHY: Record<string, string> = {
   gust_event: "Strongest gust, today and yesterday",
+  rh_max_overnight: "How damp it got overnight; low means fuel never recovered",
+  wet_pct: "Last October to April rain, compared with normal",
+  tree_stress: "Share of the nearby forest stressed by insects, disease or drought",
+  years_since_fire: "Time since a mapped fire burned here (100 = not since 1950)",
   offshore_event: "Santa Ana / Diablo direction; above 0 is offshore",
   wind: "Average wind over the last week",
   air_temp_encoded: "Hotter air dries fuel",
@@ -61,6 +65,9 @@ function show(key: string, v: number | undefined, unit: string): string {
     case "wildland": case "built": return `${Math.round(v * 100)}%`;
     case "soil": return `${Math.round(v * 100)}%`;
     case "rh_anom": return `${v > 0 ? "+" : ""}${Math.round(v)} pts`;
+    case "rh_max_overnight": case "wet_pct": return `${Math.round(v)}%`;
+    case "tree_stress": return `${Math.round(v * 100)}%`;
+    case "years_since_fire": return v >= 100 ? "not since 1950" : `${Math.round(v)} yr`;
     case "kbdi": case "humidity": case "rh_min_event": case "slope": case "elevation":
       return `${Math.round(v)}${unit === "%" ? "%" : unit === "°" ? "°" : unit === "m" ? " m" : ""}`;
     default: {
