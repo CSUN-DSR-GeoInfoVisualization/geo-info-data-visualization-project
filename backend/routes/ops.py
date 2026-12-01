@@ -38,6 +38,10 @@ LAYERS = [
      'Cal OES Statewide Power Outages (PG&E, SCE, SDG&E, SMUD; all causes) + PG&E public outage map (PSPS-marked)',
      'Cal OES: Public Use, unverified; PG&E: public unauthenticated map service, no stated license',
      'Cal OES every 15 min, PG&E live; cached 5 min'),
+    ('forecast', '/api/ops/forecast', ['ops_forecast'], 3600,
+     'Open-Meteo forecast API (NOAA HRRR blended with GFS, gfs_hrrr), 172-cell 0.5 deg CA grid, 13 hours',
+     'Open-Meteo (CC BY 4.0 data; paid plan when OPEN_METEO_API_KEY is set)',
+     'fetched at most once per clock hour, shared by all visitors'),
 ]
 
 
@@ -78,7 +82,8 @@ def lightning():
     h = _hours(3, range(1, ops.GLM_MAX_HOURS + 1))
     if h is None:
         return _bad(f'hours must be an integer 1-{ops.GLM_MAX_HOURS}')
-    return _serve(f'ops_lightning_{h}', 300, lambda: ops.compute_lightning(h))
+    ops.start_glm_warmer()  # idempotent; also started at boot
+    return _serve(f'ops_lightning_{h}', 60, lambda: ops.compute_lightning(h))
 
 
 @ops_bp.route('/ops/stations', methods=['GET'])
@@ -121,6 +126,22 @@ def power_outages():
 @ops_bp.route('/ops/psps', methods=['GET'])
 def psps():
     return _serve('ops_psps', 300, ops.compute_psps)
+
+
+@ops_bp.route('/ops/forecast', methods=['GET'])
+def forecast():
+    """Risk Map forecast shared by every visitor: one Open-Meteo fetch per clock hour. 503 (the
+    browser then calls Open-Meteo itself) when the budget refuses or Open-Meteo fails."""
+    from services import ops_forecast
+    from services.cache import _respond
+    try:
+        entry = ops_forecast.current_entry()
+    except ops_forecast.Unavailable as e:
+        resp = jsonify({'status': 'down', 'fetched_at': ops.now_iso(), 'source': 'Open-Meteo forecast API',
+                        'error': str(e), 'features': []})
+        resp.headers['Cache-Control'] = 'no-store'
+        return resp, 503
+    return _respond(entry, 'public, max-age=300')
 
 
 @ops_bp.route('/ops/sources', methods=['GET'])

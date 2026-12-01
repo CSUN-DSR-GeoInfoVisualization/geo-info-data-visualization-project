@@ -28,13 +28,12 @@ const pt = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString('en-US', { 
 export function feedState(k: FeedKey, f: Feed | null | undefined, err?: string): FeedState {
   if (err) return { state: 'down', note: err };
   if (!f) return { state: 'loading' };
-  const at = f.fetched_at ? `updated ${pt(f.fetched_at)}` : '';
   if (f.status === 'down') return { state: 'down', note: 'source down, so an empty map here means unknown, not clear' };
   const n = f.features.length;
   const what = n === 0 ? NONE[k] : `${n.toLocaleString()} shown`;
   const failed = (f.sources ?? []).filter((s) => !s.ok).map((s) => s.label || s.name);
   const partial = f.status === 'degraded' ? ` · partial${failed.length ? `: ${failed.join(', ')} down` : ''}` : '';
-  return { state: 'ok', note: [what, at].filter(Boolean).join(' · ') + partial };
+  return { state: 'ok', note: what + partial }; // no 'updated HH:MM' on rows (owner, 2026-12-01)
 }
 
 export function useFeed(k: FeedKey, enabled: boolean, path = FEED_PATH[k]) {

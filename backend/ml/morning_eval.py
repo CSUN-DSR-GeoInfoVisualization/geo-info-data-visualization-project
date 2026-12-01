@@ -52,10 +52,11 @@ def fetch(data, cache, years=("2024", "2025"), model=None, max_calls=None):
         js = None
         for attempt in range(5):
             try:
-                r = requests.get(API, params={"latitude": c[0], "longitude": c[1], "hourly": hourly,
-                                              "start_date": str(day - dt.timedelta(days=1)), "end_date": ds,
-                                              "timezone": "America/Los_Angeles", "wind_speed_unit": "ms",
-                                              **({"models": model} if model else {})}, timeout=60)
+                from data.open_meteo import prepare  # paid key: customer host + ledger (free tier: unchanged)
+                r = requests.get(*prepare(API, {"latitude": c[0], "longitude": c[1], "hourly": hourly,
+                                                "start_date": str(day - dt.timedelta(days=1)), "end_date": ds,
+                                                "timezone": "America/Los_Angeles", "wind_speed_unit": "ms",
+                                                **({"models": model} if model else {})}, "ingest"), timeout=60)
             except requests.RequestException as e:  # read timeouts happen; one must not end the whole job
                 print(f"retry {i} {c} {ds}: {type(e).__name__}", flush=True)
                 time.sleep(10 * (attempt + 1))
