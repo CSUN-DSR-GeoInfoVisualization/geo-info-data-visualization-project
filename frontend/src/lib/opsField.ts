@@ -126,8 +126,9 @@ export const dangerClass = (score: number) => [...DANGER].reverse().find((d) => 
 
 export interface DangerPoly { level: number; label: string; polygon: number[][][]; center: [number, number]; area: number }
 
-// Contour the danger score (bilinear-upsampled to the 0.05 deg land mask) into smooth nested zone polygons.
-export function dangerZones(fd: Field, t: number, tierOf: (county: string) => string): DangerPoly[] {
+// Danger score on the 0.05 deg land mask (bilinear from the 0.5 deg nodes); NaN off land. Feeds both the
+// heat map and the contours, so they always agree.
+export function dangerGrid(fd: Field, t: number, tierOf: (county: string) => string): Float64Array {
   const mask = landMask();
   const nodeScore = new Float32Array(N);
   const tmp: Record<string, number> = {};
@@ -135,7 +136,7 @@ export function dangerZones(fd: Field, t: number, tierOf: (county: string) => st
     const lon = GRID.lon0 + (n % GRID.nx) * GRID.step, lat = GRID.lat0 + Math.floor(n / GRID.nx) * GRID.step;
     nodeScore[n] = dangerScore(sampleInto(fd, lon, lat, t, ['hdw'], tmp).hdw, tierOf(fd.nodeCounty[n] || countyAt(lon, lat)));
   }
-  const vals = new Float64Array(MASK.nx * MASK.ny);
+  const vals = new Float64Array(MASK.nx * MASK.ny).fill(NaN);
   for (let j = 0; j < MASK.ny; j++) for (let i = 0; i < MASK.nx; i++) {
     const k = j * MASK.nx + i;
     if (!mask[k]) continue;
@@ -144,6 +145,26 @@ export function dangerZones(fd: Field, t: number, tierOf: (county: string) => st
     const gi = Math.floor(x), gj = Math.floor(y), fx = x - gi, fy = y - gj, n0 = gj * GRID.nx + gi;
     vals[k] = nodeScore[n0] * (1 - fx) * (1 - fy) + nodeScore[n0 + 1] * fx * (1 - fy) + nodeScore[n0 + GRID.nx] * (1 - fx) * fy + nodeScore[n0 + GRID.nx + 1] * fx * fy;
   }
+  return vals;
+}
+
+// Heat-map ramp over the danger score: green (0, risk eases) -> yellow (1, Elevated) -> orange (2, High) -> red (3+, Extreme).
+export const HEAT_STOPS: [number, [number, number, number]][] = [[0, [34, 197, 94]], [1, [250, 204, 21]], [2, [249, 115, 22]], [3, [220, 38, 38]], [3.5, [153, 27, 27]]];
+export function dangerRgb(score: number): [number, number, number] {
+  const x = Math.min(Math.max(score, 0), 3.5);
+  for (let i = 1; i < HEAT_STOPS.length; i++) {
+    const [b, cb] = HEAT_STOPS[i];
+    if (x <= b) {
+      const [a, ca] = HEAT_STOPS[i - 1], k = (x - a) / (b - a);
+      return [Math.round(ca[0] + (cb[0] - ca[0]) * k), Math.round(ca[1] + (cb[1] - ca[1]) * k), Math.round(ca[2] + (cb[2] - ca[2]) * k)];
+    }
+  }
+  return HEAT_STOPS[HEAT_STOPS.length - 1][1];
+}
+
+// Contour the danger score into smooth nested zone polygons (thin outlines + labels over the heat map).
+export function dangerZones(fd: Field, t: number, tierOf: (county: string) => string, grid?: Float64Array): DangerPoly[] {
+  const vals = (grid ?? dangerGrid(fd, t, tierOf)).map((v) => (Number.isNaN(v) ? 0 : v));
   const out: DangerPoly[] = [];
   // d3-contour puts value k at grid point (i, j) = (k % nx, k / nx) + 0.5: undo the half-cell offset.
   const toLL = ([x, y]: number[]) => [MASK.lon0 + (x - 0.5) * MASK.step, MASK.lat0 + (y - 0.5) * MASK.step];
@@ -162,6 +183,23 @@ export function dangerZones(fd: Field, t: number, tierOf: (county: string) => st
     }
   }
   return out;
+}
+
+// Station fire-weather class from the latest observation; thresholds sit close to common California Red Flag
+// criteria (humidity 15% or lower with gusts 25 mph or more). FireScope display classes, not an NWS product.
+export const STATION_CLASSES = [
+  { label: 'Critical', rule: 'humidity under 15% with gusts 25 mph or more', rgb: [220, 38, 38] as const },
+  { label: 'Elevated', rule: 'humidity under 25%, or gusts 35 mph or more', rgb: [249, 115, 22] as const },
+  { label: 'Watch', rule: 'humidity under 35%, or gusts 25 mph or more', rgb: [250, 204, 21] as const },
+  { label: 'Low', rule: 'none of the above', rgb: [34, 197, 94] as const },
+];
+export function stationClass(rh: number | null | undefined, gust: number | null | undefined) {
+  if (rh == null && gust == null) return null;
+  const r = rh ?? 100, g = gust ?? 0;
+  if (r < 15 && g >= 25) return STATION_CLASSES[0];
+  if (r < 25 || g >= 35) return STATION_CLASSES[1];
+  if (r < 35 || g >= 25) return STATION_CLASSES[2];
+  return STATION_CLASSES[3];
 }
 
 // --- geo + units ------------------------------------------------------------------------------------

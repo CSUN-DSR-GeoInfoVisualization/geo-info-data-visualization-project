@@ -6,8 +6,9 @@ import {
   Broadcast, Cloud, House, Siren, FireTruck, Plugs, ArrowClockwise,
 } from '@phosphor-icons/react';
 import { type OpsForecast, loadOpsForecast, hourLabel, HOURS, SOURCE_LINE } from '../lib/opsWeather';
-import { DANGER, type SpeedUnit } from '../lib/opsField';
-import { GUST_STOPS, gustRgb } from './WindParticles';
+import { DANGER, HEAT_STOPS, dangerRgb, STATION_CLASSES, type SpeedUnit } from '../lib/opsField';
+import { GUST_STOPS, gustRgb, emberRgb } from './WindParticles';
+import { KV_CLASSES, PSPS_RGB } from './ops-feeds';
 import { FUEL_BANDS, EVAC_STYLE, SPREAD_NOTE, type OpsKey, type OpsToggles } from './ops-layers';
 
 export type LayerStatus = { state: 'ok' | 'loading' | 'down' | 'off'; note?: string };
@@ -67,7 +68,7 @@ const GROUPS: { title: string; items: Def[] }[] = [
   ] },
   { title: 'Weather', items: [
     { key: 'wind', label: 'Wind & gusts', Icon: Wind, source: 'NOAA HRRR via Open-Meteo' },
-    { key: 'danger', label: 'Fire danger zones', Icon: Flame, source: 'Hot-Dry-Windy + FireScope tier' },
+    { key: 'danger', label: 'Fire danger heat map', Icon: Flame, source: 'Hot-Dry-Windy + FireScope tier, per hour' },
     { key: 'redflag', label: 'Red Flag & Fire Weather Watch', Icon: Warning, source: 'NWS' },
     { key: 'wxstations', label: 'Live weather stations', Icon: Broadcast, source: 'RAWS / ASOS via Iowa Mesonet' },
     { key: 'smoke', label: 'Smoke', Icon: Cloud, source: 'NOAA HMS analysis' },
@@ -76,8 +77,8 @@ const GROUPS: { title: string; items: Def[] }[] = [
     { key: 'evac', label: 'Evacuation zones', Icon: Siren, source: 'Cal OES / Genasys' },
     { key: 'shelters', label: 'Open shelters', Icon: House, source: 'FireScope shelters feed' },
     { key: 'facilities', label: 'Fire stations & air bases', Icon: FireTruck, source: 'USGS National Structures + CAL FIRE' },
-    { key: 'psps', label: 'Power shutoffs (SCE only)', Icon: Plugs, source: 'Southern California Edison; PG&E and SDG&E publish no open feed' },
-    { key: null, label: 'Transmission lines', Icon: Lightning, source: 'CEC / HIFLD', soon: 'Not available on the map yet' },
+    { key: 'outages', label: 'Power outages & shutoffs', Icon: Plugs, source: 'Cal OES + PG&E outage maps; SCE PSPS areas' },
+    { key: 'tlines', label: 'Transmission lines', Icon: Lightning, source: 'CEC (non-commercial use) + DHS HIFLD' },
   ] },
   { title: 'Base', items: [
     { key: 'zones', label: 'Risk zones', Icon: MapTrifold, source: 'FireScope model, daily' },
@@ -107,11 +108,11 @@ const Swatch = ({ rgb, a = 1 }: { rgb: readonly number[]; a?: number }) => (
   <span aria-hidden="true" className="inline-block h-3 w-4 shrink-0 rounded-sm border border-gray-400" style={{ background: `rgba(${rgb.join(',')},${a})` }} />
 );
 
-export function OpsPanel({ show, setShow, t, setT, playing, setPlaying, forecast, unit, setUnit, status, open, setOpen, children }: {
+export function OpsPanel({ show, setShow, t, setT, playing, setPlaying, forecast, unit, setUnit, status, open, setOpen, hifld, setHifld, children }: {
   show: OpsToggles; setShow: (s: OpsToggles) => void; t: number; setT: (t: number) => void;
   playing: boolean; setPlaying: (p: boolean) => void; forecast: ReturnType<typeof useOpsForecast>;
   unit: SpeedUnit; setUnit: (u: SpeedUnit) => void; status: Partial<Record<OpsKey, LayerStatus>>;
-  open: boolean; setOpen: (o: boolean) => void; children?: ReactNode;
+  open: boolean; setOpen: (o: boolean) => void; hifld: boolean; setHifld: (v: boolean) => void; children?: ReactNode;
 }) {
   const [desktop, setDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches);
   useEffect(() => {
@@ -216,7 +217,7 @@ export function OpsPanel({ show, setShow, t, setT, playing, setPlaying, forecast
             </div>
           ))}
 
-          <Legends show={show} unit={unit} />
+          <Legends show={show} unit={unit} hifld={hifld} setHifld={setHifld} />
           <p className="text-xs text-muted-foreground">{SOURCE_LINE}; 0.5° grid (about 55 km), smoothed between points and hours.</p>
           {children}
         </div>
@@ -225,7 +226,7 @@ export function OpsPanel({ show, setShow, t, setT, playing, setPlaying, forecast
   );
 }
 
-function Legends({ show, unit }: { show: OpsToggles; unit: SpeedUnit }) {
+function Legends({ show, unit, hifld, setHifld }: { show: OpsToggles; unit: SpeedUnit; hifld: boolean; setHifld: (v: boolean) => void }) {
   const k = unit === 'kn' ? 0.868976 : 1;
   const max = 70;
   const ramp = GUST_STOPS.map(([v]) => `rgb(${gustRgb(v).join(',')}) ${(v / max) * 100}%`).join(', ');
@@ -233,9 +234,16 @@ function Legends({ show, unit }: { show: OpsToggles; unit: SpeedUnit }) {
     <div className="space-y-3 text-xs">
       {show.danger && (
         <div>
-          <h4 className="mb-1 font-semibold">Fire danger zones</h4>
-          <ul className="space-y-0.5">{DANGER.map((d) => <li key={d.label} className="flex items-start gap-2"><Swatch rgb={d.rgb} a={0.55} /><span><strong>{d.label}</strong>: {d.rule}</span></li>)}</ul>
-          <p className="mt-1 text-muted-foreground">Hot-Dry-Windy Index = vapor pressure deficit (hPa) × wind (m/s), Srock et al. 2018; surface values. FireScope tier High = 40% risk score and up. Class levels are FireScope's, not official thresholds.</p>
+          <h4 className="mb-1 font-semibold">Fire danger heat map</h4>
+          <div className="h-2.5 rounded-full border" aria-hidden="true"
+            style={{ background: `linear-gradient(to right, ${HEAT_STOPS.map(([v]) => `rgb(${dangerRgb(v).join(',')}) ${(v / 3.5) * 100}%`).join(', ')})` }} />
+          <div className="relative h-8 tabular-nums text-muted-foreground">
+            {[['Low', 0, 'HDW 0'], ['Elevated', 1, '50'], ['High', 2, '150'], ['Extreme', 3, '300+']].map(([l, v, h]) => (
+              <span key={l as string} className="absolute -translate-x-1/2 text-center leading-tight" style={{ left: `${((v as number) / 3.5) * 100}%` }}>{l}<br />{h}</span>
+            ))}
+          </div>
+          <ul className="mt-1 space-y-0.5">{DANGER.map((d) => <li key={d.label}><strong>{d.label}</strong>: {d.rule}</li>)}</ul>
+          <p className="mt-1 text-muted-foreground">Green where risk eases, red where it peaks; thin lines outline each class. Hot-Dry-Windy Index = vapor pressure deficit (hPa) × wind (m/s), Srock et al. 2018; surface values. FireScope tier High = 40% risk score and up. Class levels are FireScope's, not official thresholds.</p>
         </div>
       )}
       {show.wind && (
@@ -249,10 +257,35 @@ function Legends({ show, unit }: { show: OpsToggles; unit: SpeedUnit }) {
           <p className="text-muted-foreground">Gusts in {unit === 'kn' ? 'knots' : 'mph'}.</p>
         </div>
       )}
-      {show.spread && <div><h4 className="mb-1 flex items-center gap-2 font-semibold"><Swatch rgb={[124, 58, 237]} />Spread outlook</h4><p>{SPREAD_NOTE}. A wedge toward the downwind side of each active fire, longer with higher Hot-Dry-Windy (capped at 30 km). No acreage or rate of spread.</p></div>}
+      {show.spread && (
+        <div><h4 className="mb-1 font-semibold">Spread outlook</h4>
+          <div className="h-2.5 rounded-full border" aria-hidden="true" style={{ background: `linear-gradient(to right, ${[0, 0.3, 0.65, 1].map((a) => `rgb(${emberRgb(a).join(',')}) ${a * 100}%`).join(', ')})` }} />
+          <div className="flex justify-between text-muted-foreground"><span>at the fire edge</span><span>farther downwind</span></div>
+          <p>{SPREAD_NOTE}. Embers leave each active fire's edge and drift with the forecast wind; they travel farther where Hot-Dry-Windy is higher (about 30 km at most). With reduced motion: a static wedge. No acreage or rate of spread.</p></div>
+      )}
+      {show.wxstations && (
+        <div><h4 className="mb-1 font-semibold">Live weather stations</h4>
+          <ul className="space-y-0.5">{STATION_CLASSES.map((c) => <li key={c.label} className="flex items-start gap-2"><Swatch rgb={c.rgb} /><span><strong>{c.label}</strong>: {c.rule}</span></li>)}
+            <li className="flex items-center gap-2"><Swatch rgb={[148, 163, 184]} />no humidity or gust reported</li></ul>
+          <p className="text-muted-foreground">Dark ring = RAWS fire-weather station. Zoom in for temperature, humidity and gust labels. Near common California Red Flag criteria; FireScope classes, not an NWS product.</p></div>
+      )}
       {show.fuel && (
         <div><h4 className="mb-1 font-semibold">Fuel dryness (100-hour fuel moisture, county)</h4>
           <ul className="space-y-0.5">{FUEL_BANDS.map((b) => <li key={b.label} className="flex items-center gap-2"><Swatch rgb={b.rgb} a={0.5} /><strong>{b.label}</strong> {b.range}</li>)}<li className="text-muted-foreground">16% and up: not shaded</li></ul></div>
+      )}
+      {show.tlines && (
+        <div><h4 className="mb-1 font-semibold">Transmission lines</h4>
+          <ul className="space-y-0.5">{KV_CLASSES.map((c) => <li key={c.label} className="flex items-center gap-2"><span aria-hidden="true" className="inline-block w-5 shrink-0 rounded" style={{ height: c.w + 1, background: `rgb(${c.rgb.join(',')})` }} />{c.label}</li>)}</ul>
+          <label className="mt-1 flex min-h-11 items-center gap-2"><input type="checkbox" checked={hifld} onChange={(e) => setHifld(e.target.checked)} className="h-5 w-5" />Also show HIFLD lines (overlap CEC; adds lines CEC lacks)</label>
+          <p className="text-muted-foreground">California Energy Commission lines (non-commercial use) by default; DHS HIFLD on request. Geometry simplified for display.</p></div>
+      )}
+      {show.outages && (
+        <div><h4 className="mb-1 font-semibold">Power outages & shutoffs</h4>
+          <ul className="space-y-0.5">
+            <li className="flex items-center gap-2"><Swatch rgb={PSPS_RGB} />Public Safety Power Shutoff (PSPS)</li>
+            <li className="flex items-center gap-2"><Swatch rgb={[71, 85, 105]} />Other outage, or PSPS not reported by the utility</li>
+          </ul>
+          <p className="text-muted-foreground">Circle size grows with customers out. Shaded areas: active SCE PSPS shutoffs (the only utility with an open PSPS area feed).</p></div>
       )}
       {show.evac && <div><h4 className="mb-1 font-semibold">Evacuation zones</h4><ul className="space-y-0.5">{EVAC_STYLE.map((s) => <li key={s.key} className="flex items-center gap-2"><Swatch rgb={s.rgb} a={0.4} />{s.label}</li>)}</ul></div>}
       {(show.wind || show.danger) && <p className="flex items-center gap-1 text-muted-foreground"><CloudSun size={14} weight="duotone" aria-hidden="true" />Tap the map for the weather and model inputs at that spot.</p>}
