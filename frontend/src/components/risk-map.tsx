@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
-import { MapTrifold, ThermometerHot, Wind, Drop, Leaf, Mountains, Sun, X, WarningCircle } from "@phosphor-icons/react";
+import { MapTrifold, ThermometerHot, Wind, Drop, Leaf, Mountains, Sun, X, WarningCircle, CaretDown } from "@phosphor-icons/react";
 import { RISK_TIERS_ASC, RISK_TIERS_DESC, tierForScore } from "../lib/riskTiers";
 import { Map as GoogleMap, useMap } from '@vis.gl/react-google-maps';
 import { FirePerimetersOverlay } from './GoogleRiskMap';
@@ -16,7 +16,7 @@ import { WatchList, useStored } from "./ops-watchlist";
 import { useFeed, feedLayers, type FeedKey } from "./ops-feeds";
 import { WindParticles, type SpreadSource } from "./WindParticles";
 import { hotspotLayers, HotspotPulse } from "./ops-hotspots";
-import { classify, describe, type HeatCluster } from "../lib/hotspots";
+import { classify, describe, frpBand, type HeatCluster } from "../lib/hotspots";
 import { buildField, countyAt, type SpeedUnit, type WatchRow } from "../lib/opsField";
 
 type ZoneLevel = "counties" | "zip-codes" | "census-tracts" | "neighborhoods";
@@ -126,7 +126,8 @@ export function RiskMap() {
   const feedKeys = Object.keys(feeds) as FeedKey[];
   const allStatus = { ...status, ...Object.fromEntries(feedKeys.filter((k) => feeds[k].st).map((k) => [k, feeds[k].st])) };
   const clusters: HeatCluster[] = useMemo(() => classify(feeds.hotspots.data?.features ?? [], perimeters), [feeds.hotspots.data, perimeters]);
-  const newHeat = clusters.filter((c) => !c.known);
+  const newHeat = clusters.filter((c) => !c.known).sort((a, b) => a.latestAge - b.latestAge || b.maxFrp - a.maxFrp); // newest first
+  const [heatOpen, setHeatOpen] = useState(false);
   if (feeds.hotspots.st && feeds.hotspots.data && feeds.hotspots.data.status !== 'down') {
     allStatus.hotspots = { ...feeds.hotspots.st, note: `last ${hotHours} h · ${clusters.length} heat spot${clusters.length === 1 ? '' : 's'}${newHeat.length ? `, ${newHeat.length} new outside known fires` : ''} · ${feeds.hotspots.st.note ?? ''}` };
   }
@@ -209,17 +210,40 @@ export function RiskMap() {
           {perimeters?.features ? ` · NIFC: ${perimeters.features.length} active fire outlines` : ""}
         </p>
         {newHeat.length > 0 && (
-          // the most actionable fact on the page: heat no known fire explains
-          <button type="button" onClick={() => {
-            const c = newHeat[0];
-            setShow({ ...show, hotspots: true });
-            setSheetOpen(false); // on phones the sheet would cover the spot we fly to
-            if (map) { map.panTo({ lat: c.lat, lng: c.lon }); if ((map.getZoom() ?? 7) < 10) map.setZoom(10); }
-            onDeckPick({ lon: c.lon, lat: c.lat, ...(() => { const d = describe(c, tzShort); return { title: d.title, text: d.text, info: d.rows }; })() });
-          }} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm font-medium hover:bg-muted" data-testid="new-heat">
-            <span aria-hidden="true" className="inline-block h-3 w-3 rounded-full" style={{ border: "3px solid rgb(34,211,238)" }} />
-            {newHeat.length} new heat spot{newHeat.length === 1 ? "" : "s"} outside known fires (last {hotHours} h): show
-          </button>
+          // the most actionable fact on the page: heat no known fire explains; each spot one tap away
+          <div className="mt-2 max-w-xl">
+            <button type="button" aria-expanded={heatOpen} aria-controls="new-heat-list" onClick={() => setHeatOpen(!heatOpen)}
+              className="inline-flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm font-medium hover:bg-muted" data-testid="new-heat">
+              <span aria-hidden="true" className="inline-block h-3 w-3 rounded-full" style={{ border: "3px solid rgb(34,211,238)" }} />
+              {newHeat.length} new heat spot{newHeat.length === 1 ? "" : "s"} outside known fires (last {hotHours} h)
+              <CaretDown size={16} aria-hidden="true" className="fs-ops-caret" style={{ transform: heatOpen ? "rotate(180deg)" : "none" }} />
+            </button>
+            {heatOpen && (
+              <ul id="new-heat-list" className="fs-ops-legend mt-1 max-h-72 divide-y overflow-y-auto rounded-md border text-sm" style={{ overscrollBehavior: "contain" }}>
+                {newHeat.map((c) => {
+                  const band = frpBand(c.maxFrp);
+                  return (
+                    <li key={c.id}>
+                      <button type="button" onClick={() => {
+                        setShow({ ...show, hotspots: true });
+                        setSheetOpen(false); // on phones the sheet would cover the spot we fly to
+                        if (map) { map.panTo({ lat: c.lat, lng: c.lon }); if ((map.getZoom() ?? 7) < 10) map.setZoom(10); }
+                        onDeckPick({ lon: c.lon, lat: c.lat, ...(() => { const d = describe(c, tzShort); return { title: d.title, text: d.text, info: d.rows }; })() });
+                      }} className="flex min-h-11 w-full items-center gap-3 px-3 py-1.5 text-left hover:bg-muted/60">
+                        <span aria-hidden="true" className="inline-block h-3 w-3 shrink-0 rounded-sm" style={{ background: `rgb(${band.rgb.join(",")})` }} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block font-medium">{countyAt(c.lon, c.lat) ? `${countyAt(c.lon, c.lat)} County` : "Offshore or on the state line"}</span>
+                          <span className="block text-xs text-muted-foreground tabular-nums">
+                            {c.count} detection{c.count === 1 ? "" : "s"} · {band.word} intensity · {Math.round(c.latestAge)} h ago
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
         )}
       </div>
 
