@@ -48,6 +48,7 @@ export async function apiFetch(path: string, options: RequestInit = {}): Promise
   }).then((res) => {
     if (res.status === 401 && hadToken) {
       localStorage.removeItem("token");
+      clearPersonalStorage();
       window.location.reload();
     }
     return res;
@@ -65,6 +66,18 @@ export async function apiFetch(path: string, options: RequestInit = {}): Promise
   }
 
   return exec;
+}
+
+/** Remove this browser's stored personal data (saved locations and their last conditions) on sign-out or an
+ *  expired session, so the next person on a shared device never sees them. */
+export function clearPersonalStorage(): void {
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (k && (k === "fs.dash.locations" || k.startsWith("fs.wx."))) localStorage.removeItem(k);
+    }
+  } catch { /* storage blocked */ }
+  _cache.clear();
 }
 
 /** Warm the cache in the background (errors ignored: the page fetches normally if this failed). */

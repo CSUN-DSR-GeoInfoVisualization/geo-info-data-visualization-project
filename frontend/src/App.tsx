@@ -15,7 +15,7 @@ import {
 import { Dashboard } from "./components/dashboard";
 import { APIProvider } from '@vis.gl/react-google-maps';
 import { AuthPage } from "./components/auth-page";
-import { prefetch } from "./services/api";
+import { clearPersonalStorage, prefetch } from "./services/api";
 import { Toaster } from "sonner";
 import { apiFetch } from "./services/api";
 
@@ -76,6 +76,7 @@ const WARM_DATA = ["/research/risk-by-county", "/fire-perimeters", "/evacuation-
     "requestIdleCallback" in window ? (window as any).requestIdleCallback(f, { timeout: 2500 }) : setTimeout(f, 800);
   idle(() => {
     WARM_DATA.forEach(prefetch);
+    if (localStorage.getItem("token")) prefetch("/me/locations?include=risk");  // signed in: saved places too
     // one chunk at a time so warming never competes with what the user is doing
     PAGE_CHUNKS.reduce((p, load) => p.then(() => load().then(() => {}, () => {})), Promise.resolve());
   });
@@ -229,6 +230,7 @@ export default function App() {
 
   const onSignOut = () => {
     localStorage.removeItem("token");
+    clearPersonalStorage();
     localStorage.removeItem(GUEST_FLAG_KEY);
     setAuthToken(null);
     setIsGuest(false);

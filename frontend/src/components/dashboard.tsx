@@ -47,6 +47,15 @@ interface WeatherData {
 
 import { fetchOpenMeteo } from "../lib/openMeteoCache";
 
+// Instant first paint (2026-12-01, owner: conditions loaded slower than the maps). The last saved locations and the
+// last conditions per place are kept in this browser and shown at once, then refreshed; the card always shows the
+// observation time, so a stale value is labelled as such. Storage can be unavailable (private mode): never fatal.
+const LOC_KEY = "fs.dash.locations";
+const wxKey = (lat: number, lon: number) => `fs.wx.${lat.toFixed(3)},${lon.toFixed(3)}`;
+const WX_MAX_AGE_MS = 3 * 60 * 60 * 1000;  // older than 3 h: wait for fresh data instead of showing it
+const readStore = <T,>(k: string): T | null => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) as T : null; } catch { return null; } };
+const writeStore = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full or blocked */ } };
+
 async function fetchWeather(lat: number, lng: number): Promise<WeatherData> {
   const url =
     `https://api.open-meteo.com/v1/forecast` +
@@ -150,13 +159,16 @@ export function Dashboard({ onAddLocation }: DashboardProps) {
   useEffect(() => {
     // include=risk inlines the 4-zone risk payload on every row so the
     // badge + 'My Locations' widget don't need a second waterfall fetch.
+    const cached = readStore<SavedLocation[]>(LOC_KEY);
+    if (cached?.length) { setLocations(cached); setSelectedId(cached[0].id); setUsingDefault(false); }
     apiFetch("/me/locations?include=risk")
       .then(async (r) => {
         if (r.ok) {
           const data: SavedLocation[] = await r.json();
           if (data.length > 0) {
+            writeStore(LOC_KEY, data);
             setLocations(data);
-            setSelectedId(data[0].id);
+            setSelectedId((cur) => (data.some((l) => l.id === cur) ? cur : data[0].id));
             setUsingDefault(false);
           } else {
             setLocations([DEFAULT_LOCATION]);
@@ -181,12 +193,14 @@ export function Dashboard({ onAddLocation }: DashboardProps) {
     const loc = locations.find((l) => l.id === selectedId);
     if (!loc) return;
 
-    setWeatherLoading(true);
+    const stored = readStore<{ t: number; w: WeatherData }>(wxKey(loc.lat, loc.lon));
+    const fresh = stored && Date.now() - stored.t < WX_MAX_AGE_MS;
+    setWeather(fresh ? stored!.w : null);
+    setWeatherLoading(!fresh);
     setWeatherError(false);
-    setWeather(null);
     fetchWeather(loc.lat, loc.lon)
-      .then(setWeather)
-      .catch(() => setWeatherError(true))
+      .then((w) => { setWeather(w); writeStore(wxKey(loc.lat, loc.lon), { t: Date.now(), w }); })
+      .catch(() => { if (!fresh) setWeatherError(true); })
       .finally(() => setWeatherLoading(false));
 
     setRiskLevel(null);
