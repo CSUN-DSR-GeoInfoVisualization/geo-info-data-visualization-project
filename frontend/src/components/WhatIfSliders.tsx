@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowCounterClockwise, Drop, Leaf, Mountains, ThermometerHot, UsersThree, Wind, type Icon } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, CaretDown, Drop, Leaf, Mountains, ThermometerHot, UsersThree, Wind, type Icon } from "@phosphor-icons/react";
 
 /**
  * Research-page what-if sliders: every input the live model uses (served by
@@ -112,8 +112,8 @@ function TypedValue({ r, v, disabled, onCommit }: {
     onCommit(Math.min(r.max, Math.max(r.min, h.from(x))));  // clamp float drift at the edges
   };
   return (
-    <span className="flex flex-col" style={{ alignItems: "flex-end" }}>
-      <span className="flex items-baseline gap-1">
+    <span className="flex flex-col" style={{ alignItems: "flex-end", flexShrink: 0 }}>
+      <span className="fs-wi-field" style={{ borderColor: err ? RED : undefined, opacity: disabled ? 0.45 : 1 }}>
         <input
           id={id}
           type="text"
@@ -130,16 +130,57 @@ function TypedValue({ r, v, disabled, onCommit }: {
             if (e.key === "Enter") { e.preventDefault(); commit(); }
             if (e.key === "Escape") { setDraft(null); setErr(null); }
           }}
-          className="rounded border bg-background text-right"
-          style={{ width: 84, height: 44, padding: "0 8px", fontSize: 14, fontVariantNumeric: "tabular-nums",
-                   opacity: disabled ? 0.4 : 1, borderColor: err ? RED : undefined }}
+          className="fs-wi-input"
         />
-        <span className="text-muted-foreground" style={{ fontSize: 12 }}>{h.unit}</span>
+        <span className="fs-wi-unit" aria-hidden="true">{h.unit}</span>
       </span>
-      {err && <span id={`${id}-err`} role="alert" style={{ fontSize: 12, color: RED }}>{err}</span>}
+      {err && <span id={`${id}-err`} role="alert" style={{ fontSize: 12, color: RED, marginTop: 4, maxWidth: 200, textAlign: "right" }}>{err}</span>}
     </span>
   );
 }
+
+// Scoped slider styles (2026-11-30, owner: "the sliders look a bit weird"): a compact value field with the unit
+// inside, a slim filled track, a round thumb, and a focus ring on the thumb instead of a box around the track.
+const WI_CSS = `
+.fs-wi-row { padding: 10px 0; border-top: 1px solid #f1f1f4; }
+.fs-wi-row:first-child { border-top: 0; }
+.fs-wi-field { display: inline-flex; align-items: center; height: 34px; border: 1px solid #d4d4d8; border-radius: 8px;
+  background: #fff; padding: 0 8px 0 4px; gap: 4px; }
+.fs-wi-field:focus-within { border-color: ${ACCENT}; box-shadow: 0 0 0 3px ${ACCENT}33; }
+.fs-wi-input { width: 4.5rem; border: 0; outline: none; background: transparent; text-align: right; font-size: 14px;
+  font-variant-numeric: tabular-nums; color: #18181b; padding: 0; }
+.fs-wi-unit { font-size: 12px; line-height: 1; color: #71717a; white-space: nowrap; }
+.fs-wi-input { line-height: 1; }
+.fs-wi-range { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 28px; margin: 6px 0 2px;
+  background: transparent; touch-action: manipulation; }
+.fs-wi-range:focus { outline: none; }
+.fs-wi-range::-webkit-slider-runnable-track { height: 6px; border-radius: 999px;
+  background: linear-gradient(to right, ${ACCENT} var(--pct), #e4e4e7 var(--pct)); }
+.fs-wi-range::-moz-range-track { height: 6px; border-radius: 999px; background: #e4e4e7; }
+.fs-wi-range::-moz-range-progress { height: 6px; border-radius: 999px; background: ${ACCENT}; }
+.fs-wi-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 20px; height: 20px; margin-top: -7px;
+  border-radius: 50%; background: #fff; border: 2px solid ${ACCENT}; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.fs-wi-range::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 2px solid ${ACCENT};
+  box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.fs-wi-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px ${ACCENT}40; }
+.fs-wi-range:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px ${ACCENT}40; }
+.fs-wi-group > summary { list-style: none; }
+.fs-wi-group > summary::-webkit-details-marker { display: none; }
+.fs-wi-caret { color: #71717a; }
+.fs-wi-group[open] .fs-wi-caret { transform: rotate(180deg); }
+.fs-wi-live { flex-shrink: 0; white-space: nowrap; font-variant-numeric: tabular-nums; color: #52525b; }
+.fs-wi-was { flex-shrink: 0; white-space: nowrap; font-variant-numeric: tabular-nums; color: ${RED}; background: #fef2f2;
+  border-radius: 999px; padding: 1px 8px; font-weight: 500; }
+@media (prefers-reduced-motion: no-preference) {
+  .fs-wi-field { transition: border-color .15s, box-shadow .15s; }
+  .fs-wi-caret { transition: transform .2s cubic-bezier(.25,1,.5,1); }
+}
+/* touch screens: 44 px targets (ui-ux-pro-max touch-target-size) without making the desktop panel bulky */
+@media (pointer: coarse) {
+  .fs-wi-field { height: 44px; }
+  .fs-wi-range { height: 44px; margin: 0; }
+}
+`;
 
 const differs = (a: number | undefined, b: number | undefined) =>
   typeof a === "number" && typeof b === "number" && Math.abs(a - b) > 1e-9;
@@ -150,21 +191,25 @@ export function WhatIfSliders({ inputs, values, live, disabled, onChange, onRese
 }) {
   return (
     <div className="space-y-2">
+      <style>{WI_CSS}</style>
+      {/* owner 2026-11-30: every group starts closed, with a prompt, and each input always shows its live value */}
+      <p className="text-muted-foreground" style={HINT}>Open a group below to see its inputs and move the sliders.</p>
       {GROUPS.map(({ key: g, label, icon: GroupIcon }) => {
         const rows = inputs.filter((i) => i.group === g);
         if (!rows.length) return null;
         const changed = rows.filter((r) => differs(values[r.key], live[r.key])).map((r) => r.key);
         return (
-          <details key={g} className="rounded-md border bg-background" open={g === "wind" || g === "moisture"}>
+          <details key={g} className="fs-wi-group rounded-md border bg-background">
             <summary className="flex items-center gap-2 px-3 py-2 text-xs font-medium cursor-pointer select-none rounded-md" style={{ minHeight: 44 }}>
               <GroupIcon size={16} aria-hidden="true" />
               <span>{label}</span>
               <span className="text-muted-foreground" style={{ fontWeight: 400 }}>{rows.length} inputs</span>
-              {changed.length > 0 && (
-                <span style={{ marginLeft: "auto", fontWeight: 600, fontSize: 12, color: RED }}>{changed.length} changed</span>
-              )}
+              <span style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 8 }}>
+                {changed.length > 0 && <span style={{ fontWeight: 600, fontSize: 12, color: RED }}>{changed.length} changed</span>}
+                <CaretDown size={16} aria-hidden="true" className="fs-wi-caret" />
+              </span>
             </summary>
-            <div className="px-3 space-y-3" style={{ paddingTop: 4, paddingBottom: 12 }}>
+            <div className="px-3" style={{ paddingTop: 2, paddingBottom: 10 }}>
               {rows.map((r) => {
                 const v = values[r.key];
                 const lv = live[r.key];
@@ -172,14 +217,10 @@ export function WhatIfSliders({ inputs, values, live, disabled, onChange, onRese
                 const has = typeof v === "number" && Number.isFinite(v);
                 const pos = has ? Math.min(r.max, Math.max(r.min, v as number)) : (r.min + r.max) / 2;
                 return (
-                  <div key={r.key}>
-                    <div className="flex items-start justify-between gap-2">
-                      <label htmlFor={id} className="text-xs font-medium" style={{ paddingTop: 13 }}>{r.label}</label>
+                  <div key={r.key} className="fs-wi-row">
+                    <div className="flex items-center justify-between gap-3">
+                      <label htmlFor={id} style={{ fontSize: 13, fontWeight: 500, lineHeight: 1.3, minWidth: 0 }}>{r.label}</label>
                       <TypedValue r={r} v={v} disabled={disabled} onCommit={(x) => onChange(r.key, x)} />
-                    </div>
-                    <div className="flex items-baseline justify-between gap-2 text-muted-foreground" style={HINT}>
-                      <span>{WHY[r.key] ?? ""}</span>
-                      {differs(v, lv) && <span className="whitespace-nowrap" style={{ color: RED, fontVariantNumeric: "tabular-nums" }}>was {show(r.key, lv, r.unit)}</span>}
                     </div>
                     <input
                       id={id}
@@ -191,10 +232,14 @@ export function WhatIfSliders({ inputs, values, live, disabled, onChange, onRese
                       disabled={disabled}
                       aria-valuetext={show(r.key, v, r.unit)}
                       onChange={(e) => onChange(r.key, Number(e.target.value))}
-                      className="w-full"
-                      style={{ touchAction: "manipulation", accentColor: ACCENT, height: 44, display: "block",
-                               opacity: disabled ? 0.4 : 1, cursor: disabled ? "not-allowed" : "pointer" }}
+                      className="fs-wi-range"
+                      style={{ ["--pct" as string]: `${((pos - r.min) / ((r.max - r.min) || 1)) * 100}%`,
+                               opacity: disabled ? 0.45 : 1, cursor: disabled ? "not-allowed" : "pointer" }}
                     />
+                    <div className="flex items-start justify-between gap-2 text-muted-foreground" style={HINT}>
+                      <span style={{ minWidth: 0 }}>{WHY[r.key] ?? ""}</span>
+                      <span className={differs(v, lv) ? "fs-wi-was" : "fs-wi-live"}>{typeof lv === "number" && Number.isFinite(lv) ? `Live ${show(r.key, lv, r.unit)}` : "No live value"}</span>
+                    </div>
                   </div>
                 );
               })}

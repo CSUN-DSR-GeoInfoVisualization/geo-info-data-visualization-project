@@ -181,6 +181,12 @@ const CHECKLIST_LEVELS: Array<{
 ];
 
 // Deck.gl overlay component with clustering
+// Owner 2026-11-30: business icons are hidden on the Shelters map so a store is never mistaken for a shelter;
+// everything else Google draws stays visible but is never clickable (clickableIcons=false on the Map).
+const SHELTER_MAP_STYLES: google.maps.MapTypeStyle[] = [
+  { featureType: 'poi.business', stylers: [{ visibility: 'off' }] },
+];
+
 function FireFacilitiesOverlay({
   smallDots = false,
   onRouteTo,
@@ -961,7 +967,7 @@ function FireFacilitiesOverlay({
                 </div>
               )}
               <div className="border-t" style={SOURCE}>
-                Source: CalOES California Shelter system mirror of the FEMA NSS inventory.
+                Source: {s.source === 'red_cross' ? 'American Red Cross open shelters' : 'FEMA National Shelter System'}.
               </div>
             </div>
           );
@@ -1105,7 +1111,9 @@ function DirectionsPanel({
         const renderer = new google.maps.DirectionsRenderer({
           map,
           directions: result,
-          polylineOptions: { strokeColor: "#dc2626", strokeWeight: 5 },
+          polylineOptions: { strokeColor: "#dc2626", strokeWeight: 5, clickable: false },
+          markerOptions: { clickable: false },
+          suppressInfoWindows: true,
         });
         rendererRef.current = renderer;
 
@@ -1158,7 +1166,9 @@ function DirectionsPanel({
           const renderer = new google.maps.DirectionsRenderer({
             map,
             directions: result,
-            polylineOptions: { strokeColor: "#16a34a", strokeWeight: 5 },
+            polylineOptions: { strokeColor: "#16a34a", strokeWeight: 5, clickable: false },
+          markerOptions: { clickable: false },
+          suppressInfoWindows: true,
           });
           rendererRef.current = renderer;
           setRouteInfo({
@@ -1352,7 +1362,7 @@ export function EvacuationRoutes() {
         <div>
           <h1 className="text-3xl font-bold mb-2">Shelters & Evacuation</h1>
           <p className="text-muted-foreground">
-            Find a shelter near you, get directions, and review evacuation guidance — anytime, not just during an emergency.
+            Find a shelter near you, get directions, and review evacuation guidance, anytime, not only during an emergency.
           </p>
         </div>
         <div className="flex gap-2">
@@ -1375,7 +1385,7 @@ export function EvacuationRoutes() {
             : evacCounts.shelterInPlace > 0 ? 'purple' : 'zinc'}
           icon={<Warning className="h-4 w-4" />}
           action={zoneTotal > 0 ? (
-            <Button size="sm" variant="destructive" style={TOUCH} onClick={() => { scrollToMap(); fitZonesRef.current?.(); }}>
+            <Button size="sm" variant="destructive" style={{ ...TOUCH, ...(evacCounts && evacCounts.orders === 0 ? { background: evacCounts.warnings > 0 ? '#c2410c' : '#7e22ce', color: 'white' } : {}) }} onClick={() => { scrollToMap(); fitZonesRef.current?.(); }}>
               Show zones on map
             </Button>
           ) : undefined}
@@ -1389,14 +1399,20 @@ export function EvacuationRoutes() {
             </>
           ) : zoneTotal > 0 ? (
             <>
+              {/* only non-zero counts (owner 2026-11-30: "0 shelter-in-place" next to "4 open shelters" read as a contradiction);
+                  shelter-in-place is named as what it is: an order to stay indoors, not a shelter */}
               <strong>
-                <span style={{ color: TONE.red.text }}>{evacCounts.orders} evacuation order{evacCounts.orders === 1 ? '' : 's'}</span>
-                {' · '}
-                <span style={{ color: TONE.orange.text }}>{evacCounts.warnings} warning{evacCounts.warnings === 1 ? '' : 's'}</span>
-                {' · '}
-                <span style={{ color: TONE.purple.text }}>{evacCounts.shelterInPlace} shelter-in-place</span>
+                {[
+                  evacCounts.orders > 0 && <span key="o" style={{ color: TONE.red.text }}>{evacCounts.orders} evacuation order{evacCounts.orders === 1 ? '' : 's'}</span>,
+                  evacCounts.warnings > 0 && <span key="w" style={{ color: TONE.orange.text }}>{evacCounts.warnings} evacuation warning{evacCounts.warnings === 1 ? '' : 's'}</span>,
+                  evacCounts.shelterInPlace > 0 && <span key="s" style={{ color: TONE.purple.text }}>{evacCounts.shelterInPlace} stay-indoors order{evacCounts.shelterInPlace === 1 ? '' : 's'} (shelter in place)</span>,
+                ].filter(Boolean).flatMap((el, i) => (i ? [' · ', el] : [el]))}
               </strong>{' '}
-              active in California now. Red zone: leave now. Orange: be ready to leave. Purple: stay indoors where you are.
+              active in California now.
+              {/* explain only the zone colors that are actually on the map (owner 2026-11-30: "0 orders · Red zone: leave now" contradicted itself) */}
+              {evacCounts.orders > 0 && ' Red zone: leave now.'}
+              {evacCounts.warnings > 0 && ' Orange zone: be ready to leave.'}
+              {evacCounts.shelterInPlace > 0 && ' Purple zone: stay indoors where you are.'}
               <SourceLine>Cal OES statewide feed, checked every minute. Lifted zones drop off automatically.</SourceLine>
             </>
           ) : (
@@ -1438,13 +1454,13 @@ export function EvacuationRoutes() {
                 </>
               )}
               {shelterFeed.count === 0 && evacCounts && evacCounts.shelterInPlace > 0 && (
-                <span style={{ color: TONE.purple.text }}>{' '}The shelter-in-place order above means stay indoors where you are; it is not a shelter you travel to.</span>
+                <span style={{ color: TONE.purple.text }}>{' '}The stay-indoors order above means stay where you are; it is not a shelter you travel to.</span>
               )}
               {shelterFeed.downSources.length > 0 && (
                 <span style={{ color: TONE.amber.text }}>{' '}{shelterFeed.downSources.join(', ')} not responding, so this list may be incomplete.</span>
               )}
               <SourceLine>
-                CalOES / FEMA shelter data, checked every 5 minutes{shelterFeed.asOf ? `. Updated ${fmtPT(shelterFeed.asOf)}` : ''}.
+                FEMA and American Red Cross shelter data, checked every 5 minutes{shelterFeed.asOf ? `. Updated ${fmtPT(shelterFeed.asOf)}` : ''}.
               </SourceLine>
             </>
           )}
@@ -1526,6 +1542,8 @@ export function EvacuationRoutes() {
               defaultZoom={8}
               gestureHandling={coarsePointer ? 'cooperative' : 'greedy'}
               disableDefaultUI={false}
+              clickableIcons={false}  // owner 2026-11-30: no Google place icons; only shelters, zones and fires are clickable
+              styles={SHELTER_MAP_STYLES}
             >
               <FireFacilitiesOverlay
                 smallDots={smallDots}
@@ -1538,7 +1556,7 @@ export function EvacuationRoutes() {
                 fitSheltersRef={fitSheltersRef}
                 onFiresLoaded={setActiveFireCount}
               />
-              <SavedLocationsOverlay />
+              <SavedLocationsOverlay clickable={false} />
             </Map>
           </div>
 
