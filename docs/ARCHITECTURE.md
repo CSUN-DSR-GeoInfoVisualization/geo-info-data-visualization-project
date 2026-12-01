@@ -229,3 +229,12 @@ FIRE incidents + historic perimeters, NIFC WFIGS, CAL FIRE DINS damage — all A
 weather & news (Open-Meteo, NOAA NWS ATOM, GNews + Google Programmable Search) · terrain + boundaries
 (USGS 3DEP elevation; U.S. Census TIGER/Line: 58 counties, 1,769 ZIPs, 8,041 tracts, 1,521
 neighborhoods).
+
+Risk Map operations view (browser-side, never through our API): hourly 12-hour forecast from
+Open-Meteo `models=gfs_hrrr` (NOAA HRRR blended with GFS) on a 0.5° California grid, with the HRRR
+run time from Open-Meteo's `ncep_hrrr_conus` metadata. Fire stations for "My station":
+`frontend/src/Data/ca-fire-stations.json`, 3,174 California stations fetched 2026-12-01 by
+`scripts/fetch_ca_fire_stations.py` from the USGS National Structures Dataset layer "Fire Stations/EMS
+Stations" (carto.nationalmap.gov structures/MapServer/51, public domain). That is the dataset HIFLD's
+"Fire Stations" layer was built from; HIFLD Open was retired on 2025-08-26 and its NASA NCCS mirror was
+unreachable on 2026-12-01.
