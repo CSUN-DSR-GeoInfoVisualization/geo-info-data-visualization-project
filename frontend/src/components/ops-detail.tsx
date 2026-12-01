@@ -56,6 +56,11 @@ export function OpsDetail({ pick, fd, t, unit, countyRisk, onClose }: {
       {pick.cone && <p className="mt-2">{SPREAD_NOTE}.{w ? ` Pointing toward ${compass((w.fromDeg + 180) % 360)}.` : ''}</p>}
       {pick.evac && <p className="mt-2">{String(pick.evac.STATUS ?? 'Evacuation zone')}{pick.evac.ZONE_ID ? ` · zone ${pick.evac.ZONE_ID}` : ''}</p>}
       {pick.shelter && <p className="mt-2">Open shelter · {[pick.shelter.address_1, pick.shelter.city].filter(Boolean).join(', ')}</p>}
+      {pick.info && (
+        <dl className="mt-2 tabular-nums">
+          {pick.info.filter(([, v]) => v != null && v !== '').map(([k, v]) => <div key={k} className={row}><dt className="text-muted-foreground">{k}</dt><dd className="text-right">{String(v)}</dd></div>)}
+        </dl>
+      )}
 
       {w && f && (
         <div className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-2">

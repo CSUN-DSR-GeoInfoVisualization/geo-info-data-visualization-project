@@ -1,16 +1,14 @@
 // Watch list: where to get ready first. Ranks forecast cells by peak Hot-Dry-Windy over the next 12 h,
 // ties broken by the FireScope tier beneath, then by closeness to an active fire. Optional "my station"
-// (USGS National Structures fire stations, see scripts/fetch_ca_fire_stations.py) limits it to a radius.
-import { useEffect, useMemo, useState } from 'react';
+// (any fire station or air base from /api/ops/facilities: USGS National Structures + CAL FIRE) limits it to a radius.
+import { useMemo, useState } from 'react';
 import { MapPin, Crosshair, X } from '@phosphor-icons/react';
 import type { OpsForecast } from '../lib/opsWeather';
 import { compass } from '../lib/opsWeather';
 import { rankCells, fromStation, speed, dangerClass, dangerScore, COUNTY_NAMES, type SpeedUnit, type WatchRow } from '../lib/opsField';
 import type { Station } from './ops-layers';
 
-type StationRow = [string, string, string, number, number];
-let stationsPromise: Promise<StationRow[]> | null = null;
-export const loadStations = () => (stationsPromise ??= import('../Data/ca-fire-stations.json').then((m: any) => (m.default ?? m).rows as StationRow[]));
+import { FACILITY_LABEL } from './ops-feeds';
 
 const store = {
   get<T>(k: string, d: T): T { try { const v = localStorage.getItem(k); return v ? (JSON.parse(v) as T) : d; } catch { return d; } },
@@ -21,31 +19,30 @@ export const useStored = <T,>(k: string, d: T) => {
   return [v, (x: T) => { setV(x); store.set(k, x); }] as const;
 };
 
-export function WatchList({ f, cellCounty, tierOf, fires, unit, station, setStation, radiusMi, setRadiusMi, onSelect }: {
+export function WatchList({ f, cellCounty, tierOf, fires, unit, station, setStation, radiusMi, setRadiusMi, onSelect, facilities }: {
   f: OpsForecast; cellCounty: string[]; tierOf: (c: string) => string; fires: { lon: number; lat: number }[]; unit: SpeedUnit;
   station: Station | null; setStation: (s: Station | null) => void; radiusMi: number; setRadiusMi: (r: number) => void;
-  onSelect: (r: WatchRow) => void;
+  onSelect: (r: WatchRow) => void; facilities: any[] | null;
 }) {
   const [county, setCounty] = useState('');
   const [limit, setLimit] = useState(10);
   const [q, setQ] = useState('');
-  const [stations, setStations] = useState<StationRow[] | null>(null);
   const [geoErr, setGeoErr] = useState('');
-  useEffect(() => { loadStations().then(setStations, () => setStations([])); }, []);
+  const stations = facilities;
 
   const rows = useMemo(() => rankCells(f, cellCounty, tierOf, fires, station ? { station, radiusMi } : { county: county || undefined }),
     [f, cellCounty, tierOf, fires, station, radiusMi, county]);
   const matches = useMemo(() => {
     const s = q.trim().toLowerCase();
     if (!stations || s.length < 2) return [];
-    return stations.filter((r) => r[0].toLowerCase().includes(s) || r[1].toLowerCase().includes(s)).slice(0, 8);
+    return stations.filter((r) => r.name.toLowerCase().includes(s) || (r.city ?? '').toLowerCase().includes(s)).slice(0, 8);
   }, [stations, q]);
   // place name: city of the nearest fire station (cheap, already loaded)
   const placeOf = (r: WatchRow) => {
     if (!stations?.length) return '';
     let best = stations[0], bd = Infinity;
-    for (const s of stations) { const d = (s[3] - r.lat) ** 2 + (s[4] - r.lon) ** 2; if (d < bd) { bd = d; best = s; } }
-    return best[1];
+    for (const s of stations) { const d = (s.lat - r.lat) ** 2 + (s.lon - r.lon) ** 2; if (s.city && d < bd) { bd = d; best = s; } }
+    return best.city ?? '';
   };
 
   return (
@@ -64,7 +61,7 @@ export function WatchList({ f, cellCounty, tierOf, fires, unit, station, setStat
         ) : (
           <>
             <div className="flex gap-2">
-              <input id="ops-station-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search 3,174 California fire stations"
+              <input id="ops-station-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={stations ? `Search ${stations.length.toLocaleString()} fire stations and air bases` : 'Loading fire stations…'}
                 className="min-h-11 w-full min-w-0 rounded-md border bg-background px-3 text-sm" autoComplete="off" />
               <button type="button" title="Use my location" aria-label="Use my location"
                 onClick={() => { setGeoErr(''); navigator.geolocation?.getCurrentPosition((p) => setStation({ name: 'My location', lat: p.coords.latitude, lon: p.coords.longitude }), () => setGeoErr('Location unavailable; search for a station instead.')); }}
@@ -74,10 +71,10 @@ export function WatchList({ f, cellCounty, tierOf, fires, unit, station, setStat
             {matches.length > 0 && (
               <ul role="listbox" aria-label="Matching fire stations" className="max-h-64 overflow-auto rounded-md border bg-background">
                 {matches.map((s) => (
-                  <li key={`${s[0]}${s[3]}`}>
-                    <button type="button" role="option" aria-selected={false} onClick={() => { setStation({ name: s[0], city: s[1], county: s[2], lat: s[3], lon: s[4] }); setQ(''); }}
+                  <li key={`${s.name}${s.lat}`}>
+                    <button type="button" role="option" aria-selected={false} onClick={() => { setStation({ name: s.name, city: s.city, lat: s.lat, lon: s.lon }); setQ(''); }}
                       className="block min-h-11 w-full px-3 py-1.5 text-left text-sm hover:bg-muted">
-                      {s[0]}<span className="block text-xs text-muted-foreground">{s[1]}{s[2] ? ` · ${s[2]} County` : ''}</span>
+                      {s.name}<span className="block text-xs text-muted-foreground">{FACILITY_LABEL[s.kind] ?? 'Facility'}{s.city ? ` · ${s.city}` : ''}</span>
                     </button>
                   </li>
                 ))}

@@ -61,22 +61,23 @@ type Def = { key: OpsKey | null; label: string; Icon: ElementType; source: strin
 const GROUPS: { title: string; items: Def[] }[] = [
   { title: 'Fire activity', items: [
     { key: 'fires', label: 'Active fires', Icon: Fire, source: 'NIFC WFIGS perimeters' },
-    { key: null, label: 'Satellite heat detections', Icon: Planet, source: 'NASA FIRMS', soon: 'Feed not live yet' },
-    { key: null, label: 'Lightning', Icon: Lightning, source: 'GOES GLM', soon: 'Feed not live yet' },
+    { key: 'hotspots', label: 'Satellite heat detections', Icon: Planet, source: 'NASA FIRMS, last 24 h' },
+    { key: 'lightning', label: 'Lightning', Icon: Lightning, source: 'NOAA GOES-18 GLM, last 3 h' },
     { key: 'spread', label: 'Spread outlook', Icon: NavigationArrow, source: 'Guidance from HRRR wind' },
   ] },
   { title: 'Weather', items: [
     { key: 'wind', label: 'Wind & gusts', Icon: Wind, source: 'NOAA HRRR via Open-Meteo' },
     { key: 'danger', label: 'Fire danger zones', Icon: Flame, source: 'Hot-Dry-Windy + FireScope tier' },
-    { key: null, label: 'Red Flag & Fire Weather Watch', Icon: Warning, source: 'NWS', soon: 'Feed not live yet' },
-    { key: null, label: 'Live weather stations', Icon: Broadcast, source: 'RAWS / ASOS', soon: 'Feed not live yet' },
-    { key: null, label: 'Smoke', Icon: Cloud, source: 'NOAA HMS', soon: 'Feed not live yet' },
+    { key: 'redflag', label: 'Red Flag & Fire Weather Watch', Icon: Warning, source: 'NWS' },
+    { key: 'wxstations', label: 'Live weather stations', Icon: Broadcast, source: 'RAWS / ASOS via Iowa Mesonet' },
+    { key: 'smoke', label: 'Smoke', Icon: Cloud, source: 'NOAA HMS analysis' },
   ] },
   { title: 'People & resources', items: [
     { key: 'evac', label: 'Evacuation zones', Icon: Siren, source: 'Cal OES / Genasys' },
     { key: 'shelters', label: 'Open shelters', Icon: House, source: 'FireScope shelters feed' },
-    { key: 'firestations', label: 'Fire stations', Icon: FireTruck, source: 'USGS National Structures' },
-    { key: null, label: 'Transmission lines', Icon: Plugs, source: 'CEC / HIFLD', soon: 'Not available on the map yet' },
+    { key: 'facilities', label: 'Fire stations & air bases', Icon: FireTruck, source: 'USGS National Structures + CAL FIRE' },
+    { key: 'psps', label: 'Power shutoffs (SCE only)', Icon: Plugs, source: 'Southern California Edison; PG&E and SDG&E publish no open feed' },
+    { key: null, label: 'Transmission lines', Icon: Lightning, source: 'CEC / HIFLD', soon: 'Not available on the map yet' },
   ] },
   { title: 'Base', items: [
     { key: 'zones', label: 'Risk zones', Icon: MapTrifold, source: 'FireScope model, daily' },
@@ -106,13 +107,13 @@ const Swatch = ({ rgb, a = 1 }: { rgb: readonly number[]; a?: number }) => (
   <span aria-hidden="true" className="inline-block h-3 w-4 shrink-0 rounded-sm border border-gray-400" style={{ background: `rgba(${rgb.join(',')},${a})` }} />
 );
 
-export function OpsPanel({ show, setShow, t, setT, playing, setPlaying, forecast, unit, setUnit, status, children }: {
+export function OpsPanel({ show, setShow, t, setT, playing, setPlaying, forecast, unit, setUnit, status, open, setOpen, children }: {
   show: OpsToggles; setShow: (s: OpsToggles) => void; t: number; setT: (t: number) => void;
   playing: boolean; setPlaying: (p: boolean) => void; forecast: ReturnType<typeof useOpsForecast>;
-  unit: SpeedUnit; setUnit: (u: SpeedUnit) => void; status: Partial<Record<OpsKey, LayerStatus>>; children?: ReactNode;
+  unit: SpeedUnit; setUnit: (u: SpeedUnit) => void; status: Partial<Record<OpsKey, LayerStatus>>;
+  open: boolean; setOpen: (o: boolean) => void; children?: ReactNode;
 }) {
   const [desktop, setDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches);
-  const [open, setOpen] = useState(false);
   useEffect(() => {
     const m = window.matchMedia('(min-width: 1024px)');
     const on = () => setDesktop(m.matches);

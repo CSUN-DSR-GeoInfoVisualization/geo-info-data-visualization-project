@@ -7,11 +7,13 @@ import countyGeo from '../Data/california-counties.json';
 import { hdw, downwind, nearestCell, spreadCone, gustClass } from '../lib/opsWeather';
 import { type Field, DANGER, dangerZones } from '../lib/opsField';
 
-export type OpsKey = 'zones' | 'fuel' | 'fires' | 'spread' | 'wind' | 'danger' | 'evac' | 'shelters' | 'firestations';
+import type { FeedKey } from './ops-feeds';
+export type OpsKey = 'zones' | 'fuel' | 'fires' | 'spread' | 'wind' | 'danger' | 'evac' | 'shelters' | FeedKey;
 export type OpsToggles = Record<OpsKey, boolean>;
 export interface OpsPick {
   lon: number; lat: number; title?: string; cone?: boolean;
-  zone?: any; evac?: Record<string, any>; shelter?: Record<string, any>; station?: Station;
+  zone?: any; evac?: Record<string, any>; shelter?: Record<string, any>;
+  info?: [string, unknown][]; // label/value rows for live-feed features (hotspot, station, alert...)
 }
 export interface Station { name: string; city?: string; county?: string; lat: number; lon: number }
 
@@ -55,10 +57,9 @@ export const fireCenters = (perimeters: any) => (perimeters?.features ?? []).map
 export function useOpsLayers(o: {
   fd: Field | null; t: number; motion: boolean; perimeters: any; show: OpsToggles; tierOf: (c: string) => string;
   countyRisk: Record<string, any> | null; evac: any; shelters: any[] | null; station: Station | null; radiusMi: number;
-  stations: [string, string, string, number, number][] | null;
   onPick: (p: OpsPick) => void;
 }) {
-  const { fd, t, motion, perimeters, show, tierOf, countyRisk, evac, shelters, station, radiusMi, stations, onPick } = o;
+  const { fd, t, motion, perimeters, show, tierOf, countyRisk, evac, shelters, station, radiusMi, onPick } = o;
   const hour = Math.round(t);
   const fires = useMemo(() => fireCenters(perimeters), [perimeters]);
   const zones = useMemo(() => (fd && show.danger ? dangerZones(fd, t, tierOf) : []), [fd, t, show.danger, tierOf]);
@@ -123,13 +124,6 @@ export function useOpsLayers(o: {
         onClick: (info: any) => { if (!info.object) return false; const [lon, lat] = info.object.geometry.coordinates; onPick({ lon, lat, shelter: info.object.properties }); return true; },
       }));
     }
-    if (stations?.length) {
-      above.push(new ScatterplotLayer<any>({
-        id: 'ops-firestations', data: stations, visible: show.firestations, pickable: true, radiusUnits: 'pixels', getRadius: 4, stroked: true,
-        getPosition: (s) => [s[4], s[3]], getFillColor: [255, 255, 255, 255], getLineColor: [185, 28, 28, 255], lineWidthMinPixels: 2,
-        onClick: (info: any) => { if (!info.object) return false; const s = info.object; onPick({ lon: s[4], lat: s[3], title: s[0], station: { name: s[0], city: s[1], county: s[2], lat: s[3], lon: s[4] } }); return true; },
-      }));
-    }
     if (station) {
       above.push(new ScatterplotLayer<any>({
         id: 'ops-station-ring', data: [station], radiusUnits: 'meters', getRadius: radiusMi * 1609.344, filled: false, stroked: true,
@@ -159,5 +153,5 @@ export function useOpsLayers(o: {
       }));
     }
     return { below, above };
-  }, [fd, show, motion, fuelData, zones, evac, cones, shelters, stations, station, radiusMi, hour, onPick]);
+  }, [fd, show, motion, fuelData, zones, evac, cones, shelters, station, radiusMi, hour, onPick]);
 }
