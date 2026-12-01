@@ -219,6 +219,37 @@ def combine_year(year, index=None):
     return gzip.compress(json.dumps(out, separators=(",", ":")).encode(), compresslevel=6, mtime=0)
 
 
+DAMAGE_ORDER = list(CLASSES.values())  # Destroyed, Major, Minor, Affected, No Damage
+
+
+def year_points(year, index=None):
+    """The light payload the 3D view loads first: every inspected building of the year as a point,
+    flat [lon, lat, damage, fire, ...] (damage = position in DAMAGE_ORDER, fire = position in `fires`;
+    5 dp ~ 1 m). Per-fire `n` gives each fire's offset, so point i of fire k is that fire file's
+    structure i. Footprint polygons stay in the per-fire files, loaded only when zoomed in."""
+    entries = [f for f in (index or load_index())["fires"] if f.get("year") == year]
+    fires, pts = [], []
+    counts = {c: 0 for c in DAMAGE_ORDER}
+    for e in sorted(entries, key=lambda e: e["id"]):
+        path = path_for(e["year"], e["id"])
+        if not os.path.exists(path):
+            continue
+        with gzip.open(path, "rb") as fh:
+            body = json.loads(fh.read())
+        k = len(fires)
+        fires.append({"id": e["id"], "name": body["fire"], "incident": body.get("incident"),
+                      "started": body.get("started"), "counts": body["counts"], "bbox": body.get("bbox"),
+                      "perimeters": e.get("perimeters", []), "n": len(body["structures"])})
+        for st in body["structures"]:
+            pts.extend((round(st["lon"], 5), round(st["lat"], 5), DAMAGE_ORDER.index(st["damage"]), k))
+        for c, n in body["counts"].items():
+            counts[c] = counts.get(c, 0) + n
+    boxes = [f["bbox"] for f in fires if f["bbox"]]
+    bbox = [min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)] if boxes else None
+    out = {"year": year, "damage": DAMAGE_ORDER, "fires": fires, "counts": counts, "bbox": bbox, "points": pts}
+    return gzip.compress(json.dumps(out, separators=(",", ":")).encode(), compresslevel=9, mtime=0)
+
+
 def build(selectors=None, everything=False, force=False):
     os.makedirs(FOOTPRINT_DIR, exist_ok=True)
     incs = incidents()

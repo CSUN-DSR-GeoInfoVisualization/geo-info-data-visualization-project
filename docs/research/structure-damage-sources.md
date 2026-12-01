@@ -11,14 +11,17 @@ each source was checked, and what is not covered.
   in the archive's per-incident tallies (0 missing). The layer's only other records are 1 earthquake
   and 1 flood record, which are excluded as not fire.
 - 3D: 334 fires with inspected buildings joined to Overture Maps footprints (`backend/data/footprints/`,
-  release 2026-11-18.0). Year view = `/api/history/footprints/year`, all of a year's fires merged.
+  release 2026-11-18.0). Two levels of detail: the year view loads `/api/history/footprints/year-points`
+  (every building as a point); footprint polygons load per fire (`/api/history/footprints`) only for the
+  selected fire and for fires in view at zoom 12+. `/footprints/year` (all polygons merged) is no longer used
+  by the page.
 
-| Year | Fires | Structures | Merged gzip |
-|---|---|---|---|
-| 2017 | 38 | 12,757 | 0.86 MB |
-| 2018 | 35 | 28,393 | 1.28 MB |
-| 2020 | 48 | 28,635 | 1.57 MB |
-| 2025 | 58 | 31,749 | 2.17 MB |
+| Year | Fires | Structures | Points (gzip) | All polygons merged (gzip) |
+|---|---|---|---|---|
+| 2017 | 38 | 12,757 | 78 KB | 864 KB |
+| 2018 | 35 | 28,393 | 155 KB | 1,278 KB |
+| 2020 | 48 | 28,635 | 171 KB | 1,569 KB |
+| 2025 | 58 | 31,749 | 169 KB | 2,165 KB |
 
 ## Counts only (before 2013): no building locations exist
 
