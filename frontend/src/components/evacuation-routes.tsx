@@ -1389,12 +1389,14 @@ export function EvacuationRoutes() {
             </>
           ) : zoneTotal > 0 ? (
             <>
+              {/* only non-zero counts (owner 2026-11-30: "0 shelter-in-place" next to "4 open shelters" read as a contradiction);
+                  shelter-in-place is named as what it is: an order to stay indoors, not a shelter */}
               <strong>
-                <span style={{ color: TONE.red.text }}>{evacCounts.orders} evacuation order{evacCounts.orders === 1 ? '' : 's'}</span>
-                {' · '}
-                <span style={{ color: TONE.orange.text }}>{evacCounts.warnings} warning{evacCounts.warnings === 1 ? '' : 's'}</span>
-                {' · '}
-                <span style={{ color: TONE.purple.text }}>{evacCounts.shelterInPlace} shelter-in-place</span>
+                {[
+                  evacCounts.orders > 0 && <span key="o" style={{ color: TONE.red.text }}>{evacCounts.orders} evacuation order{evacCounts.orders === 1 ? '' : 's'}</span>,
+                  evacCounts.warnings > 0 && <span key="w" style={{ color: TONE.orange.text }}>{evacCounts.warnings} evacuation warning{evacCounts.warnings === 1 ? '' : 's'}</span>,
+                  evacCounts.shelterInPlace > 0 && <span key="s" style={{ color: TONE.purple.text }}>{evacCounts.shelterInPlace} stay-indoors order{evacCounts.shelterInPlace === 1 ? '' : 's'} (shelter in place)</span>,
+                ].filter(Boolean).flatMap((el, i) => (i ? [' · ', el] : [el]))}
               </strong>{' '}
               active in California now.
               {/* explain only the zone colors that are actually on the map (owner 2026-11-30: "0 orders · Red zone: leave now" contradicted itself) */}
@@ -1442,7 +1444,7 @@ export function EvacuationRoutes() {
                 </>
               )}
               {shelterFeed.count === 0 && evacCounts && evacCounts.shelterInPlace > 0 && (
-                <span style={{ color: TONE.purple.text }}>{' '}The shelter-in-place order above means stay indoors where you are; it is not a shelter you travel to.</span>
+                <span style={{ color: TONE.purple.text }}>{' '}The stay-indoors order above means stay where you are; it is not a shelter you travel to.</span>
               )}
               {shelterFeed.downSources.length > 0 && (
                 <span style={{ color: TONE.amber.text }}>{' '}{shelterFeed.downSources.join(', ')} not responding, so this list may be incomplete.</span>

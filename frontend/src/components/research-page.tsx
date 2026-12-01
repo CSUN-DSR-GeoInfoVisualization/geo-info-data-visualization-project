@@ -1100,7 +1100,7 @@ function ResearchMapView() {
                       )}
                     </div>
 
-                    {whatIfMeta.length > 0 ? (
+                    {!selectedZone ? null : whatIfMeta.length > 0 ? (
                       <WhatIfSliders
                         inputs={whatIfMeta}
                         values={inputs}
@@ -1114,9 +1114,9 @@ function ResearchMapView() {
                     ) : (
                       <p className="text-muted-foreground" style={SMALL}>Loading the model's inputs…</p>
                     )}
-                    <p className="text-muted-foreground" style={{ fontSize: 12, lineHeight: 1.35 }}>
+                    {selectedZone && <p className="text-muted-foreground" style={{ fontSize: 12, lineHeight: 1.35 }}>
                       These are every input the live model uses. Moving one re-scores this zone with the live model; the map recolors to match.
-                    </p>
+                    </p>}
 
                     {useOverrides && selectedZone && (() => {
                       // The 20-cap is a TOTAL across all 4 zone types.
