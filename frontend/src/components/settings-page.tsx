@@ -194,13 +194,21 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
                   <p>
                     All data is sourced from publicly available APIs and open datasets. FireScope does not generate fire reports — it visualizes and analyzes data from the sources listed below. Risk labels follow the National Fire Danger Rating System (NFDRS) 5-tier scale: Low / Moderate / High / Very High / Extreme.
                   </p>
-                  <p>
-                    <span className="text-foreground" style={{ fontWeight: 600 }}>Project: </span>
-                    Wildfire Prediction Senior Research Project, California State University, Northridge.
-                    <br />
-                    <span className="text-foreground" style={{ fontWeight: 600 }}>Team: </span>
-                    Ido Cohen, Alex Hernandez-Abrego, Sannia Jean, Ivan Lopez, Tony Song.
-                  </p>
+                  <div className="pt-4 border-t" style={{ display: "grid", gap: 6 }}>
+                    <p className="text-foreground" style={{ fontSize: "1rem", fontWeight: 600 }}>
+                      Ido Cohen, project lead and lead researcher
+                    </p>
+                    <p>
+                      Ido Cohen pioneered FireScope and leads its research, risk model development and engineering.
+                    </p>
+                    <p>
+                      <span className="text-foreground" style={{ fontWeight: 600 }}>Project: </span>
+                      Wildfire Prediction Senior Research Project, California State University, Northridge.
+                      <br />
+                      <span className="text-foreground" style={{ fontWeight: 600 }}>Team: </span>
+                      Alex Hernandez-Abrego, Sannia Jean, Ivan Lopez, Tony Song.
+                    </p>
+                  </div>
                   <div className="flex flex-wrap text-xs pt-4 border-t" style={{ columnGap: 24, rowGap: 4 }}>
                     <div>
                       <span className="text-foreground" style={{ fontWeight: 600 }}>Website: </span>
@@ -431,6 +439,28 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
                     description="Open-source WebGL-powered geospatial visualization framework by Vis.gl. Renders fire hotspots, zone polygons, and fire perimeter overlays with high-performance GPU acceleration."
                     badge="Open source"
                     tone="gray"
+                  />
+              </Panel>
+
+              {/* Risk Map operations layers */}
+              <Panel icon={MapTrifold} iconColor="#dc2626" title="Risk Map operations layers">
+                  <AboutItem
+                    name="Fire activity"
+                    description="Satellite heat detections: NASA FIRMS (VIIRS and MODIS, about 4 to 6 passes a day; a detection is unusual heat, not a confirmed fire). Lightning: NOAA GOES-18 Geostationary Lightning Mapper, last 1 to 6 hours. Active fire outlines: NIFC WFIGS. Spread outlook: FireScope guidance from the hourly HRRR wind, no acreage forecast."
+                    badge="Live"
+                    tone="red"
+                  />
+                  <AboutItem
+                    name="Fire weather"
+                    description="Wind, gusts and the fire danger field: NOAA HRRR hourly forecast via Open-Meteo, with Hot-Dry-Windy (Srock et al. 2018) and the FireScope risk tier; the danger classes are FireScope's, not an official product. Red Flag Warnings and Fire Weather Watches: National Weather Service. Live weather stations: RAWS, ASOS and road sensors via the Iowa Environmental Mesonet. Smoke: NOAA Hazard Mapping System."
+                    badge="Live"
+                    tone="sky"
+                  />
+                  <AboutItem
+                    name="People, resources and power"
+                    description="Fire stations: USGS National Structures Dataset (public domain); air attack and helitack bases: CAL FIRE. Power outages: Cal OES statewide outages (all causes) and PG&E's public outage map, which marks Public Safety Power Shutoffs; Southern California Edison PSPS areas from SCE. Transmission lines: California Energy Commission (non-commercial use) and DHS HIFLD. Evacuation zones: Cal OES / Genasys; shelters: FEMA and the American Red Cross."
+                    badge="Live"
+                    tone="sky"
                   />
               </Panel>
 
