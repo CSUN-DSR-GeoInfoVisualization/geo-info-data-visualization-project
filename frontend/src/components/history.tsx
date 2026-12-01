@@ -116,6 +116,17 @@ const triggerDownload = (filename: string, mime: string, content: string) => {
   URL.revokeObjectURL(url);
 };
 
+// Page-local layout rules. The compiled Tailwind CSS has no sm: utilities, so the
+// in-map summary card's phone/desktop placement lives here: on phones it is a
+// bottom sheet (scrolls inside, leaves the top of the map visible) instead of a
+// 280 px column that covered the whole map.
+const HISTORY_CSS = `
+.history-map-card { position: absolute; left: 12px; right: 12px; bottom: 12px; max-height: 45%; z-index: 50; pointer-events: auto; }
+@media (min-width: 640px) { .history-map-card { right: auto; top: 12px; width: 280px; max-height: none; } }
+`;
+
+const COARSE_POINTER = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
+
 // Normalise FRAP FIRE_NAME / DINS INCIDENTNAME for fuzzy matching.
 // FRAP uses upper-case names sometimes with " FIRE" or "(COMPLEX)" suffix;
 // DINS uses mixed case. Collapse to a comparable key.
@@ -126,7 +137,7 @@ const normFireName = (s: any): string => String(s || '')
   .replace(/[^A-Z0-9]+/g, ' ')
   .trim();
 
-const HistoricalFirePerimetersOverlay = memo(function HistoricalFirePerimetersOverlay({ fireData, selectedFire, onSelect, dinsSummary }: { fireData: any; selectedFire: any; onSelect: (props: any | null) => void; dinsSummary: Record<string, { name: string; counts: Record<string, number> }> }) {
+const HistoricalFirePerimetersOverlay = memo(function HistoricalFirePerimetersOverlay({ fireData, selectedFire, onSelect, dinsSummary, loadError }: { fireData: any; selectedFire: any; onSelect: (props: any | null) => void; dinsSummary: Record<string, { name: string; counts: Record<string, number> }>; loadError: boolean }) {
   // Build incident-name → damage breakdown map (for the selected-fire card and
   // the year aggregate). Built from CAL FIRE's per-incident inspection tally,
   // which still counts undamaged/inaccessible inspections that the map omits.
@@ -256,18 +267,7 @@ const HistoricalFirePerimetersOverlay = memo(function HistoricalFirePerimetersOv
       {/* Always-on left in-map info card (matches the Research map pattern).
           Aggregate stats when no fire is picked; specific fire info once a
           user clicks one or selects from the dropdown. */}
-      <div
-        className="bg-white/95 backdrop-blur-sm rounded-xl shadow-lg border overflow-y-auto"
-        style={{
-          position: 'absolute',
-          top: 12,
-          left: 12,
-          bottom: 12,
-          width: 280,
-          zIndex: 50,
-          pointerEvents: 'auto',
-        }}
-      >
+      <div className="history-map-card bg-white/95 backdrop-blur-sm rounded-xl shadow-lg border overflow-y-auto">
         <div className="p-4 text-sm space-y-3">
           {selectedFire ? (
             <>
@@ -283,10 +283,10 @@ const HistoricalFirePerimetersOverlay = memo(function HistoricalFirePerimetersOv
                 {selectedFire.UNIT_ID && <div><strong>Unit:</strong> {selectedFire.UNIT_ID}</div>}
                 {selectedFire.SOURCE && <div><strong>Source:</strong> {selectedFire.SOURCE}{selectedFire.YEAR_SOURCE ? ` (year ${selectedFire.YEAR_SOURCE})` : ''}</div>}
                 {selectedFire.ALARM_DATE && (
-                  <div><strong>Start:</strong> {new Date(selectedFire.ALARM_DATE).toLocaleDateString()}</div>
+                  <div><strong>Start:</strong> {fireStart(selectedFire.ALARM_DATE)}</div>
                 )}
                 {selectedFire.CONT_DATE && (
-                  <div><strong>Contained:</strong> {new Date(selectedFire.CONT_DATE).toLocaleDateString()}</div>
+                  <div><strong>Contained:</strong> {fireStart(selectedFire.CONT_DATE)}</div>
                 )}
                 {selectedFire.CAUSE != null && selectedFire.CAUSE !== '' && <div><strong>Cause:</strong> {causeLabel(selectedFire.CAUSE)}</div>}
                 {selectedFire.COMPLEX_NAME && <div><strong>Complex:</strong> {selectedFire.COMPLEX_NAME}</div>}
@@ -295,26 +295,27 @@ const HistoricalFirePerimetersOverlay = memo(function HistoricalFirePerimetersOv
                   that destroyed structures, so a missing entry means the fire
                   burned wildland with no buildings affected — that's the most
                   common case in California. */}
-              <div className="pt-2 border-t">
-                <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Structure damage (DINS)</div>
+              <div className="border-t" style={{ paddingTop: 8 }}>
+                <div className="text-xs font-medium text-muted-foreground mb-1">Buildings damaged (CAL FIRE inspections)</div>
                 {selectedFire.YEAR_ != null && Number(selectedFire.YEAR_) < 2013 ? (
-                  <div className="text-xs text-muted-foreground">DINS coverage starts 2013.</div>
+                  <div className="text-xs text-muted-foreground">Building damage records start in 2013.</div>
                 ) : selectedFireDamage ? (
-                  <div className="text-xs space-y-0.5">
-                    <div><strong>{selectedFireDamage.total.toLocaleString()}</strong> structures inspected</div>
-                    {selectedFireDamage.destroyed > 0 && <div className="text-red-700">• {selectedFireDamage.destroyed.toLocaleString()} destroyed (&gt;50%)</div>}
-                    {selectedFireDamage.major > 0 && <div className="text-orange-700">• {selectedFireDamage.major.toLocaleString()} major (25–50%)</div>}
-                    {selectedFireDamage.minor > 0 && <div className="text-yellow-700">• {selectedFireDamage.minor.toLocaleString()} minor (10–25%)</div>}
-                    {selectedFireDamage.affected > 0 && <div className="text-green-700">• {selectedFireDamage.affected.toLocaleString()} affected (1–10%)</div>}
-                    {selectedFireDamage.noDamage > 0 && <div className="text-blue-700">• {selectedFireDamage.noDamage.toLocaleString()} inspected, no damage</div>}
+                  <div className="text-xs space-y-1">
+                    <div><strong>{selectedFireDamage.total.toLocaleString()}</strong> buildings inspected</div>
+                    {selectedFireDamage.destroyed > 0 && <div className="text-red-800">• {selectedFireDamage.destroyed.toLocaleString()} destroyed (&gt;50%)</div>}
+                    {selectedFireDamage.major > 0 && <div className="text-orange-800">• {selectedFireDamage.major.toLocaleString()} major (25–50%)</div>}
+                    {selectedFireDamage.minor > 0 && <div className="text-yellow-800">• {selectedFireDamage.minor.toLocaleString()} minor (10–25%)</div>}
+                    {selectedFireDamage.affected > 0 && <div className="text-green-800">• {selectedFireDamage.affected.toLocaleString()} affected (1–10%)</div>}
+                    {selectedFireDamage.noDamage > 0 && <div className="text-blue-800">• {selectedFireDamage.noDamage.toLocaleString()} inspected, no damage</div>}
                   </div>
                 ) : (
-                  <div className="text-xs text-muted-foreground">No structures damaged — wildland fire.</div>
+                  <div className="text-xs text-muted-foreground">No damaged buildings on record: this fire burned wildland.</div>
                 )}
               </div>
               <button
                 onClick={() => onSelect(null)}
-                className="mt-1 text-xs text-red-500 hover:text-red-700 font-medium"
+                className="text-sm text-red-800 font-medium underline"
+                style={{ minHeight: 44 }}
               >
                 ← Back to summary
               </button>
@@ -323,9 +324,13 @@ const HistoricalFirePerimetersOverlay = memo(function HistoricalFirePerimetersOv
             <>
               <div className="flex items-center gap-2">
                 <Flame className="h-4 w-4 text-red-500 shrink-0" />
-                <span className="font-bold text-base">All fires — summary</span>
+                <span className="font-bold text-base">All fires this year</span>
               </div>
-              {fireData == null ? (
+              {loadError ? (
+                <p className="text-xs text-red-800">
+                  Couldn't load this year's fire perimeters. Check your connection, then pick another year and come back, or reload the page.
+                </p>
+              ) : fireData == null ? (
                 // Still in-flight — fetch hasn't resolved yet.
                 <p className="text-xs text-muted-foreground">Loading fire perimeters…</p>
               ) : aggregate.count === 0 ? (
@@ -343,28 +348,28 @@ const HistoricalFirePerimetersOverlay = memo(function HistoricalFirePerimetersOv
                     <div><strong>Total fires:</strong> {aggregate.count.toLocaleString()}</div>
                     <div><strong>Total acres:</strong> {Math.round(aggregate.totalAcres).toLocaleString()}</div>
                     <div><strong>Average size:</strong> {aggregate.avgAcres.toLocaleString()} ac</div>
-                    <div className="pt-2 border-t">
-                      <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Largest fire</div>
+                    <div className="border-t" style={{ paddingTop: 8 }}>
+                      <div className="text-xs font-medium text-muted-foreground mb-1">Largest fire</div>
                       <div className="font-medium">{aggregate.largest?.properties?.FIRE_NAME || 'Unnamed'}</div>
-                      <div className="text-[11px] text-muted-foreground">
+                      <div className="text-xs text-muted-foreground">
                         {Math.round(Number(aggregate.largest?.properties?.GIS_ACRES) || 0).toLocaleString()} ac
                         {aggregate.largest?.properties?.CAUSE != null && aggregate.largest?.properties?.CAUSE !== '' ? ` · ${causeLabel(aggregate.largest.properties.CAUSE)}` : ''}
                       </div>
                     </div>
                   </div>
                   {yearDamageTotal.total > 0 && (
-                    <div className="pt-2 border-t">
-                      <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Structure damage</div>
+                    <div className="border-t" style={{ paddingTop: 8 }}>
+                      <div className="text-xs font-medium text-muted-foreground mb-1">Buildings damaged</div>
                       <div className="text-xs">
                         <strong>{yearDamageTotal.destroyed.toLocaleString()}</strong> destroyed across <strong>{yearDamageTotal.firesWithDamage}</strong> {yearDamageTotal.firesWithDamage === 1 ? 'fire' : 'fires'}
                       </div>
-                      <div className="text-[11px] text-muted-foreground mt-0.5">
-                        {yearDamageTotal.total.toLocaleString()} total structures inspected (DINS)
+                      <div className="text-xs text-muted-foreground mt-1">
+                        {yearDamageTotal.total.toLocaleString()} buildings inspected by CAL FIRE (DINS)
                       </div>
                     </div>
                   )}
-                  <p className="text-[10px] text-muted-foreground pt-2 border-t">
-                    Click a fire on the map or pick one from the dropdown above to see its detail. Most California fires burn wildland with no structures destroyed — the year's damage typically concentrates in 1–3 urban-interface fires.
+                  <p className="text-xs text-muted-foreground border-t" style={{ paddingTop: 8 }}>
+                    Tap a fire on the map or pick one from the Fire list to see its details. Most California fires burn only wildland; a year's building losses usually come from 1 to 3 fires near towns.
                   </p>
                 </>
               )}
@@ -528,27 +533,31 @@ function DINSDamageOverlay({
             padding: '16px',
             borderRadius: '8px',
             boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
-            maxWidth: '350px',
-            maxHeight: '500px',
+            // Fit inside the map frame (h-96, overflow hidden) so the bottom rows stay reachable.
+            maxWidth: 'min(350px, calc(100% - 20px))',
+            maxHeight: 'calc(100% - 20px)',
             overflowY: 'auto'
           }}
         >
           <button
+            type="button"
             onClick={() => setSelectedStructure(null)}
-            className="absolute top-2 right-2 text-gray-500 hover:text-gray-700 text-xl"
+            aria-label="Close structure details"
+            className="text-gray-600 text-xl"
+            style={{ position: 'absolute', top: 0, right: 0, width: 44, height: 44 }}
           >
             ×
           </button>
-          <h3 className="font-bold text-base mb-3 pr-6">{selectedStructure.SITEADDRESS || [selectedStructure.CITY, selectedStructure.COUNTY].filter(Boolean).join(', ') || 'Address not recorded'}</h3>
+          <h3 className="font-bold text-base mb-3" style={{ paddingRight: 28 }}>{selectedStructure.SITEADDRESS || [selectedStructure.CITY, selectedStructure.COUNTY].filter(Boolean).join(', ') || 'Address not recorded'}</h3>
           <div className="space-y-2 text-sm">
             <div>
               <strong>Damage:</strong>{' '}
               <span className={
-                selectedStructure.DAMAGE?.includes('Destroyed') ? 'text-red-600 font-semibold' :
-                selectedStructure.DAMAGE?.includes('Major') ? 'text-orange-600 font-semibold' :
-                selectedStructure.DAMAGE?.includes('Minor') ? 'text-yellow-600 font-semibold' :
-                selectedStructure.DAMAGE?.includes('Affected') ? 'text-green-600 font-semibold' :
-                'text-gray-600 font-semibold'
+                selectedStructure.DAMAGE?.includes('Destroyed') ? 'text-red-800 font-bold' :
+                selectedStructure.DAMAGE?.includes('Major') ? 'text-orange-800 font-bold' :
+                selectedStructure.DAMAGE?.includes('Minor') ? 'text-yellow-800 font-bold' :
+                selectedStructure.DAMAGE?.includes('Affected') ? 'text-green-800 font-bold' :
+                'text-gray-800 font-bold'
               }>
                 {selectedStructure.DAMAGE}
               </span>
@@ -564,7 +573,7 @@ function DINSDamageOverlay({
             {known(selectedStructure.YEARBUILT) && <div><strong>Year built:</strong> {selectedStructure.YEARBUILT}</div>}
             {selectedStructure.CITY && <div><strong>City:</strong> {selectedStructure.CITY}</div>}
             {selectedStructure.COUNTY && <div><strong>County:</strong> {selectedStructure.COUNTY}</div>}
-            <div className="text-[11px] text-muted-foreground pt-1">Source: CAL FIRE Damage Inspection (DINS)</div>
+            <div className="text-xs text-muted-foreground" style={{ paddingTop: 4 }}>Source: CAL FIRE Damage Inspection (DINS)</div>
           </div>
         </div>
       )}
@@ -614,6 +623,7 @@ export function History() {
   const [focusedFireKey, setFocusedFireKey] = useState<string | null>(null);
   const [selectedFire, setSelectedFire] = useState<any>(null);
   const [yearNote, setYearNote] = useState<string | null>(null); // e.g. a year with no mapped fires in any source
+  const [perimError, setPerimError] = useState(false);
 
   // Display controls — both layers independently toggleable; DINS off by default
   // (30k+ points; user opts in). Perimeters always render filled at full opacity.
@@ -674,14 +684,10 @@ export function History() {
     const feats: any[] = fireData?.features || [];
     if (feats.length === 0) return null;
     let largest = feats[0];
-    const countByYear: Record<number, number> = {};
     for (const f of feats) {
-      const p = f.properties || {};
-      if ((p.GIS_ACRES || 0) > (largest.properties?.GIS_ACRES || 0)) largest = f;
-      if (p.YEAR_) countByYear[p.YEAR_] = (countByYear[p.YEAR_] || 0) + 1;
+      if ((f.properties?.GIS_ACRES || 0) > (largest.properties?.GIS_ACRES || 0)) largest = f;
     }
-    const mostActive = Object.entries(countByYear).sort((a, b) => b[1] - a[1])[0];
-    return { largest, mostActive };
+    return { largest };
   }, [fireData]);
 
   const fireOptionElements = useMemo(
@@ -731,6 +737,7 @@ export function History() {
 
     const cached = yearCacheRef.current.get(year);
     if (cached) {
+      setPerimError(false);
       setYearNote(yearNoteRef.current.get(year) ?? null);
       setAllFeatures(cached);
       setFireData({ type: 'FeatureCollection', features: cached });
@@ -746,8 +753,13 @@ export function History() {
     }
 
     let cancelled = false;
+    // Clear the previous year so the card shows "Loading" rather than the old
+    // year's numbers (or a false "no perimeters") while this year loads.
+    setAllFeatures(null);
+    setFireData(null);
+    setPerimError(false);
     apiFetch(`/history/perimeters?year=${year}`)
-      .then((r) => r.ok ? r.json() : { features: [] })
+      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((data: any) => {
         if (cancelled) return;
         const feats: any[] = Array.isArray(data?.features) ? data.features : [];
@@ -765,7 +777,11 @@ export function History() {
           averageSize: totalFires > 0 ? Math.round(totalAcres / totalFires) : 0,
         }));
       })
-      .catch((e) => console.warn(`Perimeters for ${year} failed:`, e));
+      .catch((e) => {
+        if (cancelled) return;
+        console.warn(`Perimeters for ${year} failed:`, e);
+        setPerimError(true);
+      });
 
     return () => { cancelled = true; };
   }, [selectedYear]);
@@ -803,20 +819,21 @@ export function History() {
 
   return (
     <div className="space-y-6">
+      <style>{HISTORY_CSS}</style>
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold mb-2">Historical Wildfire Data</h1>
           <p className="text-muted-foreground">
-            Explore California wildfire history and perimeter data from {stats.yearRange}
+            Where California wildfires burned each year, how big they were, and which ones damaged homes{stats.yearRange ? ` (${stats.yearRange})` : ''}.
           </p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={handleExportCsv} disabled={!hasFeatures}>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={handleExportCsv} disabled={!hasFeatures} style={{ minHeight: 44 }} title="Spreadsheet of this year's fires: name, acres, dates, cause">
             <Download className="h-4 w-4 mr-2" />
             Export CSV
           </Button>
-          <Button variant="outline" onClick={handleExportGeoJson} disabled={!hasFeatures}>
+          <Button variant="outline" onClick={handleExportGeoJson} disabled={!hasFeatures} style={{ minHeight: 44 }} title="This year's fire perimeters as GeoJSON for GIS tools">
             <Download className="h-4 w-4 mr-2" />
             Export GeoJSON
           </Button>
@@ -824,7 +841,7 @@ export function History() {
       </div>
 
       {/* Statistics Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card>
           <CardContent className="pt-6">
             <div className="flex items-center gap-2">
@@ -832,11 +849,7 @@ export function History() {
               <div>
                 <div className="text-2xl font-bold">{stats.totalFires.toLocaleString()}</div>
                 <div className="text-sm text-muted-foreground">
-                  Total Fires {selectedYears.length === availableYears.length || selectedYears.length === 0
-                    ? '(All Years)'
-                    : selectedYears.length === 1
-                      ? `(${selectedYears[0]})`
-                      : `(${selectedYears.length} years)`}
+                  Fires mapped in {selectedYear}
                 </div>
               </div>
             </div>
@@ -848,13 +861,9 @@ export function History() {
             <div className="flex items-center gap-2">
               <TrendingUp className="h-5 w-5 text-red-500" />
               <div>
-                <div className="text-2xl font-bold">{(stats.totalAcres / 1000000).toFixed(2)}M</div>
+                <div className="text-2xl font-bold" title={`${Math.round(stats.totalAcres).toLocaleString()} acres`}>{stats.totalAcres >= 1000000 ? `${(stats.totalAcres / 1000000).toFixed(2)}M` : Math.round(stats.totalAcres).toLocaleString()}</div>
                 <div className="text-sm text-muted-foreground">
-                  Acres Burned {selectedYears.length === availableYears.length || selectedYears.length === 0
-                    ? '(All Years)'
-                    : selectedYears.length === 1
-                      ? `(${selectedYears[0]})`
-                      : `(${selectedYears.length} years)`}
+                  Acres burned in {selectedYear}
                 </div>
               </div>
             </div>
@@ -868,11 +877,7 @@ export function History() {
               <div>
                 <div className="text-2xl font-bold">{stats.averageSize.toLocaleString()}</div>
                 <div className="text-sm text-muted-foreground">
-                  Avg Size {selectedYears.length === availableYears.length || selectedYears.length === 0
-                    ? '(All Years)'
-                    : selectedYears.length === 1
-                      ? `(${selectedYears[0]})`
-                      : `(${selectedYears.length} years)`}
+                  Average fire size in {selectedYear} (acres)
                 </div>
               </div>
             </div>
@@ -885,7 +890,7 @@ export function History() {
               <Calendar className="h-5 w-5 text-green-500" />
               <div>
                 <div className="text-2xl font-bold">{stats.yearRange}</div>
-                <div className="text-sm text-muted-foreground">Data Range</div>
+                <div className="text-sm text-muted-foreground">Years on record</div>
               </div>
             </div>
           </CardContent>
@@ -898,7 +903,7 @@ export function History() {
         <div className="lg:col-span-3">
           <Card>
             <CardHeader>
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                 <CardTitle className="flex items-center gap-2">
                   <MapPin className="h-5 w-5" />
                   Historical Fire Perimeters Map
@@ -907,8 +912,8 @@ export function History() {
                   {/* Fire-name dropdown — lists every fire for the selected year;
                       browser-native scroll after the first 6 options. Selecting a
                       fire pans the map to that polygon via focusedFireKey. */}
-                  <div className="flex items-center gap-2">
-                    <label htmlFor="history-fire" className="text-sm text-muted-foreground">Fire:</label>
+                  <div className="flex items-center gap-2 min-w-0" style={{ maxWidth: '100%' }}>
+                    <label htmlFor="history-fire" className="text-sm text-muted-foreground shrink-0">Fire:</label>
                     <select
                       id="history-fire"
                       value={focusedFireKey || ""}
@@ -921,7 +926,9 @@ export function History() {
                         setSelectedFire(f ? f.properties : null);
                       }}
                       size={1}
-                      className="text-sm border rounded px-2 py-1.5 bg-background w-56"
+                      className="text-sm border rounded px-2 bg-background min-w-0"
+                      // w-56 is not in the compiled CSS; without a width the native select grew to its longest fire name.
+                      style={{ width: '16rem', maxWidth: '100%', minHeight: 44 }}
                     >
                       <option value="">All fires ({fireOptions.length})</option>
                       {fireOptionElements}
@@ -931,16 +938,15 @@ export function History() {
                   {/* Year Filter — shadcn Select with a fixed-height scrolling
                       popup so the list doesn't run off the page with 75+ years. */}
                   <div className="flex items-center gap-2">
-                    <span className="text-sm text-muted-foreground">Year:</span>
+                    <span id="history-year-label" className="text-sm text-muted-foreground">Year:</span>
                     <Select
                       value={String(selectedYear)}
                       onValueChange={(v) => setSelectedYear(Number(v))}
                     >
-                      <SelectTrigger className="w-24 h-8">
+                      <SelectTrigger className="w-24" aria-labelledby="history-year-label" style={{ minHeight: 44 }}>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent
-                        className="max-h-56"
                         style={{ maxHeight: '14rem' }}
                       >
                         {availableYears.map((y) => (
@@ -960,7 +966,9 @@ export function History() {
                   defaultCenter={{ lat: 36.7, lng: -119.8 }}
                   defaultZoom={6}
                   mapTypeId={mapTypeId}
-                  gestureHandling="greedy"
+                  // Touch screens: one finger scrolls the page, two fingers pan the map,
+                  // so the map can't trap page scrolling on phones/tablets.
+                  gestureHandling={COARSE_POINTER ? 'cooperative' : 'greedy'}
                   disableDefaultUI={true}
                 >
                   {/* Fire Perimeters Layer — full FRAP geometry from the trimmed
@@ -971,6 +979,7 @@ export function History() {
                       selectedFire={selectedFire}
                       onSelect={handleOverlaySelect}
                       dinsSummary={dinsSummary}
+                      loadError={perimError}
                     />
                   )}
                   {/* Structure Damage (DINS) — sits on top of the perimeter
@@ -986,30 +995,30 @@ export function History() {
 
               {/* Layer Controls */}
               <div className="mt-4 bg-gray-50 rounded-lg p-4 space-y-4">
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                  <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-4">
+                  <div className="flex items-center gap-2" style={{ minHeight: 44 }}>
                     <Switch id="layer-perim" checked={showPerimeters} onCheckedChange={setShowPerimeters} />
-                    <label htmlFor="layer-perim" className="text-sm font-medium cursor-pointer">Fire Perimeters</label>
+                    <label htmlFor="layer-perim" className="text-sm font-medium cursor-pointer">Burned areas (fire perimeters)</label>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2" style={{ minHeight: 44 }}>
                     <Switch id="layer-dins" checked={showDins} onCheckedChange={setShowDins} />
                     <label htmlFor="layer-dins" className="text-sm font-medium cursor-pointer">
-                      Structure Damage (DINS)
+                      Damaged buildings
                       {showDins && (
-                        <span className="ml-2 text-xs text-muted-foreground">
+                        <span className="text-xs text-muted-foreground" style={{ marginLeft: 8 }}>
                           {selectedYear < 2013
                             ? '(coverage starts 2013)'
                             : dinsCount === null
-                            ? '— loading…'
-                            : `— ${dinsCount.toLocaleString()} structures in ${selectedYear}`}
+                            ? '(loading…)'
+                            : `(${dinsCount.toLocaleString()} buildings in ${selectedYear})`}
                         </span>
                       )}
                     </label>
                   </div>
                 </div>
 
-                <div className="pt-3 border-t">
-                  <h4 className="font-semibold text-sm mb-2">Fire size (perimeter color)</h4>
+                <div className="border-t" style={{ paddingTop: 12 }}>
+                  <h4 className="font-bold text-sm mb-2">Fire size (outline color)</h4>
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <div className="flex items-center gap-2"><div className="w-5 h-3 border border-white rounded" style={{ backgroundColor: 'rgb(234, 179, 8)' }} /><span>&lt;100 ac</span></div>
                     <div className="flex items-center gap-2"><div className="w-5 h-3 border border-white rounded" style={{ backgroundColor: 'rgb(249, 115, 22)' }} /><span>100–1k ac</span></div>
@@ -1019,8 +1028,8 @@ export function History() {
                 </div>
 
                 {showDins && (
-                  <div className="pt-3 border-t">
-                    <h4 className="font-semibold text-sm mb-2">Structure damage <span className="text-xs font-normal text-muted-foreground">— DINS coverage 2013 to present</span></h4>
+                  <div className="border-t" style={{ paddingTop: 12 }}>
+                    <h4 className="font-bold text-sm mb-2">Building damage <span className="text-xs text-muted-foreground" style={{ fontWeight: 400 }}>(CAL FIRE inspections, 2013 to present)</span></h4>
                     <div className="grid grid-cols-2 gap-2 text-xs">
                       <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-full" style={{ backgroundColor: 'rgb(220, 38, 38)' }} /><span>Destroyed (&gt;50%)</span></div>
                       <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-full" style={{ backgroundColor: 'rgb(249, 115, 22)' }} /><span>Major (25–50%)</span></div>
@@ -1036,7 +1045,7 @@ export function History() {
                 )}
 
                 <p className="text-xs text-muted-foreground">
-                  Click a fire perimeter for details. Hover or click a damage point for the structure address.
+                  Tap or click a burned area for its details. Tap a damage dot for that building's address and what happened to it.
                 </p>
               </div>
             </CardContent>
@@ -1055,19 +1064,15 @@ export function History() {
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
               {!quickStats ? (
-                <p className="text-muted-foreground text-xs">Select a year to see stats.</p>
+                <p className="text-muted-foreground text-xs">{perimError ? "Couldn't load this year's fires." : fireData == null ? 'Loading this year’s fires…' : 'No fires recorded for this year.'}</p>
               ) : (
                 <>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Largest Fire:</span>
                     <span className="font-medium text-right">
                       {quickStats.largest.properties?.FIRE_NAME || 'Unknown'} ({quickStats.largest.properties?.YEAR_})
-                      <span className="block text-[10px] text-muted-foreground">{Math.round(quickStats.largest.properties?.GIS_ACRES || 0).toLocaleString()} ac</span>
+                      <span className="block text-xs text-muted-foreground">{Math.round(quickStats.largest.properties?.GIS_ACRES || 0).toLocaleString()} ac</span>
                     </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Most Active Year:</span>
-                    <span className="font-medium">{quickStats.mostActive?.[0]} ({quickStats.mostActive?.[1]} fires)</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Peak Season:</span>
@@ -1098,9 +1103,9 @@ export function History() {
               <p className="text-xs text-muted-foreground">
                 Data range: <strong>{stats.yearRange || '—'}</strong> · Source files updated periodically; not live.
               </p>
-              <div className="pt-2 border-t">
+              <div className="border-t" style={{ paddingTop: 8 }}>
                 <div className="flex items-start gap-2">
-                  <AlertTriangle className="h-4 w-4 text-orange-500 mt-0.5" />
+                  <AlertTriangle className="h-4 w-4 text-orange-500 shrink-0" style={{ marginTop: 2 }} />
                   <p className="text-xs text-muted-foreground">
                     {yearNote ? <><strong>{yearNote}</strong> </> : null}
                     Every fire in CAL FIRE's record, plus fires found only in NIFC's interagency fire history. Fires never mapped by either agency cannot be shown.
