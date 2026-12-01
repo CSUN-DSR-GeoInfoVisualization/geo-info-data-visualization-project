@@ -1,6 +1,6 @@
 # Operations layers API (`/api/ops/*`)
 
-Firefighter layers for the Risk Map. Every source is free, public and key-less. Code: `backend/routes/ops.py` (routes) and `backend/services/ops_layers.py` (fetchers).
+Firefighter layers for the Risk Map. Every source is free, public and key-less. Code: `backend/routes/ops.py` (routes), `backend/services/ops_layers.py` and `backend/services/ops_power.py` (fetchers).
 
 ## Response envelope
 
@@ -27,6 +27,8 @@ A down source is logged WARNING (ERROR when every source of a layer is down), so
 | `smoke` | NOAA NESDIS Hazard Mapping System smoke polygons (KML) | US Government, public domain | several analyses a day; cached 15 min |
 | `facilities` | USGS National Structures Dataset "Fire Stations/EMS Stations", plus CAL FIRE "Facilities for Wildland Fire Protection" (active air attack and helitack bases) | USGS: public domain. CAL FIRE: public dataset with a no-warranty disclaimer | static file `backend/data/ops/facilities_ca.json`, rebuilt by hand with `scripts/build_ops_facilities.py` |
 | `psps` | SCE "PSPS Monitor and Planned Outage Areas (Active)" public ArcGIS layer | public, unauthenticated, no stated license | live during events; cached 5 min |
+| `transmission-lines` | California Energy Commission "California Electric Transmission Lines" (state), plus DHS HIFLD "Electric Power Transmission Lines" (federal). These are the two sources behind the model's power-line distance input | CEC: free public use with credit, commercial use prohibited ([conditions of use](https://www.energy.ca.gov/conditions-of-use)). HIFLD: US Government, public domain | static file `backend/data/ops/transmission_ca.json`, rebuilt by hand with `scripts/build_ops_transmission.py` |
+| `power-outages` | Cal OES "Statewide Power Outages (Public View)" (PG&E, SCE, SDG&E, SMUD; all causes), plus PG&E's public outage-map service (`ags.pge.esriemcs.com`, separate PSPS layers) | Cal OES: "Public Use", data not verified by Cal OES. PG&E: public, unauthenticated map service with no stated license | Cal OES refreshes every 15 min, PG&E live; cached 5 min |
 | `sources` | the catalog above, with each layer's last cached status (no upstream calls) | | not cached |
 
 ### Feature fields
@@ -38,6 +40,8 @@ A down source is logged WARNING (ERROR when every source of a layer is down), so
 - **smoke**: `density (heavy/medium/light), start_utc, end_utc, satellite, geometry`. Also `analysis_date`. Heaviest first.
 - **facilities**: `kind (fire_station / air_attack_base / helitack_base), name, address, city, unit, lat, lon, source`. Also `built` and `datasets`.
 - **psps**: `utility, county, customers_psps, customers_total, start, end, est_restore, geometry`.
+- **transmission-lines**: `name (CEC only), owner, kv, volt_class, status, type, source (cec/hifld), geometry`. Voltage classes follow HIFLD: UNDER 100, 100-161, 220-287, 345, 500, 735 AND ABOVE, DC, NOT AVAILABLE. Also `built`, `datasets` and `simplify_deg`.
+- **power-outages**: `utility, id, lat, lon, customers, cause, type, status, county, start, est_restore, is_psps, source`. Largest outages come first. Also `customers_total`. `is_psps` is true or false where the utility marks PSPS outages (PG&E), and null where the source does not say (Cal OES rows for SCE, SDG&E and SMUD).
 
 ## Caveats
 
@@ -47,5 +51,7 @@ A down source is logged WARNING (ERROR when every source of a layer is down), so
 - **Stations**: only observations from the last 3 h that have humidity or wind (most HADS hydro gauges report only temperature, so they are dropped). Wind is converted from knots. The FEMS RAWS API used for daily training data runs about one day behind, so it is not used for current observations.
 - **Smoke**: HMS publishes the current day's file during the UTC day. Until it appears (Pacific evenings), the layer serves yesterday's analysis as `degraded`. Polygons are analyst-drawn from satellite imagery and say nothing about surface air quality.
 - **Geometry** is rounded for display (about 1 km for NWS zones, about 100 m for alert polygons, smoke and PSPS) and is not suitable for legal or boundary use.
-- **PSPS**: SCE is the only California utility found with an open, unauthenticated current PSPS layer. PG&E and SDG&E publish PSPS information only on their own websites and maps, with no open feed. The Cal OES statewide outage layer does not label PSPS outages, so it is not used. An empty `psps` list with `status: ok` means no active SCE PSPS areas. It says nothing about PG&E or SDG&E.
+- **PSPS**: `psps` serves SCE's PSPS outage-area polygons only. An empty list with `status: ok` means no active SCE PSPS areas, and says nothing about PG&E or SDG&E. PG&E's PSPS outages appear as points in `power-outages` with `is_psps: true`. SDG&E publishes no open PSPS feed.
+- **Power outages**: all causes. When PG&E's own map service responds, Cal OES's copy of PG&E outages is dropped, because PG&E's is fresher and marks PSPS. If PG&E's service is down, Cal OES's PG&E rows are served instead and the status is `degraded`. The Cal OES layer is never empty statewide, so an empty result from it counts as down. SCE and SDG&E data comes only through Cal OES: their own outage maps run on a third-party vendor platform with no documented public API, so it is not used.
+- **Transmission lines**: geometry is generalized to about 110 m and rounded to 4 decimals, for display only. CEC and HIFLD overlap, so most lines appear once per source; filter on `source`. HIFLD's area includes lines just across the Nevada, Oregon and Mexico borders. The payload is about 2.7 MB of raw JSON, sent precompressed (about 0.3 MB brotli, 0.35 MB gzip) and held in memory only, never in Postgres.
 - **Facilities**: HIFLD Open, the usual fire-station source, was retired in 2025. Its fire stations came from the USGS dataset used here. The CAL FIRE layer has no explicit open license; it is published publicly under CAL FIRE's disclaimer that it makes no warranty about accuracy.

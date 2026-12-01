@@ -49,8 +49,9 @@ def _get(url, params=None, headers=None, timeout=TIMEOUT):
     return r
 
 
-def collect(layer: str, sources: list, source_label: str, **extra) -> dict:
-    """Run (name, label, loader, expect_records) sources in parallel and build the envelope."""
+def collect(layer: str, sources: list, source_label: str, _cap: bool = True, **extra) -> dict:
+    """Run (name, label, loader, expect_records) sources in parallel and build the envelope.
+    _cap=False only for static files served from memory (never written to Postgres)."""
     def run(src):
         name, label, loader, expect = src
         try:
@@ -75,8 +76,9 @@ def collect(layer: str, sources: list, source_label: str, **extra) -> dict:
         for s in down:
             logger.warning('ops layer %s: source %s down: %s (serving the other sources)', layer, s['name'], s['error'])
         status = 'degraded' if down else 'ok'
-    return cap_payload({'status': status, 'fetched_at': now_iso(), 'source': source_label,
-                        'sources': per, **extra, 'features': features})
+    payload = {'status': status, 'fetched_at': now_iso(), 'source': source_label,
+               'sources': per, **extra, 'features': features}
+    return cap_payload(payload) if _cap else payload
 
 
 def cap_payload(payload: dict, limit: int = MAX_PAYLOAD_BYTES) -> dict:
