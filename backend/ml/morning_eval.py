@@ -173,15 +173,29 @@ def score(data, growth, weights_path, cache, rfw_dir, out, years=None, correctio
     region = gates.region_of(test["lat"].values, pd.to_numeric(test["elevation"]).fillna(0).values)
     morning = test.copy()
     have = np.zeros(len(test), bool)
+    rhx = np.full(len(test), np.nan)  # D46 morning version: highest RH 00:00-06:00 on the fire day (known by 06:00)
     for i, (la, lo, ds, r) in enumerate(zip(test.lat, test.lon, test.acq_date, region)):
         f = os.path.join(cache, _key(L.cell_of(la, lo), ds) + ".json")
         if not os.path.exists(f):
             continue
-        v = L.apply_correction({k: x for k, x in morning_events(json.load(open(f)), ds).items() if x is not None}, r, corr)
+        js = json.load(open(f))
+        v = L.apply_correction({k: x for k, x in morning_events(js, ds).items() if x is not None}, r, corr)
+        hh = js.get("hourly", {})
+        night = [x for t_, x in zip(hh.get("time", []), hh.get("relative_humidity_2m", [])) if t_[:10] == ds and int(t_[11:13]) <= 6 and x is not None]
+        if night:
+            rhx[i] = max(night)
         for k in ("gust_event", "offshore_event", "rh_min_event", "vpd_max_event"):
             if v.get("era5_" + k) is not None:
                 morning.iat[i, morning.columns.get_loc(k)] = v["era5_" + k]
         have[i] = True
+    if "rh_max_overnight" in comb.cols:  # map the forecast overnight max RH onto gridMET's scale (inputs only)
+        obs = pd.to_numeric(test["rh_max_overnight"], errors="coerce").values
+        okr = ~np.isnan(rhx) & ~np.isnan(obs)
+        a, b = np.polyfit(rhx[okr], obs[okr], 1)
+        morning["rh_max_overnight"] = np.where(np.isnan(rhx), np.nan, a * rhx + b)
+        res_extra = {"overnight RH map (forecast -> gridMET)": [round(float(a), 3), round(float(b), 2)], "pairs": int(okr.sum())}
+    else:
+        res_extra = {}
     if "wind_people" in comb.cols:  # derived from gust: recompute from the forecast gust, never the observed one
         from ml.d18_parts import wind_people
         morning["wind_people"] = wind_people(morning)
@@ -197,7 +211,7 @@ def score(data, growth, weights_path, cache, rfw_dir, out, years=None, correctio
            "FireScope end-of-day (for reference)": round(cap(p_eod >= _wq(p_eod[k], w[k], 1 - share)), 4),
            "Red Flag day-level (for reference)": round(cap(rfw == 1), 4),
            "AUROC morning-time": round(float(roc_auc_score(y[k], p_am[k], sample_weight=w[k])), 4),
-           "AUROC end-of-day": round(float(roc_auc_score(y[k], p_eod[k], sample_weight=w[k])), 4)}
+           "AUROC end-of-day": round(float(roc_auc_score(y[k], p_eod[k], sample_weight=w[k])), 4), **res_extra}
     # paired bootstrap on the morning-time capture difference (fires resampled)
     # D37 (2026-11-29): fires resampled by EVENT (same date, same region count once): one dry-lightning
     # day gave 11 of 19 Red Flag-only catches in 2021-23, so fire-by-fire draws overstated certainty
