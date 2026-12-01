@@ -1,0 +1,153 @@
+{
+ "candidate": "D45 dew point",
+ "inputs": [
+  "dewpoint"
+ ],
+ "in parts": [
+  "place",
+  "day",
+  "growth"
+ ],
+ "filled share": {
+  "dewpoint": 1.0
+ },
+ "correlation with year": {
+  "dewpoint": -0.076
+ },
+ "all rows": {
+  "without": {
+   "AUROC": 0.7698,
+   "precision top 1%": 0.00073,
+   "cap10": 0.4065,
+   "cap3": 0.211,
+   "Brier skill": 1.861e-05
+  },
+  "with": {
+   "AUROC": 0.7683,
+   "precision top 1%": 0.0007146,
+   "cap10": 0.4072,
+   "cap3": 0.2146,
+   "Brier skill": -0.4664
+  },
+  "gain (earned weight), 90% CI": {
+   "AUROC": [
+    -0.00273,
+    -0.000162
+   ],
+   "precision top 1%": [
+    -4.31e-05,
+    2.87e-05
+   ],
+   "cap10": [
+    -0.00711,
+    0.0069
+   ],
+   "cap3": [
+    -0.00534,
+    0.00839
+   ],
+   "Brier skill": [
+    -1.43,
+    0.000807
+   ]
+  },
+  "verdict": {
+   "AUROC": "loss",
+   "precision top 1%": "tie",
+   "cap10": "tie",
+   "cap3": "tie",
+   "Brier skill": "tie"
+  }
+ },
+ "established": {
+  "without": {
+   "AUROC": 0.7282,
+   "precision top 1%": 0.0005336,
+   "cap10": 0.3038,
+   "cap3": 0.1483,
+   "Brier skill": -2.809
+  },
+  "with": {
+   "AUROC": 0.7318,
+   "precision top 1%": 0.0005071,
+   "cap10": 0.3093,
+   "cap3": 0.1447,
+   "Brier skill": -2.811
+  },
+  "gain (earned weight), 90% CI": {
+   "AUROC": [
+    0.00225,
+    0.00499
+   ],
+   "precision top 1%": [
+    -5.71e-05,
+    3.49e-05
+   ],
+   "cap10": [
+    -0.00411,
+    0.0134
+   ],
+   "cap3": [
+    -0.0104,
+    0.0053
+   ],
+   "Brier skill": [
+    -0.00497,
+    0.0015
+   ]
+  },
+  "verdict": {
+   "AUROC": "win",
+   "precision top 1%": "tie",
+   "cap10": "tie",
+   "cap3": "tie",
+   "Brier skill": "tie"
+  }
+ },
+ "fires vs random spots": {
+  "without": {
+   "AUROC": 0.7209,
+   "precision top 1%": 0.0004451,
+   "cap10": 0.2814,
+   "cap3": 0.1258,
+   "Brier skill": -0.05123
+  },
+  "with": {
+   "AUROC": 0.7269,
+   "precision top 1%": 0.0004744,
+   "cap10": 0.2984,
+   "cap3": 0.1276,
+   "Brier skill": -5.628
+  },
+  "gain (earned weight), 90% CI": {
+   "AUROC": [
+    0.00425,
+    0.00776
+   ],
+   "precision top 1%": [
+    -7.06e-05,
+    5.87e-05
+   ],
+   "cap10": [
+    0.0026,
+    0.0288
+   ],
+   "cap3": [
+    -0.00823,
+    0.0152
+   ],
+   "Brier skill": [
+    -16.6,
+    0.00219
+   ]
+  },
+  "verdict": {
+   "AUROC": "win",
+   "precision top 1%": "tie",
+   "cap10": "win",
+   "cap3": "tie",
+   "Brier skill": "tie"
+  }
+ },
+ "decision": "reject"
+}
