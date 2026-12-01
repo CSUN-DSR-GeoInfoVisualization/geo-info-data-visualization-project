@@ -28,13 +28,6 @@ const bboxOfFeatures = (features: any[]): [number, number, number, number] | nul
 // 3D building-damage view (MapLibre + deck.gl), downloaded only when opened.
 const History3D = lazy(() => import('./history3d'));
 
-// Hands the Google map instance to the page so the 3D view can open at the same spot.
-function MapInstanceBridge({ mapRef }: { mapRef: { current: google.maps.Map | null } }) {
-  const map = useMap();
-  useEffect(() => { mapRef.current = map; }, [map, mapRef]);
-  return null;
-}
-
 // Historical fire perimeters overlay — mirrors the research page's
 // `UnifiedResearchOverlay` pattern: a single GoogleMapsOverlay per map,
 // data passed in as a prop (no internal fetch), layers rebuilt in one effect.
@@ -672,11 +665,9 @@ export function History() {
   const [perimError, setPerimError] = useState(false);
 
   // 3D view: which fires have footprint data, and the camera to open at.
-  const googleMapRef = useRef<google.maps.Map | null>(null);
   const toggle3dRef = useRef<HTMLButtonElement | null>(null);
   const [footprintIndex, setFootprintIndex] = useState<(FootprintFire & { counts?: Record<string, number> })[]>([]);
   const [show3d, setShow3d] = useState(false);
-  const [start3d, setStart3d] = useState<{ lat: number; lng: number; zoom: number } | null>(null);
   useEffect(() => {
     apiFetch('/history/footprints/index?v=2')  // bump v when the index format changes (browsers cache it 1 h)
       .then((r) => (r.ok ? r.json() : { fires: [] }))
@@ -699,12 +690,15 @@ export function History() {
   }, [selectedFire, selectedYear, footprintIndex]);
   // 3D shows the whole year (every inspected building + every perimeter); it works for any year with mapped fires.
   const yearHas3d = footprintIndex.some((f) => f.year === selectedYear);
-  const open3d = () => {
-    const m = googleMapRef.current;
-    const c = m?.getCenter();
-    setStart3d(c ? { lat: c.lat(), lng: c.lng(), zoom: m?.getZoom() ?? 6 } : null);
-    setShow3d(true);
-  };
+  const open3d = () => setShow3d(true);
+  // Prefetch on idle so opening 3D is instant: the 3D chunk, and the selected year's points (~0.1-0.2 MB).
+  useEffect(() => {
+    if (!yearHas3d) return;
+    const run = () => { import('./history3d').then((m) => m.loadYearPoints(selectedYear)).catch(() => {}); };
+    const w = window as any;
+    const id = w.requestIdleCallback ? w.requestIdleCallback(run, { timeout: 4000 }) : window.setTimeout(run, 1500);
+    return () => (w.cancelIdleCallback ? w.cancelIdleCallback(id) : window.clearTimeout(id));
+  }, [selectedYear, yearHas3d]);
   const close3d = useCallback(() => { setShow3d(false); requestAnimationFrame(() => toggle3dRef.current?.focus()); }, []);
   useEffect(() => {
     if (!show3d) return;
@@ -1101,7 +1095,6 @@ export function History() {
                   <History3D
                     year={selectedYear}
                     hasBuildings={yearHas3d}
-                    start={start3d}
                     perimeters={perims3d}
                     focus={focus3d}
                     onPickPerimeter={handleOverlaySelect}
@@ -1123,7 +1116,6 @@ export function History() {
                   gestureHandling={COARSE_POINTER ? 'cooperative' : 'greedy'}
                   disableDefaultUI={true}
                 >
-                  <MapInstanceBridge mapRef={googleMapRef} />
                   {/* Fire Perimeters Layer — full FRAP geometry from the trimmed
                       static GeoJSON, filtered client-side by selected year. */}
                   {/* Always mounted (layers emptied when off) so its overlay is attached first and the

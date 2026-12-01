@@ -100,6 +100,21 @@ def test_year_merges_every_fire_and_offsets_structure_indexes(tmp_path, client):
     assert d["structures"][franklin["properties"]["s"]]["damage"] == "Major"  # index shifted past Eaton's 2
 
 
+def test_year_points_are_flat_and_line_up_with_fire_files(tmp_path, client):
+    import copy
+    fire = copy.deepcopy(FIRE)
+    for i, st in enumerate(fire["structures"]):
+        st.update({"lon": -118.1 - i * 0.001, "lat": 34.2})
+    (tmp_path / "2025_eaton.geojson.gz").write_bytes(gzip.compress(json.dumps(fire).encode()))
+    r = client.get("/api/history/footprints/year-points?year=2025")
+    assert r.status_code == 200 and r.headers["Content-Encoding"] == "gzip"
+    d = json.loads(gzip.decompress(r.data))
+    assert d["damage"][0] == "Destroyed" and d["fires"][0]["n"] == 2
+    assert d["points"] == [-118.1, 34.2, 0, 0, -118.101, 34.2, 4, 0]  # [lon, lat, damage, fire] per building
+    assert d["counts"]["Destroyed"] == 1
+    assert client.get("/api/history/footprints/year-points?year=1990").status_code == 404
+
+
 def test_year_without_data_is_404_and_bad_year_400(client):
     assert client.get("/api/history/footprints/year?year=1990").status_code == 404
     assert client.get("/api/history/footprints/year?year=../x").status_code == 400

@@ -309,6 +309,28 @@ def history_footprints_year():
                              'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800'})
 
 
+@history_bp.route('/footprints/year-points', methods=['GET'])
+def history_footprints_year_points():
+    """The 3D view's first load: every inspected building of the year as a point (lon, lat, damage, fire),
+    ~10x smaller than the merged footprints (2025: 169 KB vs 2.2 MB gzip). Polygons load per fire when zoomed in."""
+    from data import footprints
+    try:
+        year = int(request.args.get('year') or '')
+    except ValueError:
+        return jsonify({'error': 'year must be an integer'}), 400
+    mtime, index, _ = _footprint_index()
+    if not any(f.get('year') == year for f in index.get('fires', [])):
+        return jsonify({'error': 'no 3D building data for this year'}), 404
+    key = ('points', year)
+    hit = _FOOTPRINT_MEMO.get(key)
+    if hit is None or hit[0] != mtime:
+        hit = (mtime, footprints.year_points(year, index))
+        _FOOTPRINT_MEMO[key] = hit
+    return Response(hit[1], mimetype='application/json',
+                    headers={'Content-Encoding': 'gzip', 'Vary': 'Accept-Encoding',
+                             'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800'})
+
+
 _COUNTS_MEMO = {}
 
 
