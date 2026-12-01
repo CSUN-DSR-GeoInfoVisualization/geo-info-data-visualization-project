@@ -237,6 +237,56 @@ def history_dins():
                     headers={'Cache-Control': 'public, max-age=3600, stale-while-revalidate=86400'})
 
 
+_FOOTPRINT_MEMO = {}
+
+
+def _footprint_index():
+    """The footprint index, memoised on the file's mtime like the DINS archive."""
+    from data import footprints
+    path = footprints.INDEX_PATH
+    mtime = os.path.getmtime(path) if os.path.exists(path) else None
+    hit = _FOOTPRINT_MEMO.get('index')
+    if hit is None or hit[0] != mtime:
+        data = footprints.load_index() if mtime is not None else {'fires': []}
+        hit = (mtime, data, json.dumps(data, separators=(',', ':')).encode())
+        _FOOTPRINT_MEMO['index'] = hit
+    return hit
+
+
+@history_bp.route('/footprints/index', methods=['GET'])
+def history_footprints_index():
+    """Fires that have a 3D building-damage file (Overture footprints + CAL FIRE DINS)."""
+    return Response(_footprint_index()[2], mimetype='application/json',
+                    headers={'Cache-Control': 'public, max-age=3600, stale-while-revalidate=86400'})
+
+
+@history_bp.route('/footprints', methods=['GET'])
+def history_footprints():
+    """One fire's 3D damage file, served as the precomputed gzip (data/footprints/).
+
+    Query params: fire (id from the index), year (int). Only (fire, year) pairs listed
+    in the index are served, so the request never names a path.
+    """
+    from data import footprints
+    fire = request.args.get('fire') or ''
+    try:
+        year = int(request.args.get('year') or '')
+    except ValueError:
+        return jsonify({'error': 'year must be an integer'}), 400
+    entry = next((f for f in _footprint_index()[1].get('fires', [])
+                  if f.get('id') == fire and f.get('year') == year), None)
+    if entry is None:
+        return jsonify({'error': 'no 3D building data for this fire'}), 404
+    path = footprints.path_for(entry['year'], entry['id'])
+    if not os.path.exists(path):
+        return jsonify({'error': 'no 3D building data for this fire'}), 404
+    with open(path, 'rb') as f:
+        body = f.read()
+    return Response(body, mimetype='application/json',
+                    headers={'Content-Encoding': 'gzip', 'Vary': 'Accept-Encoding',
+                             'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800'})
+
+
 def _freshness(last_year):
     """Past years never change, so their cached rows never expire. Recomputing one
     rewrites a multi-MB row, and that write OOM-killed the 256 MB Postgres
