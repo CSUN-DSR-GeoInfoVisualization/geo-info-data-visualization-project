@@ -93,7 +93,8 @@ def current_entry():
         try:
             data = fetch(hour)
         except Exception as ex:
-            msg = str(ex) if isinstance(ex, Unavailable) else f'Open-Meteo fetch failed: {type(ex).__name__}: {ex}'
+            from services.failure_digest import redact  # requests errors carry the URL, i.e. the paid apikey
+            msg = redact(str(ex) if isinstance(ex, Unavailable) else f'Open-Meteo fetch failed: {type(ex).__name__}: {ex}')
             _fail.update(until=time.time() + FAIL_BACKOFF_S, error=msg)
             import logging
             logging.getLogger(__name__).warning('ops forecast unavailable: %s', msg)

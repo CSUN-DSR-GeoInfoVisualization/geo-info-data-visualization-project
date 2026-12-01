@@ -169,6 +169,20 @@ def create_app(config_class=Config):
         from services.ops_layers import start_glm_warmer
         start_glm_warmer()
 
+    # Safety net: no response body may carry a secret query parameter (the paid Open-Meteo key travels as
+    # ?apikey=; an error string that quotes a request URL would publish it).
+    import re as _re
+    _secret_param = _re.compile(rb'((?:apikey|api_key|key|token|MAP_KEY)=)[^&\s"\'<]+', _re.I)
+
+    @app.after_request
+    def _mask_secret_params(resp):
+        if resp.direct_passthrough or not resp.mimetype or 'json' not in resp.mimetype:
+            return resp
+        body = resp.get_data()
+        if b'=' in body and _secret_param.search(body):
+            resp.set_data(_secret_param.sub(rb'\1***', body))
+        return resp
+
     @app.route('/health')
     def health():
         return jsonify({'status': 'ok'})
