@@ -1201,7 +1201,8 @@ FEATURE_AUDIT_ELEV_TOL = 120.0  # meters; DEMs agree well within this for terrai
 
 def _elevation_second(lat, lon):
     try:
-        r = requests.get(_OPEN_METEO_ELEV, params={"latitude": lat, "longitude": lon}, timeout=6)
+        from data.open_meteo import prepare  # paid key: customer host + counted (free tier: unchanged)
+        r = requests.get(*prepare(_OPEN_METEO_ELEV, {"latitude": lat, "longitude": lon}, "ingest"), timeout=6)
         r.raise_for_status()
         return float(r.json()["elevation"][0])
     except Exception:

@@ -86,10 +86,11 @@ def forecast_cells(cells, date_str, per_request=20):
                 t = dt.date.fromisoformat(date_str)
                 # explicit window ending on date_str: past_days counts back from TODAY, which made every
                 # historical request miss its 90-day spin-up (2026-11-28 bug: empty correction fit)
-                r = requests.get(FORECAST, params={
+                from data.open_meteo import prepare  # paid key: customer host + counted (free tier: unchanged)
+                r = requests.get(*prepare(FORECAST, {
                     "latitude": ",".join(str(c[0]) for c in chunk), "longitude": ",".join(str(c[1]) for c in chunk),
                     "daily": DAILY, "start_date": str(t - dt.timedelta(days=89)), "end_date": date_str,
-                    "wind_speed_unit": "ms", "timezone": "America/Los_Angeles"}, timeout=90)
+                    "wind_speed_unit": "ms", "timezone": "America/Los_Angeles"}, "ingest"), timeout=90)
                 r.raise_for_status()
                 break
             except requests.RequestException:
@@ -216,10 +217,10 @@ def _paced_get(params, weight, state):
     if state["used"] + weight > MAX_WEIGHT_PER_MIN:
         time.sleep(max(0, 60 - (now - state["t0"])) + 1)
         state.update(t0=time.time(), used=0)
-    from data.open_meteo import charge, note
+    from data.open_meteo import charge, note, prepare
     for attempt in range(5):
         charge(params, "grid")
-        r = requests.get(FORECAST, params=params, timeout=90)
+        r = requests.get(*prepare(FORECAST, params), timeout=90)
         note(r)  # daily limit: stop now, do not back off into it
         if r.status_code == 429:
             time.sleep(65 * (attempt + 1))
