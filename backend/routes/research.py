@@ -915,7 +915,8 @@ def build_v35_grid():
                             len(grid["tiles"]), grid["inputs_filled_mean"], time.time() - t0)
         except Exception as e:
             from ml import v35
-            v35.PROGRESS.update(stage="failed", error=type(e).__name__)
+            # the message too (2026-12-01): a DB error can also stop the failure log, so this status is the only record
+            v35.PROGRESS.update(stage="failed", error=f"{type(e).__name__}: {str(e).splitlines()[0][:200] if str(e) else ''}")
             logger.error("v3.5 grid build failed (v3.4 keeps serving): %s", e, exc_info=True)
         finally:
             _V35_BUILD_LOCK.release()
