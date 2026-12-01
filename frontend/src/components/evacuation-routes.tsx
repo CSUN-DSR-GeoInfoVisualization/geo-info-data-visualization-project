@@ -217,6 +217,14 @@ function FireFacilitiesOverlay({
   // every render, which tore down the canvas + caused the jumpy zoom flash
   // users were seeing.
   const overlayRef = useRef<GoogleMapsOverlay | null>(null);
+  // created once per map, BEFORE the layer effect below runs (effects run in declaration order)
+  useEffect(() => {
+    if (!map) return;
+    const o = new GoogleMapsOverlay({ layers: [] });
+    o.setMap(map);
+    overlayRef.current = o;
+    return () => { o.setMap(null); o.finalize(); overlayRef.current = null; };
+  }, [map]);
   const [tooltip, setTooltip] = useState<any>(null);
   // Callback refs so the layer onClicks in setProps keep firing even when
   // the layer instances get recreated. Without this, after the first
@@ -430,6 +438,9 @@ function FireFacilitiesOverlay({
     // that had since CLOSED kept showing on the map.
     if (facilitiesData.length === 0) { setClusteredData([]); return; }
 
+    const index = new Supercluster({ radius: 60, maxZoom: 16 });
+    index.load(facilitiesData.map((f: any) => ({ type: 'Feature', properties: f.properties, geometry: f.geometry })));
+
     const updateClusters = () => {
       const currentZoom = Math.floor(map.getZoom() || 8);
       setZoom(currentZoom);
@@ -444,18 +455,7 @@ function FireFacilitiesOverlay({
         return;
       }
 
-      // Create supercluster index
-      const index = new Supercluster({
-        radius: 60,
-        maxZoom: 16
-      });
-
-      // Load points into supercluster
-      index.load(facilitiesData.map((f: any) => ({
-        type: 'Feature',
-        properties: f.properties,
-        geometry: f.geometry
-      })));
+      // index built once per data load (below), not on every zoom step
 
       // Get clusters for current viewport
       const bounds = map.getBounds();
@@ -744,26 +744,10 @@ function FireFacilitiesOverlay({
         ...(evacZoneMarkerLayer ? [evacZoneMarkerLayer] : []),
       ];
 
-    // Dashboard GoogleRiskMap pattern: tear down and recreate on every
-    // effect. setProps({layers}) is smoother but appears to lose deck.gl
-    // picking event registration after the first round on this overlay
-    // (zone/shelter/fire onClicks stopped firing). Recreate-on-change is
-    // proven-working there; trade smoothness for reliable clicks here.
-    if (overlayRef.current) {
-      overlayRef.current.setMap(null);
-      overlayRef.current.finalize();
-      overlayRef.current = null;
-    }
-    const fresh = new GoogleMapsOverlay({ layers });
-    fresh.setMap(map);
-    overlayRef.current = fresh;
-    return () => {
-      if (overlayRef.current) {
-        overlayRef.current.setMap(null);
-        overlayRef.current.finalize();
-        overlayRef.current = null;
-      }
-    };
+    // 2026-12-01 (owner: zones/fires/icons flashed on every zoom): update the ONE overlay in place.
+    // Recreating it on every zoom/drag (clusteredData changes) tore down the WebGL canvas, so every layer
+    // vanished and reloaded. Clicks keep working via the callback refs above (verified live after zooming).
+    overlayRef.current?.setProps({ layers });
   }, [map, clusteredData, firePerimeters, evacZones, showFires, showEvacZones]);
 
   return (
