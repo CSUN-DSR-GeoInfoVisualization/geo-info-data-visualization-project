@@ -111,7 +111,7 @@ function TypedValue({ r, v, disabled, onCommit }: {
     onCommit(Math.min(r.max, Math.max(r.min, h.from(x))));  // clamp float drift at the edges
   };
   return (
-    <span className="flex flex-col items-end">
+    <span className="flex flex-col" style={{ alignItems: "flex-end" }}>
       <span className="flex items-baseline gap-1">
         <input
           id={id}
@@ -129,8 +129,9 @@ function TypedValue({ r, v, disabled, onCommit }: {
             if (e.key === "Enter") { e.preventDefault(); commit(); }
             if (e.key === "Escape") { setDraft(null); setErr(null); }
           }}
-          className="rounded border bg-background text-right tabular-nums disabled:opacity-40"
-          style={{ width: 76, height: 32, padding: "0 6px", fontSize: 13, borderColor: err ? RED : undefined }}
+          className="rounded border bg-background text-right"
+          style={{ width: 84, height: 44, padding: "0 8px", fontSize: 14, fontVariantNumeric: "tabular-nums",
+                   opacity: disabled ? 0.4 : 1, borderColor: err ? RED : undefined }}
         />
         <span className="text-muted-foreground" style={{ fontSize: 12 }}>{h.unit}</span>
       </span>
@@ -157,12 +158,12 @@ export function WhatIfSliders({ inputs, values, live, disabled, onChange, onRese
             <summary className="flex items-center gap-2 px-3 py-2 text-xs font-medium cursor-pointer select-none rounded-md" style={{ minHeight: 44 }}>
               <span aria-hidden="true">{icon}</span>
               <span>{label}</span>
-              <span className="text-muted-foreground font-normal">{rows.length} inputs</span>
+              <span className="text-muted-foreground" style={{ fontWeight: 400 }}>{rows.length} inputs</span>
               {changed.length > 0 && (
-                <span className="ml-auto font-semibold" style={{ fontSize: 12, color: RED }}>{changed.length} changed</span>
+                <span style={{ marginLeft: "auto", fontWeight: 600, fontSize: 12, color: RED }}>{changed.length} changed</span>
               )}
             </summary>
-            <div className="px-3 pb-3 pt-1 space-y-3">
+            <div className="px-3 space-y-3" style={{ paddingTop: 4, paddingBottom: 12 }}>
               {rows.map((r) => {
                 const v = values[r.key];
                 const lv = live[r.key];
@@ -172,12 +173,12 @@ export function WhatIfSliders({ inputs, values, live, disabled, onChange, onRese
                 return (
                   <div key={r.key}>
                     <div className="flex items-start justify-between gap-2">
-                      <label htmlFor={id} className="text-xs font-medium" style={{ paddingTop: 7 }}>{r.label}</label>
+                      <label htmlFor={id} className="text-xs font-medium" style={{ paddingTop: 13 }}>{r.label}</label>
                       <TypedValue r={r} v={v} disabled={disabled} onCommit={(x) => onChange(r.key, x)} />
                     </div>
                     <div className="flex items-baseline justify-between gap-2 text-muted-foreground" style={HINT}>
                       <span>{WHY[r.key] ?? ""}</span>
-                      {differs(v, lv) && <span className="tabular-nums whitespace-nowrap" style={{ color: RED }}>was {show(r.key, lv, r.unit)}</span>}
+                      {differs(v, lv) && <span className="whitespace-nowrap" style={{ color: RED, fontVariantNumeric: "tabular-nums" }}>was {show(r.key, lv, r.unit)}</span>}
                     </div>
                     <input
                       id={id}
@@ -189,8 +190,9 @@ export function WhatIfSliders({ inputs, values, live, disabled, onChange, onRese
                       disabled={disabled}
                       aria-valuetext={show(r.key, v, r.unit)}
                       onChange={(e) => onChange(r.key, Number(e.target.value))}
-                      className="w-full cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                      style={{ touchAction: "manipulation", accentColor: ACCENT, height: 32 }}
+                      className="w-full"
+                      style={{ touchAction: "manipulation", accentColor: ACCENT, height: 44, display: "block",
+                               opacity: disabled ? 0.4 : 1, cursor: disabled ? "not-allowed" : "pointer" }}
                     />
                   </div>
                 );
@@ -200,7 +202,7 @@ export function WhatIfSliders({ inputs, values, live, disabled, onChange, onRese
                   type="button"
                   onClick={() => onResetKeys(changed)}
                   disabled={disabled}
-                  className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground rounded"
+                  className="inline-flex items-center gap-1 text-xs text-muted-foreground rounded"
                   style={{ minHeight: 44 }}
                 >
                   <span aria-hidden="true">🔄</span> Reset {label.toLowerCase()} to live

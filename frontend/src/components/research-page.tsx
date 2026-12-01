@@ -64,34 +64,34 @@ function RequestAccessView({ isGuest, onLoginRequired }: { isGuest?: boolean; on
 
   if (loading) {
     return (
-      <div className="flex justify-center py-20">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      <div className="flex justify-center" style={{ padding: "80px 0" }}>
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" aria-label="Loading" />
       </div>
     );
   }
 
   return (
-    <div className="max-w-3xl mx-auto space-y-8">
+    <div className="mx-auto space-y-6" style={{ maxWidth: 768 }}>
       <div className="text-center space-y-4">
-        <FlaskConical className="h-16 w-16 mx-auto text-blue-500" />
+        <FlaskConical className="mx-auto text-blue-500" style={{ width: 56, height: 56 }} aria-hidden="true" />
         <h1 className="text-3xl font-bold">Research Portal</h1>
-        <p className="text-lg text-muted-foreground max-w-xl mx-auto">
-          Explore California fire data with interactive maps, adjust risk parameters,
-          and analyze historical fire patterns in real-time.
+        <p className="text-lg text-muted-foreground mx-auto" style={{ maxWidth: 576 }}>
+          A tool for fire researchers and agency staff: test what-if scenarios on the live risk model,
+          zone by zone, alongside active fires and shelters.
         </p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {[
-          { icon: MapIcon, title: "Interactive Fire Map", desc: "Visualize FIRMS hotspots, risk predictions, and historical perimeters on an interactive map" },
-          { icon: SlidersHorizontal, title: "Adjustable Parameters", desc: "Fine-tune confidence thresholds, fire radiative power, and risk score cutoffs with sliders" },
-          { icon: Layers, title: "Multiple Data Layers", desc: "Toggle between FIRMS satellite data, ML risk zones, and historical fire perimeters" },
-          { icon: Flame, title: "Real-Time Risk Colors", desc: "See color-coded risk gradients from green (low) to dark red (extreme) across California" },
+          { icon: MapIcon, title: "Interactive fire map", desc: "Satellite fire detections (NASA FIRMS), active fire perimeters (NIFC) and model risk zones on one map" },
+          { icon: SlidersHorizontal, title: "What-if sliders", desc: "Change any of the live model's inputs (wind, heat, moisture, vegetation, terrain, people) for a zone and see its risk re-scored" },
+          { icon: Layers, title: "Four zone levels", desc: "Counties, ZIP codes, cities and neighborhoods, or census tracts, plus an optional layer of 8,014 CA shelters" },
+          { icon: Flame, title: "Five risk tiers", desc: "Zones are colored Low, Moderate, High, Very High or Extreme, and every tier is also named in text" },
         ].map(({ icon: Icon, title, desc }) => (
           <Card key={title}>
             <CardContent className="pt-6">
               <Icon className="h-8 w-8 mb-3 text-blue-500" />
-              <h3 className="font-semibold mb-1">{title}</h3>
+              <h3 className="mb-1" style={{ fontWeight: 600 }}>{title}</h3>
               <p className="text-sm text-muted-foreground">{desc}</p>
             </CardContent>
           </Card>
@@ -99,19 +99,19 @@ function RequestAccessView({ isGuest, onLoginRequired }: { isGuest?: boolean; on
       </div>
 
       {pending ? (
-        <Card className="border-blue-200 bg-blue-50/50">
+        <Card className="border-blue-200" style={{ backgroundColor: "#eff6ff" }}>
           <CardContent className="pt-6 text-center">
             <Clock className="h-8 w-8 mx-auto mb-3 text-blue-500" />
-            <h3 className="font-semibold text-lg">Request Pending</h3>
+            <h3 className="text-lg" style={{ fontWeight: 600 }}>Request pending</h3>
             <p className="text-muted-foreground mt-1">
               Your request for researcher access is awaiting admin approval.
             </p>
           </CardContent>
         </Card>
       ) : submitted ? (
-        <Card className="border-green-200 bg-green-50/50">
+        <Card className="border-green-200" style={{ backgroundColor: "#f0fdf4" }}>
           <CardContent className="pt-6 text-center">
-            <h3 className="font-semibold text-lg text-green-700">Request Submitted!</h3>
+            <h3 className="text-lg" style={{ fontWeight: 600, color: "#15803d" }}>Request submitted</h3>
             <p className="text-muted-foreground mt-1">An admin will review your request shortly.</p>
           </CardContent>
         </Card>
@@ -124,7 +124,7 @@ function RequestAccessView({ isGuest, onLoginRequired }: { isGuest?: boolean; on
             <p className="text-sm text-muted-foreground">
               Researcher access is tied to your FireScope account so admins can review
               requests and grant the right permissions. Sign in or create a free account
-              to submit a request — you'll come right back here once you're done.
+              to submit a request; you'll come right back here once you're done.
             </p>
             <Button onClick={() => onLoginRequired?.()} className="w-full">
               <Send className="h-4 w-4 mr-2" /> Sign in to request access
@@ -138,14 +138,16 @@ function RequestAccessView({ isGuest, onLoginRequired }: { isGuest?: boolean; on
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <label className="block text-sm font-medium mb-2">
+              <label htmlFor="research-reason" className="block text-sm font-medium mb-2">
                 What do you want to use this tool to research?
               </label>
               <textarea
+                id="research-reason"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="e.g., Studying fire risk patterns in Southern California for my thesis..."
-                className="w-full min-h-[100px] rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground"
+                style={{ minHeight: 100 }}
               />
             </div>
             <Button onClick={submit} disabled={!reason.trim()} className="w-full">
@@ -372,16 +374,42 @@ const ZONE_LABEL: Record<string, string> = {
   "census-tracts": "Census Tracts",
 };
 
+// Section labels: Tailwind's arbitrary sizes and `uppercase` are not in this build's CSS, so set inline.
+const SECTION = { fontSize: 11, textTransform: "uppercase", letterSpacing: "0.05em" } as const;
+const SMALL = { fontSize: 12, lineHeight: 1.4 } as const;
+
+// Times for users are Pacific, 24-hour.
+const pacific = (d: Date) =>
+  `${d.toLocaleString("en-US", { timeZone: "America/Los_Angeles", hourCycle: "h23", month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" })} PT`;
+
+// Below 768 px the control panel stacks under the map: as an overlay it covered almost the whole map
+// at phone width and forced 24 sliders into a short nested scroll.
+const NARROW = "(max-width: 767px)";
+function useNarrow() {
+  const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches);
+  useEffect(() => {
+    const m = window.matchMedia(NARROW);
+    const on = () => setNarrow(m.matches);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return narrow;
+}
+
 function ResearchMapView() {
+  const narrow = useNarrow();
+  const TAP = narrow ? 44 : 32;  // touch-size controls on phones, compact on the desktop overlay
   // Shelter overlay state — opt-in researcher tool, default OFF.
   // Lazy-load shelters only the first time the toggle is flipped on so the
   // page paint isn't paying for the 8014-row payload up front.
   const [showShelters, setShowShelters] = useState(false);
   const [shelters, setShelters] = useState<any[]>([]);
   const [selectedShelter, setSelectedShelter] = useState<any | null>(null);
+  const [sheltersFailed, setSheltersFailed] = useState(false);
   useEffect(() => {
     if (!showShelters || shelters.length > 0) return;
-    apiFetch('/shelters?state=CA').then(r => r.ok ? r.json() : { features: [] }).then(data => {
+    setSheltersFailed(false);
+    apiFetch('/shelters?state=CA').then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }).then(data => {
       const CA = { latMin: 32.5, latMax: 42.0, lonMin: -124.5, lonMax: -114.1 };
       const flat = (data.features || []).map((f: any) => {
         const p = f.properties || {};
@@ -392,7 +420,8 @@ function ResearchMapView() {
         s.longitude >= CA.lonMin && s.longitude <= CA.lonMax
       ));
       setShelters(flat);
-    }).catch(() => {});
+      if (flat.length === 0) setSheltersFailed(true);
+    }).catch(() => setSheltersFailed(true));
   }, [showShelters, shelters.length]);
 
   const [days, setDays] = useState(7);
@@ -415,6 +444,7 @@ function ResearchMapView() {
   // What-if sliders: every input the live model uses (served by the API), the selected zone's current
   // values, and per-zone overrides (all inputs) that recolor the map through /research/what-if.
   const [whatIfMeta, setWhatIfMeta] = useState<WhatIfInput[]>([]);
+  const [whatIfFailed, setWhatIfFailed] = useState(false);
   const [inputs, setInputs] = useState<Record<string, number | undefined>>({});
   const [zoneOverrides, setZoneOverrides] = useState<Record<string, Record<string, number>>>({});
   // Slider drags settle for 250 ms before the map re-scores (one request per pause, not per tick).
@@ -426,8 +456,8 @@ function ResearchMapView() {
   useEffect(() => {
     apiFetch("/research/what-if/inputs")
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (Array.isArray(d?.inputs)) setWhatIfMeta(d.inputs); })
-      .catch(() => {});
+      .then((d) => { if (Array.isArray(d?.inputs) && d.inputs.length) setWhatIfMeta(d.inputs); else setWhatIfFailed(true); })
+      .catch(() => setWhatIfFailed(true));
   }, []);
 
   useEffect(() => {
@@ -717,22 +747,23 @@ function ResearchMapView() {
       <div>
         <h1 className="text-3xl font-bold mb-2">Research Map</h1>
         <p className="text-muted-foreground">
-          <span className={savedTotal >= MAX_SAVED_ZONES ? "text-red-600 font-semibold" : "font-semibold"}>
+          <span className={savedTotal >= MAX_SAVED_ZONES ? "text-red-600" : undefined} style={{ fontWeight: 600 }}>
             {savedTotal}/{MAX_SAVED_ZONES} zones saved
           </span>
-          {" — "}
+          {": "}
           Counties {savedByType.county || 0} · ZIP {savedByType.zip || 0} · Neighborhoods {savedByType.neighborhood || 0} · Census Tracts {savedByType.tract || 0}
-          {loading && <Loader2 className="inline h-4 w-4 ml-2 animate-spin" />}
+          {loading && <span style={{ marginLeft: 8 }}>· Loading fire data…</span>}
         </p>
       </div>
 
       {/* Full-width Map */}
-      <div className="w-full rounded-lg overflow-hidden border relative" style={{ height: 500 }}>
+      <div className="w-full rounded-lg overflow-hidden border relative" style={narrow ? undefined : { height: "max(500px, calc(100dvh - 220px))" }}>
             <Map
-              style={{ width: "100%", height: "100%" }}
+              style={{ width: "100%", height: narrow ? 420 : "100%" }}
               defaultCenter={{ lat: 36.7783, lng: -119.4179 }}
               defaultZoom={6}
-              gestureHandling="greedy"
+              // greedy on a phone traps one-finger page scroll inside the map; cooperative pans with two fingers
+              gestureHandling={narrow ? "cooperative" : "greedy"}
               mapTypeId="terrain"
             >
               <UnifiedResearchOverlay
@@ -831,30 +862,32 @@ function ResearchMapView() {
                 card (slider rails / popover values were rendering over the
                 map outside the navbar). Inner div is the scroll surface. */}
             <div
-              className="bg-white/95 backdrop-blur-sm rounded-xl shadow-lg border overflow-hidden flex flex-col"
-              style={{
+              className={narrow ? "bg-white border-t" : "bg-white/95 backdrop-blur-sm rounded-xl shadow-lg border overflow-hidden flex flex-col"}
+              style={narrow ? undefined : {
                 position: 'absolute',
                 top: 12,
                 left: 12,
                 bottom: 12,
-                width: 280,
+                width: 300,
                 zIndex: 40, // below the top nav (z-100) so it doesn't cover Dashboard/News/etc links
                 pointerEvents: 'auto',
               }}
             >
-              <div className="p-4 space-y-4 text-sm overflow-y-auto flex-1 min-h-0">
+              <div className={narrow ? "p-4 space-y-4 text-sm" : "p-4 space-y-4 text-sm overflow-y-auto flex-1"} style={narrow ? undefined : { minHeight: 0 }}>
                 {/* Researcher-only shelter overlay toggle. Default OFF.
                     Literal red/green switch — absolute thumb in fixed-width
                     track so the layout doesn't shift between states. */}
-                <div className={`rounded-md border-2 px-3 py-3 flex items-center justify-between gap-3 transition-colors ${
-                  showShelters ? 'border-emerald-500 bg-emerald-50' : 'border-red-300 bg-red-50/50'
-                }`}>
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold text-zinc-900">Shelter overlay</div>
-                    <div className="text-[11px] text-zinc-600 mt-0.5">
-                      {showShelters
-                        ? `Showing ${shelters.length || '…'} shelters across CA`
-                        : 'Click to show all 8,014 CA shelters'}
+                <div className="rounded-md border-2 px-3 py-3 flex items-center justify-between gap-3 transition-colors" style={{
+                  borderColor: showShelters ? '#10b981' : '#fca5a5', backgroundColor: showShelters ? '#ecfdf5' : '#fef2f2',
+                }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div className="text-sm" style={{ fontWeight: 600, color: '#18181b' }}>Shelter overlay</div>
+                    <div style={{ ...SMALL, color: '#52525b', marginTop: 2 }}>
+                      {!showShelters
+                        ? 'Show all 8,014 CA shelters on the map'
+                        : sheltersFailed
+                          ? 'Shelter data is unavailable right now'
+                          : shelters.length ? `Showing ${shelters.length.toLocaleString()} shelters across CA` : 'Loading shelters…'}
                     </div>
                   </div>
                   {/* Using <div role="switch"> instead of <button> so browser
@@ -865,17 +898,19 @@ function ResearchMapView() {
                     role="switch"
                     tabIndex={0}
                     aria-checked={showShelters}
+                    aria-label="Shelter overlay"
                     onClick={() => setShowShelters(v => !v)}
                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowShelters(v => !v); } }}
                     style={{
                       backgroundColor: showShelters ? '#16a34a' : '#ef4444',
                       width: 68, height: 28,
                     }}
-                    className="relative shrink-0 rounded-full cursor-pointer select-none border-2 border-white shadow-inner outline-none focus:ring-2 focus:ring-offset-1 focus:ring-emerald-500"
+                    className="relative shrink-0 rounded-full cursor-pointer select-none border-2 border-white"
                   >
                     <span
-                      className="absolute top-1/2 -translate-y-1/2 text-[10px] font-bold text-white pointer-events-none"
-                      style={{ left: showShelters ? 10 : 'auto', right: showShelters ? 'auto' : 8 }}
+                      aria-hidden="true"
+                      className="absolute top-1/2 -translate-y-1/2 font-bold text-white pointer-events-none"
+                      style={{ fontSize: 10, left: showShelters ? 10 : 'auto', right: showShelters ? 'auto' : 8 }}
                     >
                       {showShelters ? 'ON' : 'OFF'}
                     </span>
@@ -896,8 +931,8 @@ function ResearchMapView() {
                 </div>
 
                 <div>
-                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1.5">Map view</div>
-                  <div className="grid grid-cols-3 gap-1 p-1 bg-muted rounded-md">
+                  <div id="research-map-view" className="text-muted-foreground" style={{ ...SECTION, marginBottom: 6 }}>Map view</div>
+                  <div className="grid gap-1 p-1 bg-muted rounded-md" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }} role="group" aria-labelledby="research-map-view">
                     {(["fires", "zones", "mixed"] as const).map((opt) => (
                       <button
                         key={opt}
@@ -909,7 +944,9 @@ function ResearchMapView() {
                           setSelectedZone(null);
                           setSelectedZoneRisk(null);
                         }}
-                        className={`text-xs py-1.5 rounded ${activeLayer === opt ? "bg-white shadow-sm font-semibold" : "text-muted-foreground"}`}
+                        aria-pressed={activeLayer === opt}
+                        className={`text-xs rounded ${activeLayer === opt ? "bg-white shadow-sm" : ""}`}
+                        style={{ minHeight: TAP, fontWeight: activeLayer === opt ? 600 : 400, color: activeLayer === opt ? '#18181b' : '#52525b' }}
                       >
                         {opt === "fires" ? "Fire" : opt === "zones" ? "Risk zone" : "Mixed"}
                       </button>
@@ -918,8 +955,8 @@ function ResearchMapView() {
                 </div>
 
                 {activeLayer !== "zones" && selectedPerimeter && (
-                  <div className="pt-3 border-t">
-                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-2">Selected fire</div>
+                  <div className="border-t" style={{ paddingTop: 12 }}>
+                    <div className="text-muted-foreground" style={{ ...SECTION, marginBottom: 8 }}>Selected fire</div>
                     <div className="flex items-center gap-2 mb-2">
                       <Flame className="h-4 w-4 text-red-500 shrink-0" />
                       <div className="font-bold text-sm">
@@ -955,9 +992,9 @@ function ResearchMapView() {
                         <div>Type: <span className="font-medium text-foreground">{selectedPerimeter.poly_FeatureCategory}</span></div>
                       )}
                       {selectedPerimeter.attr_FireDiscoveryDateTime && (
-                        <div>Discovered: <span className="font-medium text-foreground">{new Date(Number(selectedPerimeter.attr_FireDiscoveryDateTime)).toLocaleString()}</span></div>
+                        <div>Discovered: <span className="font-medium text-foreground">{pacific(new Date(Number(selectedPerimeter.attr_FireDiscoveryDateTime)))}</span></div>
                       )}
-                      <div className="pt-1">Source: <a href="https://data-nifc.opendata.arcgis.com/" target="_blank" rel="noopener noreferrer" className="underline">NIFC WFIGS</a></div>
+                      <div style={{ paddingTop: 4 }}>Source: <a href="https://data-nifc.opendata.arcgis.com/" target="_blank" rel="noopener noreferrer" style={{ textDecoration: "underline" }}>NIFC WFIGS</a></div>
                     </div>
                   </div>
                 )}
@@ -965,15 +1002,15 @@ function ResearchMapView() {
                 {/* Selected shelter — same sidebar pattern as Selected fire,
                     populated when a shelter pin is clicked. */}
                 {showShelters && selectedShelter && (
-                  <div className="pt-3 border-t">
+                  <div className="border-t" style={{ paddingTop: 12 }}>
                     <div className="flex items-center justify-between mb-2">
-                      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Selected shelter</div>
-                      <button onClick={() => setSelectedShelter(null)} className="text-[10px] text-muted-foreground hover:text-foreground">clear</button>
+                      <div className="text-muted-foreground" style={SECTION}>Selected shelter</div>
+                      <button type="button" onClick={() => setSelectedShelter(null)} className="text-xs text-muted-foreground px-2" style={{ minHeight: TAP }}>Clear</button>
                     </div>
-                    <div className="font-bold text-sm mb-1.5">{selectedShelter.shelter_name || 'Shelter'}</div>
+                    <div className="font-bold text-sm" style={{ marginBottom: 6 }}>{selectedShelter.shelter_name || 'Shelter'}</div>
                     <div className="space-y-1 text-xs text-muted-foreground">
                       {selectedShelter.shelter_status_code && (
-                        <div>Status: <span className={`font-medium ${String(selectedShelter.shelter_status_code).toUpperCase() === 'OPEN' ? 'text-emerald-700' : 'text-zinc-700'}`}>{selectedShelter.shelter_status_code}</span></div>
+                        <div>Status: <span className="font-medium" style={{ color: String(selectedShelter.shelter_status_code).toUpperCase() === 'OPEN' ? '#047857' : '#3f3f46' }}>{selectedShelter.shelter_status_code}</span></div>
                       )}
                       {selectedShelter.address_1 && <div>Address: <span className="font-medium text-foreground">{selectedShelter.address_1}</span></div>}
                       {selectedShelter.city && <div>City / ZIP: <span className="font-medium text-foreground">{selectedShelter.city}, {selectedShelter.state || 'CA'} {selectedShelter.zip || ''}</span></div>}
@@ -982,18 +1019,18 @@ function ResearchMapView() {
                       {selectedShelter.facility_usage_code && <div>Usage: <span className="font-medium text-foreground">{selectedShelter.facility_usage_code}</span></div>}
                       {selectedShelter.evacuation_capacity ? <div>Evac capacity: <span className="font-medium text-foreground">{selectedShelter.evacuation_capacity} people</span></div> : null}
                       {selectedShelter.post_impact_capacity ? <div>Post-impact capacity: <span className="font-medium text-foreground">{selectedShelter.post_impact_capacity} people</span></div> : null}
-                      {selectedShelter.wheelchair_accessible === 'YES' && <div className="text-emerald-700">♿ Wheelchair accessible</div>}
-                      {selectedShelter.generator_onsite === 'YES' && <div className="text-emerald-700">⚡ Generator on-site</div>}
+                      {selectedShelter.wheelchair_accessible === 'YES' && <div style={{ color: '#047857' }}>♿ Wheelchair accessible</div>}
+                      {selectedShelter.generator_onsite === 'YES' && <div style={{ color: '#047857' }}>⚡ Generator on-site</div>}
                       {selectedShelter.latitude != null && selectedShelter.longitude != null && (
-                        <div className="pt-1">
+                        <div style={{ paddingTop: 4 }}>
                           <a
                             href={`https://www.google.com/maps/dir/?api=1&destination=${selectedShelter.latitude},${selectedShelter.longitude}`}
                             target="_blank" rel="noopener noreferrer"
-                            className="text-xs underline text-blue-600"
+                            className="text-xs text-blue-600" style={{ textDecoration: "underline" }}
                           >Open in Google Maps</a>
                         </div>
                       )}
-                      <div className="pt-1">Source: <a href="https://data.ca.gov/" target="_blank" rel="noopener noreferrer" className="underline">CalOES CA Shelter system</a></div>
+                      <div style={{ paddingTop: 4 }}>Source: <a href="https://data.ca.gov/" target="_blank" rel="noopener noreferrer" style={{ textDecoration: "underline" }}>CalOES CA Shelter system</a></div>
                     </div>
                   </div>
                 )}
@@ -1001,11 +1038,13 @@ function ResearchMapView() {
                 {activeLayer !== "fires" && (
                   <>
                     <div>
-                      <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1.5">Zone level</div>
+                      <label htmlFor="research-zone-level" className="block text-muted-foreground" style={{ ...SECTION, marginBottom: 6 }}>Zone level</label>
                       <select
+                        id="research-zone-level"
                         value={zoneLevel}
                         onChange={(e) => { setZoneLevel(e.target.value as any); setSelectedZone(null); setSelectedZoneRisk(null); }}
-                        className="text-xs border rounded px-2 py-1.5 w-full bg-background"
+                        className="text-xs border rounded px-2 w-full bg-background"
+                        style={{ minHeight: TAP }}
                       >
                         <option value="counties">Counties (58)</option>
                         <option value="zip-codes">ZIP Codes (1,769)</option>
@@ -1015,13 +1054,15 @@ function ResearchMapView() {
                     </div>
 
                     {selectedZone && selectedZoneRisk && (
-                      <div className="pt-3 border-t">
+                      <div className="border-t" style={{ paddingTop: 12 }}>
                         <div className="flex items-center justify-between mb-2">
-                          <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Selected</div>
+                          <div className="text-muted-foreground" style={SECTION}>Selected zone</div>
                           <button
+                            type="button"
                             onClick={() => { setSelectedZone(null); setSelectedZoneRisk(null); }}
-                            aria-label="Deselect"
-                            className="text-muted-foreground hover:text-foreground text-lg leading-none"
+                            aria-label={`Deselect ${selectedZone}`}
+                            className="text-muted-foreground text-lg leading-none"
+                            style={{ minWidth: TAP, minHeight: TAP }}
                           >×</button>
                         </div>
                         <div className="flex items-center gap-2 mb-1">
@@ -1033,32 +1074,34 @@ function ResearchMapView() {
                           />
                           <div className="font-bold text-sm">{selectedZone}</div>
                         </div>
-                        <div className="font-semibold text-xs">
-                          {Math.round(selectedZoneRisk.risk_score * 100)}% Risk
-                          <span className="text-[10px] font-normal text-muted-foreground ml-1">({selectedZoneRisk.label})</span>
+                        <div className="text-xs" style={{ fontWeight: 600 }}>
+                          {Math.round(selectedZoneRisk.risk_score * 100)}% risk score
+                          <span className="text-muted-foreground" style={{ fontWeight: 400, marginLeft: 4 }}>({selectedZoneRisk.label})</span>
                         </div>
                         {(zoneRiskData as any)?.[selectedZone]?.model && (zoneRiskData as any)[selectedZone].model !== "v3.4" && (
                           <div className="mt-3">
-                            <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Live forecast (no overrides)</div>
+                            <div className="text-muted-foreground" style={{ ...SECTION, marginBottom: 4 }}>Live forecast (without your changes)</div>
                             <ZoneV35Details zone={(zoneRiskData as any)[selectedZone]} />
                           </div>
                         )}
                       </div>
                     )}
 
-                    <div className="pt-3 border-t space-y-2">
+                    <div className="border-t space-y-2" style={{ paddingTop: 12 }}>
                       <div className="flex items-center justify-between">
-                        <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Model inputs</div>
+                        <div className="text-muted-foreground" style={SECTION}>What-if model inputs</div>
                         {useOverrides
-                          ? <Badge className="text-[9px] bg-red-100 text-red-700 border-red-200">Override</Badge>
-                          : <Badge variant="outline" className="text-[9px]">Live</Badge>}
+                          ? <Badge className="bg-red-100 border-red-200" style={{ color: "#b91c1c" }}>What-if</Badge>
+                          : <Badge variant="outline">Live</Badge>}
                       </div>
-                      <label className="flex items-center gap-2 text-xs cursor-pointer">
-                        <input type="checkbox" checked={useOverrides} onChange={(e) => setUseOverrides(e.target.checked)} className="accent-red-500" />
-                        Enable custom overrides
+                      <label className="flex items-center gap-2 text-xs cursor-pointer" style={{ minHeight: TAP }}>
+                        <input type="checkbox" checked={useOverrides} onChange={(e) => setUseOverrides(e.target.checked)} style={{ accentColor: '#dc2626', width: 16, height: 16 }} />
+                        Edit inputs (what-if mode)
                       </label>
-                      {useOverrides && !selectedZone && (
-                        <p className="text-[10px] text-muted-foreground">Click a zone on the map to apply overrides.</p>
+                      {!selectedZone && (
+                        <p className="text-muted-foreground" style={SMALL}>
+                          {narrow ? "Tap a zone on the map above" : "Click a zone on the map"} to load its live inputs, then move a slider to see how its risk changes.
+                        </p>
                       )}
                     </div>
 
@@ -1071,8 +1114,10 @@ function ResearchMapView() {
                         onChange={(k, v) => updateZoneOverride(k, v)}
                         onResetKeys={resetKeys}
                       />
+                    ) : whatIfFailed ? (
+                      <p role="alert" style={{ ...SMALL, color: '#b91c1c' }}>Couldn't load the model's inputs. Reload the page to try again.</p>
                     ) : (
-                      <p className="text-[10px] text-muted-foreground">Loading the model's inputs…</p>
+                      <p className="text-muted-foreground" style={SMALL}>Loading the model's inputs…</p>
                     )}
                     <p className="text-muted-foreground" style={{ fontSize: 12, lineHeight: 1.35 }}>
                       These are every input the live model uses. Moving one re-scores this zone with the live model; the map recolors to match.
@@ -1083,37 +1128,41 @@ function ResearchMapView() {
                       const atCap = savedTotal >= MAX_SAVED_ZONES && !savedZones[selectedZone];
                       return (
                       <div className="space-y-2">
-                        <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                        <div className="flex items-center justify-between text-muted-foreground" style={SMALL}>
                           <span>Saved zones (all types)</span>
-                          <span className={savedTotal >= MAX_SAVED_ZONES ? "text-red-600 font-semibold" : ""}>{savedTotal}/{MAX_SAVED_ZONES}</span>
+                          <span className={savedTotal >= MAX_SAVED_ZONES ? "text-red-600" : undefined} style={{ fontVariantNumeric: 'tabular-nums', fontWeight: savedTotal >= MAX_SAVED_ZONES ? 600 : 400 }}>{savedTotal}/{MAX_SAVED_ZONES}</span>
                         </div>
                         <button
                           onClick={() => saveOverrideFor24h(selectedZone!)}
                           disabled={savingZone === selectedZone || atCap}
-                          className="w-full text-xs font-medium py-1.5 rounded-md bg-red-600 text-white hover:bg-red-700 disabled:opacity-50"
-                          title={atCap ? `Limit of ${MAX_SAVED_ZONES} saved zones reached — reset one to free a slot` : undefined}
+                          type="button"
+                          className="w-full text-xs font-medium rounded-md bg-red-600 text-white disabled:opacity-50"
+                          style={{ minHeight: TAP }}
+                          title={atCap ? `Limit of ${MAX_SAVED_ZONES} saved zones reached. Reset one to free a slot.` : undefined}
                         >
                           {savingZone === selectedZone
                             ? "Saving…"
                             : atCap
                               ? `Limit reached (${MAX_SAVED_ZONES})`
                               : savedZones[selectedZone]
-                                ? "Saved ✓ — re-save to refresh 24h"
+                                ? "Saved ✓ · Save again to restart 24 h"
                                 : "Save for 24 hours"}
                         </button>
                         {saveError && (
-                          <p className="text-[10px] text-center text-red-600">{saveError}</p>
+                          <p role="alert" className="text-center text-red-600" style={SMALL}>{saveError}</p>
                         )}
                         {savedZones[selectedZone] && (
-                          <p className="text-[10px] text-center text-muted-foreground">
-                            Persists for this account until {new Date(savedZones[selectedZone].expiresAt).toLocaleString()}, then reverts to live data.
+                          <p className="text-center text-muted-foreground" style={SMALL}>
+                            Kept for this account until {pacific(new Date(savedZones[selectedZone].expiresAt))}, then returns to live data.
                           </p>
                         )}
                         <div className="grid grid-cols-2 gap-2">
                           <button
                             onClick={() => resetZoneOverride(selectedZone!)}
                             disabled={!zoneOverrides[selectedZone] && !savedZones[selectedZone]}
-                            className="text-xs text-red-500 hover:text-red-700 font-medium py-1.5 border border-red-200 rounded-md hover:bg-red-50 disabled:opacity-40"
+                            type="button"
+                            className="text-xs font-medium border border-red-200 rounded-md disabled:opacity-50"
+                            style={{ minHeight: TAP, color: '#b91c1c' }}
                             title={`Reset ${selectedZone} sliders to its live values and clear any saved override`}
                           >
                             Reset this zone
@@ -1121,7 +1170,9 @@ function ResearchMapView() {
                           <button
                             onClick={() => resetAllZones()}
                             disabled={Object.keys(zoneOverrides).length === 0 && Object.keys(savedZones).length === 0}
-                            className="text-xs text-red-600 hover:text-red-800 font-medium py-1.5 border border-red-300 rounded-md hover:bg-red-50 disabled:opacity-40"
+                            type="button"
+                            className="text-xs font-medium border rounded-md disabled:opacity-50"
+                            style={{ minHeight: TAP, color: '#991b1b', borderColor: '#fca5a5' }}
                             title="Clear every override in this view and reset sliders to live data"
                           >
                             Reset all zones
@@ -1143,10 +1194,10 @@ function ResearchMapView() {
       <MapLegend showHowTo={false} showCluster={false} />
 
       {/* Override-save policy note (researcher tool) */}
-      <p className="text-[11px] text-muted-foreground mt-2">
-        <span className="font-semibold">Saved overrides:</span> you can save up to <span className="font-semibold">20 zones total</span>
+      <p className="text-muted-foreground" style={SMALL}>
+        <span style={{ fontWeight: 600 }}>Saved what-if values:</span> you can save up to <span style={{ fontWeight: 600 }}>20 zones total</span>
         {" "}across all 4 zone types combined (Counties, ZIP Codes, Neighborhoods, Census Tracts). Each saved zone keeps your
-        slider values for <span className="font-semibold">24 hours</span>, then automatically resets to live data and frees its
+        slider values for <span style={{ fontWeight: 600 }}>24 hours</span>, then automatically resets to live data and frees its
         slot. Reset a zone any time to free a slot sooner.
       </p>
 
