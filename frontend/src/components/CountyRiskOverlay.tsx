@@ -25,13 +25,16 @@ import { riskRgba } from "../lib/riskTiers";
 const getRiskColor = riskRgba;
 
 interface Props {
+  /** false hides the zones in place (layer clone, no overlay rebuild). */
+  visible?: boolean;
   overrides?: { evi?: number; lst?: number; wind?: number; elevation?: number };
   onCountyClick?: (county: string, risk: CountyRisk) => void;
 }
 
-export function CountyRiskOverlay({ overrides, onCountyClick }: Props) {
+export function CountyRiskOverlay({ overrides, onCountyClick, visible = true }: Props) {
   const map = useMap();
   const overlayRef = useRef<GoogleMapsOverlay | null>(null);
+  const layerRef = useRef<GeoJsonLayer | null>(null);
   const riskDataRef = useRef<CountyRiskData>({});
   const onClickRef = useRef(onCountyClick);
   const [riskData, setRiskData] = useState<CountyRiskData>({});
@@ -87,7 +90,8 @@ export function CountyRiskOverlay({ overrides, onCountyClick }: Props) {
 
     overlayRef.current.setProps({
       layers: [
-        new GeoJsonLayer({
+        (layerRef.current = new GeoJsonLayer({
+          visible,
           id: "county-risk-zones",
           data: enriched,
           pickable: true,
@@ -110,10 +114,15 @@ export function CountyRiskOverlay({ overrides, onCountyClick }: Props) {
           updateTriggers: {
             getFillColor: [JSON.stringify(riskData)],
           },
-        }),
+        })),
       ],
     });
   }, [riskData]);
+
+  useEffect(() => {
+    const l = layerRef.current;
+    if (l && overlayRef.current && l.props.visible !== visible) overlayRef.current.setProps({ layers: [(layerRef.current = l.clone({ visible }))] });
+  }, [visible]);
 
   return null;
 }
