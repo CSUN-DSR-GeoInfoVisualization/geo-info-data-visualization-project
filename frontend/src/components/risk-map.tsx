@@ -15,7 +15,6 @@ import {
   Info,
   Eye,
   EyeOff,
-  Calendar,
   Clock,
   Search,
   Pencil,
@@ -36,8 +35,7 @@ import { Slider } from "./ui/slider";
 import { Input } from "./ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
-import { RISK_TIERS_ASC } from "../lib/riskTiers";
-import { Alert, AlertDescription } from "./ui/alert";
+import { RISK_TIERS_ASC, RISK_TIERS_DESC, tierForScore } from "../lib/riskTiers";
 import { Map as GoogleMap, useMap } from '@vis.gl/react-google-maps';
 import { FirePerimetersOverlay } from './GoogleRiskMap';
 import { GoogleMapsOverlay } from '@deck.gl/google-maps';
@@ -84,10 +82,10 @@ interface WeatherStation {
 
 type ZoneLevel = "counties" | "zip-codes" | "census-tracts" | "neighborhoods";
 
-async function fetchCalFireIncidents(): Promise<FireIncident[]> {
+async function fetchCalFireIncidents(): Promise<FireIncident[] | null> {
   try {
     const res = await apiFetch("/calfire/incidents?inactive=false");
-    if (!res.ok) return [];
+    if (!res.ok) return null;
     const data = await res.json();
     return (data as any[])
       .filter((d: any) => d.Latitude && d.Longitude && d.IsActive !== false && Number(d.PercentContained ?? 0) < 100)
@@ -108,7 +106,7 @@ async function fetchCalFireIncidents(): Promise<FireIncident[]> {
               : "low" as const,
       }));
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -201,12 +199,11 @@ interface SelectedZone extends V35Zone {
   level: string;
 }
 
-function zoneLabelColor(label: string) {
-  const l = (label || "").toLowerCase();
-  if (l.includes("extreme")) return "#7f1d1d";
-  if (l.includes("high")) return "#dc2626";
-  if (l.includes("moderate") || l.includes("medium")) return "#ca8a04";
-  return "#16a34a";
+// Pill colors come from the canonical tier scale so they match the map and legend.
+// Dark text on the light tiers (Low/Moderate/High) keeps WCAG AA contrast.
+function zoneLabelColors(label: string, score: number) {
+  const tier = RISK_TIERS_DESC.find(t => t.label.toLowerCase() === (label || "").toLowerCase()) ?? tierForScore(score);
+  return { bg: tier.hex, fg: tier.cutoff >= 0.6 ? "#ffffff" : "#1c1917" };
 }
 
 export function RiskMap() {
@@ -214,10 +211,10 @@ export function RiskMap() {
   const [selectedStation, setSelectedStation] = useState<string | null>(null);
   const [selectedZone, setSelectedZone] = useState<SelectedZone | null>(null);
   const [mapTypeId, setMapTypeId] = useState<'roadmap' | 'satellite' | 'hybrid' | 'terrain'>('satellite');
-  const [timeframe, setTimeframe] = useState<"current" | "forecast-6h" | "forecast-24h">("current");
   const [fireIncidents, setFireIncidents] = useState<FireIncident[]>([]);
   const [zoneLevel, setZoneLevel] = useState<ZoneLevel>("counties");
   const [loadingFires, setLoadingFires] = useState(true);
+  const [firesError, setFiresError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -225,12 +222,20 @@ export function RiskMap() {
       setLoadingFires(true);
       const fires = await fetchCalFireIncidents();
       if (cancelled) return;
-      setFireIncidents(fires);
+      setFireIncidents(fires ?? []);
+      setFiresError(fires === null);
       setLoadingFires(false);
     }
     load();
     return () => { cancelled = true; };
   }, []);
+
+  useEffect(() => {
+    if (!selectedZone) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSelectedZone(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectedZone]);
 
   const [layers, setLayers] = useState<MapLayer[]>([
     { id: "fire-incidents", name: "Fire Incidents", icon: Flame, enabled: true, opacity: 100, color: "red" },
@@ -263,39 +268,10 @@ export function RiskMap() {
           <div>
             <h1 className="text-3xl font-bold mb-2">Risk Assessment Map</h1>
             <p className="text-muted-foreground">
-              Real-time wildfire risk zones and active incident monitoring
+              Each area's chance today that a wildfire starts and grows past 1,000 acres, with active fire outlines. Tap or click an area to see what drives its score.
             </p>
           </div>
-          <div className="flex gap-2">
-            <Select value={timeframe} onValueChange={(value) => setTimeframe(value as any)}>
-              <SelectTrigger className="w-40">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="current">Current</SelectItem>
-                <SelectItem value="forecast-6h">6-Hour Forecast</SelectItem>
-                <SelectItem value="forecast-24h">24-Hour Forecast</SelectItem>
-              </SelectContent>
-            </Select>
-            <Button variant="outline">
-              <Calendar className="h-4 w-4 mr-2" />
-              Historical
-            </Button>
-            <Button>
-              <AlertTriangle className="h-4 w-4 mr-2" />
-              Alerts
-            </Button>
-          </div>
         </div>
-
-        {/* Alert Banner */}
-        <Alert className="border-l-4 border-l-red-500 bg-red-50">
-          <AlertTriangle className="h-4 w-4" />
-          <AlertDescription>
-            <strong>Red Flag Warning:</strong> Extreme fire risk conditions detected.
-            High winds and low humidity expected through tomorrow evening.
-          </AlertDescription>
-        </Alert>
 
         {/* Main Content */}
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
@@ -311,7 +287,7 @@ export function RiskMap() {
                   <div className="flex flex-wrap items-center gap-2">
                     {/* Map Type Selector */}
                     <Select value={mapTypeId} onValueChange={(value) => setMapTypeId(value as any)}>
-                      <SelectTrigger className="w-32">
+                      <SelectTrigger className="w-32" style={{ height: 44 }} aria-label="Map type">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -374,6 +350,8 @@ export function RiskMap() {
                       FirePerimetersOverlay). Both can be open at once. */}
                   {selectedZone && (
                     <div
+                      role="dialog"
+                      aria-label={`${selectedZone.name} risk details`}
                       style={{
                         position: 'absolute',
                         left: 12,
@@ -383,9 +361,11 @@ export function RiskMap() {
                         border: '1px solid #e5e7eb',
                         borderRadius: 8,
                         padding: 14,
-                        minWidth: 240,
-                        maxWidth: 320,
-                        maxHeight: '75vh',
+                        boxSizing: 'border-box',
+                        minWidth: 'min(240px, calc(100% - 24px))',
+                        maxWidth: 'min(320px, calc(100% - 24px))',
+                        // The map box is h-96 with overflow-hidden: 75vh overflowed it and cut off the bottom rows.
+                        maxHeight: 'calc(100% - 24px)',
                         overflowY: 'auto',
                         boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -4px rgba(0,0,0,0.05)',
                         fontSize: 12,
@@ -394,49 +374,49 @@ export function RiskMap() {
                     >
                       <button
                         onClick={() => setSelectedZone(null)}
-                        aria-label="Close"
-                        style={{ position: 'absolute', top: 6, right: 10, background: 'none', border: 'none', cursor: 'pointer', fontSize: 18, color: '#6b7280' }}
+                        aria-label="Close zone details"
+                        style={{ position: 'absolute', top: 0, right: 0, width: 44, height: 44, background: 'none', border: 'none', cursor: 'pointer', fontSize: 20, color: '#4b5563' }}
                       >×</button>
-                      <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.5, color: '#6b7280', marginBottom: 4 }}>{selectedZone.level}</div>
-                      <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 8, paddingRight: 20 }}>{selectedZone.name}</div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                        <span style={{ background: zoneLabelColor(selectedZone.label), color: 'white', padding: '2px 8px', borderRadius: 999, fontSize: 11, fontWeight: 600 }}>
+                      <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.5, color: '#4b5563', marginBottom: 4, paddingRight: 32 }}>{selectedZone.level}</div>
+                      <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 8, paddingRight: 32 }}>{selectedZone.name}</div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                        <span style={{ background: zoneLabelColors(selectedZone.label, selectedZone.risk_score).bg, color: zoneLabelColors(selectedZone.label, selectedZone.risk_score).fg, padding: '2px 8px', borderRadius: 999, fontSize: 11, fontWeight: 600 }}>
                           {selectedZone.label}
                         </span>
-                        <span style={{ color: '#374151', fontWeight: 600 }}>{(selectedZone.risk_score * 100).toFixed(0)}% risk</span>
+                        <span style={{ color: '#374151', fontWeight: 600 }}>{(selectedZone.risk_score * 100).toFixed(0)}% risk score</span>
                         {selectedZone.data_quality === 'default' && (
-                          <span title="Some features fell back to interpolated defaults; cache is warming" style={{ background: '#fef3c7', color: '#92400e', padding: '2px 6px', borderRadius: 6, fontSize: 10, fontWeight: 600 }}>approx</span>
+                          <span title="Some inputs fell back to interpolated defaults while live data loads" style={{ background: '#fef3c7', color: '#92400e', padding: '2px 6px', borderRadius: 6, fontSize: 11, fontWeight: 600 }}>approximate</span>
                         )}
                       </div>
                       {selectedZone.features ? (
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 6 }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                            <span><strong>🌿 EVI:</strong></span>
+                            <span><span aria-hidden="true">🌿</span> <strong>Vegetation greenness (EVI)</strong></span>
                             <span style={{ fontVariantNumeric: 'tabular-nums' }}>{selectedZone.features.evi?.toFixed(3)}</span>
                           </div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                            <span><strong>🌡️ Air Temp:</strong></span>
+                            <span><span aria-hidden="true">🌡️</span> <strong>Air temperature</strong></span>
                             <span style={{ fontVariantNumeric: 'tabular-nums' }}>{Number.isFinite(selectedZone.features.air_temp_encoded) ? ((((selectedZone.features.air_temp_encoded as number) * 0.02) - 273.15) * 9 / 5 + 32).toFixed(1) + '°F' : '—'}</span>
                           </div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                            <span><strong>💨 Wind:</strong></span>
+                            <span><span aria-hidden="true">💨</span> <strong>Wind speed</strong></span>
                             <span style={{ fontVariantNumeric: 'tabular-nums' }}>{selectedZone.features.wind?.toFixed(1) ?? '—'} m/s</span>
                           </div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                            <span><strong>💧 Humidity:</strong></span>
+                            <span><span aria-hidden="true">💧</span> <strong>Relative humidity</strong></span>
                             <span style={{ fontVariantNumeric: 'tabular-nums' }}>{selectedZone.features.humidity?.toFixed(0) ?? '—'}%</span>
                           </div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                            <span><strong>⛰️ Elevation:</strong></span>
+                            <span><span aria-hidden="true">⛰️</span> <strong>Elevation</strong></span>
                             <span style={{ fontVariantNumeric: 'tabular-nums' }}>{Math.round(selectedZone.features.elevation ?? 0)} m</span>
                           </div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                            <span><strong>🥵 KBDI:</strong></span>
+                            <span><span aria-hidden="true">🥵</span> <strong>Drought index (KBDI, 0 to 800)</strong></span>
                             <span style={{ fontVariantNumeric: 'tabular-nums' }}>{selectedZone.features.kbdi?.toFixed(0) ?? '—'}</span>
                           </div>
                         </div>
                       ) : (
-                        <div style={{ fontSize: 11, color: '#6b7280' }}>Parameter breakdown loading…</div>
+                        <div role="status" style={{ fontSize: 12, color: '#4b5563' }}>Parameter breakdown loading…</div>
                       )}
                       {(selectedZone.model ?? 'v3.4') !== 'v3.4' && (
                         <div style={{ marginTop: 12 }}><ZoneV35Details zone={selectedZone} /></div>
@@ -450,7 +430,8 @@ export function RiskMap() {
                     model from lib/riskTiers.ts (same scale the backend uses). */}
                 <div className="mt-4 bg-gray-50 rounded-lg p-4 space-y-4">
                   <div>
-                    <h4 className="font-semibold text-sm mb-2">Risk Zones (5-tier model)</h4>
+                    <h4 className="font-semibold text-sm mb-1">Risk level</h4>
+                    <p className="text-xs text-muted-foreground mb-2">Model estimate of the chance a fire starts and grows past 1,000 acres today. Five levels, 20 points each.</p>
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-x-3 gap-y-1.5 text-sm">
                       {RISK_TIERS_ASC.map((t, i) => {
                         const upper = i === RISK_TIERS_ASC.length - 1 ? 1.0 : RISK_TIERS_ASC[i + 1].cutoff;
@@ -458,7 +439,7 @@ export function RiskMap() {
                           <div key={t.label} className="flex items-center gap-2">
                             <div className="w-4 h-3 rounded border border-gray-300" style={{ backgroundColor: t.hex }} />
                             <span><strong>{t.label}</strong>{' '}
-                              <span className="text-xs text-muted-foreground">{(t.cutoff*100).toFixed(0)}–{(upper*100).toFixed(0)}%</span>
+                              <span className="text-xs text-muted-foreground whitespace-nowrap">{(t.cutoff*100).toFixed(0)}–{(upper*100).toFixed(0)}%</span>
                             </span>
                           </div>
                         );
@@ -466,7 +447,8 @@ export function RiskMap() {
                     </div>
                   </div>
                   <div>
-                    <h4 className="font-semibold text-sm mb-2">Active Fire Perimeters — by Containment</h4>
+                    <h4 className="font-semibold text-sm mb-1">Active fire outlines by containment</h4>
+                    <p className="text-xs text-muted-foreground mb-2">Containment is how much of a fire's edge crews have under control.</p>
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
                       <div className="flex items-center gap-2">
                         <div className="w-4 h-3 rounded border border-gray-300" style={{ backgroundColor: "#dc2626" }} />
@@ -482,12 +464,12 @@ export function RiskMap() {
                       </div>
                       <div className="flex items-center gap-2">
                         <div className="w-4 h-3 rounded border border-gray-300" style={{ backgroundColor: "#ffffff" }} />
-                        <span>100 % (white — hidden)</span>
+                        <span>100 % (white, hidden)</span>
                       </div>
                     </div>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Fire perimeters are polygon boundaries from NIFC WFIGS. Fully-contained fires are hidden. Risk zones come from the ML model; click a zone for the input breakdown.
+                    Sources: fire outlines from NIFC WFIGS perimeters (fully contained fires are hidden); risk levels from the FireScope model. Tap or click an area for the inputs behind its score.
                   </p>
                 </div>
               </CardContent>
@@ -499,15 +481,16 @@ export function RiskMap() {
             {/* Zone Level */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-sm">Risk Zone Level</CardTitle>
+                <CardTitle className="text-sm">Area size</CardTitle>
               </CardHeader>
               <CardContent>
-                <select value={zoneLevel} onChange={(e) => setZoneLevel(e.target.value as ZoneLevel)} className="w-full text-sm border rounded px-2 py-1.5 bg-background">
+                <select aria-label="Area size for risk levels" value={zoneLevel} onChange={(e) => setZoneLevel(e.target.value as ZoneLevel)} className="w-full text-sm border rounded px-2 bg-background" style={{ height: 44 }}>
                   <option value="counties">Counties (58)</option>
                   <option value="zip-codes">ZIP Codes (1,769)</option>
                   <option value="neighborhoods">Cities &amp; neighborhoods (2,834)</option>
                   <option value="census-tracts">Census Tracts (8,041)</option>
                 </select>
+                <p className="text-xs text-muted-foreground mt-2">Smaller areas show more local detail.</p>
               </CardContent>
             </Card>
 
@@ -572,7 +555,7 @@ export function RiskMap() {
                 <AlertTriangle className="h-5 w-5 text-red-500" />
                 <div>
                   <div className="text-2xl font-bold">
-                    {loadingFires ? "..." : fireIncidents.filter(f => f.status === "active").length}
+                    {loadingFires ? "..." : firesError ? "—" : fireIncidents.filter(f => f.status === "active").length}
                   </div>
                   <div className="text-sm text-muted-foreground">Active Fires</div>
                 </div>
@@ -586,7 +569,7 @@ export function RiskMap() {
                 <Flame className="h-5 w-5 text-orange-500" />
                 <div>
                   <div className="text-2xl font-bold">
-                    {loadingFires ? "..." : fireIncidents.length}
+                    {loadingFires ? "..." : firesError ? "—" : fireIncidents.length}
                   </div>
                   <div className="text-sm text-muted-foreground">Total Incidents</div>
                 </div>
@@ -611,8 +594,8 @@ export function RiskMap() {
               <div className="flex items-center gap-2">
                 <Clock className="h-5 w-5 text-green-500" />
                 <div>
-                  <div className="text-2xl font-bold">{loadingFires ? "Loading" : "Live"}</div>
-                  <div className="text-sm text-muted-foreground">Data Feed</div>
+                  <div className="text-2xl font-bold">{loadingFires ? "Loading" : firesError ? "Unavailable" : "Live"}</div>
+                  <div className="text-sm text-muted-foreground">{firesError ? "CAL FIRE feed failed to load" : "Data Feed"}</div>
                 </div>
               </div>
             </CardContent>
