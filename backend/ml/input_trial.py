@@ -13,6 +13,7 @@ The input's earned weight = its gain on each measure. Kept only if it wins somet
 import json
 
 import numpy as np
+from ml.measure_audit import iso_keep_order
 import pandas as pd
 from sklearn.isotonic import IsotonicRegression
 from sklearn.metrics import roc_auc_score
@@ -60,7 +61,7 @@ def _iso(s, y, w, g):
     for grp in np.unique(g[ok]):
         tr, te = ok & (g != grp), ok & (g == grp)
         # capped (D32): uncapped isotonic fits near-certain steps on thin slices and made Brier skill read -2.8
-        p[te] = IsotonicRegression(out_of_bounds="clip", y_min=1e-7, y_max=0.003).fit(s[tr], y[tr], sample_weight=w[tr]).predict(s[te])
+        p[te] = iso_keep_order(s[tr], y[tr], w[tr], s[te])  # keeps the ranking (ties broken by raw score)
     return p
 
 

@@ -23,6 +23,17 @@ from ml import train_ab as T
 HIGHER_BETTER = {"AUROC": True, "PR-AUC": True, "precision top 1%": True, "Brier skill": True, "log loss": False}
 
 
+def iso_keep_order(s_tr, y_tr, w_tr, s_te, y_max=0.003):
+    """Capped isotonic probabilities that KEEP the model's ranking (2026-12-01). Isotonic regression is a step
+    function: it tied 82 top-ranked rows (52 large fires) into one value, so ranking measures (PR-AUC) scored
+    a flattened FireScope ranking against the official systems' raw rankings: PR-AUC 0.00042 calibrated vs
+    0.00162 raw (Burning Index 0.00119). Ties are broken by the raw score via a factor of at most 1 + 1e-6,
+    monotone in the score across folds, so Brier / log loss move by < 1e-6 relative."""
+    from sklearn.isotonic import IsotonicRegression
+    p = IsotonicRegression(out_of_bounds="clip", y_min=1e-7, y_max=y_max).fit(s_tr, y_tr, sample_weight=w_tr).predict(s_te)
+    return p * (1.0 + 1e-6 / (1.0 + np.exp(-np.asarray(s_te, float))))
+
+
 def _precision_top(score, y, w, top):
     """Share of the riskiest `top` (weighted) of rows that are large fires: a sturdier companion to PR-AUC."""
     alarm = score >= gates._weighted_quantile(score, w, 1 - top)

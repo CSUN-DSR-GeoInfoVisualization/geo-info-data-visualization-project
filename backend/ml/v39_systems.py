@@ -4,7 +4,7 @@ import json, sys, numpy as np, pandas as pd
 from sklearn.isotonic import IsotonicRegression
 from ml import gates, train_ab as T
 from ml.input_weights_oof import _load
-from ml.measure_audit import HIGHER_BETTER, paired
+from ml.measure_audit import HIGHER_BETTER, iso_keep_order, paired
 B = "/home/cohedo/firescope_backfill"
 dev, _ = _load(f"{B}/merged_v38.csv", f"{B}/growth_merged.csv", f"{B}/event_weights_v0.json")
 SCORES = sys.argv[1] if len(sys.argv) > 1 else f"{B}/v39_recipe_capped_scores.npz"
@@ -14,7 +14,7 @@ s = z["with_"]; y, g, w = dev["large_start"].values, dev["_grp"].values, T._popu
 p = np.full(len(dev), np.nan); ok = ~np.isnan(s)
 for grp in np.unique(g[ok]):
     tr, te = ok & (g != grp), ok & (g == grp)
-    p[te] = IsotonicRegression(out_of_bounds="clip", y_min=1e-7, y_max=0.003).fit(s[tr], y[tr], sample_weight=w[tr]).predict(s[te])
+    p[te] = iso_keep_order(s[tr], y[tr], w[tr], s[te])  # keeps the model's ranking (ties broken by raw score)
 names = list(T._refs(dev)); cal = {n: np.full(len(dev), np.nan) for n in names}
 for grp in sorted(dev["_grp"].unique()):
     te = (dev["_grp"] == grp).values; tr_a = dev[~te]
