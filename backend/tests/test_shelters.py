@@ -169,3 +169,23 @@ def test_internal_alerts_uses_loader_and_skips_when_all_down(monkeypatch, caplog
     with caplog.at_level(logging.ERROR):
         assert ia._fetch_open_shelters() == []
     assert any('all shelter sources down' in r.getMessage() for r in caplog.records if r.name == ia.logger.name)
+
+
+def test_arcgis_get_retries_once_on_timeout(monkeypatch):
+    """2026-12-01: a single FEMA timeout dropped the whole source; one retry now."""
+    import requests
+    from routes import shelters as S
+    calls = {"n": 0}
+
+    class R:
+        def raise_for_status(self): pass
+        def json(self): return {"features": [{"x": 1}]}
+
+    def flaky(*a, **k):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise requests.Timeout("read timed out")
+        return R()
+    monkeypatch.setattr(S.http_requests, "get", flaky)
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    assert S._arcgis_get("https://example", {}) == [{"x": 1}] and calls["n"] == 2
