@@ -388,7 +388,7 @@ def build_grid(date, get_feature, fuel=None, power=None):
         from ml import v39
         if os.path.exists(v39.ARTIFACT):
             _progress("v39-shadow")
-            sh, info = v39.score(raw, date)
+            sh, info = v39.score(raw, date, p37=s.probability.values)
             for i, r in raw.iterrows():
                 key = f"{r.lat:.1f},{r.lon:.1f}"
                 if key in tiles and np.isfinite(sh.probability[i]):
