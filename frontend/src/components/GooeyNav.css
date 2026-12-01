@@ -64,7 +64,7 @@
 }
 
 .gooey-nav-container .effect.filter {
-  background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
+  background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%); /* end was #ef4444: white text 3.76:1, below AA */
   overflow: visible;
   box-shadow: 0 2px 12px rgba(220, 38, 38, 0.35),
               0 0 20px rgba(220, 38, 38, 0.1);
@@ -161,4 +161,24 @@
 
 .gooey-nav-container .effect.filter.active {
   animation: pill-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Keyboard focus: the pill hides the default outline colour, so draw one. */
+.gooey-nav-container nav ul li a:focus-visible {
+  outline: 2px solid #b91c1c;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gooey-nav-container .effect,
+  .gooey-nav-container .effect.filter,
+  .gooey-nav-container .effect.text {
+    transition: none;
+  }
+  .gooey-nav-container .effect.filter.active {
+    animation: none;
+  }
+  .gooey-nav-container .particle {
+    display: none;
+  }
 }
