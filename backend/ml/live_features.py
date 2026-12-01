@@ -35,8 +35,10 @@ def cell_of(lat, lon):
 
 
 def rtma_event_grid(date_str, points):
-    """{point index: {rtma_gust_event, rtma_offshore_event, rtma_rh_min_event, rtma_vpd_max_event}}
-    over the date and the day before (Pacific), one Earth Engine computation for all points."""
+    """{point index: {rtma_gust_event, rtma_offshore_event, rtma_rh_min_event, rtma_vpd_max_event, rtma_rh_max_night}}
+    over the date and the day before (Pacific), one Earth Engine computation for all points.
+    rtma_rh_max_night (v3.9): max RH 00:00-07:00 Pacific on the date = the live source for overnight humidity
+    recovery (training used gridMET rmax + ERA5-Land, which lag 1-5 days)."""
     from ml.fire_danger import _ee, _reduce
     ee = _ee()
     from zoneinfo import ZoneInfo
@@ -56,7 +58,10 @@ def rtma_event_grid(date_str, points):
             e_d.divide(e_t).multiply(100).min(100).rename("rh"),
             e_t.subtract(e_d).max(0).rename("vpd"))
     h = col.map(per_hour)
-    img = ee.Image.cat(h.select("gust").max(), h.select("off").max(), h.select("rh").min(), h.select("vpd").max())
+    n0 = dt.datetime.combine(t, dt.time(0), la).astimezone(dt.timezone.utc)
+    n1 = dt.datetime.combine(t, dt.time(7, 1), la).astimezone(dt.timezone.utc)
+    night = h.filterDate(n0.strftime("%Y-%m-%dT%H:%M:%S"), n1.strftime("%Y-%m-%dT%H:%M:%S")).select("rh").max().rename("rhn")
+    img = ee.Image.cat(h.select("gust").max(), h.select("off").max(), h.select("rh").min(), h.select("vpd").max(), night)
     out = {}
     for c0 in range(0, len(points), 500):
         chunk = [(i, la, lo) for i, (la, lo) in enumerate(points[c0:c0 + 500], start=c0)]
@@ -64,7 +69,8 @@ def rtma_event_grid(date_str, points):
         for i, _, _ in chunk:
             r = res.get(str(i), {})
             out[i] = {k: r.get(b) for k, b in (("rtma_gust_event", "gust"), ("rtma_offshore_event", "off"),
-                                                ("rtma_rh_min_event", "rh"), ("rtma_vpd_max_event", "vpd"))
+                                                ("rtma_rh_min_event", "rh"), ("rtma_vpd_max_event", "vpd"),
+                                                ("rtma_rh_max_night", "rhn"))
                       if r.get(b) is not None}
     return out
 
