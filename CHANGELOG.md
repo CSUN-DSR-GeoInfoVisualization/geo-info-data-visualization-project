@@ -74,6 +74,15 @@ v3.9 model ships with them when it passes the gate ratchet.
 - v3.8 candidate: more same-zone comparisons on other days, to sharpen which days are dangerous at each zone (D12b). FireScope already scores every zone every day; this strengthens its day-to-day skill within a zone.
 - Red Flag Warning benchmark (B3) and OpenStreetMap distribution lines.
 
+## [3.8] — 2026-11-29 (held, never promoted; [research release](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.8))
+
+- v3.7 minus 7-day mean wind and power-line distance, trained with 28,405 same-place other-day controls.
+- Beat live v3.7 on ranking and capture on the locked test that includes day controls; tied on the
+  established one; morning-time Red Flag moved from a loss to a tie (7.3 % vs 11.7 %).
+- **Not promoted:** lost Brier skill on both locked tests (over-predicted 2024–25 by 1.9–2.5×) and lost
+  4 of 5 measures on fires vs random spots. Retired 2026-11-29 19:58 PST; live stayed v3.7, and the
+  case-crossover design became the v3.9 candidate.
+
 ## [3.7] — 2026-11-29 (promoted by the gate ratchet; live 06:39 PST)
 
 ### Model
