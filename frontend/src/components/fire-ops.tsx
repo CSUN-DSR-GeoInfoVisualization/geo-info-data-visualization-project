@@ -70,7 +70,7 @@ const GROUPS: { id: string; title: string; items: Def[] }[] = [
   ] },
   { id: 'ops-sec-weather', title: 'Weather', items: [
     { key: 'wind', label: 'Wind & gusts', Icon: Wind, source: 'NOAA HRRR via Open-Meteo' },
-    { key: 'danger', label: 'Fire danger heat map', Icon: Flame, source: 'Hot-Dry-Windy + FireScope tier, per hour' },
+    { key: 'danger', label: 'Fire danger heat map (based off weather only)', Icon: Flame, source: 'Hot-Dry-Windy + FireScope tier, per hour' },
     { key: 'redflag', label: 'Red Flag & Fire Weather Watch', Icon: Warning, source: 'NWS' },
     { key: 'wxstations', label: 'Live weather stations', Icon: Broadcast, source: 'RAWS / ASOS via Iowa Mesonet' },
     { key: 'smoke', label: 'Smoke', Icon: Cloud, source: 'NOAA HMS analysis' },
@@ -322,12 +322,12 @@ function Legends({ only, show, unit, hifld, setHifld, hotHours, setHotHours }: {
           <div className="h-2.5 rounded-full border" aria-hidden="true"
             style={{ background: `linear-gradient(to right, ${HEAT_STOPS.map(([v]) => `rgb(${dangerRgb(v).join(',')}) ${(v / 3.5) * 100}%`).join(', ')})` }} />
           <div className="relative h-8 tabular-nums text-muted-foreground">
-            {[['Low', 0, 'HDW 0'], ['Elevated', 1, '50'], ['High', 2, '150'], ['Extreme', 3, '300+']].map(([l, v, hh]) => (
+            {[['Low', 0, 'HDW 0'], ['Elevated', 1, '50'], ['Critical', 2, '150'], ['Extreme', 3, '300+']].map(([l, v, hh]) => (
               <span key={l as string} className={`absolute leading-tight ${v === 0 ? 'text-left' : '-translate-x-1/2 text-center'}`} style={{ left: `${((v as number) / 3.5) * 100}%` }}>{l}<br />{hh}</span>
             ))}
           </div>
           <ul className="mt-1 space-y-0.5">{DANGER.map((d) => <li key={d.label}><strong>{d.label}</strong>: {d.rule}</li>)}</ul>
-          <p className="mt-1 text-muted-foreground">Green where risk eases, red where it peaks; thin lines outline each class. Hot-Dry-Windy Index = vapor pressure deficit (hPa) × wind (m/s), Srock et al. 2018; surface values. FireScope tier High = 40% risk score and up. Class levels are FireScope's, not official thresholds.</p>
+          <p className="mt-1 text-muted-foreground">Fire weather only: how hot, dry and windy the air is. It does not know whether there is anything to burn, so it fades over desert, farmland and water (MODIS land cover); use the risk zones for the chance of a large fire. Green where the weather eases, red where it peaks; thin lines outline each class. Hot-Dry-Windy Index = vapor pressure deficit (hPa) × wind (m/s), Srock et al. 2018; surface values. FireScope tier High = 40% risk score and up. Class levels are FireScope's, not official thresholds.</p>
         </div>
       )}
       {on('wind') && (

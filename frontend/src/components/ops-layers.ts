@@ -5,7 +5,7 @@ import { IconLayer, PolygonLayer, SolidPolygonLayer, ScatterplotLayer, TextLayer
 import { COORDINATE_SYSTEM, type Layer } from '@deck.gl/core';
 import countyGeo from '../Data/california-counties.json';
 import { hdw, downwind, nearestCell, spreadCone, gustClass } from '../lib/opsWeather';
-import { type Field, DANGER, dangerZones, dangerGrid, dangerRgb, MASK } from '../lib/opsField';
+import { type Field, DANGER, dangerZones, dangerGrid, dangerRgb, MASK, burnMask } from '../lib/opsField';
 import type { SpreadSource } from '../lib/particles';
 
 import type { FeedKey } from './ops-feeds';
@@ -63,11 +63,13 @@ export function paintHeat(grid: Float64Array): HTMLCanvasElement {
   c.width = MASK.nx; c.height = MASK.ny;
   const ctx = c.getContext('2d')!;
   const img = ctx.createImageData(MASK.nx, MASK.ny);
+  const burn = burnMask();
   for (let j = 0; j < MASK.ny; j++) for (let i = 0; i < MASK.nx; i++) {
     const v = grid[j * MASK.nx + i], o = ((MASK.ny - 1 - j) * MASK.nx + i) * 4;
     if (Number.isNaN(v)) continue;
     const [r, g, b] = dangerRgb(v);
-    img.data[o] = r; img.data[o + 1] = g; img.data[o + 2] = b; img.data[o + 3] = Math.round(70 + Math.min(v, 3) * 25);
+    // faded where there is little to burn (weather alone can't make a desert or a farm field a fire risk)
+    img.data[o] = r; img.data[o + 1] = g; img.data[o + 2] = b; img.data[o + 3] = Math.round((70 + Math.min(v, 3) * 25) * (0.15 + 0.85 * burn[j * MASK.nx + i]));
   }
   ctx.putImageData(img, 0, 0);
   return c;
