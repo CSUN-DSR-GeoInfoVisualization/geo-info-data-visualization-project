@@ -1105,7 +1105,9 @@ function DirectionsPanel({
         const renderer = new google.maps.DirectionsRenderer({
           map,
           directions: result,
-          polylineOptions: { strokeColor: "#dc2626", strokeWeight: 5 },
+          polylineOptions: { strokeColor: "#dc2626", strokeWeight: 5, clickable: false },
+          markerOptions: { clickable: false },
+          suppressInfoWindows: true,
         });
         rendererRef.current = renderer;
 
@@ -1158,7 +1160,9 @@ function DirectionsPanel({
           const renderer = new google.maps.DirectionsRenderer({
             map,
             directions: result,
-            polylineOptions: { strokeColor: "#16a34a", strokeWeight: 5 },
+            polylineOptions: { strokeColor: "#16a34a", strokeWeight: 5, clickable: false },
+          markerOptions: { clickable: false },
+          suppressInfoWindows: true,
           });
           rendererRef.current = renderer;
           setRouteInfo({
@@ -1532,6 +1536,7 @@ export function EvacuationRoutes() {
               defaultZoom={8}
               gestureHandling={coarsePointer ? 'cooperative' : 'greedy'}
               disableDefaultUI={false}
+              clickableIcons={false}  // owner 2026-11-30: no Google place icons; only shelters, zones and fires are clickable
             >
               <FireFacilitiesOverlay
                 smallDots={smallDots}
@@ -1544,7 +1549,7 @@ export function EvacuationRoutes() {
                 fitSheltersRef={fitSheltersRef}
                 onFiresLoaded={setActiveFireCount}
               />
-              <SavedLocationsOverlay />
+              <SavedLocationsOverlay clickable={false} />
             </Map>
           </div>
 
