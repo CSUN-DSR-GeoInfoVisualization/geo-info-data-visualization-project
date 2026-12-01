@@ -7,6 +7,10 @@ import { ShieldAlert, Flame, Home, Building2 } from "lucide-react";
  *
  * Pass `variant="compact"` for the dashboard sidebar; default is the full
  * card used on the actual map pages.
+ *
+ * Colors match the deck.gl layers in evacuation-routes.tsx exactly. Styles are
+ * inline because the precompiled Tailwind CSS has no zinc-* text colors,
+ * font-semibold, uppercase or arbitrary-value classes.
  */
 interface ShelterEvacLegendProps {
   variant?: "default" | "compact";
@@ -16,9 +20,14 @@ interface ShelterEvacLegendProps {
 
 const SHELTER_ICON_OPEN = "#16a34a";    // green-600
 const SHELTER_ICON_CLOSED = "#9ca3af";  // zinc-400
-const EVAC_ORDER = "#7f1d1d";           // red-900
-const EVAC_WARNING = "#d97706";         // amber-600
-const EVAC_ADVISORY = "#eab308";        // yellow-500
+const EVAC_ORDER = "#dc2626";           // red-600, matches the zone layer
+const EVAC_WARNING = "#f97316";         // orange-500, matches the zone layer
+const EVAC_ADVISORY = "#facc15";        // yellow-400, matches the zone layer
+const EVAC_SHELTER_IN_PLACE = "#9333ea"; // purple-600, matches the zone layer
+
+const TEXT = "#334155";
+const HEADING = "#0f172a";
+const SUB = "#475569";
 
 export function ShelterEvacLegend({
   variant = "default",
@@ -29,30 +38,29 @@ export function ShelterEvacLegend({
 
   return (
     <div
-      className={
-        compact
-          ? "text-xs text-zinc-700 space-y-1"
-          : "bg-white/95 border border-zinc-200 rounded-lg shadow-sm p-3 text-xs text-zinc-700 space-y-2 max-w-[220px]"
-      }
+      className={compact ? "text-xs space-y-1" : "bg-white/95 border rounded-lg shadow-sm p-3 text-xs space-y-2"}
+      style={{ color: TEXT, ...(compact ? {} : { maxWidth: 220, borderColor: "#e2e8f0" }) }}
     >
-      {!compact && <div className="font-semibold text-zinc-900 text-[11px] uppercase tracking-wide">Legend</div>}
+      {!compact && <div className="font-bold" style={{ color: HEADING, fontSize: 12 }}>Map key</div>}
 
       {showEvacZones && (
         <div className={compact ? "" : "space-y-1.5"}>
-          {!compact && <div className="font-medium text-zinc-600">Evacuation zones</div>}
-          <LegendRow swatchColor={EVAC_ORDER}    icon={<ShieldAlert className="h-3 w-3 text-white" />} label="Order (mandatory)" />
-          <LegendRow swatchColor={EVAC_WARNING}  icon={<ShieldAlert className="h-3 w-3 text-white" />} label="Warning (prepare)" />
-          <LegendRow swatchColor={EVAC_ADVISORY} icon={<ShieldAlert className="h-3 w-3 text-white" />} label="Advisory / shelter-in-place" />
+          {!compact && <div className="font-medium" style={{ color: SUB }}>Evacuation zones</div>}
+          <LegendRow swatchColor={EVAC_ORDER}            icon={<ShieldAlert className="h-3 w-3 text-white" />} label="Order: leave now" />
+          <LegendRow swatchColor={EVAC_WARNING}          icon={<ShieldAlert className="h-3 w-3 text-white" />} label="Warning: be ready to leave" />
+          <LegendRow swatchColor={EVAC_SHELTER_IN_PLACE} icon={<ShieldAlert className="h-3 w-3 text-white" />} label="Shelter in place: stay indoors" />
+          <LegendRow swatchColor={EVAC_ADVISORY}         icon={<ShieldAlert className="h-3 w-3 text-white" />} label="Advisory" />
         </div>
       )}
 
       {showShelters && (
         <div className={compact ? "" : "space-y-1.5"}>
-          {!compact && <div className="font-medium text-zinc-600">Shelters</div>}
-          <LegendRow swatchColor={SHELTER_ICON_OPEN}   icon={<Home className="h-3 w-3 text-white" />}      label="Open" />
-          <LegendRow swatchColor={SHELTER_ICON_CLOSED} icon={<Home className="h-3 w-3 text-white" />}      label="Closed / not active" />
-          {!compact && <LegendRow swatchColor="#dc2626" icon={<Flame className="h-3 w-3 text-white" />}    label="Active fire perimeter" />}
-          {!compact && <LegendRow swatchColor="#374151" icon={<Building2 className="h-3 w-3 text-white" />} label="Other facility" />}
+          {!compact && <div className="font-medium" style={{ color: SUB }}>Open shelters</div>}
+          <LegendRow swatchColor="rgb(59, 130, 246)" icon={<Home className="h-3 w-3 text-white" />} label="Evacuation shelter" />
+          <LegendRow swatchColor="rgb(34, 197, 94)"  icon={<Home className="h-3 w-3 text-white" />} label="Post-impact shelter" />
+          <LegendRow swatchColor="rgb(147, 51, 234)" icon={<Home className="h-3 w-3 text-white" />} label="Both uses" />
+          {!compact && <LegendRow swatchColor="#dc2626" icon={<Flame className="h-3 w-3 text-white" />}    label="Active fire area" />}
+          {!compact && <LegendRow swatchColor="#9ca3af" icon={<Building2 className="h-3 w-3 text-white" />} label="Other facility" />}
         </div>
       )}
     </div>
@@ -69,7 +77,7 @@ function LegendRow({ swatchColor, icon, label }: { swatchColor: string; icon: Re
       >
         {icon}
       </span>
-      <span className="text-zinc-700">{label}</span>
+      <span>{label}</span>
     </div>
   );
 }
@@ -81,4 +89,5 @@ export const SHELTER_EVAC_COLORS = {
   EVAC_ORDER,
   EVAC_WARNING,
   EVAC_ADVISORY,
+  EVAC_SHELTER_IN_PLACE,
 } as const;

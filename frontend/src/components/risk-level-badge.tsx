@@ -5,9 +5,10 @@ export type RiskLevel = "low" | "moderate" | "high" | "extreme";
 interface RiskLevelBadgeProps {
   level: RiskLevel;
   size?: "default" | "sm" | "lg";
+  label?: string; // overrides the bucket text, e.g. "Very High Risk" in the "high" color
 }
 
-export function RiskLevelBadge({ level, size = "default" }: RiskLevelBadgeProps) {
+export function RiskLevelBadge({ level, size = "default", label }: RiskLevelBadgeProps) {
   const getRiskConfig = (level: RiskLevel) => {
     switch (level) {
       case "low":
@@ -44,7 +45,7 @@ export function RiskLevelBadge({ level, size = "default" }: RiskLevelBadgeProps)
         "text-sm px-3 py-1"
       }`}
     >
-      {config.label}
+      {label ?? config.label}
     </Badge>
   );
 }

@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useRef, type FormEvent } from "react";
 import {
-  Mail, Lock, User, Eye, EyeOff, Flame, Shield, MapPin, Activity,
+  Mail, Lock, Eye, EyeOff, Flame, Shield, MapPin, Activity,
   ArrowRight, Loader2, CheckCircle2,
 } from "lucide-react";
 import { FireScopeBrandMark } from "./firescope-brand";
@@ -9,7 +9,6 @@ import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "./ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
-import { GlowCard } from "./ui/spotlight-card";
 
 const API_URL = import.meta.env.VITE_API_URL as string;
 
@@ -17,77 +16,141 @@ interface AuthPageProps {
   onAuthSuccess?: () => void;
 }
 
-function AnimatedBackground() {
+type FieldErrors = Record<string, string>;
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const NETWORK_MSG = "We can't reach FireScope right now. Check your internet connection and try again, or continue as a guest.";
+
+// Turns an HTTP failure into a message that says what happened and what to do next.
+function serverMessage(status: number, serverText: string | undefined, fallback: string) {
+  if (status === 401) return "That email and password don't match. Check both and try again.";
+  if (status === 409) return "An account with this email already exists. Sign in instead.";
+  if (status === 429) return "Too many attempts. Wait a few minutes, then try again.";
+  if (status >= 500) return "FireScope's server had a problem. Try again in a minute, or continue as a guest.";
+  return serverText || fallback;
+}
+
+// This build ships a precompiled Tailwind stylesheet with no JIT, so any utility not already in
+// index.css (media queries, hover, focus-visible, most colors) is silently dropped. These scoped
+// rules cover what this page needs; everything is prefixed with .fs-auth.
+const STYLES = `
+.fs-auth { min-height: 100vh; min-height: 100dvh; display: flex; background: #faf9f7; color: #1c1917; }
+.fs-auth :focus-visible { outline: 2px solid #1c1917; outline-offset: 2px; }
+.fs-auth input:not([type=checkbox]) { background: #fff; border-color: #78716c; height: 44px; }
+.fs-auth input[aria-invalid=true] { border-color: #b91c1c; }
+.fs-auth [role=tablist] { height: auto; padding: 4px; background: #efedea; }
+.fs-auth [role=tab] { min-height: 44px; color: #57534e; }
+.fs-auth [role=tab][data-state=active] { background: #fff; color: #1c1917; box-shadow: 0 1px 2px rgba(28,25,23,.12); }
+.fs-auth-aside { display: none; }
+.fs-auth-main { flex: 1; display: flex; flex-direction: column; padding: 24px 16px; min-width: 0; }
+.fs-auth-inner { width: 100%; max-width: 420px; margin: auto; }
+.fs-auth-mobile-brand { margin-bottom: 20px; }
+.fs-auth-primary { width: 100%; min-height: 44px; background: #b91c1c; color: #fff; border: 0; }
+.fs-auth-primary:hover:not(:disabled) { background: #991b1b; color: #fff; }
+.fs-auth-primary:disabled { opacity: .75; cursor: progress; }
+.fs-auth-secondary { width: 100%; min-height: 44px; background: #fff; color: #1c1917; border: 1px solid #a8a29e; }
+.fs-auth-secondary:hover { background: #f5f5f4; }
+.fs-auth-link { min-height: 44px; padding: 0 4px; color: #b91c1c; font-weight: 500; background: none; border: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.fs-auth-link:hover { color: #7f1d1d; }
+.fs-auth-eye { position: absolute; right: 0; top: 0; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #57534e; background: none; border: 0; cursor: pointer; border-radius: 6px; }
+.fs-auth-eye:hover { color: #1c1917; }
+.fs-auth-field-icon { position: absolute; left: 12px; top: 14px; width: 16px; height: 16px; color: #78716c; pointer-events: none; }
+.fs-auth-spin { animation: fs-auth-spin .8s linear infinite; }
+@keyframes fs-auth-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .fs-auth-spin { animation: none; } }
+@media (min-width: 1024px) {
+  .fs-auth-aside { display: flex; flex-direction: column; justify-content: center; width: 44%; max-width: 560px; padding: 48px; background: #fff; border-right: 1px solid #e7e5e4; }
+  .fs-auth-mobile-brand { display: none; }
+  .fs-auth-main { padding: 48px 32px; }
+}
+`;
+
+const FEATURES = [
+  { icon: Activity, title: "Daily wildfire risk", desc: "The chance that a fire larger than 1,000 acres starts, updated every day." },
+  { icon: MapPin, title: "Risk where you are", desc: "By county, ZIP code, census tract, and neighborhood across California." },
+  { icon: Shield, title: "Alerts with an account", desc: "Save your locations and choose when FireScope should notify you." },
+];
+
+const PURPOSE = "FireScope shows the daily chance of a large wildfire starting anywhere in California.";
+
+function FieldError({ id, message }: { id: string; message?: string }) {
   return (
-    <div className="fixed inset-0 -z-10 overflow-hidden">
-      <div className="absolute inset-0 bg-gradient-to-br from-slate-950 via-red-950/80 to-orange-950/60" />
-      <div className="absolute top-0 left-1/4 w-96 h-96 bg-red-500/10 rounded-full blur-3xl animate-pulse" />
-      <div
-        className="absolute bottom-1/4 right-1/4 w-80 h-80 bg-orange-500/8 rounded-full blur-3xl animate-pulse"
-        style={{ animationDelay: "1s", animationDuration: "4s" }}
-      />
-      <div
-        className="absolute top-1/3 right-1/3 w-64 h-64 bg-amber-500/6 rounded-full blur-3xl animate-pulse"
-        style={{ animationDelay: "2s", animationDuration: "5s" }}
-      />
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,transparent_0%,rgba(0,0,0,0.4)_100%)]" />
-    </div>
+    <p id={id} aria-live="polite" className="text-sm" style={{ color: "#b91c1c", margin: 0, minHeight: message ? undefined : 0 }}>
+      {message}
+    </p>
   );
 }
 
-function FeatureHighlight({ icon: Icon, title, desc, delay }: {
-  icon: typeof Flame; title: string; desc: string; delay: string;
-}) {
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const ms = parseFloat(delay) * 1000;
-    const t = setTimeout(() => setVisible(true), ms);
-    return () => clearTimeout(t);
-  }, [delay]);
-
+// One wrapper so empty live regions add no gap above the submit button.
+function FormMessages({ error, status }: { error: string | null; status: string | null }) {
   return (
-    <div
-      className="flex items-start gap-3 transition-all duration-700"
-      style={{
-        opacity: visible ? 1 : 0,
-        transform: visible ? "translateY(0)" : "translateY(12px)",
-      }}
-    >
-      <div className="rounded-lg bg-white/10 p-2 backdrop-blur-sm border border-white/10 shrink-0">
-        <Icon className="h-4 w-4 text-orange-400" />
+    <div className="w-full">
+      <div role="alert">
+        {error && (
+          <p className="text-sm" style={{ margin: "0 0 12px", padding: "10px 12px", borderRadius: 8, background: "#fef2f2", border: "1px solid #fca5a5", color: "#991b1b" }}>
+            {error}
+          </p>
+        )}
       </div>
-      <div>
-        <p className="text-sm font-medium text-white/90">{title}</p>
-        <p className="text-xs text-white/50">{desc}</p>
+      <div role="status">
+        {status && (
+          <p className="text-sm flex items-center gap-2" style={{ margin: "0 0 12px", padding: "10px 12px", borderRadius: 8, background: "#ecfdf5", border: "1px solid #6ee7b7", color: "#065f46" }}>
+            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />
+            {status}
+          </p>
+        )}
       </div>
     </div>
   );
 }
 
 export function AuthPage({ onAuthSuccess }: AuthPageProps) {
+  const [tab, setTab] = useState("login");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
-  const [mounted, setMounted] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [showResetHelp, setShowResetHelp] = useState(false);
 
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
 
-  const [signupName, setSignupName] = useState("");
   const [signupEmail, setSignupEmail] = useState("");
   const [signupPassword, setSignupPassword] = useState("");
   const [signupConfirmPassword, setSignupConfirmPassword] = useState("");
+  const [signupTerms, setSignupTerms] = useState(false);
 
-  useEffect(() => {
-    const t = setTimeout(() => setMounted(true), 100);
-    return () => clearTimeout(t);
-  }, []);
+  const loginFormRef = useRef<HTMLFormElement>(null);
+  const signupFormRef = useRef<HTMLFormElement>(null);
 
-  const handleLogin = async (e: React.FormEvent) => {
+  // Shows the errors and moves focus to the first invalid field. Returns true when the form is valid.
+  const applyErrors = (errs: FieldErrors, form: HTMLFormElement | null) => {
+    setFieldErrors(errs);
+    const first = Object.keys(errs)[0];
+    if (first) (form?.querySelector(`#${first}`) as HTMLElement | null)?.focus();
+    return !first;
+  };
+
+  // Once a field has an error, clear it as soon as the user edits that field.
+  const clearFieldError = (id: string) => {
+    if (fieldErrors[id]) setFieldErrors(({ [id]: _, ...rest }) => rest);
+  };
+
+  const emailError = (value: string) =>
+    !value.trim() ? "Enter your email address." : !EMAIL_RE.test(value.trim()) ? "Enter an email like name@example.com." : undefined;
+
+  const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
     setSuccess(null);
+
+    const errs: FieldErrors = {};
+    const em = emailError(loginEmail);
+    if (em) errs["login-email"] = em;
+    if (!loginPassword) errs["login-password"] = "Enter your password.";
+    if (!applyErrors(errs, loginFormRef.current)) return;
+
     setIsLoading(true);
 
     try {
@@ -96,30 +159,33 @@ export function AuthPage({ onAuthSuccess }: AuthPageProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: loginEmail, password: loginPassword }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || "Login failed");
+        setError(serverMessage(res.status, data.error, "Sign-in didn't work. Check your email and password, then try again."));
         return;
       }
       localStorage.setItem("token", data.token);
-      setSuccess("Welcome back! Redirecting...");
+      setSuccess("Signed in. Opening FireScope...");
       setTimeout(() => onAuthSuccess?.(), 600);
     } catch {
-      setError("Could not reach the server. Is the backend running?");
+      setError(NETWORK_MSG);
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleSignup = async (e: React.FormEvent) => {
+  const handleSignup = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
     setSuccess(null);
 
-    if (signupPassword !== signupConfirmPassword) {
-      setError("Passwords do not match");
-      return;
-    }
+    const errs: FieldErrors = {};
+    const em = emailError(signupEmail);
+    if (em) errs["signup-email"] = em;
+    if (signupPassword.length < 8) errs["signup-password"] = "Use at least 8 characters.";
+    if (signupPassword !== signupConfirmPassword) errs["signup-confirm-password"] = "Passwords don't match. Type the same password in both fields.";
+    if (!signupTerms) errs["signup-terms"] = "Check this box to create an account.";
+    if (!applyErrors(errs, signupFormRef.current)) return;
 
     setIsLoading(true);
 
@@ -129,9 +195,9 @@ export function AuthPage({ onAuthSuccess }: AuthPageProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: signupEmail, password: signupPassword }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || "Registration failed");
+        setError(serverMessage(res.status, data.error, "We couldn't create your account. Check your details and try again."));
         return;
       }
       const loginRes = await fetch(`${API_URL}/login`, {
@@ -139,16 +205,19 @@ export function AuthPage({ onAuthSuccess }: AuthPageProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: signupEmail, password: signupPassword }),
       });
-      const loginData = await loginRes.json();
+      const loginData = await loginRes.json().catch(() => ({}));
       if (!loginRes.ok) {
-        setError("Registered successfully — please log in.");
+        // Account exists now; send them to Sign In with the email filled in.
+        setLoginEmail(signupEmail);
+        setTab("login");
+        setSuccess("Account created. Sign in with your new password.");
         return;
       }
       localStorage.setItem("token", loginData.token);
-      setSuccess("Account created! Redirecting...");
+      setSuccess("Account created. Opening FireScope...");
       setTimeout(() => onAuthSuccess?.(), 600);
     } catch {
-      setError("Could not reach the server. Is the backend running?");
+      setError(NETWORK_MSG);
     } finally {
       setIsLoading(false);
     }
@@ -163,393 +232,326 @@ export function AuthPage({ onAuthSuccess }: AuthPageProps) {
         : 2;
 
   const strengthLabel = ["", "Weak", "Fair", "Strong"][passwordStrength];
-  const strengthColor = ["", "bg-red-500", "bg-yellow-500", "bg-emerald-500"][passwordStrength];
+  const strengthColor = ["", "#dc2626", "#ca8a04", "#059669"][passwordStrength];
+
+  const describedBy = (id: string, extra?: string) => [fieldErrors[id] ? `${id}-error` : "", extra ?? ""].filter(Boolean).join(" ") || undefined;
+
+  const passwordToggle = (controls: string) => (
+    <button
+      type="button"
+      onClick={() => setShowPassword(!showPassword)}
+      className="fs-auth-eye"
+      aria-label={showPassword ? "Hide password" : "Show password"}
+      aria-pressed={showPassword}
+      aria-controls={controls}
+    >
+      {showPassword ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
+    </button>
+  );
+
+  const brand = (
+    <div>
+      <h1 style={{ margin: 0 }}>
+        <FireScopeBrandMark height={40} variant="plain" />
+      </h1>
+      <p className="text-sm" style={{ color: "#44403c", marginTop: 10, lineHeight: 1.5 }}>
+        <Flame className="h-4 w-4 inline-block" style={{ color: "#c2410c", marginRight: 6, verticalAlign: "-2px" }} aria-hidden />
+        {PURPOSE}
+      </p>
+    </div>
+  );
 
   return (
-    <div className="min-h-screen flex">
-      <AnimatedBackground />
+    <div className="fs-auth">
+      <style>{STYLES}</style>
 
-      {/* Left panel — feature showcase (hidden on mobile) */}
-      <div
-        className="hidden lg:flex lg:w-1/2 flex-col justify-center px-12 xl:px-20 transition-all duration-1000"
-        style={{
-          opacity: mounted ? 1 : 0,
-          transform: mounted ? "translateX(0)" : "translateX(-24px)",
-        }}
-      >
-        <div className="max-w-md">
-          <FireScopeBrandMark height={48} variant="plain" className="mb-8 brightness-0 invert opacity-90" />
-
-          <h1 className="text-3xl xl:text-4xl font-bold text-white mb-3 leading-tight">
-            Real-time wildfire<br />intelligence platform
-          </h1>
-          <p className="text-white/50 text-base mb-10 leading-relaxed">
-            Monitor fire risk, receive instant alerts, and access predictive analytics
-            powered by machine learning and satellite data.
-          </p>
-
-          <div className="space-y-5">
-            <FeatureHighlight
-              icon={Activity}
-              title="Live Risk Assessment"
-              desc="ML-powered predictions updated every 15 minutes"
-              delay="0.3"
-            />
-            <FeatureHighlight
-              icon={MapPin}
-              title="Interactive Fire Maps"
-              desc="Satellite imagery with real-time incident overlays"
-              delay="0.5"
-            />
-            <FeatureHighlight
-              icon={Shield}
-              title="Smart Alert System"
-              desc="Customizable notifications by zone and severity"
-              delay="0.7"
-            />
-          </div>
+      {/* Left panel: what FireScope is (desktop only) */}
+      <aside className="fs-auth-aside" aria-label="About FireScope">
+        <div>
+          <FireScopeBrandMark height={48} variant="plain" />
         </div>
-      </div>
+        <h1 className="font-bold" style={{ fontSize: 30, lineHeight: 1.2, margin: "32px 0 12px", color: "#1c1917" }}>
+          California wildfire risk, every day
+        </h1>
+        <p style={{ fontSize: 16, lineHeight: 1.6, color: "#44403c", margin: "0 0 32px", maxWidth: "60ch" }}>
+          {PURPOSE} Anyone can view the maps. An account lets you save places and get alerts for them.
+        </p>
+        <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 20 }}>
+          {FEATURES.map(({ icon: Icon, title, desc }) => (
+            <li key={title} className="flex items-start gap-3">
+              <span className="shrink-0 flex items-center justify-center" style={{ width: 32, height: 32, borderRadius: 8, background: "#fff7ed", border: "1px solid #fed7aa" }}>
+                <Icon className="h-4 w-4" style={{ color: "#c2410c" }} aria-hidden />
+              </span>
+              <span>
+                <span className="block text-sm font-medium" style={{ color: "#1c1917" }}>{title}</span>
+                <span className="block text-sm" style={{ color: "#57534e" }}>{desc}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </aside>
 
-      {/* Right panel — auth form */}
-      <div className="flex-1 flex items-center justify-center p-4 sm:p-8">
-        <div
-          className="w-full max-w-md transition-all duration-700"
-          style={{
-            opacity: mounted ? 1 : 0,
-            transform: mounted ? "translateY(0)" : "translateY(16px)",
-          }}
-        >
-          {/* Mobile logo */}
-          <div className="text-center mb-6 lg:hidden">
-            <FireScopeBrandMark height={56} variant="plain" className="mx-auto brightness-0 invert opacity-90 mb-3" />
-            <p className="text-white/50 flex items-center justify-center gap-2 text-sm">
-              <Flame className="h-3.5 w-3.5 text-orange-400" aria-hidden />
-              Wildfire risk prediction & monitoring
-            </p>
-          </div>
+      {/* Right panel: auth form */}
+      <main className="fs-auth-main">
+        <div className="fs-auth-inner">
+          <div className="fs-auth-mobile-brand">{brand}</div>
 
-          <GlowCard glowColor="red" customSize className="w-full !aspect-auto !grid-rows-none !p-0 !shadow-none !gap-0">
-          <Card className="shadow-2xl border-0 bg-white/95 backdrop-blur-xl rounded-2xl">
-            <Tabs defaultValue="login" className="w-full" onValueChange={() => { setError(null); setSuccess(null); }}>
-              <CardHeader className="space-y-1 pb-4">
-                <TabsList className="grid w-full grid-cols-2 h-11">
-                  <TabsTrigger value="login" className="text-sm font-medium">Sign In</TabsTrigger>
-                  <TabsTrigger value="signup" className="text-sm font-medium">Create Account</TabsTrigger>
+          <Card style={{ gap: 0, boxShadow: "0 1px 3px rgba(28,25,23,.08)", borderColor: "#e7e5e4" }}>
+            <Tabs
+              value={tab}
+              className="w-full"
+              onValueChange={(v) => { setTab(v); setError(null); setSuccess(null); setFieldErrors({}); }}
+            >
+              <CardHeader style={{ padding: "16px 16px 12px" }}>
+                <TabsList className="grid w-full grid-cols-2">
+                  <TabsTrigger value="login" className="text-sm font-medium">Sign in</TabsTrigger>
+                  <TabsTrigger value="signup" className="text-sm font-medium">Create account</TabsTrigger>
                 </TabsList>
               </CardHeader>
 
               {/* Login Tab */}
-              <TabsContent value="login" className="mt-0">
-                <form onSubmit={handleLogin}>
-                  <CardContent className="space-y-4 pt-0">
+              <TabsContent value="login" className="mt-0" tabIndex={-1}>
+                <form ref={loginFormRef} onSubmit={handleLogin} noValidate>
+                  <CardContent className="space-y-4" style={{ padding: "4px 16px 0" }}>
                     <div>
-                      <CardTitle className="text-2xl font-bold">Welcome back</CardTitle>
-                      <CardDescription className="mt-1">
-                        Enter your credentials to access your dashboard
+                      <CardTitle aria-level={2} role="heading" className="font-bold" style={{ fontSize: 22, color: "#1c1917" }}>Welcome back</CardTitle>
+                      <CardDescription className="text-sm" style={{ marginTop: 6, color: "#57534e" }}>
+                        Sign in to see alerts for your saved places.
                       </CardDescription>
                     </div>
 
                     <div className="space-y-2">
                       <Label htmlFor="login-email">Email</Label>
-                      <div className="relative group">
-                        <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground transition-colors group-focus-within:text-red-500" />
+                      <div className="relative">
+                        <Mail className="fs-auth-field-icon" aria-hidden />
                         <Input
                           id="login-email"
                           type="email"
-                          placeholder="your.email@example.com"
-                          className="pl-10 h-11 transition-shadow focus:shadow-md focus:shadow-red-500/5"
+                          inputMode="email"
+                          autoComplete="email"
+                          autoCapitalize="none"
+                          spellCheck={false}
+                          placeholder="name@example.com"
+                          className="pl-10"
                           value={loginEmail}
-                          onChange={(e) => setLoginEmail(e.target.value)}
+                          onChange={(e) => { setLoginEmail(e.target.value); clearFieldError("login-email"); }}
+                          aria-invalid={!!fieldErrors["login-email"]}
+                          aria-describedby={describedBy("login-email")}
                           required
                         />
                       </div>
+                      <FieldError id="login-email-error" message={fieldErrors["login-email"]} />
                     </div>
 
                     <div className="space-y-2">
                       <Label htmlFor="login-password">Password</Label>
-                      <div className="relative group">
-                        <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground transition-colors group-focus-within:text-red-500" />
+                      <div className="relative">
+                        <Lock className="fs-auth-field-icon" aria-hidden />
                         <Input
                           id="login-password"
                           type={showPassword ? "text" : "password"}
-                          placeholder="••••••••"
-                          className="pl-10 pr-10 h-11 transition-shadow focus:shadow-md focus:shadow-red-500/5"
+                          autoComplete="current-password"
+                          className="pl-10"
+                          style={{ paddingRight: 48 }}
                           value={loginPassword}
-                          onChange={(e) => setLoginPassword(e.target.value)}
+                          onChange={(e) => { setLoginPassword(e.target.value); clearFieldError("login-password"); }}
+                          aria-invalid={!!fieldErrors["login-password"]}
+                          aria-describedby={describedBy("login-password")}
                           required
                         />
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                          aria-label={showPassword ? "Hide password" : "Show password"}
-                        >
-                          {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        </button>
+                        {passwordToggle("login-password")}
                       </div>
+                      <FieldError id="login-password-error" message={fieldErrors["login-password"]} />
                     </div>
 
-                    <div className="flex items-center justify-between text-sm">
-                      <label className="flex items-center space-x-2 cursor-pointer">
-                        <input type="checkbox" className="rounded border-gray-300 text-red-500 focus:ring-red-500" />
-                        <span className="text-muted-foreground">Remember me</span>
-                      </label>
-                      <button type="button" className="text-red-500 hover:text-red-600 transition-colors font-medium">
+                    <div className="text-sm">
+                      <button
+                        type="button"
+                        className="fs-auth-link"
+                        style={{ marginLeft: -4 }}
+                        aria-expanded={showResetHelp}
+                        aria-controls="reset-help"
+                        onClick={() => setShowResetHelp(!showResetHelp)}
+                      >
                         Forgot password?
                       </button>
+                      {showResetHelp && (
+                        <p id="reset-help" className="text-sm" style={{ margin: "4px 0 0", color: "#44403c", lineHeight: 1.5 }}>
+                          Password reset isn't available yet. You can create a new account with another email, or continue as a guest.
+                        </p>
+                      )}
                     </div>
                   </CardContent>
 
-                  <CardFooter className="flex flex-col space-y-4">
-                    {error && (
-                      <div className="flex items-center gap-2 w-full rounded-lg bg-red-50 border border-red-200 px-3 py-2 animate-[fadeIn_0.2s_ease-out]">
-                        <div className="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0" />
-                        <p className="text-sm text-red-600">{error}</p>
-                      </div>
-                    )}
-                    {success && (
-                      <div className="flex items-center gap-2 w-full rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 animate-[fadeIn_0.2s_ease-out]">
-                        <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-                        <p className="text-sm text-emerald-600">{success}</p>
-                      </div>
-                    )}
-                    <Button
-                      type="submit"
-                      variant="outline"
-                      className="w-full h-11 border-2 border-red-500 text-black font-medium hover:bg-red-500 hover:text-white active:bg-red-600 transition-all duration-200"
-                      disabled={isLoading}
-                    >
+                  <CardFooter className="flex flex-col" style={{ padding: "16px 16px 0" }}>
+                    <FormMessages error={error} status={success} />
+                    <Button type="submit" className="fs-auth-primary" disabled={isLoading} aria-busy={isLoading}>
                       {isLoading ? (
-                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                        <Loader2 className="h-4 w-4 fs-auth-spin" aria-hidden />
                       ) : (
-                        <ArrowRight className="h-4 w-4 mr-2" />
+                        <ArrowRight className="h-4 w-4" aria-hidden />
                       )}
-                      {isLoading ? "Signing in..." : "Sign In"}
+                      {isLoading ? "Signing in..." : "Sign in"}
                     </Button>
-
-                    <div className="relative">
-                      <div className="absolute inset-0 flex items-center">
-                        <span className="w-full border-t" />
-                      </div>
-                      <div className="relative flex justify-center text-xs uppercase">
-                        <span className="bg-white px-2 text-muted-foreground">Or continue with</span>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <Button variant="outline" type="button" className="h-11 hover:bg-gray-50 transition-colors">
-                        <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24">
-                          <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
-                          <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
-                          <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
-                          <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
-                        </svg>
-                        Google
-                      </Button>
-                      <Button variant="outline" type="button" className="h-11 hover:bg-gray-50 transition-colors">
-                        <svg className="mr-2 h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
-                          <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
-                        </svg>
-                        GitHub
-                      </Button>
-                    </div>
                   </CardFooter>
                 </form>
               </TabsContent>
 
               {/* Signup Tab */}
-              <TabsContent value="signup" className="mt-0">
-                <form onSubmit={handleSignup}>
-                  <CardContent className="space-y-4 pt-0">
+              <TabsContent value="signup" className="mt-0" tabIndex={-1}>
+                <form ref={signupFormRef} onSubmit={handleSignup} noValidate>
+                  <CardContent className="space-y-4" style={{ padding: "4px 16px 0" }}>
                     <div>
-                      <CardTitle className="text-2xl font-bold">Create an account</CardTitle>
-                      <CardDescription className="mt-1">
-                        Get started with wildfire monitoring and alerts
+                      <CardTitle aria-level={2} role="heading" className="font-bold" style={{ fontSize: 22, color: "#1c1917" }}>Create an account</CardTitle>
+                      <CardDescription className="text-sm" style={{ marginTop: 6, color: "#57534e" }}>
+                        Free. Save your places and get alerts when their risk goes up.
                       </CardDescription>
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="signup-name">Full Name</Label>
-                      <div className="relative group">
-                        <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground transition-colors group-focus-within:text-red-500" />
-                        <Input
-                          id="signup-name"
-                          type="text"
-                          placeholder="John Doe"
-                          className="pl-10 h-11 transition-shadow focus:shadow-md focus:shadow-red-500/5"
-                          value={signupName}
-                          onChange={(e) => setSignupName(e.target.value)}
-                          required
-                        />
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
                       <Label htmlFor="signup-email">Email</Label>
-                      <div className="relative group">
-                        <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground transition-colors group-focus-within:text-red-500" />
+                      <div className="relative">
+                        <Mail className="fs-auth-field-icon" aria-hidden />
                         <Input
                           id="signup-email"
                           type="email"
-                          placeholder="your.email@example.com"
-                          className="pl-10 h-11 transition-shadow focus:shadow-md focus:shadow-red-500/5"
+                          inputMode="email"
+                          autoComplete="email"
+                          autoCapitalize="none"
+                          spellCheck={false}
+                          placeholder="name@example.com"
+                          className="pl-10"
                           value={signupEmail}
-                          onChange={(e) => setSignupEmail(e.target.value)}
+                          onChange={(e) => { setSignupEmail(e.target.value); clearFieldError("signup-email"); }}
+                          aria-invalid={!!fieldErrors["signup-email"]}
+                          aria-describedby={describedBy("signup-email")}
                           required
                         />
                       </div>
+                      <FieldError id="signup-email-error" message={fieldErrors["signup-email"]} />
                     </div>
 
                     <div className="space-y-2">
                       <Label htmlFor="signup-password">Password</Label>
-                      <div className="relative group">
-                        <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground transition-colors group-focus-within:text-red-500" />
+                      <div className="relative">
+                        <Lock className="fs-auth-field-icon" aria-hidden />
                         <Input
                           id="signup-password"
                           type={showPassword ? "text" : "password"}
-                          placeholder="••••••••"
-                          className="pl-10 pr-10 h-11 transition-shadow focus:shadow-md focus:shadow-red-500/5"
+                          autoComplete="new-password"
+                          className="pl-10"
+                          style={{ paddingRight: 48 }}
                           value={signupPassword}
-                          onChange={(e) => setSignupPassword(e.target.value)}
+                          onChange={(e) => { setSignupPassword(e.target.value); clearFieldError("signup-password"); }}
+                          aria-invalid={!!fieldErrors["signup-password"]}
+                          aria-describedby={describedBy("signup-password", "signup-password-hint")}
                           required
                           minLength={8}
                         />
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                          aria-label={showPassword ? "Hide password" : "Show password"}
-                        >
-                          {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        </button>
+                        {passwordToggle("signup-password")}
                       </div>
-                      {signupPassword.length > 0 && (
-                        <div className="flex items-center gap-2 animate-[fadeIn_0.2s_ease-out]">
-                          <div className="flex-1 flex gap-1">
-                            {[1, 2, 3].map((i) => (
-                              <div
-                                key={i}
-                                className={`h-1 flex-1 rounded-full transition-colors duration-300 ${
-                                  i <= passwordStrength ? strengthColor : "bg-gray-200"
-                                }`}
-                              />
-                            ))}
-                          </div>
-                          <span className="text-xs text-muted-foreground">{strengthLabel}</span>
-                        </div>
-                      )}
+                      <div id="signup-password-hint" className="flex items-center gap-2">
+                        <span className="text-sm" style={{ color: "#57534e" }}>At least 8 characters.</span>
+                        {passwordStrength > 0 && (
+                          <>
+                            <span className="flex-1 flex gap-1" style={{ minWidth: 48 }} aria-hidden>
+                              {[1, 2, 3].map((i) => (
+                                <span key={i} className="flex-1 rounded-full" style={{ height: 4, background: i <= passwordStrength ? strengthColor : "#e7e5e4" }} />
+                              ))}
+                            </span>
+                            <span className="text-sm" style={{ color: "#44403c" }}>Strength: {strengthLabel}</span>
+                          </>
+                        )}
+                      </div>
+                      <FieldError id="signup-password-error" message={fieldErrors["signup-password"]} />
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="signup-confirm-password">Confirm Password</Label>
-                      <div className="relative group">
-                        <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground transition-colors group-focus-within:text-red-500" />
+                      <Label htmlFor="signup-confirm-password">Confirm password</Label>
+                      <div className="relative">
+                        <Lock className="fs-auth-field-icon" aria-hidden />
                         <Input
                           id="signup-confirm-password"
                           type={showPassword ? "text" : "password"}
-                          placeholder="••••••••"
-                          className="pl-10 h-11 transition-shadow focus:shadow-md focus:shadow-red-500/5"
+                          autoComplete="new-password"
+                          className="pl-10"
+                          style={{ paddingRight: 40 }}
                           value={signupConfirmPassword}
-                          onChange={(e) => setSignupConfirmPassword(e.target.value)}
+                          onChange={(e) => { setSignupConfirmPassword(e.target.value); clearFieldError("signup-confirm-password"); }}
+                          aria-invalid={!!fieldErrors["signup-confirm-password"]}
+                          aria-describedby={describedBy("signup-confirm-password")}
                           required
                           minLength={8}
                         />
                         {signupConfirmPassword.length > 0 && signupPassword === signupConfirmPassword && (
-                          <CheckCircle2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-emerald-500 animate-[fadeIn_0.2s_ease-out]" />
+                          <CheckCircle2 className="h-4 w-4" style={{ position: "absolute", right: 14, top: 14, color: "#059669" }} aria-label="Passwords match" />
                         )}
                       </div>
+                      <FieldError id="signup-confirm-password-error" message={fieldErrors["signup-confirm-password"]} />
                     </div>
 
-                    <div className="flex items-start space-x-2">
-                      <input type="checkbox" required className="mt-1 rounded border-gray-300 text-red-500 focus:ring-red-500" />
-                      <label className="text-sm text-muted-foreground">
-                        I agree to the{" "}
-                        <button type="button" className="text-red-500 hover:text-red-600 font-medium">Terms of Service</button>{" "}
-                        and{" "}
-                        <button type="button" className="text-red-500 hover:text-red-600 font-medium">Privacy Policy</button>
+                    <div>
+                      <label htmlFor="signup-terms" className="flex items-center gap-3 text-sm" style={{ minHeight: 44, color: "#44403c", cursor: "pointer" }}>
+                        <input
+                          id="signup-terms"
+                          type="checkbox"
+                          checked={signupTerms}
+                          onChange={(e) => { setSignupTerms(e.target.checked); clearFieldError("signup-terms"); }}
+                          aria-invalid={!!fieldErrors["signup-terms"]}
+                          aria-describedby={describedBy("signup-terms")}
+                          style={{ width: 20, height: 20, accentColor: "#b91c1c", flexShrink: 0 }}
+                        />
+                        I agree to the Terms of Service and Privacy Policy
                       </label>
+                      <FieldError id="signup-terms-error" message={fieldErrors["signup-terms"]} />
                     </div>
                   </CardContent>
 
-                  <CardFooter className="flex flex-col space-y-4">
-                    {error && (
-                      <div className="flex items-center gap-2 w-full rounded-lg bg-red-50 border border-red-200 px-3 py-2 animate-[fadeIn_0.2s_ease-out]">
-                        <div className="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0" />
-                        <p className="text-sm text-red-600">{error}</p>
-                      </div>
-                    )}
-                    {success && (
-                      <div className="flex items-center gap-2 w-full rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 animate-[fadeIn_0.2s_ease-out]">
-                        <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-                        <p className="text-sm text-emerald-600">{success}</p>
-                      </div>
-                    )}
-                    <Button
-                      type="submit"
-                      variant="outline"
-                      className="w-full h-11 border-2 border-red-500 text-black font-medium hover:bg-red-500 hover:text-white active:bg-red-600 transition-all duration-200"
-                      disabled={isLoading}
-                    >
+                  <CardFooter className="flex flex-col" style={{ padding: "16px 16px 0" }}>
+                    <FormMessages error={error} status={success} />
+                    <Button type="submit" className="fs-auth-primary" disabled={isLoading} aria-busy={isLoading}>
                       {isLoading ? (
-                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                        <Loader2 className="h-4 w-4 fs-auth-spin" aria-hidden />
                       ) : (
-                        <ArrowRight className="h-4 w-4 mr-2" />
+                        <ArrowRight className="h-4 w-4" aria-hidden />
                       )}
-                      {isLoading ? "Creating account..." : "Create Account"}
+                      {isLoading ? "Creating account..." : "Create account"}
                     </Button>
-
-                    <div className="relative">
-                      <div className="absolute inset-0 flex items-center">
-                        <span className="w-full border-t" />
-                      </div>
-                      <div className="relative flex justify-center text-xs uppercase">
-                        <span className="bg-white px-2 text-muted-foreground">Or continue with</span>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <Button variant="outline" type="button" className="h-11 hover:bg-gray-50 transition-colors">
-                        <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24">
-                          <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
-                          <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
-                          <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
-                          <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
-                        </svg>
-                        Google
-                      </Button>
-                      <Button variant="outline" type="button" className="h-11 hover:bg-gray-50 transition-colors">
-                        <svg className="mr-2 h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
-                          <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
-                        </svg>
-                        GitHub
-                      </Button>
-                    </div>
                   </CardFooter>
                 </form>
               </TabsContent>
             </Tabs>
-          </Card>
-          </GlowCard>
 
-          <p className="text-center text-xs text-white/30 mt-6 leading-relaxed">
-            Wildfire Prediction Senior Research Project — California State University, Northridge
+            {/* Guest access: shared by both tabs, right under the submit button */}
+            <div style={{ padding: "12px 16px 16px" }}>
+              <div className="flex items-center gap-3 text-sm" style={{ color: "#57534e", margin: "4px 0 12px" }} aria-hidden>
+                <span className="flex-1" style={{ height: 1, background: "#e7e5e4" }} />
+                or
+                <span className="flex-1" style={{ height: 1, background: "#e7e5e4" }} />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => onAuthSuccess?.()}
+                className="fs-auth-secondary"
+                aria-describedby="guest-hint"
+              >
+                Continue as guest
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </Button>
+              <p id="guest-hint" className="text-sm text-center" style={{ color: "#57534e", margin: "8px 0 0" }}>
+                View maps, risk, shelters, and news. No account needed.
+              </p>
+            </div>
+          </Card>
+
+          <p className="text-center text-xs" style={{ color: "#57534e", marginTop: 20, lineHeight: 1.6 }}>
+            Wildfire Prediction Senior Research Project, California State University, Northridge
             <br />
             Ido Cohen, Alex Hernandez-Abrego, Sannia Jean, Ivan Lopez, Tony Song
           </p>
-
-          <div className="text-center mt-4">
-            <Button
-              variant="ghost"
-              onClick={() => onAuthSuccess?.()}
-              className="text-white/40 hover:text-white/70 hover:bg-white/5"
-            >
-              Continue without login
-              <ArrowRight className="h-3.5 w-3.5 ml-1.5" />
-            </Button>
-          </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

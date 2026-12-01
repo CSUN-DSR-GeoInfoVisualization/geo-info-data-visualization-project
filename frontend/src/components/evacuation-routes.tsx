@@ -35,6 +35,50 @@ import Supercluster from 'supercluster';
 import { apiFetch } from '../services/api';
 import { SavedLocationsOverlay } from './GoogleRiskMap';
 
+type EvacCounts = { orders: number; warnings: number; shelterInPlace: number };
+type ShelterFeed = { count: number; asOf?: string; downSources: string[] } | 'error';
+
+/** Pacific time, 24-hour, e.g. "Nov 30, 14:05 PT". */
+const fmtPT = (v: string | number | Date) => {
+  const d = new Date(v);
+  if (isNaN(d.getTime())) return String(v);
+  return d.toLocaleString('en-US', {
+    timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }) + ' PT';
+};
+
+// Inline colors: the precompiled Tailwind CSS lacks most *-50/*-700 tints
+// used here, so those classes rendered as nothing. Text colors are >= 4.5:1
+// on their own background.
+const TONE = {
+  red:     { bg: '#fef2f2', border: '#fca5a5', text: '#b91c1c' },
+  orange:  { bg: '#fff7ed', border: '#fdba74', text: '#c2410c' },
+  purple:  { bg: '#faf5ff', border: '#d8b4fe', text: '#7e22ce' },
+  emerald: { bg: '#ecfdf5', border: '#6ee7b7', text: '#047857' },
+  amber:   { bg: '#fffbeb', border: '#fcd34d', text: '#92400e' },
+  yellow:  { bg: '#fefce8', border: '#fde047', text: '#854d0e' },
+  zinc:    { bg: '#f8fafc', border: '#cbd5e1', text: '#334155' },
+} as const;
+type Tone = keyof typeof TONE;
+const toneBox = (t: Tone): React.CSSProperties => ({ background: TONE[t].bg, borderColor: TONE[t].border });
+const MUTED = '#64748b'; // slate-500, 4.76:1 on white
+
+function useMedia(query: string) {
+  const [match, setMatch] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const on = () => setMatch(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, [query]);
+  return match;
+}
+const TOUCH: React.CSSProperties = { minHeight: 44 };
+const DL: React.CSSProperties = { gridTemplateColumns: 'minmax(84px, 1fr) 2fr', columnGap: 12, rowGap: 8 };
+const SOURCE: React.CSSProperties = { fontSize: 11, color: MUTED, borderColor: '#f1f5f9', paddingTop: 8 };
+const pill = (t: Tone): React.CSSProperties => ({ ...toneBox(t), color: TONE[t].text, fontWeight: 600, paddingLeft: 10, paddingRight: 10 });
+
 const evacuationZones = [
   {
     id: "zone-a",
@@ -129,6 +173,24 @@ const safetyChecklist = {
   ]
 };
 
+// Real statewide numbers only. 211 is California's 24/7 disaster info and
+// shelter referral line; 1-800-RED-CROSS is the American Red Cross.
+const EMERGENCY_CONTACTS = [
+  { name: 'Emergency Services', desc: 'Fire, police, medical. Call if you are in danger.', tel: '911', display: '911', urgent: true },
+  { name: '211 California', desc: '24/7 disaster info: open shelters, evacuation help, local resources', tel: '211', display: '211', urgent: false },
+  { name: 'American Red Cross', desc: 'Shelter and disaster assistance', tel: '+18007332767', display: '1-800-RED-CROSS', urgent: false },
+];
+
+type ChecklistLevel = keyof typeof safetyChecklist;
+const CHECKLIST_LEVELS: Array<{
+  key: ChecklistLevel; emoji: string; label: string; hint: string; tone: Tone; activeBg: string; activeFg: string;
+}> = [
+  { key: 'prepare', emoji: '📋', label: 'Prepare', hint: 'Before fire season: do these once, ahead of time.', tone: 'zinc', activeBg: '#0f172a', activeFg: '#ffffff' },
+  { key: 'fireWatch', emoji: '⚠️', label: 'Fire Watch', hint: 'High fire danger or a fire nearby: get ready to leave quickly.', tone: 'yellow', activeBg: '#fbbf24', activeFg: '#422006' },
+  { key: 'evacuationWarning', emoji: '🚨', label: 'Warning', hint: 'Evacuation warning for your zone: be ready to go; leave now if you need extra time.', tone: 'orange', activeBg: '#c2410c', activeFg: '#ffffff' },
+  { key: 'evacuateNow', emoji: '🔥', label: 'Evacuate Now', hint: 'Evacuation order for your zone: leave immediately.', tone: 'red', activeBg: '#b91c1c', activeFg: '#ffffff' },
+];
+
 // Deck.gl overlay component with clustering
 function FireFacilitiesOverlay({
   smallDots = false,
@@ -145,13 +207,15 @@ function FireFacilitiesOverlay({
   onRouteTo?: (target: { lat: number; lng: number; label: string }) => void;
   showFires?: boolean;
   showEvacZones?: boolean;
-  onZonesLoaded?: (c: { orders: number; warnings: number; shelterInPlace: number }) => void;
+  /** null = the feed request failed (count unknown, not zero). */
+  onZonesLoaded?: (c: EvacCounts | null) => void;
   fitBoundsRef?: React.MutableRefObject<(() => void) | null>;
-  onSheltersLoaded?: (count: number) => void;
+  onSheltersLoaded?: (r: ShelterFeed) => void;
   fitSheltersRef?: React.MutableRefObject<(() => void) | null>;
-  onFiresLoaded?: (count: number) => void;
+  onFiresLoaded?: (count: number | null) => void;
 }) {
   const map = useMap();
+  const narrow = useMedia('(max-width: 767px)');
   // Ref-based overlay (v2.7 GoogleRiskMap pattern): create the deck.gl
   // overlay ONCE on mount, then call setProps({layers}) on every state
   // change. Was useState before — that recreated the GoogleMapsOverlay on
@@ -185,11 +249,12 @@ function FireFacilitiesOverlay({
   // shelter icons so only ONE deck.gl canvas exists on this map.
   useEffect(() => {
     apiFetch('/fire-perimeters')
-      .then((r) => (r.ok ? r.json() : { features: [] }))
+      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((data) => {
-        if (data?.features) { setFirePerimeters(data); onFiresLoaded?.(data.features.length); }
+        if (!Array.isArray(data?.features)) throw new Error('bad payload');
+        setFirePerimeters(data); onFiresLoaded?.(data.features.length);
       })
-      .catch((e) => console.warn('NIFC perimeters fetch failed (evac):', e));
+      .catch((e) => { console.warn('NIFC perimeters fetch failed (evac):', e); onFiresLoaded?.(null); });
   }, []);
 
   // Statewide CA active evacuation orders/warnings (Cal OES / Genasys aggregated)
@@ -197,9 +262,10 @@ function FireFacilitiesOverlay({
     let cancelled = false;
     const load = () => {
       apiFetch('/evacuation-zones')
-        .then((r) => (r.ok ? r.json() : { features: [] }))
+        .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
         .then((data) => {
-          if (!cancelled && data?.features) {
+          if (!Array.isArray(data?.features)) throw new Error('bad payload');
+          if (!cancelled) {
             setEvacZones(data);
             // The Cal OES feed mixes Orders and Warnings — count them separately
             // so the header is accurate (not "N orders" when some are warnings).
@@ -213,7 +279,7 @@ function FireFacilitiesOverlay({
             onZonesLoaded?.({ orders, warnings, shelterInPlace });
           }
         })
-        .catch((e) => console.warn('Evac zones fetch failed:', e));
+        .catch((e) => { console.warn('Evac zones fetch failed:', e); if (!cancelled) onZonesLoaded?.(null); });
     };
     load();
     const interval = setInterval(load, 60_000);
@@ -300,9 +366,16 @@ function FireFacilitiesOverlay({
     let cancelled = false;
     const load = () => {
       apiFetch('/shelters?state=CA')
-        .then(response => response.json())
+        .then(response => { if (!response.ok) throw new Error(`HTTP ${response.status}`); return response.json(); })
         .then(data => {
           if (cancelled) return;
+          // Backend contract: source_status "down" (or every source ok:false)
+          // means the feed is unreachable, so an empty list is UNKNOWN, not zero.
+          const sources: any[] = Array.isArray(data?.sources) ? data.sources : [];
+          if (!Array.isArray(data?.features) || data.error || data.source_status === 'down'
+              || (sources.length > 0 && sources.every((x) => x?.ok === false))) {
+            throw new Error(data?.error || 'shelter source down');
+          }
           // User-facing page shows ONLY shelters that are currently OPEN.
           // Defensive CA-bbox filter on top of the server-side state=CA filter
           // guards against any upstream feed bugs that slip a non-CA row in.
@@ -316,10 +389,15 @@ function FireFacilitiesOverlay({
           });
           console.log('Active CA shelters:', filtered.length, '/', (data.features || []).length, 'total');
           setFacilitiesData(filtered);
-          onSheltersLoaded?.(filtered.length);
+          onSheltersLoaded?.({
+            count: filtered.length,
+            asOf: data.fetched_at || data.updated_at,
+            downSources: sources.filter((x) => x?.ok === false).map((x) => String(x.label || x.name)),
+          });
         })
         .catch(error => {
           console.error('Error loading shelter data:', error);
+          if (!cancelled) onSheltersLoaded?.('error');
         });
     };
     load();
@@ -703,17 +781,21 @@ function FireFacilitiesOverlay({
           Wrapper is pointer-events-none so map clicks pass through the empty
           space beside the legend; the legend card itself re-enables pointer
           events so users can still interact with any links inside it. */}
-      <div className="absolute top-3 right-3 z-[5] pointer-events-none">
-        <div className="pointer-events-auto">
-          <ShelterEvacLegend />
+      {/* Hidden on phones: it covered half the map, and the full legend sits
+          directly below the map anyway. */}
+      {!narrow && (
+        <div style={{ position: 'absolute', top: 12, right: 12, zIndex: 5, pointerEvents: 'none' }}>
+          <div style={{ pointerEvents: 'auto' }}>
+            <ShelterEvacLegend />
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Fire perimeter info — fire-specific fields only. */}
       <CenteredInfoCard
         open={!!fireTooltip}
         onClose={() => setFireTooltip(null)}
-        accent="bg-red-700"
+        accent="bg-red-600"
         title={fireTooltip?.props?.poly_IncidentName || fireTooltip?.props?.attr_IncidentName || 'Active Fire'}
         subtitle={(() => {
           const p = fireTooltip?.props || {};
@@ -726,35 +808,29 @@ function FireFacilitiesOverlay({
           const p = fireTooltip.props;
           const pct = p.attr_PercentContained == null ? null : Number(p.attr_PercentContained);
           const containedLabel =
-            pct == null ? 'Unknown' :
-            pct >= 100  ? `${pct}% — fully contained` :
-            pct >= 50   ? `${pct}% — 50–99% contained` :
-            pct >= 25   ? `${pct}% — 25–49% contained` :
-            `${pct}% — 0–24% contained (uncontrolled)`;
-          const containedBg =
-            pct == null ? 'bg-zinc-100 text-zinc-700 border-zinc-200' :
-            pct >= 100  ? 'bg-white text-zinc-700 border-zinc-300' :
-            pct >= 50   ? 'bg-yellow-100 text-yellow-900 border-yellow-200' :
-            pct >= 25   ? 'bg-orange-100 text-orange-900 border-orange-200' :
-            'bg-red-100 text-red-900 border-red-200';
-          const discovered = p.attr_FireDiscoveryDateTime ? new Date(Number(p.attr_FireDiscoveryDateTime)).toLocaleString() : null;
+            pct == null ? 'Containment not reported' :
+            pct >= 100  ? `${pct}% contained (fully contained)` :
+            `${pct}% contained`;
+          const containedTone: Tone =
+            pct == null || pct >= 100 ? 'zinc' : pct >= 50 ? 'yellow' : pct >= 25 ? 'orange' : 'red';
+          const discovered = p.attr_FireDiscoveryDateTime ? fmtPT(Number(p.attr_FireDiscoveryDateTime)) : null;
           return (
             <div className="space-y-3">
-              <span className={`inline-block px-2.5 py-1 rounded-md text-xs font-semibold border ${containedBg}`}>
+              <span className="inline-block py-1 rounded-md text-xs border" style={pill(containedTone)}>
                 {containedLabel}
               </span>
-              <dl className="grid grid-cols-3 gap-x-3 gap-y-2 text-xs">
-                {p.poly_GISAcres != null && (<><dt className="col-span-1 text-zinc-500">Acres burned</dt><dd className="col-span-2">{Number(p.poly_GISAcres).toLocaleString(undefined, { maximumFractionDigits: 2 })}</dd></>)}
-                {p.poly_FeatureCategory && (<><dt className="col-span-1 text-zinc-500">Type</dt><dd className="col-span-2">{p.poly_FeatureCategory}</dd></>)}
-                {p.attr_POOCounty && (<><dt className="col-span-1 text-zinc-500">County</dt><dd className="col-span-2">{p.attr_POOCounty}</dd></>)}
-                {p.attr_POOState && (<><dt className="col-span-1 text-zinc-500">State</dt><dd className="col-span-2">{p.attr_POOState}</dd></>)}
-                {discovered && (<><dt className="col-span-1 text-zinc-500">Discovered</dt><dd className="col-span-2">{discovered}</dd></>)}
-                {p.attr_FireCause && (<><dt className="col-span-1 text-zinc-500">Cause</dt><dd className="col-span-2">{p.attr_FireCause}</dd></>)}
-                {p.attr_IncidentManagementOrg && (<><dt className="col-span-1 text-zinc-500">Managing org</dt><dd className="col-span-2">{p.attr_IncidentManagementOrg}</dd></>)}
-                {p.attr_IncidentTypeCategory && (<><dt className="col-span-1 text-zinc-500">Incident type</dt><dd className="col-span-2">{p.attr_IncidentTypeCategory}</dd></>)}
-                {p.attr_UniqueFireIdentifier && (<><dt className="col-span-1 text-zinc-500">Fire ID</dt><dd className="col-span-2 font-mono text-[11px]">{p.attr_UniqueFireIdentifier}</dd></>)}
+              <dl className="grid text-xs" style={DL}>
+                {p.poly_GISAcres != null && (<><dt style={{ color: MUTED }}>Acres burned</dt><dd className="col-span-2">{Number(p.poly_GISAcres).toLocaleString(undefined, { maximumFractionDigits: 2 })}</dd></>)}
+                {p.poly_FeatureCategory && (<><dt style={{ color: MUTED }}>Type</dt><dd className="col-span-2">{p.poly_FeatureCategory}</dd></>)}
+                {p.attr_POOCounty && (<><dt style={{ color: MUTED }}>County</dt><dd className="col-span-2">{p.attr_POOCounty}</dd></>)}
+                {p.attr_POOState && (<><dt style={{ color: MUTED }}>State</dt><dd className="col-span-2">{p.attr_POOState}</dd></>)}
+                {discovered && (<><dt style={{ color: MUTED }}>Discovered</dt><dd className="col-span-2">{discovered}</dd></>)}
+                {p.attr_FireCause && (<><dt style={{ color: MUTED }}>Cause</dt><dd className="col-span-2">{p.attr_FireCause}</dd></>)}
+                {p.attr_IncidentManagementOrg && (<><dt style={{ color: MUTED }}>Managing org</dt><dd className="col-span-2">{p.attr_IncidentManagementOrg}</dd></>)}
+                {p.attr_IncidentTypeCategory && (<><dt style={{ color: MUTED }}>Incident type</dt><dd className="col-span-2">{p.attr_IncidentTypeCategory}</dd></>)}
+                {p.attr_UniqueFireIdentifier && (<><dt style={{ color: MUTED }}>Fire ID</dt><dd style={{ fontFamily: 'ui-monospace, monospace', fontSize: 11 }}>{p.attr_UniqueFireIdentifier}</dd></>)}
               </dl>
-              <div className="pt-2 border-t border-zinc-100 text-[11px] text-zinc-400">
+              <div className="border-t" style={SOURCE}>
                 Source: NIFC WFIGS Interagency Perimeters (live, year-to-date active California fires).
               </div>
             </div>
@@ -767,8 +843,8 @@ function FireFacilitiesOverlay({
         open={!!zoneTooltip}
         onClose={() => setZoneTooltip(null)}
         accent={
-          zoneTooltip?.props?.STATUS?.toLowerCase().includes('order')   ? 'bg-red-700'    :
-          zoneTooltip?.props?.STATUS?.toLowerCase().includes('warning') ? 'bg-amber-600'  :
+          zoneTooltip?.props?.STATUS?.toLowerCase().includes('order')   ? 'bg-red-600'    :
+          zoneTooltip?.props?.STATUS?.toLowerCase().includes('warning') ? 'bg-orange-500' :
           zoneTooltip?.props?.STATUS?.toLowerCase().includes('shelter') ? 'bg-purple-600' :
           'bg-yellow-500'
         }
@@ -779,46 +855,50 @@ function FireFacilitiesOverlay({
           const p = zoneTooltip.props;
           const status: string = p.STATUS || '';
           const lower = status.toLowerCase();
-          const statusBg =
-            lower.includes('order')   ? 'bg-red-100 text-red-900 border-red-200' :
-            lower.includes('warning') ? 'bg-amber-100 text-amber-900 border-amber-200' :
-            lower.includes('shelter') ? 'bg-purple-100 text-purple-900 border-purple-200' :
-            'bg-yellow-100 text-yellow-900 border-yellow-200';
+          const statusTone: Tone =
+            lower.includes('order')   ? 'red' :
+            lower.includes('warning') ? 'orange' :
+            lower.includes('shelter') ? 'purple' : 'yellow';
+          // One plain-language line so residents know what the status asks of them.
+          const meaning =
+            lower.includes('order')   ? 'Leave now. Officials have ordered everyone in this zone to evacuate.' :
+            lower.includes('warning') ? 'Be ready to leave. Go now if you need extra time (pets, medical needs).' :
+            lower.includes('shelter') ? 'Stay indoors where you are. Do not travel into this zone.' :
+            'Stay alert and follow local updates.';
           return (
             <div className="space-y-3">
               {status && (
-                <span className={`inline-block px-2.5 py-1 rounded-md text-xs font-semibold border ${statusBg}`}>
+                <span className="inline-block py-1 rounded-md text-xs border" style={pill(statusTone)}>
                   {status}
                 </span>
               )}
-              <dl className="grid grid-cols-3 gap-x-3 gap-y-2 text-xs">
-                {p.ZONE_ID && (<><dt className="col-span-1 text-zinc-500">Zone ID</dt><dd className="col-span-2 font-mono text-[11px]">{p.ZONE_ID}</dd></>)}
-                {p.COUNTY && (<><dt className="col-span-1 text-zinc-500">County</dt><dd className="col-span-2">{p.COUNTY}</dd></>)}
-                {p.EVENT_TYPE && (<><dt className="col-span-1 text-zinc-500">Event</dt><dd className="col-span-2">{p.EVENT_TYPE}</dd></>)}
+              <p className="text-sm" style={{ color: '#0f172a' }}>{meaning}</p>
+              <dl className="grid text-xs" style={DL}>
+                {p.ZONE_ID && (<><dt style={{ color: MUTED }}>Zone ID</dt><dd style={{ fontFamily: 'ui-monospace, monospace', fontSize: 11 }}>{p.ZONE_ID}</dd></>)}
+                {p.COUNTY && (<><dt style={{ color: MUTED }}>County</dt><dd className="col-span-2">{p.COUNTY}</dd></>)}
+                {p.EVENT_TYPE && (<><dt style={{ color: MUTED }}>Event</dt><dd className="col-span-2">{p.EVENT_TYPE}</dd></>)}
                 {(p.STATEWIDE_LAST_UPDATED || p.EDIT_DATE) && (
                   <>
-                    <dt className="col-span-1 text-zinc-500">Last updated</dt>
-                    <dd className="col-span-2">
-                      {new Date(p.STATEWIDE_LAST_UPDATED || p.EDIT_DATE).toLocaleString()}
-                    </dd>
+                    <dt style={{ color: MUTED }}>Last updated</dt>
+                    <dd>{fmtPT(p.STATEWIDE_LAST_UPDATED || p.EDIT_DATE)}</dd>
                   </>
                 )}
               </dl>
               {p.NOTES && !/test/i.test(String(p.NOTES)) && (
-                <div className="border-l-3 border-amber-500 pl-3 py-1 bg-amber-50/60 text-zinc-900 text-sm rounded-r">
-                  <div className="font-semibold text-xs text-amber-800 mb-0.5">Details</div>
+                <div className="px-3 py-2 text-sm rounded-md border" style={{ ...toneBox('amber'), color: '#0f172a' }}>
+                  <div className="text-xs font-bold" style={{ color: TONE.amber.text }}>Details</div>
                   {p.NOTES}
                 </div>
               )}
               {p.CRITICAL_INFO && (
-                <div className="border-l-3 border-red-500 pl-3 py-1 bg-red-50/60 text-zinc-900 text-sm rounded-r">
-                  <div className="font-semibold text-xs text-red-800 mb-0.5">Critical info</div>
+                <div className="px-3 py-2 text-sm rounded-md border" style={{ ...toneBox('red'), color: '#0f172a' }}>
+                  <div className="text-xs font-bold" style={{ color: TONE.red.text }}>Critical info</div>
                   {p.CRITICAL_INFO}
                 </div>
               )}
               {p.PUBLIC_INFO && (
-                <div className="text-sm text-zinc-700">
-                  <div className="font-semibold text-xs text-zinc-500 mb-0.5">Public info</div>
+                <div className="text-sm">
+                  <div className="text-xs font-bold" style={{ color: MUTED }}>Public info</div>
                   {p.PUBLIC_INFO}
                 </div>
               )}
@@ -828,7 +908,7 @@ function FireFacilitiesOverlay({
                   shelter-in-place order means stay indoors — routing the user
                   INTO the zone would be wrong and unsafe. Directions live only
                   on the open-shelter card below. */}
-              <div className="pt-2 border-t border-zinc-100 text-[11px] text-zinc-400">
+              <div className="border-t" style={SOURCE}>
                 Source: Cal OES statewide aggregation (CA_EVACUATIONS_PROD) — the same feed Watch Duty consumes.
               </div>
             </div>
@@ -840,7 +920,7 @@ function FireFacilitiesOverlay({
       <CenteredInfoCard
         open={!!tooltip}
         onClose={() => setTooltip(null)}
-        accent="bg-emerald-600"
+        accent="bg-green-600"
         title={tooltip?.content?.shelter_name || 'Shelter'}
         subtitle={getFacilityTypeName(tooltip?.content?.facility_usage_code) + (tooltip?.content?.facility_type ? ` · ${tooltip.content.facility_type}` : '')}
       >
@@ -862,20 +942,20 @@ function FireFacilitiesOverlay({
           ];
           return (
             <div className="space-y-3">
-              <dl className="grid grid-cols-3 gap-x-3 gap-y-2 text-xs">
+              <dl className="grid text-xs" style={DL}>
                 {fields.filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) => (
-                  <div key={k} className="contents">
-                    <dt className="col-span-1 text-zinc-500">{k}</dt>
-                    <dd className="col-span-2 text-zinc-800 break-words">{v}</dd>
+                  <div key={k} style={{ display: 'contents' }}>
+                    <dt style={{ color: MUTED }}>{k}</dt>
+                    <dd style={{ overflowWrap: 'anywhere' }}>{v}</dd>
                   </div>
                 ))}
               </dl>
               {s.latitude != null && s.longitude != null && (
-                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-zinc-100">
+                <div className="grid grid-cols-2 gap-2 border-t" style={{ borderColor: "#f1f5f9", paddingTop: 8 }}>
                   {onRouteTo && (
                     <Button
                       size="sm"
-                      className="bg-emerald-600 hover:bg-emerald-700"
+                      style={{ ...TOUCH, background: '#047857', color: 'white' }}
                       onClick={() => {
                         onRouteTo({ lat: s.latitude, lng: s.longitude, label: s.shelter_name || 'Shelter' });
                         setTooltip(null);
@@ -888,13 +968,14 @@ function FireFacilitiesOverlay({
                     href={`https://www.google.com/maps/dir/?api=1&destination=${s.latitude},${s.longitude}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3 py-2"
+                    className="inline-flex items-center justify-center rounded-md bg-blue-600 text-white text-xs font-bold px-3 py-2"
+                    style={TOUCH}
                   >
                     Open in Google Maps
                   </a>
                 </div>
               )}
-              <div className="pt-2 border-t border-zinc-100 text-[11px] text-zinc-400">
+              <div className="border-t" style={SOURCE}>
                 Source: CalOES California Shelter system mirror of the FEMA NSS inventory.
               </div>
             </div>
@@ -977,6 +1058,7 @@ function DirectionsPanel({
   } | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [locFallback, setLocFallback] = useState(false);
   const rendererRef = useRef<google.maps.DirectionsRenderer | null>(null);
 
   // Get user location once the panel opens (or a shelter route is requested)
@@ -990,10 +1072,16 @@ function DirectionsPanel({
         () => {
           setUserLat(34.0522);
           setUserLng(-118.2437);
+          setLocFallback(true);
         }
       );
     }
   }, [open, routeTarget, userLat]);
+
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (open) panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [open, routeTarget]);
 
   // Cleanup renderer on close
   useEffect(() => {
@@ -1110,50 +1198,61 @@ function DirectionsPanel({
   if (!open) return null;
 
   return (
+    <div ref={panelRef} style={{ scrollMarginTop: 96, marginTop: 16 }}>
     <Card className="border-red-200">
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
           <CardTitle className="text-sm flex items-center gap-2">
             <Navigation className="h-4 w-4" /> Evacuation Directions
           </CardTitle>
-          <Button variant="ghost" size="sm" onClick={onClose}>Close</Button>
+          <Button variant="ghost" size="sm" style={TOUCH} onClick={onClose}>Close</Button>
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
         <div>
-          <label className="text-xs font-medium">Your Location</label>
+          <label htmlFor="evac-dir-origin" className="text-xs font-medium">Your location</label>
           <div className="flex gap-2 mt-1">
             <input
+              id="evac-dir-origin"
               type="text"
               value={userLat && userLng ? `${userLat.toFixed(4)}, ${userLng.toFixed(4)}` : "Detecting..."}
               readOnly
-              className="flex-1 rounded-md border px-2 py-1 text-sm bg-muted"
+              className="flex-1 min-w-0 rounded-md border px-2 py-1 text-sm bg-muted"
+              style={TOUCH}
             />
           </div>
+          {locFallback && (
+            <p className="text-xs mt-1" style={{ color: TONE.amber.text }}>
+              Your location is unavailable, so routes start from downtown Los Angeles. Allow location access in your browser for directions from where you are.
+            </p>
+          )}
         </div>
         <div>
-          <label className="text-xs font-medium">Destination</label>
+          <label htmlFor="evac-dir-dest" className="text-xs font-medium">Destination</label>
           <div className="flex gap-2 mt-1">
             <input
+              id="evac-dir-dest"
               type="text"
               value={destination}
               onChange={(e) => setDestination(e.target.value)}
               placeholder="Shelter address or name..."
-              className="flex-1 rounded-md border px-2 py-1 text-sm"
+              className="flex-1 min-w-0 rounded-md border px-2 py-1 text-sm"
+              style={TOUCH}
             />
-            <Button size="sm" variant="outline" onClick={findNearestShelter}>Nearest</Button>
+            <Button size="sm" variant="outline" style={TOUCH} onClick={findNearestShelter}>Nearest</Button>
           </div>
         </div>
         <Button
           size="sm"
           className="w-full"
+          style={TOUCH}
           onClick={calculateRoute}
           disabled={loading || !destination.trim()}
         >
           {loading ? "Calculating..." : "Get Route"}
         </Button>
 
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
 
         {routeInfo && (
           <div className="space-y-2 pt-2 border-t">
@@ -1179,8 +1278,32 @@ function DirectionsPanel({
         )}
       </CardContent>
     </Card>
+    </div>
   );
 }
+
+/** Live-feed status row. role="status" (polite) instead of the Alert default
+ *  role="alert": these refresh every minute and are not emergencies themselves. */
+function StatusBanner({ tone, icon, action, children }: {
+  tone: Tone; icon: React.ReactNode; action?: React.ReactNode; children: React.ReactNode;
+}) {
+  return (
+    // Alert paints a direct <svg> child in currentColor, so the tone color goes on the Alert.
+    <Alert role="status" aria-live="polite" style={{ ...toneBox(tone), color: TONE[tone].text }}>
+      {icon}
+      <AlertDescription>
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="text-sm min-w-0" style={{ color: '#0f172a', flex: '1 1 16rem' }}>{children}</div>
+          {action}
+        </div>
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+const SourceLine = ({ children }: { children: React.ReactNode }) => (
+  <span className="block text-xs mt-1" style={{ color: MUTED }}>{children}</span>
+);
 
 export function EvacuationRoutes() {
   const [selectedZone, setSelectedZone] = useState<string | null>(null);
@@ -1191,11 +1314,19 @@ export function EvacuationRoutes() {
   const [routeTarget, setRouteTarget] = useState<{ lat: number; lng: number; label: string } | null>(null);
   const [showFires, setShowFires] = useState(true);
   const [showEvacZones, setShowEvacZones] = useState(true);
-  const [evacCounts, setEvacCounts] = useState<{ orders: number; warnings: number; shelterInPlace: number }>({ orders: 0, warnings: 0, shelterInPlace: 0 });
+  // undefined = still loading, null / 'error' = feed failed (unknown, not zero)
+  const [evacCounts, setEvacCounts] = useState<EvacCounts | null | undefined>(undefined);
   const fitZonesRef = useRef<(() => void) | null>(null);
-  const [openShelterCount, setOpenShelterCount] = useState(0);
-  const [activeFireCount, setActiveFireCount] = useState(0);
+  const [shelterFeed, setShelterFeed] = useState<ShelterFeed | undefined>(undefined);
+  const [activeFireCount, setActiveFireCount] = useState<number | null | undefined>(undefined);
   const fitSheltersRef = useRef<(() => void) | null>(null);
+  // Touch screens: one finger scrolls the page, two fingers move the map.
+  // "greedy" trapped phone users inside the map with no way to scroll past it.
+  const coarsePointer = useMedia('(pointer: coarse)');
+  const scrollToMap = () =>
+    document.getElementById('shelter-finder-map')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const zoneTotal = evacCounts ? evacCounts.orders + evacCounts.warnings + evacCounts.shelterInPlace : 0;
+  const shelters = shelterFeed && shelterFeed !== 'error' ? shelterFeed : null;
 
   const handleRouteTo = (target: { lat: number; lng: number; label: string }) => {
     setRouteTarget(target);
@@ -1240,152 +1371,166 @@ export function EvacuationRoutes() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button size="sm">
-            <Phone className="h-4 w-4 mr-2" />
-            Emergency: 911
+          {/* Was a <Button> with no handler: tapping it did nothing. */}
+          <Button asChild size="sm" variant="destructive" style={TOUCH}>
+            <a href="tel:911">
+              <Phone className="h-4 w-4 mr-2" />
+              Emergency: call 911
+            </a>
           </Button>
         </div>
       </div>
 
-      {/* Directions Panel */}
-      <DirectionsPanel
-        open={directionsOpen}
-        onClose={() => {
-          setDirectionsOpen(false);
-          setRouteTarget(null);
-        }}
-        routeTarget={routeTarget}
-      />
+      {/* Live status banners. Each feed has three honest states: checking,
+          failed (count unknown, never shown as 0), and loaded. */}
+      <div className="space-y-3">
+        <StatusBanner
+          tone={evacCounts === undefined ? 'zinc' : evacCounts === null ? 'amber'
+            : evacCounts.orders > 0 ? 'red' : evacCounts.warnings > 0 ? 'orange'
+            : evacCounts.shelterInPlace > 0 ? 'purple' : 'zinc'}
+          icon={<AlertTriangle className="h-4 w-4" />}
+          action={zoneTotal > 0 ? (
+            <Button size="sm" variant="destructive" style={TOUCH} onClick={() => { scrollToMap(); fitZonesRef.current?.(); }}>
+              Show zones on map
+            </Button>
+          ) : undefined}
+        >
+          {evacCounts === undefined ? (
+            <strong>Checking for evacuation orders…</strong>
+          ) : evacCounts === null ? (
+            <>
+              <strong style={{ color: TONE.amber.text }}>Evacuation feed unavailable.</strong>{' '}
+              We couldn't reach the Cal OES feed, so we can't confirm whether any orders are active. Check your county's alerts or call 211.
+            </>
+          ) : zoneTotal > 0 ? (
+            <>
+              <strong>
+                <span style={{ color: TONE.red.text }}>{evacCounts.orders} evacuation order{evacCounts.orders === 1 ? '' : 's'}</span>
+                {' · '}
+                <span style={{ color: TONE.orange.text }}>{evacCounts.warnings} warning{evacCounts.warnings === 1 ? '' : 's'}</span>
+                {' · '}
+                <span style={{ color: TONE.purple.text }}>{evacCounts.shelterInPlace} shelter-in-place</span>
+              </strong>{' '}
+              active in California now. Red zone: leave now. Orange: be ready to leave. Purple: stay indoors where you are.
+              <SourceLine>Cal OES statewide feed, checked every minute. Lifted zones drop off automatically.</SourceLine>
+            </>
+          ) : (
+            <>
+              <strong>No active evacuation orders or warnings in California.</strong>{' '}
+              New orders appear here automatically.
+              <SourceLine>Cal OES statewide feed, checked every minute.</SourceLine>
+            </>
+          )}
+        </StatusBanner>
 
-      {/* Active Evacuation Banner — always visible so users see the live state,
-          even when zero. Matches the always-on shelter banner below. */}
-      <Alert className={`border-l-4 ${evacCounts.orders > 0 ? 'border-l-red-500 bg-red-50' : (evacCounts.warnings > 0 ? 'border-l-orange-500 bg-orange-50' : (evacCounts.shelterInPlace > 0 ? 'border-l-purple-500 bg-purple-50' : 'border-l-zinc-300 bg-zinc-50'))}`}>
-        <AlertTriangle className={`h-4 w-4 ${evacCounts.orders > 0 ? 'text-red-600' : (evacCounts.warnings > 0 ? 'text-orange-600' : (evacCounts.shelterInPlace > 0 ? 'text-purple-600' : 'text-zinc-500'))}`} />
-        <AlertDescription>
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div className="text-sm">
-              {evacCounts.orders + evacCounts.warnings + evacCounts.shelterInPlace > 0 ? (
+        <StatusBanner
+          tone={shelterFeed === undefined ? 'zinc' : shelterFeed === 'error' ? 'amber' : shelterFeed.count > 0 ? 'emerald' : 'zinc'}
+          icon={<Shield className="h-4 w-4" />}
+          action={shelters && shelters.count > 0 ? (
+            <Button size="sm" style={{ ...TOUCH, background: '#047857', color: 'white' }} onClick={() => { scrollToMap(); fitSheltersRef.current?.(); }}>
+              Show shelters on map
+            </Button>
+          ) : undefined}
+        >
+          {shelterFeed === undefined ? (
+            <strong>Checking for open shelters…</strong>
+          ) : shelterFeed === 'error' ? (
+            <>
+              <strong style={{ color: TONE.amber.text }}>Shelter list unavailable.</strong>{' '}
+              The shelter feed isn't responding, so the number of open shelters is unknown (not zero). If you need a shelter now, call 211 or check your county emergency site.
+            </>
+          ) : (
+            <>
+              {shelterFeed.count > 0 ? (
                 <>
-                  <strong className="text-red-700">{evacCounts.orders} active evacuation order{evacCounts.orders === 1 ? '' : 's'}</strong>
-                  {', '}
-                  <strong className="text-orange-700">{evacCounts.warnings} warning{evacCounts.warnings === 1 ? '' : 's'}</strong>
-                  {', and '}
-                  <strong className="text-purple-700">{evacCounts.shelterInPlace} shelter-in-place order{evacCounts.shelterInPlace === 1 ? '' : 's'}</strong>
-                  {' '}in California right now (Cal OES live feed). Orders show as red zones, warnings as orange, shelter-in-place as purple — click "Show on map" to zoom to them. Lifted zones drop off automatically.
+                  <strong style={{ color: TONE.emerald.text }}>{shelterFeed.count} open shelter{shelterFeed.count === 1 ? '' : 's'} in California.</strong>{' '}
+                  Tap a shelter pin on the map for its address, capacity and directions.
                 </>
               ) : (
                 <>
-                  <strong className="text-zinc-700">0 active evacuation orders, warnings, or shelter-in-place orders</strong> in California right now (Cal OES live feed). When one is issued, it'll appear here automatically.
+                  <strong>No shelters are open in California right now.</strong>{' '}
+                  Shelters open when an emergency starts and will appear here.
                 </>
               )}
-            </div>
-            {evacCounts.orders + evacCounts.warnings + evacCounts.shelterInPlace > 0 && (
-              <Button
-                size="sm"
-                variant="destructive"
-                onClick={() => fitZonesRef.current?.()}
-              >
-                Show on map
-              </Button>
-            )}
-          </div>
-        </AlertDescription>
-      </Alert>
-
-      {/* Active Shelter Banner — always visible so users see the live state,
-          even when zero (the normal idle case in CalOES). */}
-      <Alert className={`border-l-4 ${openShelterCount > 0 ? 'border-l-emerald-600 bg-emerald-50' : 'border-l-zinc-300 bg-zinc-50'}`}>
-        <Shield className={`h-4 w-4 ${openShelterCount > 0 ? 'text-emerald-700' : 'text-zinc-500'}`} />
-        <AlertDescription>
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div className="text-sm">
-              {openShelterCount > 0 ? (
-                <>
-                  <strong className="text-emerald-700">{openShelterCount} open shelter{openShelterCount === 1 ? '' : 's'}</strong> in California right now (CalOES live feed). They appear as pins on the map below — click "Show on map" to zoom to them.
-                </>
-              ) : (
-                <>
-                  <strong className="text-zinc-700">0 open shelters</strong> in California right now (CalOES live feed). Most pre-staged shelters only activate during an emergency.
-                  {evacCounts.shelterInPlace > 0 && (
-                    <>
-                      {' '}
-                      <span className="text-purple-700">A shelter-in-place order is active (counted above) — that's an instruction to stay indoors where you are, not an open shelter you travel to.</span>
-                    </>
-                  )}
-                </>
+              {shelterFeed.count === 0 && evacCounts && evacCounts.shelterInPlace > 0 && (
+                <span style={{ color: TONE.purple.text }}>{' '}The shelter-in-place order above means stay indoors where you are; it is not a shelter you travel to.</span>
               )}
-            </div>
-            {openShelterCount > 0 && (
-              <Button
-                size="sm"
-                className="bg-emerald-600 hover:bg-emerald-700"
-                onClick={() => {
-                  document.getElementById('shelter-finder-map')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  fitSheltersRef.current?.();
-                }}
-              >
-                Show on map
-              </Button>
-            )}
-          </div>
-        </AlertDescription>
-      </Alert>
+              {shelterFeed.downSources.length > 0 && (
+                <span style={{ color: TONE.amber.text }}>{' '}{shelterFeed.downSources.join(', ')} not responding, so this list may be incomplete.</span>
+              )}
+              <SourceLine>
+                CalOES / FEMA shelter data, checked every 5 minutes{shelterFeed.asOf ? `. Updated ${fmtPT(shelterFeed.asOf)}` : ''}.
+              </SourceLine>
+            </>
+          )}
+        </StatusBanner>
 
-      {/* Active Fires Banner — total live active fire perimeters in CA. */}
-      <Alert className={`border-l-4 ${activeFireCount > 0 ? 'border-l-red-500 bg-red-50' : 'border-l-zinc-300 bg-zinc-50'}`}>
-        <Flame className={`h-4 w-4 ${activeFireCount > 0 ? 'text-red-600' : 'text-zinc-500'}`} />
-        <AlertDescription>
-          <div className="text-sm">
-            {activeFireCount > 0 ? (
-              <>
-                <strong className="text-red-700">{activeFireCount} active fire{activeFireCount === 1 ? '' : 's'}</strong> burning in California right now (NIFC live feed). They appear as red/orange perimeters on the map below; fully-contained fires drop off automatically.
-              </>
-            ) : (
-              <>
-                <strong className="text-zinc-700">0 active fires</strong> in California right now (NIFC live feed).
-              </>
-            )}
-          </div>
-        </AlertDescription>
-      </Alert>
+        <StatusBanner
+          tone={activeFireCount === undefined ? 'zinc' : activeFireCount === null ? 'amber' : activeFireCount > 0 ? 'red' : 'zinc'}
+          icon={<Flame className="h-4 w-4" />}
+        >
+          {activeFireCount === undefined ? (
+            <strong>Checking for active fires…</strong>
+          ) : activeFireCount === null ? (
+            <>
+              <strong style={{ color: TONE.amber.text }}>Fire perimeter feed unavailable.</strong>{' '}
+              Active fire areas can't be shown on the map right now.
+            </>
+          ) : activeFireCount > 0 ? (
+            <>
+              <strong style={{ color: TONE.red.text }}>{activeFireCount} active fire{activeFireCount === 1 ? '' : 's'} in California.</strong>{' '}
+              Shown as outlined areas on the map; the color shows how contained each fire is. Avoid these areas.
+              <SourceLine>NIFC WFIGS interagency perimeters. Fully contained fires drop off automatically.</SourceLine>
+            </>
+          ) : (
+            <>
+              <strong>No active fires reported in California.</strong>
+              <SourceLine>NIFC WFIGS interagency perimeters.</SourceLine>
+            </>
+          )}
+        </StatusBanner>
+      </div>
 
       {/* Interactive Map with Fire Facilities */}
-      <Card id="shelter-finder-map" className="scroll-mt-24">
+      <Card id="shelter-finder-map" style={{ scrollMarginTop: 96 }}>
         <CardHeader className="flex flex-row items-center justify-between flex-wrap gap-3">
           <CardTitle className="flex items-center gap-2">
             <MapPin className="h-5 w-5" />
             Find a Shelter
           </CardTitle>
 
-          <div className="flex items-center gap-4 flex-wrap">
-            <label className="flex items-center gap-2 cursor-pointer text-sm">
+          <fieldset className="flex items-center flex-wrap" style={{ columnGap: 20 }}>
+            <legend style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Map layers</legend>
+            <label className="flex items-center gap-2 cursor-pointer text-sm" style={TOUCH}>
               <input
                 type="checkbox"
                 checked={showEvacZones}
                 onChange={(e) => setShowEvacZones(e.target.checked)}
-                className="w-4 h-4 cursor-pointer accent-red-600"
+                className="w-4 h-4 cursor-pointer"
+                style={{ accentColor: '#dc2626' }}
               />
-              <span className="font-medium">Evacuation Zones</span>
+              <span className="font-medium">Evacuation zones</span>
             </label>
-            <label className="flex items-center gap-2 cursor-pointer text-sm">
+            <label className="flex items-center gap-2 cursor-pointer text-sm" style={TOUCH}>
               <input
                 type="checkbox"
                 checked={showFires}
                 onChange={(e) => setShowFires(e.target.checked)}
-                className="w-4 h-4 cursor-pointer accent-orange-600"
+                className="w-4 h-4 cursor-pointer"
+                style={{ accentColor: '#c2410c' }}
               />
-              <span className="font-medium">Active Fires</span>
+              <span className="font-medium">Active fires</span>
             </label>
-            <label className="flex items-center gap-2 cursor-pointer text-sm">
+            <label className="flex items-center gap-2 cursor-pointer text-sm" style={TOUCH}>
               <input
                 type="checkbox"
                 checked={smallDots}
                 onChange={(e) => setSmallDots(e.target.checked)}
                 className="w-4 h-4 cursor-pointer"
               />
-              <span className="font-medium">Small Icons</span>
+              <span className="font-medium">Small icons</span>
             </label>
-          </div>
+          </fieldset>
         </CardHeader>
         <CardContent>
           {/* Google Map with Deck.gl Overlay */}
@@ -1394,7 +1539,7 @@ export function EvacuationRoutes() {
               style={{ width: '100%', height: '100%' }}
               defaultCenter={{ lat: 34.0549, lng: -118.2426 }}
               defaultZoom={8}
-              gestureHandling="greedy"
+              gestureHandling={coarsePointer ? 'cooperative' : 'greedy'}
               disableDefaultUI={false}
             >
               <FireFacilitiesOverlay
@@ -1404,13 +1549,24 @@ export function EvacuationRoutes() {
                 showEvacZones={showEvacZones}
                 onZonesLoaded={setEvacCounts}
                 fitBoundsRef={fitZonesRef}
-                onSheltersLoaded={setOpenShelterCount}
+                onSheltersLoaded={setShelterFeed}
                 fitSheltersRef={fitSheltersRef}
                 onFiresLoaded={setActiveFireCount}
               />
               <SavedLocationsOverlay />
             </Map>
           </div>
+
+          {/* Directions sit right under the map they draw on (they used to open
+              above the status banners, off-screen from the "Route" tap). */}
+          <DirectionsPanel
+            open={directionsOpen}
+            onClose={() => {
+              setDirectionsOpen(false);
+              setRouteTarget(null);
+            }}
+            routeTarget={routeTarget}
+          />
 
           {/* Map legend — extracted to a shared <MapLegend> so the research
               page renders the exact same icons + colors. */}
@@ -1546,79 +1702,60 @@ export function EvacuationRoutes() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {/* Level Selector */}
-            <div className="grid grid-cols-2 gap-2 mb-4">
-              <Button
-                variant={checklistLevel === 'prepare' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setChecklistLevel('prepare')}
-                className="text-xs flex flex-col items-center py-3 h-auto"
-              >
-                <div className="flex items-center gap-1">
-                  <span>📋</span>
-                  <span>Prepare</span>
-                </div>
-                <span className="text-[10px] opacity-75 mt-0.5">{getCompletionCount('prepare')}</span>
-              </Button>
-              <Button
-                variant={checklistLevel === 'fireWatch' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setChecklistLevel('fireWatch')}
-                className="text-xs flex flex-col items-center py-3 h-auto bg-yellow-50 hover:bg-yellow-100 text-yellow-800 border-yellow-300"
-                style={checklistLevel === 'fireWatch' ? {backgroundColor: '#fbbf24', color: 'white'} : {}}
-              >
-                <div className="flex items-center gap-1">
-                  <span>⚠️</span>
-                  <span>Fire Watch</span>
-                </div>
-                <span className="text-[10px] opacity-75 mt-0.5">{getCompletionCount('fireWatch')}</span>
-              </Button>
-              <Button
-                variant={checklistLevel === 'evacuationWarning' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setChecklistLevel('evacuationWarning')}
-                className="text-xs flex flex-col items-center py-3 h-auto bg-orange-50 hover:bg-orange-100 text-orange-800 border-orange-300"
-                style={checklistLevel === 'evacuationWarning' ? {backgroundColor: '#f97316', color: 'white'} : {}}
-              >
-                <div className="flex items-center gap-1">
-                  <span>🚨</span>
-                  <span>Warning</span>
-                </div>
-                <span className="text-[10px] opacity-75 mt-0.5">{getCompletionCount('evacuationWarning')}</span>
-              </Button>
-              <Button
-                variant={checklistLevel === 'evacuateNow' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setChecklistLevel('evacuateNow')}
-                className="text-xs flex flex-col items-center py-3 h-auto bg-red-50 hover:bg-red-100 text-red-800 border-red-300"
-                style={checklistLevel === 'evacuateNow' ? {backgroundColor: '#dc2626', color: 'white'} : {}}
-              >
-                <div className="flex items-center gap-1">
-                  <span>🔥</span>
-                  <span>Evacuate Now</span>
-                </div>
-                <span className="text-[10px] opacity-75 mt-0.5">{getCompletionCount('evacuateNow')}</span>
-              </Button>
+            {/* Level Selector. Inline colors: the old active Fire Watch / Warning
+                tabs put white text on amber/orange (1.7:1 and 2.8:1). */}
+            <div className="grid grid-cols-2 gap-2 mb-3" role="group" aria-label="Checklist stage">
+              {CHECKLIST_LEVELS.map((lv) => {
+                const active = checklistLevel === lv.key;
+                return (
+                  <button
+                    key={lv.key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setChecklistLevel(lv.key)}
+                    className="text-xs font-medium rounded-md border flex flex-col items-center py-2 px-2 transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 outline-none"
+                    style={{
+                      minHeight: 52,
+                      ...(active
+                        ? { background: lv.activeBg, color: lv.activeFg, borderColor: lv.activeBg }
+                        : { ...toneBox(lv.tone), color: TONE[lv.tone].text }),
+                    }}
+                  >
+                    <span className="flex items-center gap-1">
+                      <span aria-hidden="true">{lv.emoji}</span>
+                      <span>{lv.label}</span>
+                    </span>
+                    <span style={{ fontSize: 11, marginTop: 2 }}>
+                      {getCompletionCount(lv.key)} done
+                    </span>
+                  </button>
+                );
+              })}
             </div>
+            <p className="text-sm text-muted-foreground mb-3">
+              {CHECKLIST_LEVELS.find((lv) => lv.key === checklistLevel)?.hint}
+            </p>
 
-            {/* Checklist Items */}
-            <div className="space-y-2">
+            {/* Checklist Items: real buttons so keyboard and screen-reader users can tick them. */}
+            <div className="space-y-1">
               {safetyChecklist[checklistLevel].map((item, index) => {
                 const key = `${checklistLevel}-${index}`;
-                const isChecked = checkedItems[key];
+                const isChecked = !!checkedItems[key];
 
                 return (
-                  <div
-                    key={index}
-                    className="flex items-start gap-3 p-2 rounded hover:bg-muted/50 cursor-pointer transition-all"
+                  <button
+                    key={key}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={isChecked}
+                    className="w-full text-left flex items-start gap-3 p-2 rounded hover:bg-muted/50 cursor-pointer transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 outline-none"
+                    style={TOUCH}
                     onClick={() => toggleCheckbox(checklistLevel, index)}
                   >
-                    <div
-                      className={`w-5 h-5 mt-0.5 rounded border-2 flex items-center justify-center flex-shrink-0 transition-all ${
-                        isChecked
-                          ? 'bg-green-500 border-green-500'
-                          : 'border-muted-foreground'
-                      }`}
+                    <span
+                      aria-hidden="true"
+                      className="w-5 h-5 rounded border-2 flex items-center justify-center shrink-0"
+                      style={{ marginTop: 1, ...(isChecked ? { background: '#15803d', borderColor: '#15803d' } : { borderColor: MUTED }) }}
                     >
                       {isChecked && (
                         <svg
@@ -1633,11 +1770,11 @@ export function EvacuationRoutes() {
                           <path d="M5 13l4 4L19 7"></path>
                         </svg>
                       )}
-                    </div>
+                    </span>
                     <span className={`text-sm ${isChecked ? 'line-through text-muted-foreground' : ''}`}>
                       {item}
                     </span>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -1648,7 +1785,8 @@ export function EvacuationRoutes() {
           </CardContent>
         </Card>
 
-        {/* Emergency Contacts */}
+        {/* Emergency Contacts. The old list showed placeholder (555) numbers on
+            buttons that did nothing; only real, statewide numbers remain, as tel: links. */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -1658,52 +1796,31 @@ export function EvacuationRoutes() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-3">
-              <div className="flex items-center justify-between p-3 bg-red-50 rounded-lg">
-                <div>
-                  <h3 className="font-medium text-red-800">Emergency Services</h3>
-                  <p className="text-sm text-red-600">Fire, Police, Medical</p>
+              {EMERGENCY_CONTACTS.map((c) => (
+                <div
+                  key={c.tel}
+                  className="flex items-center justify-between gap-3 flex-wrap p-3 rounded-lg border"
+                  style={c.urgent ? toneBox('red') : undefined}
+                >
+                  <div className="min-w-0" style={{ flex: '1 1 12rem' }}>
+                    <h3 className="font-medium" style={c.urgent ? { color: TONE.red.text } : undefined}>{c.name}</h3>
+                    <p className="text-sm text-muted-foreground">{c.desc}</p>
+                  </div>
+                  <Button asChild size="sm" variant={c.urgent ? 'destructive' : 'outline'} style={TOUCH}>
+                    <a href={`tel:${c.tel}`} aria-label={`Call ${c.name}: ${c.display}`}>
+                      <Phone className="h-4 w-4 mr-2" />
+                      {c.display}
+                    </a>
+                  </Button>
                 </div>
-                <Button size="sm" variant="destructive">
-                  <Phone className="h-4 w-4 mr-2" />
-                  911
-                </Button>
-              </div>
-
-              <div className="flex items-center justify-between p-3 border rounded-lg">
-                <div>
-                  <h3 className="font-medium">Fire Department</h3>
-                  <p className="text-sm text-muted-foreground">Non-emergency line</p>
-                </div>
-                <Button size="sm" variant="outline">
-                  <Phone className="h-4 w-4 mr-2" />
-                  (555) 123-4567
-                </Button>
-              </div>
-
-              <div className="flex items-center justify-between p-3 border rounded-lg">
-                <div>
-                  <h3 className="font-medium">Evacuation Hotline</h3>
-                  <p className="text-sm text-muted-foreground">24/7 information line</p>
-                </div>
-                <Button size="sm" variant="outline">
-                  <Phone className="h-4 w-4 mr-2" />
-                  (555) 987-6543
-                </Button>
-              </div>
-
-              <div className="flex items-center justify-between p-3 border rounded-lg">
-                <div>
-                  <h3 className="font-medium">Red Cross Shelter</h3>
-                  <p className="text-sm text-muted-foreground">Emergency assistance</p>
-                </div>
-                <Button size="sm" variant="outline">
-                  <Phone className="h-4 w-4 mr-2" />
-                  (555) 456-7890
-                </Button>
-              </div>
+              ))}
             </div>
 
-            <Alert>
+            <p className="text-sm text-muted-foreground">
+              For non-urgent questions, use your local fire department's non-emergency line (listed on your city or county website).
+            </p>
+
+            <Alert role="note">
               <AlertTriangle className="h-4 w-4" />
               <AlertDescription className="text-sm">
                 Save these numbers in your phone and write them down.

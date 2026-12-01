@@ -64,9 +64,9 @@ export function ConditionCard({
             </span>
           )}
         </div>
-        {trend && trendValue && (
-          <div className={`flex items-center text-xs ${getTrendColor()} mt-1`}>
-            <span className="mr-1">{getTrendIcon()}</span>
+        {trendValue && (
+          <div className={`flex items-center text-xs ${trend ? getTrendColor() : "text-muted-foreground"} mt-1`}>
+            {trend && <span className="mr-1" aria-hidden="true">{getTrendIcon()}</span>}
             {trendValue}
           </div>
         )}

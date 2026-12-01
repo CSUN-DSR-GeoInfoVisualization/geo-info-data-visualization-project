@@ -37,10 +37,12 @@ interface RiskChartProps {
 export function RiskChart({ title, type = "line", lat = 34.0522, lon = -118.2437, locationId, zoneKey = "county" }: RiskChartProps) {
   const [data, setData] = useState<DayData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     async function fetchForecast() {
       setLoading(true);
+      setFailed(false);
       try {
         // PARALLEL: Open-Meteo 7-day forecast + cached county risk for the
         // baseline. Day-0 of the chart should equal what the map and badge
@@ -73,14 +75,19 @@ export function RiskChart({ title, type = "line", lat = 34.0522, lon = -118.2437
         })();
 
         const [forecastRes, baseRisk] = await Promise.all([
-          fetchOpenMeteo<any>(url),
+          // Bounded wait so a hung Open-Meteo request ends in the error state, not an endless spinner.
+          Promise.race([
+            fetchOpenMeteo<any>(url),
+            new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Open-Meteo timeout")), 15000)),
+          ]),
           baselinePromise,
         ]);
 
         if (forecastRes.daily) {
           const days: DayData[] = [];
           for (let i = 0; i < 7; i++) {
-            const date = new Date(forecastRes.daily.time[i]);
+            // "YYYY-MM-DD" alone parses as UTC midnight, i.e. the previous day in Pacific time.
+            const date = new Date(`${forecastRes.daily.time[i]}T12:00`);
             const temp = forecastRes.daily.temperature_2m_max[i];
             const hum = forecastRes.daily.relative_humidity_2m_mean[i];
             const wind = forecastRes.daily.wind_speed_10m_max[i];
@@ -110,8 +117,9 @@ export function RiskChart({ title, type = "line", lat = 34.0522, lon = -118.2437
           setData(days);
         }
       } catch {
-        // Fallback to minimal data
-        setData(DAYS.map((d) => ({ day: d, risk: 0, temperature: 0, humidity: 0, wind: 0 })));
+        // No forecast: show an error instead of a fabricated all-zero line.
+        setData([]);
+        setFailed(true);
       }
       setLoading(false);
     }
@@ -123,7 +131,7 @@ export function RiskChart({ title, type = "line", lat = 34.0522, lon = -118.2437
       return (
         <div className="bg-background border rounded-lg shadow-lg p-3">
           <p className="font-medium">{label}</p>
-          <p className="text-sm text-red-600">Risk Level: {payload[0].value}</p>
+          <p className="text-sm text-red-600">Risk (0–10): {payload[0].value}</p>
           <p className="text-sm text-orange-600">Temperature: {payload[0].payload.temperature}°F</p>
           <p className="text-sm text-blue-600">Humidity: {payload[0].payload.humidity}%</p>
           <p className="text-sm text-purple-600">Wind: {payload[0].payload.wind} mph</p>
@@ -142,6 +150,14 @@ export function RiskChart({ title, type = "line", lat = 34.0522, lon = -118.2437
         </CardTitle>
       </CardHeader>
       <CardContent>
+        <p className="text-sm text-muted-foreground mb-3">
+          Daily wildfire risk for the next 7 days on a 0 to 10 scale. Higher means hotter, drier or windier days on top of local conditions.
+        </p>
+        {failed ? (
+          <div className="flex items-center justify-center text-center text-sm text-muted-foreground border rounded-md px-4" style={{ height: 300 }}>
+            The forecast could not be loaded right now. Try again in a few minutes.
+          </div>
+        ) : (
         <ResponsiveContainer width="100%" height={300}>
           {type === "area" ? (
             <AreaChart data={data}>
@@ -164,32 +180,38 @@ export function RiskChart({ title, type = "line", lat = 34.0522, lon = -118.2437
             </LineChart>
           )}
         </ResponsiveContainer>
+        )}
 
-        <div className="mt-4 space-y-2 text-xs text-muted-foreground leading-relaxed">
+        <details className="mt-4 text-xs text-muted-foreground leading-relaxed">
+          <summary className="cursor-pointer font-medium text-foreground" style={{ paddingBlock: 14 }}>
+            How this forecast is calculated
+          </summary>
+          <div className="space-y-2">
           <p>
-            <span className="font-medium text-foreground">How this is calculated.</span>{" "}
+            <span className="font-medium text-foreground">The model.</span>{" "}
             A baseline risk for this location is produced by FireScope's calibrated machine-learning
             model (a gradient-boosted model with built-in physical constraints, six inputs: vegetation
             greenness, temperature, wind, humidity, elevation, and the Keetch-Byram drought index). That baseline is then nudged up or down
-            for each of the next 7 days using the local Open-Meteo weather forecast — hotter, drier,
+            for each of the next 7 days using the local Open-Meteo weather forecast: hotter, drier,
             and windier days push the line higher.
           </p>
           <p>
             <span className="font-medium text-foreground">Why it's on a 0–10 scale.</span>{" "}
             The model emits a probability between 0 and 1. The chart multiplies by 10 so the line
             reads on the familiar 0–10 "rate it" scale and small day-to-day shifts in the forecast
-            are easy to see. This is a display scale only — it isn't tied to the Low / Medium /
-            High / Extreme labels used on the risk maps.
+            are easy to see. This is a display scale only; it isn't tied to the Low to Extreme
+            labels used on the risk maps.
           </p>
           <p>
             <span className="font-medium text-foreground">Reading the line.</span>{" "}
             A flat or low line (≲ 4) means the location's underlying conditions are mild and the
             week's weather isn't expected to make things worse. A line trending upward (≳ 6) means
             the forecast is loading on heat, low humidity, or wind on top of an already dry,
-            high-vegetation, or drought-stressed location — the days at the top of the curve are
+            high-vegetation, or drought-stressed location; the days at the top of the curve are
             the days to watch.
           </p>
-        </div>
+          </div>
+        </details>
       </CardContent>
     </Card>
   );

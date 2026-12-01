@@ -42,6 +42,7 @@ interface WeatherData {
   windSpeed: string;
   windGusts: string;
   visibility: string;
+  observedAt: string; // "HH:MM", location-local (Pacific for California)
 }
 
 import { fetchOpenMeteo } from "../lib/openMeteoCache";
@@ -55,9 +56,15 @@ async function fetchWeather(lat: number, lng: number): Promise<WeatherData> {
     `&temperature_unit=fahrenheit&wind_speed_unit=mph` +
     `&timezone=auto&forecast_days=1`;
 
-  const data = await fetchOpenMeteo<any>(url);
+  // Bounded wait: a hung Open-Meteo request would otherwise leave the cards on "Loading…" forever.
+  const data = await Promise.race([
+    fetchOpenMeteo<any>(url),
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Open-Meteo timeout")), 15000)),
+  ]);
   const c = data.current;
-  const visibilityMeters: number = data.hourly.visibility[0] ?? 0;
+  // Use the hour that matches "now"; index 0 is local midnight, not the current hour.
+  const hourIdx = (data.hourly.time as string[]).indexOf(`${String(c.time).slice(0, 13)}:00`);
+  const visibilityMeters: number = data.hourly.visibility[hourIdx >= 0 ? hourIdx : 0] ?? 0;
 
   return {
     temperature: Math.round(c.temperature_2m).toString(),
@@ -65,6 +72,7 @@ async function fetchWeather(lat: number, lng: number): Promise<WeatherData> {
     windSpeed: Math.round(c.wind_speed_10m).toString(),
     windGusts: Math.round(c.wind_gusts_10m).toString(),
     visibility: (visibilityMeters / 1609.34).toFixed(1),
+    observedAt: String(c.time).slice(11, 16),
   };
 }
 
@@ -107,13 +115,26 @@ export function apiKeyForMapZone(z: MapZoneLevel): ApiZoneKey {
   }
 }
 
+const ZONE_NOUN: Record<ApiZoneKey, string> = {
+  county: "county",
+  zip: "ZIP code",
+  neighborhood: "city or neighborhood",
+  census_tract: "census tract",
+};
+
 export function Dashboard({ onAddLocation }: DashboardProps) {
   const [email, setEmail] = useState<string | null>(null);
   const [locations, setLocations] = useState<SavedLocation[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [weather, setWeather] = useState<WeatherData | null>(null);
-  const [weatherLoading, setWeatherLoading] = useState(false);
+  const [weatherLoading, setWeatherLoading] = useState(true);
+  const [weatherError, setWeatherError] = useState(false);
   const [riskLevel, setRiskLevel] = useState<RiskLevel | null>(null);
+  // Raw 5-tier label ("Very High") so the badge text stays exact even though
+  // the badge color only has 4 buckets.
+  const [riskLabel, setRiskLabel] = useState<string | null>(null);
+  const [riskScope, setRiskScope] = useState<string | null>(null);
+  const [riskStatus, setRiskStatus] = useState<"loading" | "ready" | "unavailable">("loading");
   const [usingDefault, setUsingDefault] = useState(false);
   // The Risk Zones map is now the canonical zone-type selector for the
   // whole dashboard. Badge + per-location widget + 7-day chart baseline
@@ -161,33 +182,47 @@ export function Dashboard({ onAddLocation }: DashboardProps) {
     if (!loc) return;
 
     setWeatherLoading(true);
+    setWeatherError(false);
     setWeather(null);
     fetchWeather(loc.lat, loc.lon)
       .then(setWeather)
-      .catch(() => {})
+      .catch(() => setWeatherError(true))
       .finally(() => setWeatherLoading(false));
 
     setRiskLevel(null);
+    setRiskLabel(null);
+    setRiskScope(null);
+    setRiskStatus("loading");
+    const showRisk = (label: string, scope: string) => {
+      setRiskLevel(toRiskLevel(label));
+      setRiskLabel(label);
+      setRiskScope(scope);
+      setRiskStatus("ready");
+    };
     // Risk is already inlined on `loc` via ?include=risk — no extra fetch.
     // Falls back to the public county cache only for the default-LA case.
     const apiKey = apiKeyForMapZone(mapZoneLevel);
     if (loc.id > 0) {
-      const label = loc.risk?.[apiKey]?.label;
-      if (label) setRiskLevel(toRiskLevel(label));
+      const zone = loc.risk?.[apiKey];
+      if (zone?.label) showRisk(zone.label, `${zone.name} (${ZONE_NOUN[apiKey]})`);
+      else setRiskStatus("unavailable");
     } else {
       apiFetch("/research/risk-by-county")
         .then(async (r) => {
-          if (r.ok) {
-            const data = await r.json();
-            const label = data.counties?.["Los Angeles"]?.label;
-            if (label) setRiskLevel(toRiskLevel(label));
-          }
+          const label = r.ok ? (await r.json()).counties?.["Los Angeles"]?.label : null;
+          if (label) showRisk(label, "Los Angeles (county)");
+          else setRiskStatus("unavailable");
         })
-        .catch(() => {});
+        .catch(() => setRiskStatus("unavailable"));
     }
   }, [selectedId, locations, mapZoneLevel]);
 
   const selectedLocation = locations.find((l) => l.id === selectedId) ?? null;
+  // One plain-language line per card: why the reading matters for fire.
+  const note = (text: string) =>
+    weatherLoading ? "Loading…" : weatherError ? "Unavailable right now" : weather ? text : "";
+  const value = (v: string | undefined) => (weatherLoading ? "…" : v ?? "—");
+  const touch = { minHeight: 44 };
 
   return (
     <div className="space-y-8">
@@ -199,7 +234,7 @@ export function Dashboard({ onAddLocation }: DashboardProps) {
         <div className="rounded-lg bg-blue-50 border border-blue-200 px-4 py-3 flex items-center gap-2">
           <MapPin className="h-4 w-4 text-blue-500 shrink-0" />
           <p className="text-sm text-blue-800">
-            Showing data for <strong>Los Angeles</strong> (default). Save a location to see personalized weather and fire risk for your area.
+            Showing <strong>Los Angeles</strong> by default. Save a location to see weather and fire risk for your area.
           </p>
         </div>
       )}
@@ -208,12 +243,12 @@ export function Dashboard({ onAddLocation }: DashboardProps) {
           who are switching the map's zone level. Stays out of the way for
           default-LA users (who get the bigger banner above instead). */}
       {!usingDefault && mapZoneLevel !== "counties" && (
-        <div className="rounded-lg bg-zinc-50 border border-zinc-200 px-4 py-2.5 flex items-start gap-2">
-          <Info className="h-4 w-4 text-zinc-500 shrink-0 mt-0.5" />
-          <p className="text-xs text-zinc-700 leading-relaxed">
-            Risk values on this page now reflect the{" "}
-            <strong>{mapZoneLevel === "zip-codes" ? "ZIP code" : mapZoneLevel === "neighborhoods" ? "city or neighborhood" : "census tract"}</strong>{" "}
-            your saved location sits inside — the same value shown on the map polygon. Switch the dropdown above the map to compare different scopes.
+        <div className="rounded-lg bg-muted border px-4 py-2 flex items-start gap-2">
+          <Info className="h-4 w-4 text-muted-foreground shrink-0" style={{ marginTop: 2 }} />
+          <p className="text-xs text-foreground leading-relaxed">
+            Risk on this page now uses the{" "}
+            <strong>{ZONE_NOUN[apiKeyForMapZone(mapZoneLevel)]}</strong>{" "}
+            your saved location is in, the same value shown on the map. Change the zone type above the map to compare.
           </p>
         </div>
       )}
@@ -222,51 +257,59 @@ export function Dashboard({ onAddLocation }: DashboardProps) {
           zone: we can't resolve their ZIP/neighborhood/tract without a
           saved point, so the badge stays county-level. */}
       {usingDefault && mapZoneLevel !== "counties" && (
-        <div className="rounded-lg bg-amber-50 border border-amber-200 px-4 py-2.5 flex items-start gap-2">
-          <Info className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-          <p className="text-xs text-amber-800 leading-relaxed">
-            Risk badges below stay at <strong>county</strong> level until you save a location. ZIP-, neighborhood-, and census-tract-level personalization needs an exact point to look up.
+        <div className="rounded-lg bg-yellow-100 border border-yellow-200 px-4 py-2 flex items-start gap-2">
+          <Info className="h-4 w-4 text-yellow-800 shrink-0" style={{ marginTop: 2 }} />
+          <p className="text-xs text-yellow-800 leading-relaxed">
+            Risk below stays at <strong>county</strong> level until you save a location. ZIP code, neighborhood and census tract risk need an exact address.
           </p>
         </div>
       )}
 
-      {/* Welcome Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
+      {/* Header: page title left, today's risk right (side by side at every width) */}
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold">Dashboard</h1>
           {email && (
-            <p className="text-sm text-muted-foreground mt-1">
+            <p className="text-sm text-muted-foreground mt-1" style={{ overflowWrap: "anywhere" }}>
               Welcome back, <span className="font-medium text-foreground">{email}</span>
             </p>
           )}
         </div>
-        <div className="text-right">
-          <p className="text-xs text-muted-foreground mb-1">Current Risk Level</p>
+        <div className="text-right shrink-0" aria-live="polite">
+          <p className="text-xs text-muted-foreground mb-1">Today's wildfire risk</p>
           {riskLevel ? (
-            <RiskLevelBadge level={riskLevel} size="lg" />
+            <RiskLevelBadge level={riskLevel} label={riskLabel ? `${riskLabel} Risk` : undefined} size="lg" />
           ) : (
-            <span className="text-sm text-muted-foreground">{selectedId ? "Loading…" : "—"}</span>
+            <span className="text-sm text-muted-foreground">
+              {riskStatus === "unavailable" ? "Unavailable right now" : "Loading…"}
+            </span>
           )}
+          {riskScope && <p className="text-xs text-muted-foreground mt-1">{riskScope}</p>}
         </div>
       </div>
 
       {/* Current Conditions */}
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <p className="text-xs text-muted-foreground flex items-center gap-1">
-            <MapPin className="h-3 w-3" />
-            {locations.length === 0
-              ? "No saved locations — add one in Settings"
-              : selectedLocation
-              ? `Current conditions · ${selectedLocation.name}${selectedLocation.address ? ` · ${selectedLocation.address}` : ""}`
-              : "Loading…"}
-          </p>
+      <section aria-labelledby="conditions-heading">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 id="conditions-heading" className="text-sm font-medium flex items-center gap-1 min-w-0">
+            <MapPin className="h-3 w-3 shrink-0" />
+            <span>
+              Current conditions
+              {selectedLocation && (
+                <span className="text-muted-foreground">
+                  {` · ${selectedLocation.name}${selectedLocation.address ? ` · ${selectedLocation.address}` : ""}`}
+                </span>
+              )}
+            </span>
+          </h2>
 
           {locations.length > 1 && (
             <select
+              aria-label="Location"
               value={selectedId ?? ""}
               onChange={(e) => setSelectedId(Number(e.target.value))}
-              className="text-xs border rounded-md px-2 py-1 bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+              className="text-sm border rounded-md px-2 bg-background text-foreground"
+              style={touch}
             >
               {locations.map((loc) => (
                 <option key={loc.id} value={loc.id}>
@@ -277,50 +320,46 @@ export function Dashboard({ onAddLocation }: DashboardProps) {
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <ConditionCard
             title="Temperature"
-            value={weatherLoading ? "…" : (weather?.temperature ?? "—")}
+            value={value(weather?.temperature)}
             unit="°F"
             icon={Thermometer}
-            trend="stable"
-            trendValue={weather ? "Live data" : weatherLoading ? "Loading…" : "No location"}
+            trendValue={note("Hotter air dries out vegetation")}
           />
           <ConditionCard
             title="Humidity"
-            value={weatherLoading ? "…" : (weather?.humidity ?? "—")}
+            value={value(weather?.humidity)}
             unit="%"
             icon={Droplets}
-            trend="stable"
-            trendValue={weather ? "Live data" : weatherLoading ? "Loading…" : "No location"}
+            trendValue={note("Lower humidity means drier, more flammable vegetation")}
           />
           <ConditionCard
-            title="Wind Speed"
-            value={weatherLoading ? "…" : (weather?.windSpeed ?? "—")}
+            title="Wind"
+            value={value(weather?.windSpeed)}
             unit="mph"
             icon={Wind}
-            trend="up"
-            trendValue={weather ? `Gusts up to ${weather.windGusts} mph` : weatherLoading ? "Loading…" : "No location"}
+            trendValue={note(`Gusts up to ${weather?.windGusts} mph. Wind spreads fire faster`)}
           />
           <ConditionCard
             title="Visibility"
-            value={weatherLoading ? "…" : (weather?.visibility ?? "—")}
+            value={value(weather?.visibility)}
             unit="miles"
             icon={Eye}
-            trend="stable"
-            trendValue={weather ? "Live data" : weatherLoading ? "Loading…" : "No location"}
+            trendValue={note("Drops with smoke, haze or fog")}
           />
         </div>
-
-      </div>
+        <p className="text-xs text-muted-foreground mt-2">
+          Source: Open-Meteo{weather ? `, observed ${weather.observedAt} PT` : ""}. Temperature and humidity at 2 m, wind at 10 m above ground.
+        </p>
+      </section>
 
       {/* Risk Zone & Active Fire Maps */}
       <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-xl font-semibold tracking-tight">Risk Zone & Active Fire Maps</h2>
-            <p className="text-sm text-muted-foreground">California-wide wildfire risk and live fire activity</p>
-          </div>
+        <div>
+          <h2 className="text-xl font-bold tracking-tight">Risk Zone & Active Fire Maps</h2>
+          <p className="text-sm text-muted-foreground">California-wide wildfire risk and live fire activity</p>
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2">
