@@ -28,6 +28,40 @@ const bboxOfFeatures = (features: any[]): [number, number, number, number] | nul
 // 3D building-damage view (MapLibre + deck.gl), downloaded only when opened.
 const History3D = lazy(() => import('./history3d'));
 
+// Year caches shared by the 2D map and the 3D view. Simplified perimeters (/perimeters?simplify=1, ~0.13 MB gzip
+// vs ~1.4 MB) are what 3D shows; full ones are what 2D draws. Requests in flight are shared.
+type Perims = { feats: any[]; note: string | null };
+const PERIMS_FULL = new Map<number, Perims>();
+const PERIMS_SIMPLE = new Map<number, Perims>();
+const PERIMS_INFLIGHT = new Map<string, Promise<Perims>>();
+function loadPerims(year: number, simple: boolean): Promise<Perims> {
+  const cache = simple ? PERIMS_SIMPLE : PERIMS_FULL;
+  const hit = PERIMS_FULL.get(year) ?? cache.get(year);
+  if (hit) return Promise.resolve(hit);
+  const key = `${year}:${simple ? 's' : 'f'}`;
+  let p = PERIMS_INFLIGHT.get(key);
+  if (!p) {
+    p = apiFetch(`/history/perimeters?year=${year}${simple ? '&simplify=1' : ''}`)
+      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+      .then((data: any) => {
+        const v = { feats: Array.isArray(data?.features) ? data.features : [], note: data?.note || null };
+        cache.set(year, v);
+        return v;
+      })
+      .finally(() => PERIMS_INFLIGHT.delete(key));
+    PERIMS_INFLIGHT.set(key, p);
+  }
+  return p;
+}
+const DINS_SUMMARY = new Map<number, Record<string, any>>();
+function loadDinsSummary(year: number): Promise<Record<string, any>> {
+  const hit = DINS_SUMMARY.get(year);
+  if (hit) return Promise.resolve(hit);
+  return apiFetch(`/history/dins?year=${year}&summary=1`)
+    .then((r) => (r.ok ? r.json() : {}))
+    .then((d: any) => { const sum = d?.inspection_summary || {}; DINS_SUMMARY.set(year, sum); return sum; });
+}
+
 // Historical fire perimeters overlay — mirrors the research page's
 // `UnifiedResearchOverlay` pattern: a single GoogleMapsOverlay per map,
 // data passed in as a prop (no internal fetch), layers rebuilt in one effect.
@@ -624,26 +658,41 @@ export function History() {
   // Default to the most recent *complete* fire year (current year − 1) so the
   // map opens on a year that actually has full CAL FIRE records.
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear() - 1);
+  const [show3d, setShow3d] = useState(false);
   // DINS structures for the selected year — fetched ONCE here and shared with
   // both overlays plus the fire info card (so the per-fire damage breakdown
   // doesn't trigger a duplicate fetch).
   const [dinsData, setDinsData] = useState<any[]>([]);
   const [dinsSummary, setDinsSummary] = useState<Record<string, any>>({});
   const [dinsCount, setDinsCount] = useState<number | null>(null);
+  // In 3D only the per-incident tally is needed (fire card): /dins?summary=1 (a few KB) instead of the ~1.3 MB
+  // point layer, which loads when the page goes back to 2D. Tallies are cached per year (and preloaded for ±1).
+  const dinsFullYear = useRef<number | null>(null);
   useEffect(() => {
-    setDinsCount(null);
     if (!selectedYear || selectedYear < 2013) {
       setDinsData([]);
       setDinsSummary({});
       setDinsCount(0);
+      dinsFullYear.current = selectedYear;
       return;
     }
     let cancelled = false;
+    if (show3d) {
+      const hit = DINS_SUMMARY.get(selectedYear);
+      if (hit) setDinsSummary(hit);
+      else loadDinsSummary(selectedYear).then((sum) => { if (!cancelled) setDinsSummary(sum); });
+      return () => { cancelled = true; };
+    }
+    if (dinsFullYear.current === selectedYear) return;
+    setDinsCount(null);
+    setDinsData([]);
     apiFetch(`/history/dins?year=${selectedYear}`)
       .then((r) => (r.ok ? r.json() : { features: [] }))
       .then((data: any) => {
         if (cancelled) return;
         const feats = data?.features || [];
+        dinsFullYear.current = selectedYear;
+        DINS_SUMMARY.set(selectedYear, data?.inspection_summary || {});
         setDinsData(feats);
         setDinsSummary(data?.inspection_summary || {});
         setDinsCount(feats.length);
@@ -655,7 +704,7 @@ export function History() {
         setDinsCount(0);
       });
     return () => { cancelled = true; };
-  }, [selectedYear]);
+  }, [selectedYear, show3d]);
   const selectedYears = [selectedYear]; // kept as an array locally so the existing overlay contract still works
   const mapTypeId: 'roadmap' = 'roadmap';
   const [searchQuery, setSearchQuery] = useState("");
@@ -667,7 +716,6 @@ export function History() {
   // 3D view: which fires have footprint data, and the camera to open at.
   const toggle3dRef = useRef<HTMLButtonElement | null>(null);
   const [footprintIndex, setFootprintIndex] = useState<(FootprintFire & { counts?: Record<string, number> })[]>([]);
-  const [show3d, setShow3d] = useState(false);
   useEffect(() => {
     apiFetch('/history/footprints/index?v=2')  // bump v when the index format changes (browsers cache it 1 h)
       .then((r) => (r.ok ? r.json() : { fires: [] }))
@@ -691,14 +739,6 @@ export function History() {
   // 3D shows the whole year (every inspected building + every perimeter); it works for any year with mapped fires.
   const yearHas3d = footprintIndex.some((f) => f.year === selectedYear);
   const open3d = () => setShow3d(true);
-  // Prefetch on idle so opening 3D is instant: the 3D chunk, and the selected year's points (~0.1-0.2 MB).
-  useEffect(() => {
-    if (!yearHas3d) return;
-    const run = () => { import('./history3d').then((m) => m.loadYearPoints(selectedYear)).catch(() => {}); };
-    const w = window as any;
-    const id = w.requestIdleCallback ? w.requestIdleCallback(run, { timeout: 4000 }) : window.setTimeout(run, 1500);
-    return () => (w.cancelIdleCallback ? w.cancelIdleCallback(id) : window.clearTimeout(id));
-  }, [selectedYear, yearHas3d]);
   const close3d = useCallback(() => { setShow3d(false); requestAnimationFrame(() => toggle3dRef.current?.focus()); }, []);
   useEffect(() => {
     if (!show3d) return;
@@ -714,11 +754,25 @@ export function History() {
   const [fireData, setFireData] = useState<any>(null); // Filtered features for the selected year
   // The year's perimeters for the 3D view (already loaded for the 2D map); the selected fire's own perimeter(s)
   // flagged `_main` so they draw emphasized. Matched the same way as fire3d: by name, else the index's `perimeters`.
+  const [fullTick, setFullTick] = useState(0);
   const perims3d = useMemo(() => {
     if (!fireData?.features?.length) return [];
     const keys = new Set<string>(selectedFire ? [key3d(selectedFire.FIRE_NAME), ...(((fire3d as any)?.perimeters as string[] | undefined) || []).map(key3d)] : []);
-    return fireData.features.map((f: any) => ({ ...f, properties: { ...f.properties, _main: keys.has(key3d(f.properties?.FIRE_NAME)) } }));
-  }, [fireData, fire3d, selectedFire]);
+    const full = keys.size ? PERIMS_FULL.get(selectedYear)?.feats : undefined;
+    const fullGeom = full && full !== fireData.features ? new Map(full.map((f: any) => [keyFor(f.properties || {}), f.geometry])) : null;
+    return fireData.features.map((f: any) => {
+      const main = keys.has(key3d(f.properties?.FIRE_NAME));
+      return { ...f, geometry: (main && fullGeom?.get(keyFor(f.properties || {}))) || f.geometry, properties: { ...f.properties, _main: main } };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fireData, fire3d, selectedFire, fullTick]);
+  // A fire picked in 3D gets its full-detail outline (the year's full perimeters, fetched once in the background).
+  useEffect(() => {
+    if (!show3d || !selectedFire || PERIMS_FULL.has(selectedYear)) return;
+    let cancelled = false;
+    loadPerims(selectedYear, false).then(() => { if (!cancelled) setFullTick((t) => t + 1); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [show3d, selectedFire, selectedYear]);
   const can3d = (fireData?.features?.length ?? 0) > 0 || yearHas3d;
   const reason3d = can3d ? null : `No fires are mapped for ${selectedYear}, so there is nothing to show in 3D.`;
   // The 3D view's focus: the selected fire (if it belongs to the year shown), flown to and emphasized.
@@ -758,6 +812,24 @@ export function History() {
   }, [fireData]);
   const [allFeatures, setAllFeatures] = useState<any[] | null>(null); // Full dataset, loaded once
   const [availableYears, setAvailableYears] = useState<number[]>([]); // Derived from loaded data
+  // Prefetch on idle so opening 3D is instant: the 3D chunk, and the selected year's points (~0.1-0.2 MB);
+  // in 3D also the neighbouring years, so stepping through years is instant.
+  useEffect(() => {
+    if (!yearHas3d && !show3d) return;
+    const run = () => {
+      const near = show3d ? [selectedYear - 1, selectedYear + 1].filter((y) => availableYears.includes(y)) : [];
+      import('./history3d').then((m) => {
+        for (const y of [selectedYear, ...near]) if (footprintIndex.some((f) => f.year === y)) m.loadYearPoints(y).catch(() => {});
+      }).catch(() => {});
+      for (const y of near) {
+        loadPerims(y, true).catch(() => {});
+        if (y >= 2013) loadDinsSummary(y).catch(() => {});
+      }
+    };
+    const w = window as any;
+    const id = w.requestIdleCallback ? w.requestIdleCallback(run, { timeout: 4000 }) : window.setTimeout(run, 1500);
+    return () => (w.cancelIdleCallback ? w.cancelIdleCallback(id) : window.clearTimeout(id));
+  }, [selectedYear, yearHas3d, show3d, availableYears, footprintIndex]);
   const [showYearDropdown, setShowYearDropdown] = useState(false);
   const [loadingYears, setLoadingYears] = useState(false);
 
@@ -844,62 +916,50 @@ export function History() {
   //    Per-year cache so flipping back and forth between years you've already
   //    viewed is instant. Backend caches each (year, min_acres) for 30 min,
   //    so cold years still come in fast on subsequent dashboard loads.
-  const yearCacheRef = useRef<Map<number, any[]>>(new Map());
-  const yearNoteRef = useRef<Map<number, string | null>>(new Map());
+  const appliedRef = useRef<any[] | null>(null);
+  const applyPerims = useCallback((feats: any[], note: string | null) => {
+    if (appliedRef.current === feats) return;  // same data: no re-render, no 3D re-tessellation
+    appliedRef.current = feats;
+    setPerimError(false);
+    setYearNote(note);
+    setAllFeatures(feats);
+    setFireData({ type: 'FeatureCollection', features: feats });
+    const totalFires = feats.length;
+    const totalAcres = feats.reduce((sum: number, f: any) => sum + (f.properties?.GIS_ACRES || 0), 0);
+    setStats((s) => ({
+      ...s,
+      totalFires,
+      totalAcres: Math.round(totalAcres),
+      averageSize: totalFires > 0 ? Math.round(totalAcres / totalFires) : 0,
+    }));
+  }, []);
   useEffect(() => {
     const year = selectedYears[0];
     if (!year) return;
-
-    const cached = yearCacheRef.current.get(year);
-    if (cached) {
-      setPerimError(false);
-      setYearNote(yearNoteRef.current.get(year) ?? null);
-      setAllFeatures(cached);
-      setFireData({ type: 'FeatureCollection', features: cached });
-      const totalFires = cached.length;
-      const totalAcres = cached.reduce((sum: number, f: any) => sum + (f.properties?.GIS_ACRES || 0), 0);
-      setStats((s) => ({
-        ...s,
-        totalFires,
-        totalAcres: Math.round(totalAcres),
-        averageSize: totalFires > 0 ? Math.round(totalAcres / totalFires) : 0,
-      }));
-      return;
-    }
+    // Show what is cached at once (full, else simplified); 2D then upgrades to full detail, 3D stays light.
+    const cached = PERIMS_FULL.get(year) ?? PERIMS_SIMPLE.get(year);
+    if (cached) applyPerims(cached.feats, cached.note);
+    if (PERIMS_FULL.has(year) || (show3d && cached)) return;
 
     let cancelled = false;
-    // Clear the previous year so the card shows "Loading" rather than the old
-    // year's numbers (or a false "no perimeters") while this year loads.
-    setAllFeatures(null);
-    setFireData(null);
-    setPerimError(false);
-    apiFetch(`/history/perimeters?year=${year}`)
-      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
-      .then((data: any) => {
-        if (cancelled) return;
-        const feats: any[] = Array.isArray(data?.features) ? data.features : [];
-        yearCacheRef.current.set(year, feats);
-        yearNoteRef.current.set(year, data?.note || null);
-        setYearNote(data?.note || null);
-        setAllFeatures(feats);
-        setFireData({ type: 'FeatureCollection', features: feats });
-        const totalFires = feats.length;
-        const totalAcres = feats.reduce((sum: number, f: any) => sum + (f.properties?.GIS_ACRES || 0), 0);
-        setStats((s) => ({
-          ...s,
-          totalFires,
-          totalAcres: Math.round(totalAcres),
-          averageSize: totalFires > 0 ? Math.round(totalAcres / totalFires) : 0,
-        }));
-      })
+    if (!cached) {
+      // Clear the previous year so the card shows "Loading" rather than the old
+      // year's numbers (or a false "no perimeters") while this year loads.
+      appliedRef.current = null;
+      setAllFeatures(null);
+      setFireData(null);
+      setPerimError(false);
+    }
+    loadPerims(year, show3d)
+      .then((p) => { if (!cancelled) applyPerims(p.feats, p.note); })
       .catch((e) => {
         if (cancelled) return;
         console.warn(`Perimeters for ${year} failed:`, e);
-        setPerimError(true);
+        if (!cached) setPerimError(true);
       });
 
     return () => { cancelled = true; };
-  }, [selectedYear]);
+  }, [selectedYear, show3d, applyPerims]);
 
   // Legacy filter pass kept for code paths that still expect allFeatures to be present.
   // No-op now that the per-year fetch above sets fireData directly.
@@ -908,6 +968,9 @@ export function History() {
     const features = selectedYears.length
       ? allFeatures.filter((f) => selectedYears.includes(Number(f?.properties?.YEAR_)))
       : allFeatures;
+    // Act only on a real partial filter. All kept = fireData already holds these; none kept = a stale pass (the
+    // year just changed and allFeatures still holds the previous year's), which used to blank the map for a render.
+    if (features.length === allFeatures.length || features.length === 0) return;
     setFireData({ type: 'FeatureCollection', features });
     const totalFires = features.length;
     const totalAcres = features.reduce((sum: number, f: any) => sum + (f.properties?.GIS_ACRES || 0), 0);
