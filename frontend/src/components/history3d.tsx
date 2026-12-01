@@ -6,7 +6,7 @@ import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { MapboxOverlay } from '@deck.gl/mapbox';
 import { ColumnLayer, PolygonLayer } from '@deck.gl/layers';
-import { ArrowClockwise, ArrowCounterClockwise, Angle, X } from '@phosphor-icons/react';
+import { ArrowClockwise, ArrowCounterClockwise, Angle, ArrowsOut, MagnifyingGlassPlus, X } from '@phosphor-icons/react';
 import { apiFetch } from '../services/api';
 
 export type FootprintFire = { id: string; year: number; name: string };
@@ -32,9 +32,34 @@ const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 // The OpenFreeMap style supplies its own OpenFreeMap / OpenMapTiles / OpenStreetMap credit.
 const ATTRIBUTION = 'Buildings: <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps</a> · Damage: CAL FIRE DINS';
 const PITCH = 55;
-const COARSE = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
-const REDUCED = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-const fmtDate = (ms: number | null) => (ms ? new Date(ms).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }) : null);
+const CLOSE_ZOOM = 16; // ~1 m per pixel in California: a house is 12+ px wide, big enough to tap.
+const mq = (q: string) => typeof window !== 'undefined' && !!window.matchMedia?.(q).matches;
+const COARSE = mq('(pointer: coarse)');
+const HOVER = mq('(hover: hover) and (pointer: fine)'); // hover previews only where hover exists
+const REDUCED = mq('(prefers-reduced-motion: reduce)');
+const ms = (n: number) => (REDUCED ? 0 : n);
+const fmtDate = (t: number | null) => (t ? new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }) : null);
+// MapLibre's zoom/compass buttons are 29 px; lift them to the 44 px touch-target minimum.
+const MAP_CSS = `.history-3d .maplibregl-ctrl-group button { width: 44px; height: 44px; }`;
+const FOCUS ='focus-visible:ring-[3px] focus-visible:ring-ring/50 outline-none';
+const CTL = `inline-flex items-center justify-center gap-2 bg-white/95 border rounded-md shadow text-gray-800 text-sm font-medium hover:bg-gray-100 active:bg-gray-200 cursor-pointer ${FOCUS}`;
+
+// Centre of the heaviest damage: the ~400 m cell (plus its neighbours) with the most damaged buildings.
+function worstDamageCentre(structures: Structure[]): [number, number] | null {
+  const C = 0.004;
+  const cells = new Map<string, number>();
+  const damaged = structures.filter((s) => s.damage !== 'No Damage');
+  const key = (x: number, y: number) => `${x},${y}`;
+  for (const s of damaged) { const k = key(Math.floor(s.lon / C), Math.floor(s.lat / C)); cells.set(k, (cells.get(k) || 0) + 1); }
+  let best: [number, number] | null = null; let bestN = 0;
+  for (const [k, n] of cells) if (n > bestN) { bestN = n; best = k.split(',').map(Number) as [number, number]; }
+  if (!best) return null;
+  let sx = 0, sy = 0, n = 0;
+  for (const s of damaged) {
+    if (Math.abs(Math.floor(s.lon / C) - best[0]) <= 1 && Math.abs(Math.floor(s.lat / C) - best[1]) <= 1) { sx += s.lon; sy += s.lat; n++; }
+  }
+  return [sx / n, sy / n];
+}
 
 export default function History3D({ fire, start }: { fire: FootprintFire; start: { lat: number; lng: number; zoom: number } | null }) {
   const boxRef = useRef<HTMLDivElement | null>(null);
@@ -42,8 +67,11 @@ export default function History3D({ fire, start }: { fire: FootprintFire; start:
   const overlayRef = useRef<MapboxOverlay | null>(null);
   const [data, setData] = useState<FireFile | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [attempt, setAttempt] = useState(0);
   const [noWebgl, setNoWebgl] = useState(false);
-  const [picked, setPicked] = useState<number | null>(null);
+  const [pinned, setPinned] = useState<number | null>(null);   // tapped/clicked: stays until closed or empty map tapped
+  const [hovered, setHovered] = useState<number | null>(null); // fine pointers only: a preview
+  const [framing, setFraming] = useState<'close' | 'whole'>('whole');
 
   // Footprints split per polygon (MultiPolygons become several rows) and the leftover DINS points.
   const { polygons, columns, drawn } = useMemo(() => {
@@ -59,16 +87,17 @@ export default function History3D({ fire, start }: { fire: FootprintFire; start:
     }
     return { polygons, columns, drawn: drawn.size };
   }, [data]);
+  const worst = useMemo(() => (data ? worstDamageCentre(data.structures) : null), [data]);
 
   useEffect(() => {
     let cancelled = false;
-    setStatus('loading'); setData(null); setPicked(null);
+    setStatus('loading'); setData(null); setPinned(null); setHovered(null);
     apiFetch(`/history/footprints?fire=${encodeURIComponent(fire.id)}&year=${fire.year}`)
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((d: FireFile) => { if (!cancelled) { setData(d); setStatus('ready'); } })
       .catch(() => { if (!cancelled) setStatus('error'); });
     return () => { cancelled = true; };
-  }, [fire.id, fire.year]);
+  }, [fire.id, fire.year, attempt]);
 
   // Map: created once. Opens where the Google map was (MapLibre zoom = Google zoom - 1), tilted.
   useEffect(() => {
@@ -96,88 +125,118 @@ export default function History3D({ fire, start }: { fire: FootprintFire; start:
     // Phones: start the credits collapsed behind their (i) button so they don't cover the map;
     // the same sources are written out under the map.
     if (boxRef.current.clientWidth < 640) map.once('load', () => boxRef.current?.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
-    const overlay = new MapboxOverlay({ interleaved: true, layers: [] });
+    const overlay = new MapboxOverlay({
+      interleaved: true, layers: [], pickingRadius: 2,
+      onHover: HOVER ? (info: any) => setHovered(info?.object ? info.object.s : null) : undefined,
+    });
     map.addControl(overlay);
+    // Taps and clicks go through MapLibre's own click (it fires for touch taps too), so a tap on a
+    // building pins its card and a tap on empty map closes it. Fingers get a wider hit area.
+    map.on('click', (e) => {
+      const info = overlay.pickObject({ x: e.point.x, y: e.point.y, radius: COARSE ? 10 : 2 });
+      setPinned(info?.object ? (info.object as any).s : null);
+    });
+    if (HOVER) map.getCanvas().addEventListener('mouseleave', () => setHovered(null));
     mapRef.current = map;
     overlayRef.current = overlay;
     return () => { overlayRef.current = null; mapRef.current = null; map.remove(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Frame the fire once its buildings arrive.
-  useEffect(() => {
+  // Phones and narrow screens open on the heaviest damage (houses big enough to tap); wide screens on the whole fire.
+  const frame = (mode: 'close' | 'whole') => {
     const map = mapRef.current;
-    if (!map || !data?.bbox) return;
-    const [w, s, e, n] = data.bbox;
-    map.fitBounds([[w, s], [e, n]], { padding: 32, pitch: PITCH, bearing: 0, duration: REDUCED ? 0 : 1200, maxZoom: 17 });
+    if (!map || !data) return;
+    if (mode === 'close' && worst) {
+      map.easeTo({ center: worst, zoom: CLOSE_ZOOM, pitch: PITCH, bearing: 0, duration: ms(1200) });
+    } else {
+      const [w, s, e, n] = data.bbox;
+      map.fitBounds([[w, s], [e, n]], { padding: 32, pitch: PITCH, bearing: 0, duration: ms(1200), maxZoom: 17 });
+    }
+    setFraming(mode);
+  };
+  useEffect(() => {
+    if (!data) return;
+    const narrow = COARSE || (boxRef.current?.clientWidth ?? 1000) < 640;
+    frame(narrow && worst ? 'close' : 'whole');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
   useEffect(() => {
-    const overlay = overlayRef.current;
-    if (!overlay) return;
-    const onPick = (info: any) => setPicked(info?.object ? info.object.s : null);
-    overlay.setProps({
+    overlayRef.current?.setProps({
       layers: [
         new PolygonLayer({
           id: 'damage-footprints', data: polygons, extruded: true, wireframe: false, pickable: true,
           getPolygon: (d: any) => d.polygon, getElevation: (d: any) => d.height,
           getFillColor: (d: any) => colorOf(d.damage), getLineColor: [255, 255, 255, 120],
-          autoHighlight: true, highlightColor: [0, 0, 0, 90],
+          autoHighlight: HOVER, highlightColor: [0, 0, 0, 90],
           material: { ambient: 0.5, diffuse: 0.6, shininess: 16 },
-          onHover: onPick, onClick: onPick,
         }),
         new ColumnLayer({
           id: 'damage-unmatched', data: columns, extruded: true, pickable: true, diskResolution: 12,
-          radius: 4, getPosition: (d: any) => d.position, getElevation: 8,
+          radius: 5, getPosition: (d: any) => d.position, getElevation: 8,
           getFillColor: (d: any) => colorOf(d.damage),
-          autoHighlight: true, highlightColor: [0, 0, 0, 90],
-          onHover: onPick, onClick: onPick,
+          autoHighlight: HOVER, highlightColor: [0, 0, 0, 90],
         }),
       ],
     });
   }, [polygons, columns]);
 
-  const rotate = (deg: number) => mapRef.current?.easeTo({ bearing: (mapRef.current.getBearing() + deg) % 360, duration: REDUCED ? 0 : 400 });
-  const tilt = () => { const m = mapRef.current; if (m) m.easeTo({ pitch: m.getPitch() > 20 ? 0 : PITCH, duration: REDUCED ? 0 : 400 }); };
-  const s = picked != null ? data?.structures[picked] : null;
-  const ctl = 'inline-flex items-center justify-center bg-white/95 border rounded-md shadow text-gray-800';
+  const rotate = (deg: number) => mapRef.current?.easeTo({ bearing: (mapRef.current.getBearing() + deg) % 360, duration: ms(300) });
+  const tilt = () => { const m = mapRef.current; if (m) m.easeTo({ pitch: m.getPitch() > 20 ? 0 : PITCH, duration: ms(300) }); };
+  const shown = pinned ?? hovered;
+  const s = shown != null ? data?.structures[shown] : null;
+  const isPinned = pinned != null;
 
   return (
-    <div data-testid="history-3d" data-structures={data?.structures.length ?? 0} data-drawn={drawn}
-      data-footprints={polygons.length} data-columns={columns.length}>
+    <div className="history-3d" data-testid="history-3d" data-structures={data?.structures.length ?? 0} data-drawn={drawn}
+      data-footprints={polygons.length} data-columns={columns.length} data-framing={framing}>
+      <style>{MAP_CSS}</style>
       <div className="w-full h-96 rounded-lg overflow-hidden border relative">
         {/* Inline position: MapLibre's .maplibregl-map sets position: relative, which beat a class and collapsed the map to 0 px. */}
         <div ref={boxRef} style={{ position: 'absolute', inset: 0 }} role="region" aria-label={`3D map of buildings inspected after the ${fire.name} Fire`} />
-        <div className="absolute flex gap-1" style={{ top: 10, left: 10, zIndex: 2 }}>
-          <button type="button" className={ctl} style={{ width: 44, height: 44 }} onClick={() => rotate(-45)} aria-label="Rotate left" title="Rotate left"><ArrowCounterClockwise size={20} aria-hidden="true" /></button>
-          <button type="button" className={ctl} style={{ width: 44, height: 44 }} onClick={() => rotate(45)} aria-label="Rotate right" title="Rotate right"><ArrowClockwise size={20} aria-hidden="true" /></button>
-          <button type="button" className={ctl} style={{ width: 44, height: 44 }} onClick={tilt} aria-label="Tilt or flatten the view" title="Tilt / flatten"><Angle size={20} aria-hidden="true" /></button>
+        <div className="absolute flex flex-col items-start gap-2" style={{ top: 10, left: 10, zIndex: 2 }}>
+          <div className="flex gap-2">
+            <button type="button" className={CTL} style={{ width: 44, height: 44 }} onClick={() => rotate(-45)} aria-label="Rotate left" title="Rotate left"><ArrowCounterClockwise size={20} aria-hidden="true" /></button>
+            <button type="button" className={CTL} style={{ width: 44, height: 44 }} onClick={() => rotate(45)} aria-label="Rotate right" title="Rotate right"><ArrowClockwise size={20} aria-hidden="true" /></button>
+            <button type="button" className={CTL} style={{ width: 44, height: 44 }} onClick={tilt} aria-label="Tilt or flatten the view" title="Tilt or flatten"><Angle size={20} aria-hidden="true" /></button>
+          </div>
+          {data && worst && (
+            <button type="button" className={CTL} style={{ minHeight: 44, padding: '0 12px' }} onClick={() => frame(framing === 'close' ? 'whole' : 'close')}>
+              {framing === 'close'
+                ? <><ArrowsOut size={18} aria-hidden="true" />Whole fire</>
+                : <><MagnifyingGlassPlus size={18} aria-hidden="true" />Worst damage</>}
+            </button>
+          )}
         </div>
         {(status !== 'ready' || noWebgl) && (
           <div className="absolute inset-0 flex items-center justify-center text-sm text-gray-800" style={{ zIndex: 3, pointerEvents: 'none' }}>
-            <span className="bg-white/95 border rounded-md shadow" style={{ padding: '8px 12px' }} role="status">
+            <div className="bg-white/95 border rounded-md shadow flex items-center gap-3" style={{ padding: '8px 12px', pointerEvents: 'auto' }} role="status">
               {noWebgl ? '3D view needs WebGL, which this browser has turned off.'
                 : status === 'loading' ? 'Loading buildings…'
-                : "Couldn't load this fire's buildings. Go back to the map and try again."}
-            </span>
+                : <>Couldn't load this fire's buildings.
+                    <button type="button" className={CTL} style={{ minHeight: 44, padding: '0 12px' }} onClick={() => setAttempt((a) => a + 1)}>Try again</button></>}
+            </div>
           </div>
         )}
         {s && (
-          <div className="absolute bg-white border rounded-lg shadow-lg text-sm" role="status"
-            style={{ left: 10, bottom: 28, zIndex: 3, padding: '10px 44px 10px 12px', maxWidth: 'min(300px, calc(100% - 20px))' }}>
-            <button type="button" onClick={() => setPicked(null)} aria-label="Close building details" className="absolute text-gray-600"
-              style={{ top: 0, right: 0, width: 44, height: 44, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-              <X size={16} aria-hidden="true" />
-            </button>
+          <div className="absolute bg-white border rounded-lg shadow-lg text-sm"
+            role={isPinned ? 'status' : undefined} aria-hidden={isPinned ? undefined : true}
+            style={{ left: 10, bottom: 28, zIndex: 3, padding: isPinned ? '10px 44px 10px 12px' : '10px 12px', maxWidth: 'min(300px, calc(100% - 20px))', pointerEvents: isPinned ? 'auto' : 'none' }}>
+            {isPinned && (
+              <button type="button" onClick={() => setPinned(null)} aria-label="Close building details" className={`absolute text-gray-700 rounded-md hover:bg-gray-100 cursor-pointer ${FOCUS}`}
+                style={{ top: 0, right: 0, width: 44, height: 44, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                <X size={16} aria-hidden="true" />
+              </button>
+            )}
             <div className="font-bold flex items-center gap-2">
               <span className="w-3 h-3 rounded-sm shrink-0" style={{ backgroundColor: `rgb(${(RGB[s.damage] || [156, 163, 175]).join(',')})` }} aria-hidden="true" />
               {DAMAGE.find((d) => d.key === s.damage)?.label || s.damage}
             </div>
             {s.address && <div>{s.address}</div>}
             {(s.type || s.category) && <div className="text-xs text-gray-700">{[s.category, s.type].filter(Boolean).join(' · ')}</div>}
-            <div className="text-xs text-gray-700">
-              Inspected after the fire that started {fmtDate(data?.started ?? null) || 'in ' + fire.year}
-              <span className="block">(CAL FIRE does not publish the inspection date)</span>
+            <div className="text-xs text-gray-700" title="CAL FIRE does not publish inspection dates">
+              Inspected after the fire of {fmtDate(data?.started ?? null) || fire.year} (inspection date not published)
             </div>
           </div>
         )}
@@ -197,7 +256,9 @@ export default function History3D({ fire, start }: { fire: FootprintFire; start:
           </ul>
         </div>
         <p className="text-xs text-muted-foreground">
-          Drag to move; right-drag or two fingers to tilt and rotate, or use the buttons. Tap a building for its details. Short round columns are inspected buildings with no footprint on today's map (often because they were destroyed and cleared). Press Esc to go back.
+          {COARSE ? 'Two fingers to move, tilt and rotate, or use the buttons. Tap a building for its details; tap empty map to close them.'
+            : 'Drag to move; right-drag to tilt and rotate, or use the buttons. Point at a building to preview it; click to keep its details open.'}
+          {' '}Short round columns are inspected buildings with no footprint on today's map (often because they were destroyed and cleared). Press Esc to go back.
         </p>
         <p className="text-xs text-muted-foreground">
           Sources: CAL FIRE Damage Inspection (DINS) · building footprints and heights from Overture Maps Foundation · basemap OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors.

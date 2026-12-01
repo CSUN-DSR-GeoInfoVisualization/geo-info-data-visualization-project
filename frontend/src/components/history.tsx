@@ -997,7 +997,6 @@ export function History() {
                     variant={show3d ? 'default' : 'outline'}
                     onClick={() => (show3d ? close3d() : open3d())}
                     disabled={!show3d && !fire3d}
-                    aria-pressed={show3d}
                     aria-describedby={reason3d ? 'history-3d-reason' : undefined}
                     style={{ minHeight: 44 }}
                   >
