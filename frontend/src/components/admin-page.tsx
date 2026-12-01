@@ -149,7 +149,7 @@ export function AdminPage() {
           <CardContent>
             <div className="space-y-3">
               {roleRequests.map((rr) => (
-                <div key={rr.id} className="flex items-center justify-between p-3 rounded-lg border">
+                <div key={rr.id} className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg border">
                   <div className="flex-1 min-w-0">
                     <div className="font-medium truncate">{rr.email}</div>
                     <div className="text-sm text-muted-foreground">
@@ -159,8 +159,9 @@ export function AdminPage() {
                       <div className="text-sm text-muted-foreground mt-1 italic">"{rr.reason}"</div>
                     )}
                   </div>
-                  <div className="flex gap-2 ml-4 shrink-0">
-                    <Button size="sm" variant="outline" className="text-green-600" onClick={() => handleRequest(rr.id, "approve")}>
+                  <div className="flex gap-2 shrink-0">
+                    {/* green-600 on white is 3.3:1; #15803d (green-700) is 5:1. Inline: the CSS build has no text-green-700. */}
+                    <Button size="sm" variant="outline" style={{ color: "#15803d" }} onClick={() => handleRequest(rr.id, "approve")}>
                       <CheckCircle className="h-4 w-4 mr-1" /> Approve
                     </Button>
                     <Button size="sm" variant="outline" className="text-red-600" onClick={() => handleRequest(rr.id, "deny")}>
@@ -177,14 +178,15 @@ export function AdminPage() {
       {/* User Management */}
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <CardTitle className="flex items-center gap-2">
               <Shield className="h-5 w-5" /> User Management
             </CardTitle>
-            <div className="relative w-64">
+            <div className="relative w-full" style={{ maxWidth: "16rem" }}>
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="Search users..."
+                aria-label="Search users by email"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="pl-10"
@@ -193,7 +195,8 @@ export function AdminPage() {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="border rounded-lg overflow-hidden">
+          {/* Scrolls sideways on phones instead of clipping the Actions column. */}
+          <div className="border rounded-lg overflow-hidden fs-scroll-x">
             <table className="w-full">
               <thead className="bg-muted/50">
                 <tr>
@@ -218,7 +221,7 @@ export function AdminPage() {
                       )}
                     </td>
                     <td className="p-3 text-sm text-muted-foreground">
-                      {u.created_at ? new Date(u.created_at).toLocaleDateString() : "—"}
+                      {u.created_at ? new Date(u.created_at).toLocaleDateString("en-US", { timeZone: "America/Los_Angeles" }) : "—"}
                     </td>
                     <td className="p-3 text-right">
                       {u.is_supreme ? (

@@ -212,6 +212,15 @@ export default function App() {
     setUserRole(null);
   };
 
+  // In-app navigation swaps the page without a document load, so the window
+  // kept the previous page's scroll offset and could open a new page at its
+  // bottom (or past it). Reset on every change after the first render so
+  // deep links like ?page=news#article-<id> still scroll to their target.
+  const [firstPage] = useState(currentPage);
+  useEffect(() => {
+    if (currentPage !== firstPage || window.location.hash === "") window.scrollTo(0, 0);
+  }, [currentPage, firstPage]);
+
   const goToPage = (page: Page) => {
     setCurrentPage(page);
     setMobileNavOpen(false);
@@ -232,6 +241,7 @@ export default function App() {
     <APIProvider apiKey={apiKey} onLoad={() => console.log('Maps API loaded')}>
       <div className="min-h-screen bg-background">
         <Toaster position="top-right" richColors />
+        <a href="#main-content" className="fs-skip-link">Skip to main content</a>
 
         {/* Header */}
         {/* z-index set inline, not via Tailwind `z-[…]`: this project's build
@@ -250,7 +260,7 @@ export default function App() {
                   className="min-w-0 shrink-0"
                 />
 
-                <div className="ml-8 hidden md:flex items-center overflow-visible" aria-label="Main">
+                <div className="ml-8 fs-desktop-nav items-center overflow-visible">
                   <GooeyNav
                     items={visibleNavLinks.map(({ page, label }) => ({
                       label,
@@ -272,6 +282,7 @@ export default function App() {
                       size="sm"
                       onClick={() => setCurrentPage(page)}
                       className="ml-2"
+                      aria-current={currentPage === page ? "page" : undefined}
                     >
                       {label}
                     </Button>
@@ -279,27 +290,37 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="flex items-center space-x-4">
+              <div className="flex items-center gap-2">
                 {/* Bell + Settings require a server account; hide for guests so we
                     don't strand them on a 401 page. Sign-out doubles as "leave guest". */}
                 {!isGuest && (
                   <>
-                    <Button variant="ghost" size="sm" onClick={() => goToSettings("notifications")} title="Alert preferences">
-                      <Bell className="h-4 w-4" />
+                    <Button variant="ghost" size="sm" className="fs-touch" onClick={() => goToSettings("notifications")} title="Alert preferences" aria-label="Alert preferences">
+                      <Bell className="h-4 w-4" aria-hidden="true" />
                     </Button>
                     <Button
                       variant="ghost"
                       size="sm"
+                      className="fs-touch"
                       onClick={() => goToSettings("profile")}
                       title="Settings"
+                      aria-label="Settings"
+                      aria-current={currentPage === "settings" ? "page" : undefined}
                     >
-                      <Settings className="h-4 w-4" />
+                      <Settings className="h-4 w-4" aria-hidden="true" />
                     </Button>
                   </>
                 )}
 
-                <Button variant="outline" size="sm" onClick={onSignOut} title={isGuest ? "Exit guest mode" : "Sign Out"}>
-                  <LogOut className="h-4 w-4" />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="fs-touch"
+                  onClick={onSignOut}
+                  title={isGuest ? "Exit guest mode" : "Sign out"}
+                  aria-label={isGuest ? "Exit guest mode" : "Sign out"}
+                >
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
                 </Button>
 
                 <DropdownMenu
@@ -310,19 +331,20 @@ export default function App() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="md:hidden"
+                      className="fs-mobile-only fs-touch"
                       type="button"
                       aria-label="Open navigation menu"
                       id="mobile-navigation-trigger"
                     >
-                      <Menu className="h-4 w-4" />
+                      <Menu className="h-4 w-4" aria-hidden="true" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent
                     id="mobile-navigation"
                     align="end"
                     sideOffset={8}
-                    className="z-[500] w-56"
+                    className="w-56"
+                    style={{ zIndex: 1200 }}
                     aria-label="Site navigation"
                   >
                     <DropdownMenuLabel>Navigate</DropdownMenuLabel>
@@ -334,6 +356,8 @@ export default function App() {
                         className={
                           currentPage === page ? "text-red-600 font-medium" : undefined
                         }
+                        style={{ minHeight: 44 }}
+                        aria-current={currentPage === page ? "page" : undefined}
                       >
                         {label}
                       </DropdownMenuItem>
@@ -343,6 +367,8 @@ export default function App() {
                         key={page}
                         onSelect={() => goToPage(page)}
                         className={currentPage === page ? "text-red-600 font-medium" : undefined}
+                        style={{ minHeight: 44 }}
+                        aria-current={currentPage === page ? "page" : undefined}
                       >
                         {label}
                       </DropdownMenuItem>
@@ -355,8 +381,10 @@ export default function App() {
                           ? "text-red-600 font-medium"
                           : undefined
                       }
+                      style={{ minHeight: 44 }}
+                      aria-current={currentPage === "settings" ? "page" : undefined}
                     >
-                      <Settings className="mr-2 h-4 w-4" />
+                      <Settings className="mr-2 h-4 w-4" aria-hidden="true" />
                       Settings
                     </DropdownMenuItem>
                   </DropdownMenuContent>
@@ -367,7 +395,7 @@ export default function App() {
         </header>
 
         {/* Main Content */}
-        <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-8" style={{ isolation: 'isolate' }}>
+        <main id="main-content" tabIndex={-1} className="container mx-auto px-4 sm:px-6 lg:px-8 py-8" style={{ isolation: 'isolate' }}>
           <Suspense fallback={<PageFallback />}>
             {currentPage === "dashboard" && <Dashboard onAddLocation={() => goToSettings("locations")} />}
             {currentPage === "evacuation-routes" && <EvacuationRoutes />}
@@ -392,50 +420,48 @@ export default function App() {
         {/* Footer */}
         <footer className="border-t bg-muted/30 mt-12">
           <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
               <div>
                 <div className="flex items-center mb-4">
                   <FireScopeBrandMark height={32} variant="plain" />
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  Advanced wildfire risk prediction and monitoring system powered by real-time data and machine learning.
+                  The daily chance that a wildfire growing past 1,000 acres starts near you, for every part of
+                  California, checked against the official fire-danger systems.
                 </p>
               </div>
 
-              <div>
-                <h3 className="font-medium mb-4">Features</h3>
-                <ul className="space-y-2 text-sm text-muted-foreground">
-                  <li>Real-time risk assessment</li>
-                  <li>Weather monitoring</li>
-                  <li>Interactive maps</li>
-                  <li>Alert notifications</li>
+              <nav aria-label="Footer">
+                <h2 className="font-medium mb-2 text-base">Pages</h2>
+                <ul className="text-sm">
+                  {[...visibleNavLinks, ...extraNavLinks].map(({ page, label }) => (
+                    <li key={page}>
+                      <button
+                        type="button"
+                        onClick={() => goToPage(page)}
+                        className="text-muted-foreground hover:underline underline-offset-4 flex items-center"
+                        style={{ minHeight: 44 }}
+                        aria-current={currentPage === page ? "page" : undefined}
+                      >
+                        {label}
+                      </button>
+                    </li>
+                  ))}
                 </ul>
-              </div>
+              </nav>
 
               <div>
-                <h3 className="font-medium mb-4">Resources</h3>
-                <ul className="space-y-2 text-sm text-muted-foreground">
-                  <li>Fire safety tips</li>
-                  <li>Emergency contacts</li>
-                  <li>Evacuation plans</li>
-                  <li>Historical data</li>
-                </ul>
-              </div>
-
-              <div>
-                <h3 className="font-medium mb-4">Contact</h3>
-                <ul className="space-y-2 text-sm text-muted-foreground">
-                  <li>Emergency: 911</li>
-                  <li>Fire Dept: (555) 123-4567</li>
-                  <li>Support: help@firescope.app</li>
-                  <li>Updates: @FireScope</li>
-                </ul>
+                <h2 className="font-medium mb-4 text-base">In an emergency</h2>
+                <p className="text-sm text-muted-foreground">
+                  Call <strong className="text-foreground">911</strong>. FireScope is a planning tool, not an
+                  emergency alert service: always follow evacuation orders from local officials.
+                </p>
               </div>
             </div>
 
             <div className="border-t mt-8 pt-8 text-center text-sm text-muted-foreground">
               <p>
-                © 2025 FireScope. All rights reserved. Data provided by National Weather Service and local fire departments.
+                © {new Date().getFullYear()} FireScope. Weather alerts from the National Weather Service; fire history from CAL FIRE.
               </p>
             </div>
           </div>

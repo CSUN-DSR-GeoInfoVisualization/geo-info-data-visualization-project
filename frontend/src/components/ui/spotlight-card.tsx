@@ -83,8 +83,10 @@ const GlowCard: React.FC<GlowCardProps> = ({
       backgroundPosition: '50% 50%',
       backgroundAttachment: 'fixed',
       border: 'var(--border-size) solid var(--backup-border)',
+      // No `touch-action: none` here: the glow follows a document-level
+      // pointermove listener, and blocking touch gestures on the card made the
+      // login form impossible to scroll on phones when a swipe started on it.
       position: 'relative',
-      touchAction: 'none',
     };
 
     if (width !== undefined) {

@@ -173,15 +173,14 @@ export function GooeyNav({
 
   return (
     <div className="gooey-nav-container" ref={containerRef}>
-      <nav>
+      <nav aria-label="Main">
         <ul ref={navRef}>
           {items.map((item, index) => (
             <li key={index} className={activeIndex === index ? "active" : ""}>
               <a
                 href={item.href || "#"}
                 onClick={(e) => handleClick(e, index)}
-                role="button"
-                tabIndex={0}
+                aria-current={activeIndex === index ? "page" : undefined}
               >
                 {item.label}
               </a>
