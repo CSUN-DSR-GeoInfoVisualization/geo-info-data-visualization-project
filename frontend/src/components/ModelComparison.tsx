@@ -56,6 +56,8 @@ const NAMES: Record<string, string> = {
   rh_anom: "Humidity vs normal", soil: "Soil moisture", slope: "Slope", southness: "Sun exposure (aspect)",
   built: "Built-up area", pop_log: "People within 1 km", road_m: "Nearest road", tline_m: "Nearest transmission line",
   wildland: "Wildland share", veg_anom: "Greenness vs normal (NDVI)",
+  rh_max_overnight: "Overnight humidity recovery", wet_pct: "Last winter's rain vs normal",
+  tree_stress: "Stressed or dying trees (USFS)", years_since_fire: "Years since last fire",
 };
 const WHY: Record<string, string> = {
   wind: "Wind drives spread; many of California's most destructive fires are wind-driven (Keeley & Syphard, 2019).",
