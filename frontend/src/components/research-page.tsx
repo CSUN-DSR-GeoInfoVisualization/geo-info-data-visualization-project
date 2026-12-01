@@ -83,7 +83,7 @@ function RequestAccessView({ isGuest, onLoginRequired }: { isGuest?: boolean; on
         {[
           { icon: MapIcon, title: "Interactive fire map", desc: "Satellite fire detections (NASA FIRMS), active fire perimeters (NIFC) and model risk zones on one map" },
           { icon: SlidersHorizontal, title: "What-if sliders", desc: "Change any of the live model's inputs (wind, heat, moisture, vegetation, terrain, people) for a zone and see its risk re-scored" },
-          { icon: Stack, title: "Four zone levels", desc: "Counties, ZIP codes, cities and neighborhoods, or census tracts, plus an optional layer of 8,014 CA shelters" },
+          { icon: Stack, title: "Four zone levels", desc: "Counties, ZIP codes, cities and neighborhoods, or census tracts, plus an optional layer of California shelters (FEMA and American Red Cross)" },
           { icon: Fire, title: "Five risk tiers", desc: "Zones are colored Low, Moderate, High, Very High or Extreme, and every tier is also named in text" },
         ].map(({ icon: Icon, title, desc }) => (
           <Card key={title}>
@@ -879,7 +879,7 @@ function ResearchMapView() {
                     <div className="text-sm" style={{ fontWeight: 600, color: '#18181b' }}>Shelter overlay</div>
                     <div style={{ ...SMALL, color: '#52525b', marginTop: 2 }}>
                       {!showShelters
-                        ? 'Show all 8,014 CA shelters on the map'
+                        ? 'Show California shelters on the map (FEMA and Red Cross, live)'
                         : sheltersFailed
                           ? 'Shelter data is unavailable right now'
                           : shelters.length ? `Showing ${shelters.length.toLocaleString()} shelters across CA` : 'Loading shelters…'}
