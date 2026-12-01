@@ -185,7 +185,9 @@ export function FirePerimetersOverlay() {
             border: '1px solid #e5e7eb',
             borderRadius: 8,
             padding: 12,
-            maxWidth: 280,
+            maxWidth: 'min(280px, calc(100% - 24px))',
+            maxHeight: 'calc(100% - 24px)',
+            overflowY: 'auto',
             boxShadow: '0 4px 6px rgba(0,0,0,0.1)',
             fontSize: 12,
             lineHeight: 1.5,
@@ -193,7 +195,8 @@ export function FirePerimetersOverlay() {
         >
           <button
             onClick={() => setSelectedPerimeter(null)}
-            style={{ position: 'absolute', top: 4, right: 8, background: 'none', border: 'none', cursor: 'pointer', fontSize: 16, color: '#6b7280' }}
+            aria-label="Close fire details"
+            style={{ position: 'absolute', top: 0, right: 0, width: 44, height: 44, background: 'none', border: 'none', cursor: 'pointer', fontSize: 18, color: '#4b5563' }}
           >×</button>
           <div style={{ fontWeight: 700, marginBottom: 4, paddingRight: 16 }}>{selectedPerimeter.poly_IncidentName || selectedPerimeter.attr_IncidentName || 'Fire Perimeter'}</div>
           {selectedPerimeter.poly_GISAcres != null && <div><strong>Acres:</strong> {Number(selectedPerimeter.poly_GISAcres).toLocaleString(undefined, { maximumFractionDigits: 2 })}</div>}
@@ -342,9 +345,10 @@ export function GoogleRiskMap({
               border: '1px solid #e5e7eb',
               borderRadius: 8,
               padding: 14,
-              minWidth: 260,
-              maxWidth: 340,
-              maxHeight: '75vh',
+              minWidth: 'min(260px, calc(100% - 24px))',
+              maxWidth: 'min(340px, calc(100% - 24px))',
+              // the map box is 420 px with overflow hidden: 75vh let the bottom rows fall outside it
+              maxHeight: 'calc(100% - 24px)',
               overflowY: 'auto',
               boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -4px rgba(0,0,0,0.05)',
               fontSize: 12,
@@ -353,8 +357,8 @@ export function GoogleRiskMap({
           >
             <button
               onClick={() => setSelectedZone(null)}
-              aria-label="Close"
-              style={{ position: 'absolute', top: 6, right: 10, background: 'none', border: 'none', cursor: 'pointer', fontSize: 18, color: '#6b7280' }}
+              aria-label="Close zone details"
+              style={{ position: 'absolute', top: 0, right: 0, width: 44, height: 44, background: 'none', border: 'none', cursor: 'pointer', fontSize: 20, color: '#4b5563' }}
             >×</button>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, paddingRight: 20 }}>
               <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.5, color: '#6b7280' }}>{selectedZone.level}</span>
