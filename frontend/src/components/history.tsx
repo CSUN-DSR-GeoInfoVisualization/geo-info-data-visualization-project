@@ -394,10 +394,13 @@ function DINSDamageOverlay({
   enabled,
   dinsData,
   fireCauseByName,
+  stackKey,
 }: {
   enabled: boolean;
   dinsData: any[];
   fireCauseByName: Map<string, string>;
+  /** changes whenever another overlay is (re)attached to the map; re-attaching keeps this one drawn on top */
+  stackKey: string;
 }) {
   const opacity = DINS_OPACITY;
   const radius = DINS_RADIUS;
@@ -428,6 +431,15 @@ function DINSDamageOverlay({
       overlayRef.current = null;
     };
   }, [map]);
+
+  // Damaged buildings must always sit above the burn areas: overlays draw in attach order, and the
+  // perimeter overlay re-attaches whenever it is toggled back on, so re-attach this one after it.
+  useEffect(() => {
+    const o = overlayRef.current;
+    if (!o || !map) return;
+    o.setMap(null);
+    o.setMap(map);
+  }, [stackKey, map]);
 
   // Update layers via setProps — reuses the same WebGL context, no leak
   useEffect(() => {
@@ -493,7 +505,7 @@ function DINSDamageOverlay({
         })
       ]
     });
-  }, [dinsData, enabled, opacity, radius, hoveredStructure]);
+  }, [dinsData, enabled, opacity, radius, hoveredStructure, stackKey]);  // stackKey: re-apply layers after a re-attach
 
   return (
     <>
@@ -989,6 +1001,7 @@ export function History() {
                     enabled={showDins}
                     dinsData={dinsData}
                     fireCauseByName={fireCauseByName}
+                    stackKey={`${showPerimeters}`}
                   />
                 </GoogleMap>
               </div>
