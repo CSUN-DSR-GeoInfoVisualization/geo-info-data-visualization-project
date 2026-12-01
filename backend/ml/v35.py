@@ -129,6 +129,11 @@ WHAT_IF_INPUTS = [
     ("pop_log", "People within 1 km", "log(1+n)", 0, 12, 0.1, "human"),
     ("road_m", "Nearest road", "m", 0, 20000, 10, "human"),
     ("tline_m", "Nearest transmission line", "m", 0, 20000, 100, "human"),
+    # v3.9 inputs (shown only when v3.9 is the live model)
+    ("rh_max_overnight", "Overnight humidity recovery", "%", 0, 100, 1, "moisture"),
+    ("wet_pct", "Last winter's rain vs normal", "%", 0, 400, 5, "moisture"),
+    ("tree_stress", "Stressed or dying trees nearby", "0-1", 0, 1, 0.01, "vegetation"),
+    ("years_since_fire", "Years since this place last burned", "years", 0, 100, 1, "vegetation"),
 ]
 
 
@@ -157,9 +162,14 @@ def what_if_meta():
     """Slider metadata for the live artifact: only inputs the model uses, with its direction rule
     (+1 risk never falls as the input rises, -1 never rises, 0 free)."""
     from ml import train_ab as T
-    cols = set(load()["model"].cols)
+    if live_model(dt.date.today()) == "v3.9":
+        from ml import v39
+        cols = set(v39.load()["model"].cols)
+        extra = dict(zip(v39.NEW, v39.NEW_CST))
+    else:
+        cols, extra = set(load()["model"].cols), {}
     return [{"key": k, "label": lb, "unit": u, "min": lo, "max": hi, "step": st, "group": g,
-             "direction": T.CST[T.COLS.index(k)] if k in T.COLS else 0}
+             "direction": T.CST[T.COLS.index(k)] if k in T.COLS else extra.get(k, 0)}
             for k, lb, u, lo, hi, st, g in WHAT_IF_INPUTS if k in cols]
 
 
@@ -202,6 +212,20 @@ def what_if(lat, inputs, date=None):
     art = load()
     comb = art["model"]
     day = str(date or dt.date.today())
+    if live_model(dt.date.fromisoformat(day)) == "v3.9":  # the map's model: v3.9 blend, v3.9 percentiles
+        from ml import v39
+        a39 = v39.load()
+        m39 = a39["model"]
+        row = pd.DataFrame([{**{c: inputs.get(c, np.nan) for c in set(m39.cols) | set(comb.cols)},
+                             "lat": float(lat), "lon": np.nan, "acq_date": day}])
+        row["elevation"] = pd.to_numeric(row.get("elevation"), errors="coerce").fillna(0.0)
+        p37 = comb.predict_proba(row[comb.cols].values.astype(float), pi=T._row_pi(row))[:, 1]
+        p = float(v39.blend(a39, m39.raw(row[m39.cols].values.astype(float)), p37)[0])
+        region = gates.region_of(row["lat"].values, row["elevation"].values)[0]
+        pct = float(np.interp(p, a39["climatology"][region], np.arange(101))) if region in a39["climatology"] else float("nan")
+        disp = display_score(pct) if np.isfinite(pct) else 0.0
+        return {"probability": float(f"{p:.4g}"), "percentile": round(pct, 1), "risk_score": round(disp, 4),
+                "label": risk_label(disp), "region": str(region), "model": "v3.9"}
     row = pd.DataFrame([{**{c: inputs.get(c, np.nan) for c in comb.cols},
                          "lat": float(lat), "lon": np.nan, "acq_date": day}])
     row["elevation"] = pd.to_numeric(row.get("elevation"), errors="coerce").fillna(0.0)
@@ -420,6 +444,8 @@ def build_grid(date, get_feature, fuel=None, power=None):
                     t["probability"], t["percentile"] = t["v39"]
                     t["risk_score"] = round(float(display_score(t["percentile"])), 4)
                     t["label"] = risk_label(t["risk_score"])
+                    t.setdefault("inputs", {}).update({c: (None if pd.isna(sh.at[i, c]) else round(float(sh.at[i, c]), 3))
+                                                       for c in v39.NEW if c in sh})
                 payload["model"] = "v3.9"
                 payload["rollback"] = art["meta"].get("version", "v3.7")
     except Exception as e:
