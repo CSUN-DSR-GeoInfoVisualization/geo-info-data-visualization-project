@@ -663,7 +663,8 @@ def batch_columns(args):
                        "bench": (fd.bench_at, fd.BENCH2_COLS, lambda r: r["acq_date"]),
                        "human": (fd.human_at, fd.HUMAN_COLS, lambda r: r["acq_date"][:4]),
                        "veg": (fd.veg_at, fd.VEG_COLS, lambda r: "%d-%02d" % fd.veg_period(r["acq_date"])),
-                       "wetseason": (fd.wetseason_at, fd.WETSEASON_COLS, lambda r: str(fd.wet_season(r["acq_date"])))}[args.kind]
+                       "wetseason": (fd.wetseason_at, fd.WETSEASON_COLS, lambda r: str(fd.wet_season(r["acq_date"]))),
+                       "rhmax": (fd.rhmax_at, fd.RHMAX_COLS, lambda r: r["acq_date"])}[args.kind]
     with open(args.inp, newline="") as f:
         rows = list(csv.DictReader(f))
     done = set()
@@ -914,7 +915,7 @@ if __name__ == "__main__":
     q.add_argument("--out", required=True)
     q.add_argument("--part", default="0/1")
     r_ = sub.add_parser("batch")
-    r_.add_argument("--kind", choices=["normals", "soil", "gldas", "bench", "human", "veg", "wetseason"], required=True)
+    r_.add_argument("--kind", choices=["normals", "soil", "gldas", "bench", "human", "veg", "wetseason", "rhmax"], required=True)
     r_.add_argument("--inp", required=True)
     r_.add_argument("--out", required=True)
     lc = sub.add_parser("label-class")

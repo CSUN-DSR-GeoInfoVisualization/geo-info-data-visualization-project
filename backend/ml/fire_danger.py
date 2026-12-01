@@ -241,6 +241,27 @@ def human_at(year, points):
 # 2003-2020 mean of the same composite period. NDVI scale 1e-4.
 VEG_COLS = ["terra_ndvi_anom", "aqua_ndvi_anom"]
 
+RHMAX_COLS = ["era5l_rhmax_night"]
+
+
+def rhmax_at(date_str, points):
+    """D46b (2026-12-01): second source for overnight humidity recovery (gridMET rmax is the first). ERA5-Land
+    hourly 2 m temperature + dew point -> RH (Magnus), max over 08-15 UTC = 00-07 PST on the row's date."""
+    ee = _ee()
+    col = ee.ImageCollection("ECMWF/ERA5_LAND/HOURLY").filterDate(f"{date_str}T08:00:00", f"{date_str}T15:00:01") \
+        .select(["temperature_2m", "dewpoint_temperature_2m"])
+    if col.size().getInfo() < 8:  # an incomplete night is blank, never a partial maximum
+        return {str(k): {} for k, _, _ in points}
+
+    def rh(img):
+        t, td = img.select("temperature_2m").subtract(273.15), img.select("dewpoint_temperature_2m").subtract(273.15)
+        a, b = 17.625, 243.04
+        return td.multiply(a).divide(td.add(b)).subtract(t.multiply(a).divide(t.add(b))).exp().multiply(100).rename("rh")
+    res = _reduce(col.map(rh).max().rename("era5l_rhmax_night"), points, 11132)
+    return {str(k): ({"era5l_rhmax_night": round(min(res[str(k)]["era5l_rhmax_night"], 100.0), 1)}
+                     if res.get(str(k), {}).get("era5l_rhmax_night") is not None else {}) for k, _, _ in points}
+
+
 WETSEASON_COLS = ["gridmet_wet_pct", "prism_wet_pct"]
 WET_MONTHS = (10, 11, 12, 1, 2, 3, 4)
 
