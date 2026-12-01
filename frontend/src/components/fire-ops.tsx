@@ -9,6 +9,8 @@ import { type OpsForecast, loadOpsForecast, hourLabel, HOURS, SOURCE_LINE } from
 import { DANGER, HEAT_STOPS, dangerRgb, STATION_CLASSES, type SpeedUnit } from '../lib/opsField';
 import { GUST_STOPS, gustRgb, emberRgb } from './WindParticles';
 import { KV_CLASSES, PSPS_RGB } from './ops-feeds';
+import { FRP_BANDS, AGE_STEPS } from '../lib/hotspots';
+import { NEW_RGB } from './ops-hotspots';
 import { FUEL_BANDS, EVAC_STYLE, SPREAD_NOTE, type OpsKey, type OpsToggles } from './ops-layers';
 
 export type LayerStatus = { state: 'ok' | 'loading' | 'down' | 'off'; note?: string };
@@ -59,31 +61,35 @@ export function usePlayback(tRef: MutableRefObject<number>, setT: (t: number) =>
 }
 
 type Def = { key: OpsKey | null; label: string; Icon: ElementType; source: string; soon?: string };
-const GROUPS: { title: string; items: Def[] }[] = [
-  { title: 'Fire activity', items: [
+const GROUPS: { id: string; title: string; items: Def[] }[] = [
+  { id: 'ops-sec-fire', title: 'Fire activity', items: [
     { key: 'fires', label: 'Active fires', Icon: Fire, source: 'NIFC WFIGS perimeters' },
-    { key: 'hotspots', label: 'Satellite heat detections', Icon: Planet, source: 'NASA FIRMS, last 24 h' },
+    { key: 'hotspots', label: 'Satellite heat detections', Icon: Planet, source: 'NASA FIRMS (VIIRS + MODIS)' },
     { key: 'lightning', label: 'Lightning', Icon: Lightning, source: 'NOAA GOES-18 GLM, last 3 h' },
     { key: 'spread', label: 'Spread outlook', Icon: NavigationArrow, source: 'Guidance from HRRR wind' },
   ] },
-  { title: 'Weather', items: [
+  { id: 'ops-sec-weather', title: 'Weather', items: [
     { key: 'wind', label: 'Wind & gusts', Icon: Wind, source: 'NOAA HRRR via Open-Meteo' },
     { key: 'danger', label: 'Fire danger heat map', Icon: Flame, source: 'Hot-Dry-Windy + FireScope tier, per hour' },
     { key: 'redflag', label: 'Red Flag & Fire Weather Watch', Icon: Warning, source: 'NWS' },
     { key: 'wxstations', label: 'Live weather stations', Icon: Broadcast, source: 'RAWS / ASOS via Iowa Mesonet' },
     { key: 'smoke', label: 'Smoke', Icon: Cloud, source: 'NOAA HMS analysis' },
   ] },
-  { title: 'People & resources', items: [
+  { id: 'ops-sec-people', title: 'People & resources', items: [
     { key: 'evac', label: 'Evacuation zones', Icon: Siren, source: 'Cal OES / Genasys' },
     { key: 'shelters', label: 'Open shelters', Icon: House, source: 'FireScope shelters feed' },
     { key: 'facilities', label: 'Fire stations & air bases', Icon: FireTruck, source: 'USGS National Structures + CAL FIRE' },
     { key: 'outages', label: 'Power outages & shutoffs', Icon: Plugs, source: 'Cal OES + PG&E outage maps; SCE PSPS areas' },
     { key: 'tlines', label: 'Transmission lines', Icon: Lightning, source: 'CEC (non-commercial use) + DHS HIFLD' },
   ] },
-  { title: 'Base', items: [
+  { id: 'ops-sec-base', title: 'Base', items: [
     { key: 'zones', label: 'Risk zones', Icon: MapTrifold, source: 'FireScope model, daily' },
     { key: 'fuel', label: 'Fuel dryness', Icon: Drop, source: '100-hour fuel moisture, model inputs' },
   ] },
+];
+const SECTIONS = [
+  { id: 'ops-sec-fire', short: 'Fire' }, { id: 'ops-sec-weather', short: 'Weather' }, { id: 'ops-sec-people', short: 'People' },
+  { id: 'ops-sec-base', short: 'Base' }, { id: 'ops-sec-watch', short: 'Watch list' },
 ];
 
 const CSS = `
@@ -98,9 +104,22 @@ const CSS = `
 .fs-ops-range:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px #dc262640; }
 .fs-ops-grid { display: grid; gap: 16px; }
 @media (min-width: 1024px) { .fs-ops-grid { grid-template-columns: minmax(0, 1fr) 380px; align-items: start; } }
-.fs-ops-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; max-height: 78dvh; overflow-y: auto; overscroll-behavior: contain;
+/* map and rail share one height on desktop so the whole view fits without page scroll */
+.fs-ops-maph { height: clamp(340px, 64vh, 720px); }
+@media (min-width: 1024px) { .fs-ops-maph { height: max(480px, calc(100dvh - 150px)); } }
+/* mobile: bottom sheet; desktop: sticky side rail. Both: pinned top + one internal scroll region */
+.fs-ops-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; max-height: 78dvh; display: flex; flex-direction: column; overflow: hidden;
   border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px rgba(15,23,42,.18); padding-bottom: env(safe-area-inset-bottom); }
-@media (min-width: 1024px) { .fs-ops-sheet { position: static; max-height: none; overflow: visible; border-radius: 12px; box-shadow: none; } }
+@media (min-width: 1024px) { .fs-ops-sheet { position: sticky; top: 72px; /* clears the sticky site navbar */ max-height: none; height: calc(max(480px, calc(100dvh - 150px)) + 52px);
+  border-radius: 12px; box-shadow: none; padding-bottom: 0; } }
+.fs-ops-top { flex: none; border-bottom: 1px solid var(--border, #e4e4e7); }
+.fs-ops-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable;
+  scrollbar-width: thin; scrollbar-color: #a1a1aa transparent; }
+.fs-ops-scroll:focus-visible { outline: 2px solid #dc2626; outline-offset: -2px; }
+.fs-ops-scroll::-webkit-scrollbar { width: 8px; }
+.fs-ops-scroll::-webkit-scrollbar-thumb { background: #a1a1aa; border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
+.fs-ops-scroll::-webkit-scrollbar-track { background: transparent; }
+.fs-ops-index { position: sticky; top: 0; z-index: 2; display: flex; gap: 4px; padding: 8px 12px; background: var(--background, #fff); border-bottom: 1px solid var(--border, #e4e4e7); margin-bottom: 12px; }
 @media (prefers-reduced-motion: no-preference) { .fs-ops-caret { transition: transform .2s cubic-bezier(.25,1,.5,1); } }
 `;
 
@@ -108,11 +127,12 @@ const Swatch = ({ rgb, a = 1 }: { rgb: readonly number[]; a?: number }) => (
   <span aria-hidden="true" className="inline-block h-3 w-4 shrink-0 rounded-sm border border-gray-400" style={{ background: `rgba(${rgb.join(',')},${a})` }} />
 );
 
-export function OpsPanel({ show, setShow, t, setT, playing, setPlaying, forecast, unit, setUnit, status, open, setOpen, hifld, setHifld, children }: {
+export function OpsPanel({ show, setShow, t, setT, playing, setPlaying, forecast, unit, setUnit, status, open, setOpen, hifld, setHifld, hotHours, setHotHours, children }: {
   show: OpsToggles; setShow: (s: OpsToggles) => void; t: number; setT: (t: number) => void;
   playing: boolean; setPlaying: (p: boolean) => void; forecast: ReturnType<typeof useOpsForecast>;
   unit: SpeedUnit; setUnit: (u: SpeedUnit) => void; status: Partial<Record<OpsKey, LayerStatus>>;
-  open: boolean; setOpen: (o: boolean) => void; hifld: boolean; setHifld: (v: boolean) => void; children?: ReactNode;
+  open: boolean; setOpen: (o: boolean) => void; hifld: boolean; setHifld: (v: boolean) => void;
+  hotHours: number; setHotHours: (h: number) => void; children?: ReactNode;
 }) {
   const [desktop, setDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches);
   useEffect(() => {
@@ -126,127 +146,180 @@ export function OpsPanel({ show, setShow, t, setT, playing, setPlaying, forecast
   const times = f?.times ?? [];
   const onCount = Object.values(show).filter(Boolean).length;
   const weatherOn = show.wind || show.danger || show.spread;
-  const sheetRef = useRef<HTMLElement>(null);
   const body = desktop || open;
   const tz = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', timeZoneName: 'short' }).formatToParts(new Date()).find((p) => p.type === 'timeZoneName')?.value ?? 'PT';
 
+  // Section index: jump within the rail (never scrolls the page) and mark the section in view.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const indexRef = useRef<HTMLElement>(null);
+  const [current, setCurrent] = useState(SECTIONS[0].id);
+  const jump = (id: string) => {
+    const box = scrollRef.current, el = document.getElementById(id);
+    if (!box || !el) return;
+    box.scrollTo({ top: el.offsetTop - (indexRef.current?.offsetHeight ?? 0) - 4, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    setCurrent(id);
+  };
+  const onScroll = () => {
+    const box = scrollRef.current;
+    if (!box) return;
+    const y = box.scrollTop + (indexRef.current?.offsetHeight ?? 0) + 12;
+    let cur = SECTIONS[0].id;
+    for (const s of SECTIONS) { const el = document.getElementById(s.id); if (el && el.offsetTop <= y) cur = s.id; }
+    if (box.scrollTop + box.clientHeight >= box.scrollHeight - 2) cur = SECTIONS[SECTIONS.length - 1].id;
+    setCurrent(cur);
+  };
+
   return (
-    <section ref={sheetRef} aria-label="Map layers and forecast timeline" className="fs-ops-sheet border bg-background p-3 lg:p-4"
+    <section aria-label="Map layers and forecast timeline" className="fs-ops-sheet border bg-background"
       onKeyDown={(e) => {
         // Space plays/pauses from the timeline or panel; buttons, selects and text fields keep their own Space
         const el = e.target as HTMLInputElement;
-        if (e.key === ' ' && !['BUTTON', 'SELECT', 'TEXTAREA'].includes(el.tagName) && !(el.tagName === 'INPUT' && el.type !== 'range')) { e.preventDefault(); setPlaying(!playing); }
+        if (e.key === ' ' && !['BUTTON', 'SELECT', 'TEXTAREA'].includes(el.tagName) && !(el.tagName === 'INPUT' && el.type !== 'range') && el !== scrollRef.current) { e.preventDefault(); setPlaying(!playing); }
       }}>
       <style>{CSS}</style>
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">Operations view <span className="font-normal text-muted-foreground">({onCount} layers on)</span></h2>
-        {!desktop && (
-          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="ops-panel-body"
-            className="flex min-h-11 items-center gap-1 rounded-md px-2 text-sm">
-            {open ? 'Less' : 'Layers & watch list'}
-            <CaretUp size={18} weight="duotone" aria-hidden="true" className={`fs-ops-caret ${open ? '' : 'rotate-180'}`} />
-          </button>
-        )}
-      </div>
-
-      {/* timeline: always visible, also in the collapsed mobile sheet */}
-      <div className="mt-1">
-        <div className="flex items-center gap-3">
-          <button type="button" onClick={() => setPlaying(!playing)} aria-label={playing ? 'Pause forecast timeline' : 'Play forecast timeline'}
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border bg-background hover:bg-muted">
-            {playing ? <Pause size={18} weight="duotone" aria-hidden="true" /> : <Play size={18} weight="duotone" aria-hidden="true" />}
-          </button>
-          <div className="min-w-0 flex-1">
-            <input type="range" min={0} max={HOURS - 1} step={1} value={h} aria-label="Forecast hour" aria-valuetext={hourLabel(times, h)}
-              onChange={(e) => { setPlaying(false); setT(Number(e.target.value)); }} className="fs-ops-range"
-              style={{ ['--pct' as string]: `${(t / (HOURS - 1)) * 100}%` }} />
-            <div className="relative -mt-2 h-3" aria-hidden="true">
-              {Array.from({ length: HOURS }, (_, i) => (
-                <span key={i} className="absolute top-0 h-1.5 w-px bg-gray-400" style={{ left: `calc(10px + (100% - 20px) * ${i / (HOURS - 1)})` }} />
-              ))}
+      {/* pinned: title, timeline, units */}
+      <div className="fs-ops-top p-3 lg:px-4 lg:pt-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">Operations view <span className="font-normal text-muted-foreground">({onCount} layers on)</span></h2>
+          {!desktop && (
+            <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="ops-panel-body"
+              className="flex min-h-11 items-center gap-1 rounded-md px-2 text-sm">
+              {open ? 'Less' : 'Layers & watch list'}
+              <CaretUp size={18} weight="duotone" aria-hidden="true" className={`fs-ops-caret ${open ? '' : 'rotate-180'}`} />
+            </button>
+          )}
+        </div>
+        <div className="mt-1">
+          <div className="flex items-center gap-3">
+            <button type="button" onClick={() => setPlaying(!playing)} aria-label={playing ? 'Pause forecast timeline' : 'Play forecast timeline'}
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full border bg-background hover:bg-muted">
+              {playing ? <Pause size={18} weight="duotone" aria-hidden="true" /> : <Play size={18} weight="duotone" aria-hidden="true" />}
+            </button>
+            <div className="min-w-0 flex-1">
+              <input type="range" min={0} max={HOURS - 1} step={1} value={h} aria-label="Forecast hour" aria-valuetext={hourLabel(times, h)}
+                onChange={(e) => { setPlaying(false); setT(Number(e.target.value)); }} className="fs-ops-range"
+                style={{ ['--pct' as string]: `${(t / (HOURS - 1)) * 100}%` }} />
+              <div className="relative -mt-2 h-3" aria-hidden="true">
+                {Array.from({ length: HOURS }, (_, i) => (
+                  <span key={i} className="absolute top-0 h-1.5 w-px bg-gray-400" style={{ left: `calc(10px + (100% - 20px) * ${i / (HOURS - 1)})` }} />
+                ))}
+              </div>
             </div>
+            <span className="w-24 shrink-0 text-right text-sm font-semibold tabular-nums" data-testid="ops-hour">{hourLabel(times, h)}</span>
           </div>
-          <span className="w-24 shrink-0 text-right text-sm font-semibold tabular-nums" data-testid="ops-hour">{hourLabel(times, h)}</span>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span className="tabular-nums" data-testid="ops-source">
+              {!f ? 'The 12-hour forecast loads when Wind, Fire danger or Spread is on.' : runAt ? `HRRR run ${pacific(runAt)}` : 'HRRR'}{times[h] ? ` · valid ${times[h].slice(11, 16)} ${tz}` : ''}{f ? ` · fetched ${pacific(f.fetchedAt)}` : ''}
+            </span>
+            <span role="group" aria-label="Wind speed units" className="inline-flex overflow-hidden rounded-md border">
+              {(['mph', 'kn'] as const).map((u) => (
+                <button key={u} type="button" aria-pressed={unit === u} onClick={() => setUnit(u)}
+                  className={`min-h-11 px-3 text-xs ${unit === u ? 'bg-primary text-primary-foreground' : 'bg-background'}`}>{u === 'mph' ? 'mph' : 'knots'}</button>
+              ))}
+            </span>
+          </div>
+          {weatherOn && loading && <p role="status" className="text-xs text-muted-foreground">Loading the 12-hour forecast…</p>}
+          {weatherOn && err && (
+            <p role="alert" className="flex flex-wrap items-center gap-2 text-xs text-red-700">Forecast unavailable: {err}.
+              <button type="button" onClick={retry} className="inline-flex min-h-11 items-center gap-1 rounded-md border bg-background px-3 text-foreground"><ArrowClockwise size={14} weight="duotone" aria-hidden="true" />Retry</button></p>
+          )}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <span className="tabular-nums" data-testid="ops-source">
-            {!f ? 'The 12-hour forecast loads when Wind, Fire danger or Spread is on.' : runAt ? `HRRR run ${pacific(runAt)}` : 'HRRR'}{times[h] ? ` · valid ${times[h].slice(11, 16)} ${tz}` : ''}{f ? ` · fetched ${pacific(f.fetchedAt)}` : ''}
-          </span>
-          <span role="group" aria-label="Wind speed units" className="inline-flex overflow-hidden rounded-md border">
-            {(['mph', 'kn'] as const).map((u) => (
-              <button key={u} type="button" aria-pressed={unit === u} onClick={() => setUnit(u)}
-                className={`min-h-11 px-3 text-xs ${unit === u ? 'bg-primary text-primary-foreground' : 'bg-background'}`}>{u === 'mph' ? 'mph' : 'knots'}</button>
-            ))}
-          </span>
-        </div>
-        {weatherOn && loading && <p role="status" className="text-xs text-muted-foreground">Loading the 12-hour forecast…</p>}
-        {weatherOn && err && (
-          <p role="alert" className="flex flex-wrap items-center gap-2 text-xs text-red-700">Forecast unavailable: {err}.
-            <button type="button" onClick={retry} className="inline-flex min-h-11 items-center gap-1 rounded-md border bg-background px-3 text-foreground"><ArrowClockwise size={14} weight="duotone" aria-hidden="true" />Retry</button></p>
-        )}
       </div>
 
       {body && (
-        <div id="ops-panel-body" className="mt-3 space-y-4">
-          {GROUPS.map((g) => (
-            <div key={g.title}>
-              <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{g.title}</h3>
-              <ul className="divide-y rounded-md border">
-                {g.items.map(({ key, label, Icon, source, soon }) => {
-                  const on = key ? show[key] : false;
-                  const st = key ? status[key] : undefined;
-                  const note = soon ?? (st?.state === 'down' ? `Unavailable: ${st.note ?? 'source down'}` : st?.state === 'loading' ? 'Loading…' : st?.note ?? '');
-                  return (
-                    <li key={label}>
-                      <button type="button" role="switch" aria-checked={on} aria-disabled={!key} disabled={!key}
-                        onClick={() => key && setShow({ ...show, [key]: !on })}
-                        className="flex min-h-11 w-full items-center gap-3 px-3 py-1.5 text-left text-sm disabled:cursor-not-allowed disabled:opacity-60 hover:bg-muted/60">
-                        <Icon size={18} weight="duotone" aria-hidden="true" className="shrink-0" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block">{label}</span>
-                          <span className={`block text-xs ${st?.state === 'down' ? 'text-red-700' : 'text-muted-foreground'}`}>{source}{note ? ` · ${note}` : ''}</span>
-                        </span>
-                        <span aria-hidden="true" className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${on ? 'bg-primary' : 'bg-gray-300'}`}>
-                          <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-4' : 'translate-x-0.5'}`} />
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-
-          <Legends show={show} unit={unit} hifld={hifld} setHifld={setHifld} />
-          <p className="text-xs text-muted-foreground">{SOURCE_LINE}; 0.5° grid (about 55 km), smoothed between points and hours.</p>
-          {children}
+        // own scroll region: the page never has to scroll to reach a layer
+        <div id="ops-panel-body" ref={scrollRef} onScroll={onScroll} tabIndex={0} role="region" aria-label="Layers, legends and watch list" className="fs-ops-scroll">
+          <nav ref={indexRef} aria-label="Panel sections" className="fs-ops-index">
+            {SECTIONS.map((s) => (
+              <button key={s.id} type="button" onClick={() => jump(s.id)} aria-current={current === s.id ? 'true' : undefined}
+                className={`min-h-11 flex-1 rounded-md px-2 text-xs font-medium ${current === s.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}>{s.short}</button>
+            ))}
+          </nav>
+          <div className="space-y-5 px-3 pb-4 lg:px-4">
+            {GROUPS.map((g) => (
+              <div key={g.title} id={g.id}>
+                <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{g.title}</h3>
+                <ul className="divide-y rounded-md border">
+                  {g.items.map(({ key, label, Icon, source, soon }) => {
+                    const on = key ? show[key] : false;
+                    const st = key ? status[key] : undefined;
+                    const note = soon ?? (st?.state === 'down' ? `Unavailable: ${st.note ?? 'source down'}` : st?.state === 'loading' ? 'Loading…' : st?.note ?? '');
+                    return (
+                      <li key={label}>
+                        <button type="button" role="switch" aria-checked={on} aria-disabled={!key} disabled={!key}
+                          onClick={() => key && setShow({ ...show, [key]: !on })}
+                          className="flex min-h-11 w-full items-center gap-3 px-3 py-1.5 text-left text-sm disabled:cursor-not-allowed disabled:opacity-60 hover:bg-muted/60">
+                          <Icon size={18} weight="duotone" aria-hidden="true" className="shrink-0" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block">{label}</span>
+                            <span className={`block text-xs ${st?.state === 'down' ? 'text-red-700' : 'text-muted-foreground'}`}>{source}{note ? ` · ${note}` : ''}</span>
+                          </span>
+                          <span aria-hidden="true" className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${on ? 'bg-primary' : 'bg-gray-300'}`}>
+                            <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-4' : 'translate-x-0.5'}`} />
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <Legends only={g.items.map((i) => i.key).filter(Boolean) as OpsKey[]} show={show} unit={unit} hifld={hifld} setHifld={setHifld} hotHours={hotHours} setHotHours={setHotHours} />
+              </div>
+            ))}
+            {(show.wind || show.danger) && <p className="flex items-center gap-1 text-xs text-muted-foreground"><CloudSun size={14} weight="duotone" aria-hidden="true" />Tap the map for the weather and model inputs at that spot.</p>}
+            <p className="text-xs text-muted-foreground">{SOURCE_LINE}; 0.5° grid (about 55 km), smoothed between points and hours.</p>
+            <div id="ops-sec-watch">{children}</div>
+          </div>
         </div>
       )}
     </section>
   );
 }
 
-function Legends({ show, unit, hifld, setHifld }: { show: OpsToggles; unit: SpeedUnit; hifld: boolean; setHifld: (v: boolean) => void }) {
+function Legends({ only, show, unit, hifld, setHifld, hotHours, setHotHours }: {
+  only: OpsKey[]; show: OpsToggles; unit: SpeedUnit; hifld: boolean; setHifld: (v: boolean) => void; hotHours: number; setHotHours: (h: number) => void;
+}) {
+  const on = (k: OpsKey) => only.includes(k) && show[k];
   const k = unit === 'kn' ? 0.868976 : 1;
   const max = 70;
   const ramp = GUST_STOPS.map(([v]) => `rgb(${gustRgb(v).join(',')}) ${(v / max) * 100}%`).join(', ');
+  if (!only.some((x) => show[x])) return null;
   return (
-    <div className="space-y-3 text-xs">
-      {show.danger && (
+    <div className="mt-2 space-y-3 text-xs">
+      {on('hotspots') && (
+        <div>
+          <h4 className="mb-1 font-semibold">Satellite heat detections</h4>
+          <div role="group" aria-label="Detection time window" className="mb-2 inline-flex overflow-hidden rounded-md border">
+            {[6, 24, 48].map((hh) => (
+              <button key={hh} type="button" aria-pressed={hotHours === hh} onClick={() => setHotHours(hh)}
+                className={`min-h-11 min-w-11 px-3 text-xs ${hotHours === hh ? 'bg-primary text-primary-foreground' : 'bg-background'}`}>{hh} h</button>
+            ))}
+          </div>
+          <p className="mb-1 text-muted-foreground">Intensity (fire radiative power):</p>
+          <ul className="space-y-0.5">{FRP_BANDS.map((b) => <li key={b.word} className="flex items-center gap-2"><Swatch rgb={b.rgb} /><strong>{b.word[0].toUpperCase() + b.word.slice(1)}</strong> {b.range}</li>)}</ul>
+          <p className="mb-1 mt-2 text-muted-foreground">Older passes fade:</p>
+          <ul className="flex flex-wrap gap-x-3 gap-y-0.5">{AGE_STEPS.map((s) => <li key={s.label} className="flex items-center gap-1.5"><Swatch rgb={FRP_BANDS[1].rgb} a={s.alpha} />{s.label}</li>)}</ul>
+          <ul className="mt-2 space-y-0.5">
+            <li className="flex items-center gap-2"><span aria-hidden="true" className="inline-block h-3.5 w-3.5 shrink-0 rounded-full" style={{ border: `3px solid rgb(${NEW_RGB.join(',')})` }} /><strong>New:</strong> outside every known fire, a possible new start (ring pulses while the latest pass is under 12 h old)</li>
+            <li className="flex items-center gap-2"><span aria-hidden="true" className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-gray-800" />Inside or within 1 km of a known fire</li>
+          </ul>
+          <p className="mt-1 text-muted-foreground">Clusters join detections within 2 km; zoom in to see each detection as its ground footprint (VIIRS about 375 m, MODIS about 1 km). Source: NASA FIRMS (VIIRS + MODIS), about 4 to 6 passes a day. Not confirmed fires.</p>
+        </div>
+      )}
+      {on('danger') && (
         <div>
           <h4 className="mb-1 font-semibold">Fire danger heat map</h4>
           <div className="h-2.5 rounded-full border" aria-hidden="true"
             style={{ background: `linear-gradient(to right, ${HEAT_STOPS.map(([v]) => `rgb(${dangerRgb(v).join(',')}) ${(v / 3.5) * 100}%`).join(', ')})` }} />
           <div className="relative h-8 tabular-nums text-muted-foreground">
-            {[['Low', 0, 'HDW 0'], ['Elevated', 1, '50'], ['High', 2, '150'], ['Extreme', 3, '300+']].map(([l, v, h]) => (
-              <span key={l as string} className="absolute -translate-x-1/2 text-center leading-tight" style={{ left: `${((v as number) / 3.5) * 100}%` }}>{l}<br />{h}</span>
+            {[['Low', 0, 'HDW 0'], ['Elevated', 1, '50'], ['High', 2, '150'], ['Extreme', 3, '300+']].map(([l, v, hh]) => (
+              <span key={l as string} className={`absolute leading-tight ${v === 0 ? 'text-left' : '-translate-x-1/2 text-center'}`} style={{ left: `${((v as number) / 3.5) * 100}%` }}>{l}<br />{hh}</span>
             ))}
           </div>
           <ul className="mt-1 space-y-0.5">{DANGER.map((d) => <li key={d.label}><strong>{d.label}</strong>: {d.rule}</li>)}</ul>
           <p className="mt-1 text-muted-foreground">Green where risk eases, red where it peaks; thin lines outline each class. Hot-Dry-Windy Index = vapor pressure deficit (hPa) × wind (m/s), Srock et al. 2018; surface values. FireScope tier High = 40% risk score and up. Class levels are FireScope's, not official thresholds.</p>
         </div>
       )}
-      {show.wind && (
+      {on('wind') && (
         <div>
           <h4 className="mb-1 font-semibold">Wind & gusts</h4>
           <p className="mb-1 text-muted-foreground">Streaks flow with the 10 m wind; faster streaks mean stronger wind. Color is the gust speed:</p>
@@ -257,29 +330,29 @@ function Legends({ show, unit, hifld, setHifld }: { show: OpsToggles; unit: Spee
           <p className="text-muted-foreground">Gusts in {unit === 'kn' ? 'knots' : 'mph'}.</p>
         </div>
       )}
-      {show.spread && (
+      {on('spread') && (
         <div><h4 className="mb-1 font-semibold">Spread outlook</h4>
           <div className="h-2.5 rounded-full border" aria-hidden="true" style={{ background: `linear-gradient(to right, ${[0, 0.3, 0.65, 1].map((a) => `rgb(${emberRgb(a).join(',')}) ${a * 100}%`).join(', ')})` }} />
           <div className="flex justify-between text-muted-foreground"><span>at the fire edge</span><span>farther downwind</span></div>
           <p>{SPREAD_NOTE}. Embers leave each active fire's edge and drift with the forecast wind; they travel farther where Hot-Dry-Windy is higher (about 30 km at most). With reduced motion: a static wedge. No acreage or rate of spread.</p></div>
       )}
-      {show.wxstations && (
+      {on('wxstations') && (
         <div><h4 className="mb-1 font-semibold">Live weather stations</h4>
           <ul className="space-y-0.5">{STATION_CLASSES.map((c) => <li key={c.label} className="flex items-start gap-2"><Swatch rgb={c.rgb} /><span><strong>{c.label}</strong>: {c.rule}</span></li>)}
             <li className="flex items-center gap-2"><Swatch rgb={[148, 163, 184]} />no humidity or gust reported</li></ul>
           <p className="text-muted-foreground">Dark ring = RAWS fire-weather station. Zoom in for temperature, humidity and gust labels. Near common California Red Flag criteria; FireScope classes, not an NWS product.</p></div>
       )}
-      {show.fuel && (
+      {on('fuel') && (
         <div><h4 className="mb-1 font-semibold">Fuel dryness (100-hour fuel moisture, county)</h4>
           <ul className="space-y-0.5">{FUEL_BANDS.map((b) => <li key={b.label} className="flex items-center gap-2"><Swatch rgb={b.rgb} a={0.5} /><strong>{b.label}</strong> {b.range}</li>)}<li className="text-muted-foreground">16% and up: not shaded</li></ul></div>
       )}
-      {show.tlines && (
+      {on('tlines') && (
         <div><h4 className="mb-1 font-semibold">Transmission lines</h4>
           <ul className="space-y-0.5">{KV_CLASSES.map((c) => <li key={c.label} className="flex items-center gap-2"><span aria-hidden="true" className="inline-block w-5 shrink-0 rounded" style={{ height: c.w + 1, background: `rgb(${c.rgb.join(',')})` }} />{c.label}</li>)}</ul>
           <label className="mt-1 flex min-h-11 items-center gap-2"><input type="checkbox" checked={hifld} onChange={(e) => setHifld(e.target.checked)} className="h-5 w-5" />Also show HIFLD lines (overlap CEC; adds lines CEC lacks)</label>
           <p className="text-muted-foreground">California Energy Commission lines (non-commercial use) by default; DHS HIFLD on request. Geometry simplified for display.</p></div>
       )}
-      {show.outages && (
+      {on('outages') && (
         <div><h4 className="mb-1 font-semibold">Power outages & shutoffs</h4>
           <ul className="space-y-0.5">
             <li className="flex items-center gap-2"><Swatch rgb={PSPS_RGB} />Public Safety Power Shutoff (PSPS)</li>
@@ -287,8 +360,7 @@ function Legends({ show, unit, hifld, setHifld }: { show: OpsToggles; unit: Spee
           </ul>
           <p className="text-muted-foreground">Circle size grows with customers out. Shaded areas: active SCE PSPS shutoffs (the only utility with an open PSPS area feed).</p></div>
       )}
-      {show.evac && <div><h4 className="mb-1 font-semibold">Evacuation zones</h4><ul className="space-y-0.5">{EVAC_STYLE.map((s) => <li key={s.key} className="flex items-center gap-2"><Swatch rgb={s.rgb} a={0.4} />{s.label}</li>)}</ul></div>}
-      {(show.wind || show.danger) && <p className="flex items-center gap-1 text-muted-foreground"><CloudSun size={14} weight="duotone" aria-hidden="true" />Tap the map for the weather and model inputs at that spot.</p>}
+      {on('evac') && <div><h4 className="mb-1 font-semibold">Evacuation zones</h4><ul className="space-y-0.5">{EVAC_STYLE.map((s) => <li key={s.key} className="flex items-center gap-2"><Swatch rgb={s.rgb} a={0.4} />{s.label}</li>)}</ul></div>}
     </div>
   );
 }

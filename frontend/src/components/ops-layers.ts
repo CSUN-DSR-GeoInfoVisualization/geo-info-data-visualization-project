@@ -15,6 +15,7 @@ export interface OpsPick {
   lon: number; lat: number; title?: string; cone?: boolean;
   zone?: any; evac?: Record<string, any>; shelter?: Record<string, any>;
   info?: [string, unknown][]; // label/value rows for live-feed features (hotspot, station, alert...)
+  text?: string; // plain-words summary shown above the rows
 }
 export interface Station { name: string; city?: string; county?: string; lat: number; lon: number }
 

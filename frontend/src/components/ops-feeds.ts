@@ -16,7 +16,7 @@ export const FEED_PATH: Record<FeedKey, string> = {
   tlines: '/ops/transmission-lines', outages: '/ops/power-outages',
 };
 const NONE: Record<FeedKey, string> = {
-  hotspots: 'no detections in the last 24 h', lightning: 'no lightning in the last 3 h', redflag: 'no Red Flag Warning or Fire Weather Watch now',
+  hotspots: 'no detections in this window', lightning: 'no lightning in the last 3 h', redflag: 'no Red Flag Warning or Fire Weather Watch now',
   wxstations: 'no recent observations', smoke: 'no smoke over California now', psps: 'no active SCE shutoff areas', facilities: 'none',
   tlines: 'none', outages: 'no outages reported now',
 };
@@ -37,18 +37,18 @@ export function feedState(k: FeedKey, f: Feed | null | undefined, err?: string):
   return { state: 'ok', note: [what, at].filter(Boolean).join(' · ') + partial };
 }
 
-export function useFeed(k: FeedKey, enabled: boolean) {
+export function useFeed(k: FeedKey, enabled: boolean, path = FEED_PATH[k]) {
   const [data, setData] = useState<Feed | null>(null);
   const [err, setErr] = useState<string | undefined>();
   useEffect(() => {
     if (!enabled) return;
     let off = false;
-    const load = () => apiFetch(FEED_PATH[k]).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+    const load = () => apiFetch(path).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((d) => { if (!off) { setData(d); setErr(undefined); } }, (e) => { if (!off) setErr(String(e?.message || e)); });
     load();
     const id = setInterval(load, 5 * 60 * 1000);
     return () => { off = true; clearInterval(id); };
-  }, [k, enabled]);
+  }, [k, enabled, path]);
   return { data, st: enabled ? feedState(k, data, err) : undefined };
 }
 
@@ -147,12 +147,7 @@ export function feedLayers(d: Partial<Record<FeedKey, Feed | null>>, show: Recor
     getFillColor: [250, 204, 21, 230], getLineColor: [17, 24, 39, 255],
     onClick: pick(onPick, (o) => ({ lon: o.lon, lat: o.lat, title: 'Lightning (GOES GLM)', info: [['Flashes, last 3 h', o.count], ['Latest', pt(o.latest_utc)], ['Cell', '0.1° (about 11 km)']] })),
   }));
-  if (d.hotspots?.features.length) above.push(new ScatterplotLayer<any>({
-    id: 'feed-hotspots', data: d.hotspots.features, visible: show.hotspots, pickable: true, radiusUnits: 'pixels',
-    getRadius: (h) => Math.min(4 + Math.sqrt(h.frp ?? 1) * 1.5, 14), getPosition: (h) => [h.lon, h.lat], stroked: true, lineWidthMinPixels: 1.5,
-    getFillColor: (h) => (h.age_h < 6 ? [255, 59, 0, 255] : h.age_h < 12 ? [255, 140, 0, 230] : [253, 186, 116, 210]), getLineColor: [17, 24, 39, 255],
-    onClick: pick(onPick, (o) => ({ lon: o.lon, lat: o.lat, title: 'Satellite heat detection', info: [['Seen', `${o.acq_pacific?.slice(11, 16) ?? ''} (${Math.round(o.age_h)} h ago)`], ['Satellite', `${o.instrument} ${o.satellite}`], ['Fire radiative power', `${o.frp} MW`], ['Confidence', String(o.confidence)], ['Note', 'thermal anomaly, not a confirmed fire']] })),
-  }));
+  // hotspots: drawn by ops-hotspots.tsx (clusters, footprints, new-start rings)
   return { below, above };
 }
 
