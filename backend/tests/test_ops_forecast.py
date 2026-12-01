@@ -151,3 +151,13 @@ def test_any_json_response_masks_secret_params(client, app):
         return jsonify({"error": "failed for url: https://x/forecast?latitude=1&apikey=SECRETKEY123456&y=2"})
     r = client.get("/api/_leak_probe")
     assert b"SECRETKEY123456" not in r.data and b"apikey=***" in r.data
+
+
+def test_secret_mask_leaves_compressed_bodies_untouched(client, app):
+    import gzip
+    raw = gzip.compress(b'{"u": "https://x/?apikey=SECRET"}')
+    @app.route("/api/_gz_probe")
+    def _gz_probe():
+        from flask import Response
+        return Response(raw, mimetype="application/json", headers={"Content-Encoding": "gzip"})
+    assert client.get("/api/_gz_probe").data == raw

@@ -176,7 +176,8 @@ def create_app(config_class=Config):
 
     @app.after_request
     def _mask_secret_params(resp):
-        if resp.direct_passthrough or not resp.mimetype or 'json' not in resp.mimetype:
+        # skip pre-compressed bodies (cache br / history gzip): regex on compressed bytes could corrupt them
+        if resp.direct_passthrough or resp.headers.get('Content-Encoding') or not resp.mimetype or 'json' not in resp.mimetype:
             return resp
         body = resp.get_data()
         if b'=' in body and _secret_param.search(body):
