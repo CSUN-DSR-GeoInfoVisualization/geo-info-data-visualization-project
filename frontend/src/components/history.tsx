@@ -125,7 +125,7 @@ const normFireName = (s: any): string => String(s || '')
   .replace(/[^A-Z0-9]+/g, ' ')
   .trim();
 
-const HistoricalFirePerimetersOverlay = memo(function HistoricalFirePerimetersOverlay({ fireData, selectedFire, onSelect, dinsSummary, loadError }: { fireData: any; selectedFire: any; onSelect: (props: any | null) => void; dinsSummary: Record<string, { name: string; counts: Record<string, number> }>; loadError: boolean }) {
+const HistoricalFirePerimetersOverlay = memo(function HistoricalFirePerimetersOverlay({ fireData, selectedFire, onSelect, dinsSummary, loadError, enabled = true }: { fireData: any; selectedFire: any; onSelect: (props: any | null) => void; dinsSummary: Record<string, { name: string; counts: Record<string, number> }>; loadError: boolean; enabled?: boolean }) {
   // Build incident-name → damage breakdown map (for the selected-fire card and
   // the year aggregate). Built from CAL FIRE's per-incident inspection tally,
   // which still counts undamaged/inaccessible inspections that the map omits.
@@ -185,7 +185,7 @@ const HistoricalFirePerimetersOverlay = memo(function HistoricalFirePerimetersOv
   useEffect(() => {
     const overlay = overlayRef.current;
     if (!overlay) return;
-    if (!fireData?.features?.length) {
+    if (!enabled || !fireData?.features?.length) {
       overlay.setProps({ layers: [] });
       return;
     }
@@ -223,7 +223,7 @@ const HistoricalFirePerimetersOverlay = memo(function HistoricalFirePerimetersOv
         }),
       ],
     });
-  }, [fireData]);
+  }, [fireData, enabled]);
 
   // Render tooltips
   // Aggregate stats used when no individual fire is selected. Computed inline
@@ -382,13 +382,10 @@ function DINSDamageOverlay({
   enabled,
   dinsData,
   fireCauseByName,
-  stackKey,
 }: {
   enabled: boolean;
   dinsData: any[];
   fireCauseByName: Map<string, string>;
-  /** changes whenever another overlay is (re)attached to the map; re-attaching keeps this one drawn on top */
-  stackKey: string;
 }) {
   const opacity = DINS_OPACITY;
   const radius = DINS_RADIUS;
@@ -419,15 +416,6 @@ function DINSDamageOverlay({
       overlayRef.current = null;
     };
   }, [map]);
-
-  // Damaged buildings must always sit above the burn areas: overlays draw in attach order, and the
-  // perimeter overlay re-attaches whenever it is toggled back on, so re-attach this one after it.
-  useEffect(() => {
-    const o = overlayRef.current;
-    if (!o || !map) return;
-    o.setMap(null);
-    o.setMap(map);
-  }, [stackKey, map]);
 
   // Update layers via setProps — reuses the same WebGL context, no leak
   useEffect(() => {
@@ -493,7 +481,7 @@ function DINSDamageOverlay({
         })
       ]
     });
-  }, [dinsData, enabled, opacity, radius, hoveredStructure, stackKey]);  // stackKey: re-apply layers after a re-attach
+  }, [dinsData, enabled, opacity, radius, hoveredStructure]);
 
   return (
     <>
@@ -973,8 +961,12 @@ export function History() {
                 >
                   {/* Fire Perimeters Layer — full FRAP geometry from the trimmed
                       static GeoJSON, filtered client-side by selected year. */}
-                  {showPerimeters && (
+                  {/* Always mounted (layers emptied when off) so its overlay is attached first and the
+                      damaged-buildings overlay below always draws on top of the burn areas. Unmounting
+                      re-attached it last, drawing burn areas over the buildings (2026-11-30). */}
+                  {(
                     <HistoricalFirePerimetersOverlay
+                      enabled={showPerimeters}
                       fireData={fireData}
                       selectedFire={selectedFire}
                       onSelect={handleOverlaySelect}
@@ -989,7 +981,6 @@ export function History() {
                     enabled={showDins}
                     dinsData={dinsData}
                     fireCauseByName={fireCauseByName}
-                    stackKey={`${showPerimeters}`}
                   />
                 </GoogleMap>
               </div>
