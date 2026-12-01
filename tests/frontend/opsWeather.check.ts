@@ -219,4 +219,7 @@ console.log('heat detection self-check passed:', one.text);
 import { burnAt } from '../../frontend/src/lib/opsField';
 assert.ok(burnAt(-115.5, 32.9) < 0.3, 'Imperial Valley desert/farmland fades');
 assert.ok(burnAt(-116.7, 32.9) >= 0.5, 'San Diego back-country chaparral/grass stays strong');
+const wl = rankCells(ff, cc, () => 'Low', []);
+const wh = wl.find((r) => r.county === 'Imperial' && r.lon > -115);
+assert.ok(!wh || wh.burn < 0.4, 'border cell near Winterhaven: out-of-state tiles do not count as fuel');
 console.log('burnable mask self-check passed');

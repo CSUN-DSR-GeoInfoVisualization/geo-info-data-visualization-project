@@ -101,10 +101,11 @@ export const MASK = { lon0: -124.5, lat0: 32.5, step: 0.05, nx: 211, ny: 191 };
 // How much there is to burn (0-1) per 0.1-degree tile, from MODIS land cover (scripts/build_burnable_tiles.py):
 // the weather-only heat map fades over desert, farmland and water (owner, 2026-12-01: Imperial lit up red).
 const BURN = burnTiles as Record<string, number>;
-export const burnAt = (lon: number, lat: number) => {
+const burnTile = (lon: number, lat: number): number | undefined => {
   const v = BURN[`${(Math.floor(lat * 10 + 1e-9) / 10).toFixed(1)},${(Math.floor(lon * 10 + 1e-9) / 10).toFixed(1)}`];
-  return v === undefined ? 1 : v / 100;
+  return v === undefined ? undefined : v / 100;
 };
+export const burnAt = (lon: number, lat: number) => burnTile(lon, lat) ?? 1; // heat-map pixels are clipped to California already
 let burnCache: Float32Array | null = null;
 export function burnMask(): Float32Array {
   if (burnCache) return burnCache;
@@ -264,8 +265,10 @@ export function rankCells(f: OpsForecast, cellCounty: string[], tierOf: (c: stri
     }
     const fireKm = fires.reduce((m, p) => Math.min(m, distBearing(c.lat, c.lon, p.lat, p.lon).km), Infinity);
     const tier = tierOf(cellCounty[i]);
-    let burn = 0; // mean fuel weight over the 0.5-degree cell's 25 tiles
-    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) burn += burnAt(c.lon + b * 0.1, c.lat + a * 0.1) / 25;
+    // mean fuel weight over the cell's California tiles only (out-of-state tiles are unknown, not "full fuel")
+    let bs = 0, bn = 0;
+    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const v = burnTile(c.lon + b * 0.1, c.lat + a * 0.1); if (v !== undefined) { bs += v; bn++; } }
+    const burn = bn ? bs / bn : 1;
     rows.push({ cell: i, lon: c.lon, lat: c.lat, county: cellCounty[i], tier, tierRank: TIER_RANK[tier] ?? -1, peakHdw, peakHour, gust, gustFrom, fireKm, distMi, bearing, burn });
   });
   return rows.sort((a, b) => b.peakHdw * b.burn - a.peakHdw * a.burn || b.tierRank - a.tierRank || a.fireKm - b.fireKm);
