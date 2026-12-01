@@ -44,3 +44,16 @@ def human_calendar(df):
     df["holiday_window"] = d.isin(near).astype(float)
     df["july4_window"] = ((d.dt.month == 7) & d.dt.day.between(3, 6)).astype(float)
     return df
+
+
+def moisture_extras(df):
+    """D45 dew point (deg C) from the blended temperature and humidity (RTMA + ERA5 + MERRA-2), Magnus
+    formula. D46 overnight humidity recovery = gridMET daily maximum RH (research only: one source)."""
+    t = pd.to_numeric(df["air_temp_encoded"], errors="coerce") * 0.02 - 273.15
+    rh = pd.to_numeric(df["humidity"], errors="coerce").clip(1, 100)
+    a, b = 17.62, 243.12
+    g = np.log(rh / 100) + a * t / (b + t)
+    df["dewpoint"] = b * g / (a - g)
+    if "gridmet_rmax" in df:
+        df["rh_max_overnight"] = pd.to_numeric(df["gridmet_rmax"], errors="coerce")
+    return df
