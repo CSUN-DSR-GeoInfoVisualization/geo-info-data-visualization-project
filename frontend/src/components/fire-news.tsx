@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import {
   Newspaper,
   Clock,
@@ -10,7 +11,7 @@ import {
   Search,
   Loader2,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
+import { Card, CardContent, CardHeader } from "./ui/card";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -80,12 +81,39 @@ function formatRelativeTime(iso: string): string {
   if (hr < 24) return `${hr} hour${hr === 1 ? "" : "s"} ago`;
   const day = Math.floor(hr / 24);
   if (day < 7) return `${day} day${day === 1 ? "" : "s"} ago`;
-  return new Date(iso).toLocaleDateString(undefined, {
+  return new Date(iso).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
+    timeZone: "America/Los_Angeles",
   });
 }
+
+// Exact publish time, always Pacific and 24-hour (site convention).
+function formatPacific(iso: string): string {
+  return (
+    new Date(iso).toLocaleString("en-US", {
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      timeZone: "America/Los_Angeles",
+    }) + " PT"
+  );
+}
+
+// The precompiled Tailwind CSS (src/index.css) has no line-clamp-N, sm:*, font-semibold,
+// scroll-mt-* or amber utilities, so those are inline styles here.
+const clampLines = (n: number): CSSProperties => ({
+  display: "-webkit-box",
+  WebkitLineClamp: n,
+  WebkitBoxOrient: "vertical",
+  overflow: "hidden",
+});
+const TAP: CSSProperties = { minHeight: 44 };
+const SEMIBOLD: CSSProperties = { fontWeight: 600 };
+const LONG_SUMMARY = 280;
 
 const TRUSTED_GRID_BUCKETS = [
   "cal_fire",
@@ -104,6 +132,9 @@ export function FireNews() {
   const [error, setError] = useState<string | null>(null);
 
   const [usingFallback, setUsingFallback] = useState(false);
+  const [showOlder, setShowOlder] = useState(false);
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const deepLinkDone = useRef(false);
 
   const loadRecent = useCallback(async () => {
     setLoadingRecent(true);
@@ -131,22 +162,34 @@ export function FireNews() {
 
   // Deep-link to a specific article via `#article-<id>` (set by breaking-news
   // alert emails). Wait until the relevant card has rendered, then scroll it
-  // into view and pulse a ring so the user can find it.
+  // into view once and outline it so the user can find it.
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || deepLinkDone.current) return;
     const hash = window.location.hash;
     if (!hash.startsWith("#article-")) return;
     if (items.length === 0) return; // wait for the list to render
     const id = hash.slice("#article-".length);
     const el = document.getElementById(`article-${id}`);
-    if (!el) return;
-    el.scrollIntoView({ behavior: "smooth", block: "start" });
-    el.classList.add("ring-2", "ring-red-400", "ring-offset-2");
-    const t = setTimeout(() => {
-      el.classList.remove("ring-2", "ring-red-400", "ring-offset-2");
-    }, 4000);
-    return () => clearTimeout(t);
-  }, [items]);
+    if (!el) {
+      // Articles 7+ days old are collapsed by default; open them so the card renders.
+      if (!showOlder && items.some((a) => a.id === id)) setShowOlder(true);
+      return;
+    }
+    deepLinkDone.current = true;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    el.style.outline = "3px solid #dc2626";
+    el.style.outlineOffset = "2px";
+    const clear = () => {
+      el.style.outline = "";
+      el.style.outlineOffset = "";
+    };
+    const t = setTimeout(clear, 4000);
+    return () => {
+      clearTimeout(t);
+      clear();
+    };
+  }, [items, showOlder]);
 
   const loadOlder = useCallback(async () => {
     if (!hasMoreToLoad) return;
@@ -168,8 +211,9 @@ export function FireNews() {
         return merged;
       });
       setHasMoreToLoad(data.has_more);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load more");
+    } catch {
+      // The raw response body can be an HTML error page; show a plain, actionable message.
+      setError("Couldn't load older articles. Check your connection, then press Load more to try again.");
     } finally {
       setLoadingOlder(false);
     }
@@ -229,80 +273,114 @@ export function FireNews() {
     return age >= SEVEN_DAYS;
   });
 
-  const [showOlder, setShowOlder] = useState(false);
+  // Source + further-coverage links, shared by the breaking banner and each card.
+  // Each link is a 44px-tall tap target; spacing replaces the old "|" separators.
+  const renderSourceLinks = (article: NewsArticleDTO, withCalFire: boolean) => {
+    const q = encodeURIComponent(article.title);
+    const links = [
+      { label: "Google News", href: `https://news.google.com/search?q=${q}` },
+      { label: "AP News", href: `https://apnews.com/search#?q=${q}` },
+      ...(withCalFire ? [{ label: "CAL FIRE incidents", href: "https://www.fire.ca.gov/incidents/" }] : []),
+    ];
+    const linkClass = "inline-flex items-center text-sm text-blue-600 hover:underline";
+    return (
+      <div className="flex flex-wrap items-center" style={{ columnGap: 16 }}>
+        {article.url ? (
+          <a href={article.url} target="_blank" rel="noopener noreferrer" className={`${linkClass} font-medium`} style={TAP}>
+            Read the original source
+          </a>
+        ) : (
+          <span className="text-sm font-medium" style={{ color: "#92400e" }}>
+            No news coverage yet; the fire is active
+          </span>
+        )}
+        {links.map((link) => (
+          <a key={link.label} href={link.href} target="_blank" rel="noopener noreferrer" className={linkClass} style={TAP}>
+            {link.label}
+          </a>
+        ))}
+      </div>
+    );
+  };
 
   const renderArticleCard = (article: NewsArticleDTO) => {
     const bucket = SOURCE_BUCKET_COPY[article.source_bucket] ?? SOURCE_BUCKET_COPY.emergency;
+    const isLong = article.summary.length > LONG_SUMMARY;
+    const isOpen = expanded.has(article.id);
+    const summaryId = `summary-${article.id}`;
     return (
       <Card
         key={article.id}
         id={`article-${article.id}`}
-        className={`scroll-mt-20 transition-shadow ${article.is_breaking ? "border-red-200 bg-red-50/30" : ""}`}
+        className={article.is_breaking ? "border-red-200 bg-red-50/30" : ""}
+        style={{ scrollMarginTop: 88 }}
       >
         <CardHeader>
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-2 flex-wrap">
-                {getCategoryBadge(article.category)}
-                {article.is_fallback && (
-                  <Badge variant="outline" className="text-xs border-amber-300 bg-amber-50">Web discovery</Badge>
-                )}
-                {article.is_breaking && (
-                  <Badge className="bg-red-100 text-red-800 border-red-200 animate-pulse">Breaking</Badge>
-                )}
-              </div>
-              <CardTitle className="text-xl mb-2">{article.title}</CardTitle>
-              <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 text-sm text-muted-foreground">
-                <div className="flex items-center gap-1">
-                  <Clock className="h-4 w-4 shrink-0" />
-                  {formatRelativeTime(article.published_at)}
-                </div>
-                <span className="hidden sm:inline">&bull;</span>
-                <span>{bucket.title} — {article.source_label}</span>
-              </div>
-              <p className="text-xs text-muted-foreground mt-1">{bucket.subtitle}</p>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 mb-2 flex-wrap">
+              {getCategoryBadge(article.category)}
+              {article.is_fallback && (
+                <Badge variant="outline" className="text-xs" style={{ borderColor: "#fcd34d", background: "#fffbeb" }} title="Found by web search, not posted by an agency">Web discovery</Badge>
+              )}
+              {article.is_breaking && article.category !== "breaking" && (
+                <Badge className="bg-red-100 text-red-800 border-red-200">Breaking</Badge>
+              )}
             </div>
+            <h3 className="text-xl font-medium mb-2" style={{ lineHeight: 1.3, overflowWrap: "anywhere" }}>
+              {article.title}
+            </h3>
+            <div className="flex flex-wrap items-center text-sm text-muted-foreground" style={{ columnGap: 16, rowGap: 4 }}>
+              <span className="flex items-center gap-1">
+                <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <time dateTime={article.published_at}>
+                  {formatRelativeTime(article.published_at)} · {formatPacific(article.published_at)}
+                </time>
+              </span>
+              <span>
+                {bucket.title}
+                {article.source_label && article.source_label !== bucket.title ? ` · ${article.source_label}` : ""}
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">{bucket.subtitle}</p>
           </div>
         </CardHeader>
         <CardContent>
-          <p className="text-muted-foreground mb-4">{article.summary}</p>
-          {/* Coverage sources */}
-          {(() => {
-            const q = encodeURIComponent(article.title);
-            const searchLinks = [
-              { label: "Google News", href: `https://news.google.com/search?q=${q}` },
-              { label: "AP News", href: `https://apnews.com/search#?q=${q}` },
-              { label: "CAL FIRE", href: "https://www.fire.ca.gov/incidents/" },
-            ];
-            const hasDirectSource = Boolean(article.url);
-            return (
-              <div className="space-y-2">
-                <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium">
-                  <span>Coverage Sources:</span>
-                  <Badge variant="secondary" className="text-xs">
-                    {article.source_bucket === "cal_fire" ? "State agency"
-                      : article.source_bucket === "nws" ? "Weather"
-                      : article.source_bucket === "emergency" ? "Emergency"
-                      : article.source_bucket === "web_discovery" ? "Search"
-                      : "Local FD"}
-                  </Badge>
-                </div>
-                <div className="flex flex-wrap items-center gap-1">
-                  {hasDirectSource ? (
-                    <a href={article.url} target="_blank" rel="noopener noreferrer" className="text-sm text-blue-600 hover:text-blue-800 hover:underline">Original Source</a>
-                  ) : (
-                    <span className="text-sm text-amber-600 font-medium">No direct news reporting — fire is active</span>
-                  )}
-                  {searchLinks.map((link, i) => (
-                    <span key={link.label} className="inline-flex items-center">
-                      <span className="text-gray-400 mx-1">|</span>
-                      <a href={link.href} target="_blank" rel="noopener noreferrer" className="text-sm text-blue-600 hover:text-blue-800 hover:underline">{link.label}</a>
-                    </span>
-                  ))}
-                </div>
-              </div>
-            );
-          })()}
+          <p
+            id={summaryId}
+            className="text-muted-foreground"
+            style={{ maxWidth: "75ch", overflowWrap: "anywhere", ...(isLong && !isOpen ? clampLines(4) : {}) }}
+          >
+            {article.summary}
+          </p>
+          {isLong && (
+            <button
+              type="button"
+              className="text-sm font-medium text-blue-600 hover:underline"
+              style={TAP}
+              aria-expanded={isOpen}
+              aria-controls={summaryId}
+              onClick={() =>
+                setExpanded((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(article.id)) next.delete(article.id);
+                  else next.add(article.id);
+                  return next;
+                })
+              }
+            >
+              {isOpen ? "Show less" : "Show full notice"}
+            </button>
+          )}
+          <div className="mt-3">
+            <p className="text-xs text-muted-foreground font-medium">
+              Source type: {article.source_bucket === "cal_fire" ? "State fire agency"
+                : article.source_bucket === "nws" ? "Weather service"
+                : article.source_bucket === "emergency" ? "Emergency services"
+                : article.source_bucket === "web_discovery" ? "Web search"
+                : "Local fire department"}
+            </p>
+            {renderSourceLinks(article, true)}
+          </div>
         </CardContent>
       </Card>
     );
@@ -319,19 +397,19 @@ export function FireNews() {
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold mb-2">Fire News & Updates</h1>
-          <p className="text-muted-foreground">
-            Breaking events and important alerts shown first, then the last 7 days of updates.
-            Tap "Load last 30 days" for older articles.
+          <p className="text-muted-foreground" style={{ maxWidth: "75ch" }}>
+            Warnings and updates from CAL FIRE, the National Weather Service, Cal OES and local fire
+            departments. Breaking news first, then the past 7 days. Times are Pacific.
           </p>
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" type="button">
+            <Button variant="outline" type="button" style={TAP}>
               <ExternalLink className="h-4 w-4 shrink-0" />
-              View external sources
+              Official agency sites
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-[14rem]">
+          <DropdownMenuContent align="end" style={{ minWidth: "14rem" }}>
             {EXTERNAL_SOURCE_LINKS.map((link) => (
               <DropdownMenuItem key={link.href} asChild>
                 <a href={link.href} target="_blank" rel="noopener noreferrer" className="cursor-pointer">
@@ -344,47 +422,36 @@ export function FireNews() {
         </DropdownMenu>
       </div>
 
-      {breakingNews.length > 0 && (
-        <Alert className="border-l-4 border-l-red-500 bg-red-50">
+      {usingFallback && (
+        <Alert style={{ borderColor: "#fde68a", background: "#fffbeb" }}>
+          <AlertTriangle className="h-4 w-4" style={{ color: "#b45309" }} />
+          <AlertDescription style={{ color: "#92400e" }}>
+            <strong>Live news is unavailable right now, so these are sample articles, not real events.</strong>{" "}
+            For current warnings, use the official agency sites above, or reload this page to try again.
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {/* Sample data never gets the "Live" banner: a fake breaking warning would mislead. */}
+      {breakingNews.length > 0 && !usingFallback && (
+        <Alert className="border-red-200 bg-red-50">
           <AlertTriangle className="h-4 w-4" />
           <AlertDescription>
-            <div className="flex items-start justify-between gap-2 flex-wrap">
+            <div className="flex items-start justify-between gap-2 w-full">
               <div className="min-w-0 flex-1">
-                <strong>Breaking:</strong> {breakingNews[0].title}
+                <p className="text-foreground" style={{ overflowWrap: "anywhere" }}>
+                  <strong>Breaking:</strong> {breakingNews[0].title}
+                </p>
                 {breakingNews[0].summary?.trim() ? (
-                  <p className="mt-2 text-sm font-normal text-muted-foreground line-clamp-3">
+                  <p className="mt-2 text-sm text-foreground" style={{ ...clampLines(3), maxWidth: "75ch", overflowWrap: "anywhere" }}>
                     {breakingNews[0].summary}
                   </p>
                 ) : null}
-                <div className="flex flex-wrap items-center gap-1 mt-2">
-                  {breakingNews[0].url && (
-                    <a href={breakingNews[0].url} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-600 hover:text-blue-800 hover:underline">Original Source</a>
-                  )}
-                  <span className="text-gray-400 text-xs">|</span>
-                  <a href={`https://news.google.com/search?q=${encodeURIComponent(breakingNews[0].title)}`} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-600 hover:text-blue-800 hover:underline">Google News</a>
-                  <span className="text-gray-400 text-xs">|</span>
-                  <a href={`https://apnews.com/search#?q=${encodeURIComponent(breakingNews[0].title)}`} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-600 hover:text-blue-800 hover:underline">AP News</a>
-                </div>
+                <div className="mt-1">{renderSourceLinks(breakingNews[0], false)}</div>
               </div>
-              <Badge className="bg-red-100 text-red-800 border-red-200 animate-pulse shrink-0">Live</Badge>
+              <Badge className="bg-red-100 text-red-800 border-red-200 shrink-0">Live</Badge>
             </div>
           </AlertDescription>
-        </Alert>
-      )}
-
-      {usingFallback && (
-        <Alert className="border-amber-200 bg-amber-50">
-          <AlertTriangle className="h-4 w-4 text-amber-600" />
-          <AlertDescription className="text-amber-800">
-            <strong>Showing sample data.</strong> The live news backend is not connected.
-            Once the API server is running, real-time fire news will appear here automatically.
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {error && !usingFallback && (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
@@ -394,13 +461,16 @@ export function FireNews() {
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
               <Input
-                placeholder="Search fire news..."
+                type="search"
+                aria-label="Search loaded articles by title, text or source"
+                placeholder="Search titles, text or source"
                 className="pl-10"
+                style={TAP}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
             </div>
-            <div className="flex gap-2 flex-wrap">
+            <div className="flex gap-2 flex-wrap" role="group" aria-label="Filter by category">
               {categories.map((category) => {
                 const Icon = category.icon;
                 return (
@@ -410,6 +480,8 @@ export function FireNews() {
                     size="sm"
                     onClick={() => setSelectedCategory(category.id)}
                     className="flex items-center gap-2"
+                    style={TAP}
+                    aria-pressed={selectedCategory === category.id}
                     type="button"
                   >
                     <Icon className="h-4 w-4" />
@@ -423,8 +495,10 @@ export function FireNews() {
       </Card>
 
       {loadingRecent ? (
-        <div className="flex justify-center py-16">
-          <Loader2 className="h-10 w-10 animate-spin text-muted-foreground" />
+        // animate-spin has no @keyframes in the compiled CSS; animate-pulse does.
+        <div className="flex flex-col items-center gap-3 py-16 text-muted-foreground" role="status">
+          <Loader2 className="h-10 w-10 animate-pulse" aria-hidden="true" />
+          <p className="text-sm">Loading fire news…</p>
         </div>
       ) : (
         <div className="space-y-6">
@@ -432,7 +506,12 @@ export function FireNews() {
             <Card>
               <CardContent className="pt-6 text-center">
                 <Newspaper className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                <h3 className="text-lg font-medium mb-4">No fire news in the last 30 days</h3>
+                <h2 className="text-lg font-medium mb-2">No fire news in the last 30 days</h2>
+                <p className="text-muted-foreground">
+                  {selectedCategory === "all"
+                    ? "No agency has posted a fire warning or update in this period."
+                    : "Nothing in this category. Try All News."}
+                </p>
               </CardContent>
             </Card>
           )}
@@ -441,8 +520,13 @@ export function FireNews() {
             <Card>
               <CardContent className="pt-6 text-center">
                 <Newspaper className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                <h3 className="text-lg font-medium mb-2">No articles found</h3>
-                <p className="text-muted-foreground">Try adjusting your search or category filter.</p>
+                <h2 className="text-lg font-medium mb-2">No articles match "{searchQuery.trim()}"</h2>
+                <p className="text-muted-foreground mb-3">
+                  Search only covers articles already loaded on this page.
+                </p>
+                <Button variant="outline" type="button" style={TAP} onClick={() => setSearchQuery("")}>
+                  Clear search
+                </Button>
               </CardContent>
             </Card>
           )}
@@ -450,11 +534,11 @@ export function FireNews() {
           {showArticleList && importantRecent.length > 0 && (
             <div className="space-y-4">
               <div className="flex items-center gap-2">
-                <div className="rounded-lg bg-red-100 p-1.5">
-                  <AlertTriangle className="h-4 w-4 text-red-600" />
+                <div className="rounded-lg bg-red-100" style={{ padding: 6 }}>
+                  <AlertTriangle className="h-4 w-4 text-red-600" aria-hidden="true" />
                 </div>
-                <h2 className="text-lg font-semibold">Important & Breaking</h2>
-                <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200 text-xs">
+                <h2 className="text-lg" style={SEMIBOLD}>Breaking, past 7 days</h2>
+                <Badge variant="outline" className="bg-red-50 border-red-200 text-xs" style={{ color: "#b91c1c" }}>
                   {importantRecent.length}
                 </Badge>
               </div>
@@ -465,10 +549,10 @@ export function FireNews() {
           {showArticleList && last7Days.length > 0 && (
             <div className="space-y-4">
               <div className="flex items-center gap-2">
-                <div className="rounded-lg bg-blue-100 p-1.5">
-                  <Clock className="h-4 w-4 text-blue-600" />
+                <div className="rounded-lg bg-blue-100" style={{ padding: 6 }}>
+                  <Clock className="h-4 w-4 text-blue-600" aria-hidden="true" />
                 </div>
-                <h2 className="text-lg font-semibold">Last 7 Days</h2>
+                <h2 className="text-lg" style={SEMIBOLD}>Other updates, past 7 days</h2>
                 <Badge variant="outline" className="text-xs">
                   {last7Days.length}
                 </Badge>
@@ -480,15 +564,16 @@ export function FireNews() {
           {showArticleList && (olderArticles.length > 0 || hasMoreToLoad) && (
             <div className="space-y-4">
               {!showOlder ? (
-                <div className="text-center py-6 border rounded-xl bg-muted/30">
+                <div className="text-center border rounded-xl bg-muted/30" style={{ padding: "24px 16px" }}>
                   <p className="text-sm text-muted-foreground mb-3">
                     {olderArticles.length > 0
-                      ? `${olderArticles.length} older article${olderArticles.length === 1 ? "" : "s"} from the last 30 days`
-                      : "Load articles from the last 30 days"}
+                      ? `${olderArticles.length} older article${olderArticles.length === 1 ? "" : "s"} (7 to 30 days old) hidden`
+                      : "Articles from 7 to 30 days ago are not loaded yet"}
                   </p>
                   <Button
                     variant="outline"
                     type="button"
+                    style={TAP}
                     onClick={() => {
                       setShowOlder(true);
                       if (hasMoreToLoad) void loadOlder();
@@ -501,33 +586,45 @@ export function FireNews() {
               ) : (
                 <>
                   <div className="flex items-center gap-2">
-                    <div className="rounded-lg bg-gray-100 p-1.5">
-                      <Clock className="h-4 w-4 text-gray-600" />
+                    <div className="rounded-lg bg-gray-100" style={{ padding: 6 }}>
+                      <Clock className="h-4 w-4 text-gray-600" aria-hidden="true" />
                     </div>
-                    <h2 className="text-lg font-semibold">Last 30 Days</h2>
+                    <h2 className="text-lg" style={SEMIBOLD}>7 to 30 days ago</h2>
                     <Badge variant="outline" className="text-xs">
                       {olderArticles.length}
                     </Badge>
                   </div>
                   {olderArticles.map((article) => renderArticleCard(article))}
+                  {error && (
+                    <Alert variant="destructive" role="alert">
+                      <AlertDescription>{error}</AlertDescription>
+                    </Alert>
+                  )}
                   {hasMoreToLoad && (
-                    <div className="text-center pt-2">
+                    <div className="text-center" style={{ paddingTop: 8 }}>
                       <Button
                         variant="outline"
                         type="button"
+                        style={TAP}
                         onClick={() => void loadOlder()}
                         disabled={loadingOlder}
+                        aria-busy={loadingOlder}
                       >
                         {loadingOlder ? (
                           <>
-                            <Loader2 className="h-4 w-4 mr-2 animate-spin inline" />
-                            Loading...
+                            <Loader2 className="h-4 w-4 mr-2 animate-pulse inline" aria-hidden="true" />
+                            Loading…
                           </>
                         ) : (
                           "Load more"
                         )}
                       </Button>
                     </div>
+                  )}
+                  {!hasMoreToLoad && !loadingOlder && olderArticles.length === 0 && !error && (
+                    <p className="text-sm text-muted-foreground text-center">
+                      No articles from 7 to 30 days ago.
+                    </p>
                   )}
                 </>
               )}
@@ -539,10 +636,10 @@ export function FireNews() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Newspaper className="h-5 w-5" />
-            Trusted News Sources
-          </CardTitle>
+          <h2 className="flex items-center gap-2 text-lg" style={SEMIBOLD}>
+            <Newspaper className="h-5 w-5" aria-hidden="true" />
+            Where this news comes from
+          </h2>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -555,7 +652,7 @@ export function FireNews() {
                   href={href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-center p-4 border rounded-lg hover:bg-muted/40 transition-colors block"
+                  className="text-center p-4 border rounded-lg hover:bg-muted transition-colors block"
                 >
                   <h3 className="font-medium mb-1">{s.title}</h3>
                   <p className="text-xs text-muted-foreground">{s.subtitle}</p>
