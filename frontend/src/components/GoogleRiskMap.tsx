@@ -16,7 +16,7 @@ interface SavedLocation { id: number; name: string; lat: number; lon: number; }
 // first 20 (most recently added) are drawn and the map is framed around those.
 export const MAX_SAVED_LOCATIONS = 20;
 
-export function SavedLocationsOverlay() {
+export function SavedLocationsOverlay({ clickable = true }: { clickable?: boolean } = {}) {
   const map = useMap();
   const markersRef = useRef<google.maps.Marker[]>([]);
   const didInitialFitRef = useRef(false);
@@ -45,6 +45,7 @@ export function SavedLocationsOverlay() {
         position: { lat: loc.lat, lng: loc.lon },
         map,
         title: loc.name,
+        clickable,  // false on the Shelters map: only shelters, evacuation zones and fires are clickable there
         zIndex: 9999,
         icon: {
           path: google.maps.SymbolPath.CIRCLE,
@@ -77,7 +78,7 @@ export function SavedLocationsOverlay() {
       markers.forEach((m) => m.setMap(null));
       markersRef.current = [];
     };
-  }, [map, locations]);
+  }, [map, locations, clickable]);
 
   return null;
 }
