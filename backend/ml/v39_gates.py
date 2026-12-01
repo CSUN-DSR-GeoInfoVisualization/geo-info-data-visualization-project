@@ -71,6 +71,21 @@ def main(out, scores=f"{B}/v39d_recipe_scores.npz"):
     oof = np.sort(z["with_"][~np.isnan(z["with_"])])
     q = np.searchsorted(oof, m39.raw(test[cols39].values)) / len(oof)
     p39q = pd.Series(np.quantile(p37_dev, np.clip(q, 0, 1)) * (1 + 1e-6 / (1 + np.exp(-m39.raw(test[cols39].values)))), index=test.index)
+    # V39g: fixed 50/50 blend of the mapped v3.9 and v3.7 (weights chosen in advance, not on the locked test)
+    pbl = pd.Series(0.5 * p39q.values + 0.5 * p37.values, index=test.index)
+    rb = T._report(test, pbl, "large_start", cols39, ref_train=(dev, "large_start"), w=w_, w_train=T._population_weights(dev))
+    fb = [f for f in rb["failures"] if not any(k in f for k in ("rows in", "tier(s) hold", "fire rate does not rise"))]
+    # tiers for the blend: percentiles of its own ordinary-day score on dev (the blend's climatology)
+    p39q_dev = np.quantile(p37_dev, np.clip(np.searchsorted(oof, m39.raw(dev[cols39].values)) / len(oof), 0, 1))
+    pbl_dev = 0.5 * p39q_dev + 0.5 * m37.predict_proba(dev[m37.cols].values, pi=T._row_pi(dev))[:, 1]
+    ctrl = (dev["fire"] == 0).values
+    reg_dev = gates.region_of(dev["lat"].values, pd.to_numeric(dev["elevation"]).values)
+    clim_b = {r: np.percentile(pbl_dev[ctrl & (reg_dev == r)], np.arange(101)) for r in np.unique(reg_dev[ctrl])}
+    pct_b = T._region_pct(pbl.values, test, clim_b, np.percentile(pbl_dev[ctrl], np.arange(101)))
+    fb += [f for f in T.percentile_tier_failures(pct_b, test["fire"].values == 0, test["large_start"].values == 1) if "lift" in f]
+    res["V39g blend gates 1-9 failures (gate 10 listed separately)"] = [f for f in fb if not f.startswith("does not reliably beat")]
+    res["V39g blend gate 10 (not yet required)"] = [f for f in fb if f.startswith("does not reliably beat")]
+    print("V39g gates 1-9 failures:", res["V39g blend gates 1-9 failures (gate 10 listed separately)"], flush=True)
     np.savez(out.replace(".json", "_pred.npz"), p39=p39.values, p37=p37.values, p39q=p39q.values, y=y_, w=w_, ct=ct_, idx=test.index.values)
     ev = test["acq_date"].astype(str).values + "|" + gates.region_of(test["lat"].values, pd.to_numeric(test["elevation"]).fillna(0).values)
     y, w = test["large_start"].values, T._population_weights(test)
