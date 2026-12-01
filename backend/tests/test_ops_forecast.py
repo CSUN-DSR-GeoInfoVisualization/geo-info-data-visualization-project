@@ -127,3 +127,27 @@ def test_wrong_location_count_is_503(monkeypatch, client):
 def test_payload_is_small(monkeypatch, client):
     _mock(monkeypatch, lambda: _R(_rows()), [])
     assert len(client.get('/api/ops/forecast').data) < 200_000
+
+
+def test_forecast_error_never_publishes_the_apikey(monkeypatch, client):
+    """2026-12-01: a failed paid request's error text quotes the URL (with apikey=); the 503 must not."""
+    import requests
+    from services import ops_forecast, cache
+    monkeypatch.setenv("OPEN_METEO_API_KEY", "SECRETKEY123456")
+    cache._mem.pop(ops_forecast.CACHE_KEY, None)
+    monkeypatch.setattr(cache, "_load_from_db", lambda k: None)
+    monkeypatch.setitem(ops_forecast._fail, "until", 0)
+    def boom(url, params=None, **k):
+        raise requests.HTTPError(f"500 Server Error for url: {url}?apikey={params['apikey']}")
+    monkeypatch.setattr(ops_forecast.requests, "get", boom)
+    r = client.get("/api/ops/forecast")
+    assert r.status_code == 503 and b"SECRETKEY123456" not in r.data and b"apikey=***" in r.data
+
+
+def test_any_json_response_masks_secret_params(client, app):
+    @app.route("/api/_leak_probe")
+    def _leak_probe():
+        from flask import jsonify
+        return jsonify({"error": "failed for url: https://x/forecast?latitude=1&apikey=SECRETKEY123456&y=2"})
+    r = client.get("/api/_leak_probe")
+    assert b"SECRETKEY123456" not in r.data and b"apikey=***" in r.data
