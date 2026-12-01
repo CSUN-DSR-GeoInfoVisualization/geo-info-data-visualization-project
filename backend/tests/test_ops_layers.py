@@ -298,7 +298,7 @@ def test_sources_lists_every_layer_with_last_status(monkeypatch, client):
     d = client.get('/api/ops/sources').get_json()
     by = {s['layer']: s for s in d['features']}
     assert set(by) == {'hotspots', 'fire-weather-alerts', 'lightning', 'stations', 'smoke', 'facilities', 'psps',
-                       'transmission-lines', 'power-outages'}
+                       'transmission-lines', 'power-outages', 'forecast'}
     assert by['hotspots']['status'] == 'ok' and by['smoke']['status'] == 'unknown'
     assert all(s['license'] and s['source'] and s['cadence'] for s in d['features'])
 

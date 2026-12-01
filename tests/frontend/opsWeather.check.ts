@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { createParticles, emberRgb, gustRgb, K } from '../../frontend/src/lib/particles';
 import { clusterDetections, knownFire, classify, frpBand, ageAlpha, footprintM, describe } from '../../frontend/src/lib/hotspots';
-import { caGrid, inCalifornia, hdw, hdwClass, gustClass, compass, downwind, hourLabel, nearestCell, spreadCone, forecastUrl, type OpsForecast } from '../../frontend/src/lib/opsWeather';
+import { caGrid, inCalifornia, hdw, hdwClass, gustClass, compass, downwind, hourLabel, nearestCell, spreadCone, forecastUrl, fetchShared, loadOpsForecast, type OpsForecast } from '../../frontend/src/lib/opsWeather';
 import { countyAt, distBearing, fromStation, buildField, sampleAll, dangerScore, dangerClass, dangerZones, dangerGrid, dangerRgb, stationClass, rankCells, speed, COUNTY_NAMES, GRID } from '../../frontend/src/lib/opsField';
 
 assert.ok(inCalifornia(-119.4, 36.8), 'Fresno is in CA');
@@ -170,3 +170,45 @@ assert.ok(/Intensity 1\.7 MW: low\. Confidence: nominal\. Outside any known fire
 assert.ok(!/—/.test(one.text + describe(cls[1]).text), 'no em dashes in card copy');
 assert.ok(describe(cls[1]).text.includes('Inside a known fire (Test Fire).'));
 console.log('heat detection self-check passed:', one.text);
+
+// ---- shared server forecast first, direct Open-Meteo fallback (fetch mocked: zero live calls) ----
+(async () => {
+  const grid = caGrid();
+  const series = (v: number) => grid.map(() => Array.from({ length: 13 }, () => v));
+  const served = { status: 'ok', cells: grid, times: times, temp: series(70), rh: series(10), vpd: series(2), wind: series(20),
+    dir: series(45), gust: series(40), fetchedAt: 1764600000000, model: 'gfs_hrrr', mode: 'paid' };
+  const calls: string[] = [];
+  const realFetch = globalThis.fetch;
+  const mock = (server: 'ok' | 503 | 'bad') => (async (url: string) => {
+    calls.push(String(url));
+    if (String(url).includes('/ops/forecast')) {
+      if (server === 503) return new Response(JSON.stringify({ status: 'down', error: 'budget' }), { status: 503 });
+      return new Response(JSON.stringify(server === 'bad' ? { cells: [] } : served), { status: 200 });
+    }
+    assert.ok(String(url).startsWith('https://api.open-meteo.com/v1/forecast?'), `unexpected URL ${url}`);
+    const row = { hourly: { time: times, temperature_2m: Array(13).fill(60), relative_humidity_2m: Array(13).fill(30),
+      vapour_pressure_deficit: Array(13).fill(1), wind_speed_10m: Array(13).fill(5), wind_direction_10m: Array(13).fill(270), wind_gusts_10m: Array(13).fill(9) } };
+    return new Response(JSON.stringify(grid.map(() => row)), { status: 200 });
+  }) as typeof fetch;
+  try {
+    globalThis.fetch = mock('ok');
+    const f = await fetchShared('http://api.test/api');
+    assert.equal(calls[0], 'http://api.test/api/ops/forecast');
+    assert.equal(f.cells.length, 172); assert.equal(f.gust[0][0], 40); assert.equal(f.fetchedAt, 1764600000000);
+    assert.ok(!('mode' in f), 'only the OpsForecast fields are kept');
+    globalThis.fetch = mock(503);
+    await assert.rejects(fetchShared('http://api.test/api'), /503/);
+    globalThis.fetch = mock('bad');
+    await assert.rejects(fetchShared('http://api.test/api'), /malformed/);
+    await assert.rejects(fetchShared(''), /no API base/);
+    // loadOpsForecast: no API base in this node bundle, so it falls back to the direct Open-Meteo call
+    calls.length = 0;
+    globalThis.fetch = mock(503);
+    const d = await loadOpsForecast();
+    assert.ok(calls.some((u) => u.startsWith('https://api.open-meteo.com/')), 'fell back to Open-Meteo');
+    assert.equal(d.cells.length, 172); assert.equal(d.wind[0][0], 5); assert.equal(d.stale, undefined);
+    console.log('ops forecast self-check passed: server first, Open-Meteo fallback');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+})().catch((e) => { console.error(e); process.exit(1); });

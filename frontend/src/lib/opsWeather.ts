@@ -1,8 +1,9 @@
 // Firefighter operations weather for the Risk Map: a 12-hour hourly forecast on a California
-// land grid, fetched by the BROWSER straight from Open-Meteo (never through our server, whose
-// Open-Meteo quota is shared with model jobs). Pure helpers are exported for the self-check in
-// tests/frontend/opsWeather.check.ts.
+// land grid. First from our server's shared copy (/api/ops/forecast: one Open-Meteo fetch per hour
+// for every visitor); if that fails, the browser calls Open-Meteo directly. Pure helpers are
+// exported for the self-check in tests/frontend/opsWeather.check.ts.
 import caOutline from '../Data/california-outline.json';
+import { getApiBaseUrl } from '../config/apiBase';
 
 // shortcut: 0.25 deg is 664 land cells, which Open-Meteo bills as 664 calls and its free tier
 // allows 600 per minute (measured 2026-12-01: batches 3-4 returned 429). 0.5 deg is 172 cells
@@ -79,7 +80,38 @@ export function loadOpsForecast(): Promise<OpsForecast> {
   const fallback = [memo, saved].find((x) => x && x.cells?.length && now - x.fetchedAt < STALE_MAX_MS) ?? null;
   if (inflight) return inflight;
   const cells = caGrid();
-  inflight = fetch(forecastUrl(cells))
+  inflight = fetchShared()
+    .catch(() => fetchDirect(cells)) // server down, 503 (its Open-Meteo budget refused) or no API base: call Open-Meteo ourselves
+    .then((f) => {
+      memo = f;
+      try { localStorage.setItem(LS_KEY, JSON.stringify(f)); } catch { /* quota or private mode */ }
+      return f;
+    })
+    .catch((e) => {
+      // shortcut: per-IP free tier (10,000 calls/day, 172 per load); a shared office IP can run out. Keep the last
+      // forecast, clearly dated, instead of a blank layer.
+      if (fallback) return { ...fallback, stale: String(e?.message || e) };
+      throw e;
+    })
+    .finally(() => { inflight = null; });
+  return inflight;
+}
+
+// The server's shared copy (GET /api/ops/forecast, docs/ops-layers.md): the same grid and variables,
+// fetched once per hour for everyone, already in the OpsForecast shape.
+export async function fetchShared(base = getApiBaseUrl()): Promise<OpsForecast> {
+  if (!base) throw new Error('no API base');
+  const r = await fetch(`${base}/ops/forecast`);
+  if (!r.ok) throw new Error(`server forecast ${r.status}`);
+  const d = await r.json();
+  if (!Array.isArray(d?.cells) || !d.cells.length || !Array.isArray(d.temp) || d.temp.length !== d.cells.length)
+    throw new Error('server forecast malformed');
+  const { cells, times, temp, rh, vpd, wind, dir, gust, fetchedAt } = d;
+  return { cells, times, temp, rh, vpd, wind, dir, gust, fetchedAt };
+}
+
+function fetchDirect(cells: Cell[]): Promise<OpsForecast> {
+  return fetch(forecastUrl(cells))
     .then(async (r) => {
       if (r.status === 429) {
         // Open-Meteo says which limit: per minute (shared briefly) or per day (per network address)
@@ -98,18 +130,8 @@ export function loadOpsForecast(): Promise<OpsForecast> {
         wind: pick('wind_speed_10m'), dir: pick('wind_direction_10m'), gust: pick('wind_gusts_10m'),
         fetchedAt: Date.now(),
       };
-      memo = f;
-      try { localStorage.setItem(LS_KEY, JSON.stringify(f)); } catch { /* quota or private mode */ }
       return f;
-    })
-    .catch((e) => {
-      // shortcut: per-IP free tier (10,000 calls/day, 172 per load); a shared office IP can run out. Keep the last
-      // forecast, clearly dated, instead of a blank layer; upgrade to a server-side shared cache if this recurs.
-      if (fallback) return { ...fallback, stale: String(e?.message || e) };
-      throw e;
-    })
-    .finally(() => { inflight = null; });
-  return inflight;
+    });
 }
 
 // Hot-Dry-Windy Index (Srock et al. 2018, Atmosphere 9(7):279): VPD in hPa x wind in m/s.

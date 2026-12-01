@@ -405,9 +405,9 @@ def fetch_weather_historical(lat: float, lon: float, date_str: str) -> dict | No
     }
     for attempt in range(4):
         try:
+            from data.open_meteo import prepare  # paid key: customer host + ledger (free tier: unchanged)
             resp = requests.get(
-                "https://archive-api.open-meteo.com/v1/archive",
-                params=params,
+                *prepare("https://archive-api.open-meteo.com/v1/archive", params, "ingest"),
                 timeout=20,
             )
             if resp.status_code == 429:
@@ -425,7 +425,10 @@ def fetch_weather_historical(lat: float, lon: float, date_str: str) -> dict | No
                 "temperature_celsius": float(np.mean(temps)),
                 "humidity":            float(np.mean(humid)),
             }
-        except Exception:
+        except Exception as e:
+            from data.open_meteo import RateLimited
+            if isinstance(e, RateLimited):  # budget refused: stop the build, never write a thinner dataset
+                raise
             if attempt < 3:
                 time.sleep(3 * (attempt + 1))
     return None

@@ -27,9 +27,9 @@ def get_weather(lat: float, lon: float) -> dict:
 
     for attempt in range(3):
         try:
-            from data.open_meteo import charge, note
+            from data.open_meteo import charge, note, prepare
             charge(params, "live")
-            response = requests.get(_OPEN_METEO_URL, params=params, timeout=8)
+            response = requests.get(*prepare(_OPEN_METEO_URL, params), timeout=8)
             note(response)
             response.raise_for_status()
             data = response.json()
@@ -82,9 +82,9 @@ def get_weather_daily(lat: float, lon: float) -> dict:
 
     for attempt in range(3):
         try:
-            from data.open_meteo import charge, note
+            from data.open_meteo import charge, note, prepare
             charge(params, "live")
-            response = requests.get(_OPEN_METEO_URL, params=params, timeout=8)
+            response = requests.get(*prepare(_OPEN_METEO_URL, params), timeout=8)
             note(response)
             response.raise_for_status()
             daily = response.json()["daily"]
