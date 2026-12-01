@@ -126,9 +126,6 @@ export function useOpsLayers(o: {
 
   return useMemo(() => {
     const below: Layer[] = [], above: Layer[] = [];
-    if (fd && show.wind && motion) {
-      below.push(new SolidPolygonLayer({ id: 'ops-dim', data: [0], getPolygon: () => [[-125, 32], [-113.5, 32], [-113.5, 42.5], [-125, 42.5]], getFillColor: [15, 23, 42, 80] }));
-    }
     if (fuelData) {
       below.push(new GeoJsonLayer({
         id: 'ops-fuel', data: fuelData, visible: show.fuel, stroked: true, filled: true, lineWidthMinPixels: 0.5,
