@@ -15,6 +15,7 @@ import {
 import { Dashboard } from "./components/dashboard";
 import { APIProvider } from '@vis.gl/react-google-maps';
 import { AuthPage } from "./components/auth-page";
+import { prefetch } from "./services/api";
 import { Toaster } from "sonner";
 import { apiFetch } from "./services/api";
 
@@ -57,6 +58,28 @@ const SettingsPage = lazyWithRetry(() => import("./components/settings-page").th
 const History = lazyWithRetry(() => import("./components/history").then(m => ({ default: m.History })));
 const AdminPage = lazyWithRetry(() => import("./components/admin-page").then(m => ({ default: m.AdminPage })));
 const ResearchPage = lazyWithRetry(() => import("./components/research-page").then(m => ({ default: m.ResearchPage })));
+
+// Warm start (2026-12-01, owner: no lag between pages, and warming must not wait for login). Runs once when
+// the site loads, on the sign-in screen too: during idle time it downloads every page's code and pre-fetches
+// the public live data (also warming the server caches), so the first visit to any page is instant.
+const PAGE_CHUNKS = [
+  () => import("./components/evacuation-routes"), () => import("./components/risk-map"),
+  () => import("./components/history"), () => import("./components/fire-news"),
+  () => import("./components/research-page"), () => import("./components/settings-page"),
+  () => import("./components/notification-settings"),
+];
+const WARM_DATA = ["/research/risk-by-county", "/fire-perimeters", "/evacuation-zones",
+  "/calfire/incidents?inactive=false", "/history/perimeters/years", "/shelters?state=CA"];
+(() => {
+  if (typeof window === "undefined") return;
+  const idle = (f: () => void) =>
+    "requestIdleCallback" in window ? (window as any).requestIdleCallback(f, { timeout: 2500 }) : setTimeout(f, 800);
+  idle(() => {
+    WARM_DATA.forEach(prefetch);
+    // one chunk at a time so warming never competes with what the user is doing
+    PAGE_CHUNKS.reduce((p, load) => p.then(() => load().then(() => {}, () => {})), Promise.resolve());
+  });
+})();
 
 const PageFallback = () => (
   <div className="flex items-center justify-center py-24 text-sm text-muted-foreground">Loading…</div>

@@ -11,12 +11,24 @@ function authHeaders(): Record<string, string> {
 // always go through fresh.
 const _inflight = new Map<string, Promise<Response>>();
 
+// Short-lived GET response cache (2026-12-01, owner: page switches must be instant). A page that remounts
+// within CACHE_MS reuses the last good response instead of a new round-trip. Keyed per session (token), only
+// 2xx responses, and any mutating request clears it so edits are never shown stale. 45 s stays under the
+// 60 s polls (evacuation zones), so polling still sees fresh data.
+const CACHE_MS = 45_000;
+const _cache = new Map<string, { t: number; res: Response }>();
+
 export async function apiFetch(path: string, options: RequestInit = {}): Promise<Response> {
   const method = (options.method || "GET").toUpperCase();
   const dedupable = method === "GET" && !options.body;
-  const key = dedupable ? `GET ${path}` : null;
+  // user-specific paths are keyed per session; public data is shared, so a login-screen prefetch still hits
+  const userScoped = /^\/(me|overrides|admin|research\/what-if)/.test(path);
+  const key = dedupable ? `GET ${path}${userScoped ? " " + (localStorage.getItem("token") || "") : ""}` : null;
 
+  if (!dedupable) _cache.clear();
   if (key) {
+    const hit = _cache.get(key);
+    if (hit && Date.now() - hit.t < CACHE_MS) return hit.res.clone();
     const pending = _inflight.get(key);
     if (pending) return pending.then((r) => r.clone());
   }
@@ -45,6 +57,7 @@ export async function apiFetch(path: string, options: RequestInit = {}): Promise
     _inflight.set(key, exec);
     // Clear once settled so later callers re-fetch fresh data instead of
     // getting a stale shared response. Dedup window is exactly the round-trip.
+    exec.then((r) => { if (r.ok) _cache.set(key, { t: Date.now(), res: r.clone() }); }, () => {});
     exec.finally(() => {
       if (_inflight.get(key) === exec) _inflight.delete(key);
     });
@@ -52,4 +65,9 @@ export async function apiFetch(path: string, options: RequestInit = {}): Promise
   }
 
   return exec;
+}
+
+/** Warm the cache in the background (errors ignored: the page fetches normally if this failed). */
+export function prefetch(path: string): void {
+  apiFetch(path).then((r) => r.body?.cancel?.(), () => {});
 }
