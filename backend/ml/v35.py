@@ -354,6 +354,21 @@ def raw_grid(date, get_feature, fuel=None, power=None):
     return df, fuel
 
 
+LIVE_SWITCH = os.path.join(_MODELS, "live_model.json")
+
+
+def live_model(date):
+    """Which model serves the map on `date`: the committed switch file (v3.9 promotion, 2026-12-01) or the A x B
+    artifact. Deleting the file, or a 'from' date later than today, rolls back to v3.7 at the next build."""
+    try:
+        sw = json.load(open(LIVE_SWITCH))
+        if sw.get("model") == "v3.9" and str(date) >= sw.get("from", "9999"):
+            return "v3.9"
+    except (OSError, ValueError):
+        pass
+    return None
+
+
 def build_grid(date, get_feature, fuel=None, power=None):
     """Score every tile -> (JSON-able payload for the endpoint cache, fuel cache for the day)."""
     PROGRESS.clear()
@@ -394,6 +409,19 @@ def build_grid(date, get_feature, fuel=None, power=None):
                 if key in tiles and np.isfinite(sh.probability[i]):
                     tiles[key]["v39"] = [float(f"{sh.probability[i]:.4g}"), round(float(sh.percentile[i]), 1)]
             payload["v39_shadow"] = info
+            live = live_model(date)
+            if live == "v3.9":  # promoted: v3.9 serves the map; v3.7's values stay on each tile (comparison + rollback)
+                for i, r in raw.iterrows():
+                    t = tiles.get(f"{r.lat:.1f},{r.lon:.1f}")
+                    if not t or "v39" not in t:
+                        continue
+                    from ml.inference import risk_label
+                    t["v37"] = [t["probability"], t["percentile"], t["risk_score"], t["label"]]
+                    t["probability"], t["percentile"] = t["v39"]
+                    t["risk_score"] = round(float(display_score(t["percentile"])), 4)
+                    t["label"] = risk_label(t["risk_score"])
+                payload["model"] = "v3.9"
+                payload["rollback"] = art["meta"].get("version", "v3.7")
     except Exception as e:
         logger.warning("v35 grid: v3.9 shadow scoring failed: %s", e)
         payload["v39_shadow"] = {"error": str(e)[:200]}
