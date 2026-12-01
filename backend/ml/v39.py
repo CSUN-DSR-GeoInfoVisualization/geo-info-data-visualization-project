@@ -33,7 +33,7 @@ DAY_CTL = ("same_place", "same_place_day")
 NEW = ["years_since_fire", "rh_max_overnight", "wet_pct", "tree_stress"]
 NEW_CST = [0, -1, 0, 0]
 PARTS = {"years_since_fire": ("place", "growth"), "rh_max_overnight": ("place", "day", "growth"),
-         "wet_pct": ("place", "day", "growth"), "tree_stress": ("place", "growth")}
+         "wet_pct": ("place", "growth"), "tree_stress": ("place", "growth")}  # V39f: seasonal rain out of the day model
 CAP = 0.003
 if os.environ.get("V39_PARTS"):  # research override (tie loop), e.g. '{"wet_pct": ["place", "growth"]}'
     PARTS = {**PARTS, **{k: tuple(v) for k, v in json.loads(os.environ["V39_PARTS"]).items()}}
@@ -112,8 +112,21 @@ def live_columns(df, date):
 _loaded = {}
 
 
-def score(raw, date):
-    """Live tiles -> (DataFrame probability / percentile, info dict). Same percentile scale as v3.5-v3.7."""
+BLEND_W = 0.5  # V39g: fixed in advance, never tuned on the locked test
+
+
+def blend(art, s39, p37):
+    """V39g: v3.9's ranking mapped to v3.7's probability level (reference tables from the training rows), kept in
+    v3.9's order, then a fixed 50/50 average with the live v3.7 probability."""
+    b = art["blend"]
+    q = np.clip(np.searchsorted(b["ref_s"], s39) / len(b["ref_s"]), 0, 1)
+    p39q = np.quantile(b["ref_p37"], q) * (1 + 1e-6 / (1 + np.exp(-np.asarray(s39, float))))
+    return b["w"] * p39q + (1 - b["w"]) * np.asarray(p37, float)
+
+
+def score(raw, date, p37=None):
+    """Live tiles -> (DataFrame probability / percentile, info dict). Same percentile scale as v3.5-v3.7.
+    p37: the live v3.7 probability for the same rows (the grid build has it); computed here if not given."""
     if "a" not in _loaded:
         _loaded["a"] = joblib.load(ARTIFACT)
     art = _loaded["a"]
@@ -121,7 +134,13 @@ def score(raw, date):
     d = T.build_inputs(raw.copy(), art["weights"])
     d, static = live_columns(d, date)
     X = d[m.cols].values.astype(float)
-    p = m.predict_proba(X)[:, 1]
+    if "blend" in art:
+        if p37 is None:
+            from ml import v35
+            p37 = v35.score(raw).probability.values
+        p = blend(art, m.raw(X), p37)
+    else:
+        p = m.predict_proba(X)[:, 1]
     region = gates.region_of(d["lat"].values, pd.to_numeric(d["elevation"]).values)
     pct = np.array([np.interp(pi, art["climatology"][r], np.arange(101)) if r in art["climatology"] else np.nan
                     for pi, r in zip(p, region)])
@@ -131,7 +150,7 @@ def score(raw, date):
     return pd.DataFrame({"probability": p, "percentile": pct}, index=d.index), info
 
 
-def train(out, scores=f"{B}/v39d_recipe_scores.npz"):
+def train(out, scores=f"{B}/v39f_recipe_scores.npz"):
     from ml.input_weights_oof import _load
     weights = json.load(open(f"{B}/event_weights_v0.json"))["weights"]
     add = training_add_fn()
@@ -155,15 +174,24 @@ def train(out, scores=f"{B}/v39d_recipe_scores.npz"):
     z = np.load(scores)
     assert (z["idx"] == dev.index.values).all(), "OOF scores do not line up with the dev rows"
     model.calibrate(z["with_"], dev["large_start"].values, T._population_weights(dev))
+    # V39g blend tables: v3.9's evaluated out-of-fold scores -> the shipped v3.7's probabilities on the same rows
+    from ml import v35
+    a37 = joblib.load(v35.ARTIFACT)
+    c37 = a37["model"]
+    p37_of = lambda rows: c37.predict_proba(rows[c37.cols].values.astype(float), pi=T._row_pi(rows))[:, 1]
+    ok = ~np.isnan(z["with_"])
+    blend_tables = {"w": BLEND_W, "ref_s": np.sort(z["with_"][ok]).astype(np.float32),
+                    "ref_p37": np.sort(p37_of(dev)).astype(np.float64), "base": os.path.basename(v35.ARTIFACT)}
+    art_tmp = {"blend": blend_tables}
     ctrl = d[d["fire"] == 0]
-    p = model.predict_proba(ctrl[cols].values)[:, 1]
+    p = blend(art_tmp, model.raw(ctrl[cols].values), p37_of(ctrl))
     region = gates.region_of(ctrl["lat"].values, pd.to_numeric(ctrl["elevation"]).values)
     clim = {r: np.percentile(p[region == r], np.arange(101)).tolist() for r in np.unique(region)}
     meta = {"version": "v3.9", "kind": "case_crossover", "trained_at": dt.datetime.now().isoformat(timespec="seconds"),
             "rows_a": int(len(a)), "rows_b": int(len(b)), "cols": cols, "new_inputs": NEW, "parts": PARTS,
-            "calibration": f"isotonic capped {CAP}, rank-keeping, on V39d out-of-fold scores",
+            "calibration": f"V39g: 0.5 x (v3.9 ranking mapped to {os.path.basename(v35.ARTIFACT)} probability level) + 0.5 x {os.path.basename(v35.ARTIFACT)}",
             "climatology_rows": {r: int((region == r).sum()) for r in clim}}
-    joblib.dump({"model": model, "weights": weights, "climatology": clim, "meta": meta}, out, compress=3)
+    joblib.dump({"model": model, "weights": weights, "climatology": clim, "meta": meta, "blend": blend_tables}, out, compress=3)
     print(json.dumps({k: v for k, v in meta.items() if k != "cols"}, indent=1))
 
 
