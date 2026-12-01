@@ -10,6 +10,7 @@ DINS point within 30 m. DINS points no footprint claimed are kept as points
   python -m data.footprints build                       # the six largest-loss fires
   python -m data.footprints build --all                 # every DINS fire (resumable)
   python -m data.footprints build --fire 2025:Eaton --force
+  python -m data.footprints link --perimeters <dir of perimeters_YYYY.json>   # which perimeters hold each fire
 
 Build-time only dependencies (not in requirements.txt): duckdb, shapely.
 Overture data: CDLA-Permissive-2.0 / ODbL (OpenStreetMap-derived parts).
@@ -228,6 +229,46 @@ def build(selectors=None, everything=False, force=False):
     print(f"total: {len(index)} fires, {total / 1e6:.2f} MB")
 
 
+def link(perimeter_dir, min_points=3, min_share=0.02):
+    """Record, per fire, the perimeter names (same year) that contain its inspected buildings, so the History
+    page can open the right 3D fire from any perimeter (2026-12-01: names differ between DINS and the perimeters,
+    e.g. "LNU Lightning Cmplx" vs its member fires Hennessey / Walbridge; name matching missed 77 of 334 fires and
+    bounding boxes matched unrelated neighbours). A perimeter counts if it holds >= min_points buildings or
+    >= min_share of the fire's buildings, whichever is larger."""
+    from shapely import STRtree, points
+    from shapely.geometry import shape
+    index = {f["id"] + f"@{f['year']}": f for f in load_index()["fires"]}
+    per_year = {}
+    for key, f in index.items():
+        y = f["year"]
+        if y not in per_year:
+            pf = os.path.join(perimeter_dir, f"perimeters_{y}.json")
+            feats = json.load(open(pf)) if os.path.exists(pf) else []
+            geoms, names = [], []
+            for ft in feats:
+                try:
+                    g = shape(ft["geometry"])
+                except Exception:  # malformed polygon: skipped, never guessed
+                    continue
+                geoms.append(g); names.append(str((ft.get("properties") or {}).get("FIRE_NAME") or "").strip())
+            per_year[y] = (STRtree(geoms), names) if geoms else None
+        if not per_year[y] or not os.path.exists(path_for(y, f["id"])):
+            f["perimeters"] = []
+            continue
+        tree, names = per_year[y]
+        st = json.load(gzip.open(path_for(y, f["id"])))["structures"]
+        pts = points([s["lon"] for s in st], [s["lat"] for s in st])
+        pi, gi = tree.query(pts, predicate="intersects")
+        hits = {}
+        for g in set(map(int, gi)):
+            hits[names[g]] = hits.get(names[g], 0) + int((gi == g).sum())
+        need = max(min_points, math.ceil(min_share * len(st)))
+        f["perimeters"] = sorted(n for n, c in hits.items() if n and c >= need)
+    _write_index(index)
+    linked = sum(1 for f in index.values() if f.get("perimeters"))
+    print(f"linked {linked} of {len(index)} fires to at least one perimeter")
+
+
 def _write_index(index):
     fires = sorted(index.values(), key=lambda f: (-f["year"], f["name"]))
     tmp = INDEX_PATH + ".tmp"
@@ -243,5 +284,10 @@ if __name__ == "__main__":
     b.add_argument("--fire", action="append", help="YEAR:INCIDENTNAME, repeatable")
     b.add_argument("--all", action="store_true", help="every fire in the DINS archive, largest first")
     b.add_argument("--force", action="store_true")
+    lk = sub.add_parser("link")
+    lk.add_argument("--perimeters", required=True, help="directory with perimeters_YYYY.json")
     a = ap.parse_args()
-    build(a.fire, a.all, a.force)
+    if a.cmd == "link":
+        link(a.perimeters)
+    else:
+        build(a.fire, a.all, a.force)
