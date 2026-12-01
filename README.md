@@ -25,9 +25,11 @@ In the app you can:
 - **Probe the model** — on the Research page, change any of the 24 inputs the live model uses (drag a
   slider or type an exact value) and watch the zone re-score; save a zone's changes for 24 hours.
 - **Look back** — every CAL FIRE perimeter on record (23,000+, 1878 → present, every size) plus 2,475 California wildfires found only in NIFC's interagency fire history, with per-year CAL FIRE DINS structure-damage
-  overlays so a 0-structure wildland burn reads differently from an urban-interface catastrophe.
-- **Find safety** — 8,014 pre-staged California shelters with click-to-route, plus live statewide
-  evacuation orders and warnings (the same Cal OES source Watch Duty consumes).
+  overlays so a 0-structure wildland burn reads differently from an urban-interface catastrophe, and a
+  **3D view** of every inspected building colored by damage (334 fires with inspections).
+- **Find safety** — live open shelters from two sources (FEMA National Shelter System + American Red
+  Cross) with click-to-route, plus live statewide evacuation orders and warnings (the same Cal OES source
+  Watch Duty consumes).
 - **Get alerted** — opt into high-risk-zone, breaking-news, evacuation, or wildfire-in-your-county
   emails; state-driven dedup means you're only re-emailed when something changes.
 
@@ -46,8 +48,10 @@ Senior research project at **California State University, Northridge** (ARCS, 20
 | **Research page** | What-if controls for all **24 live-model inputs**, grouped by factor (slider or typed value, everyday units), re-scored by v3.7; save a zone for 24h; 20-zone shared cap; researcher shelter overlay. |
 | **History** | All 23k+ CAL FIRE perimeters back to 1878 (every recorded size) + 2,475 NIFC-only fires (validated, de-duplicated, source-tagged; weekly sync), year + fire search, decoded CAUSE codes, and per-year **DINS structure-damage** (2013→present): fire-damaged structures only (Destroyed/Major/Minor/Affected; undamaged
 inspections are counted per fire, not mapped), each with the fire that damaged it and its cause,
-served from a validated per-year archive refreshed dailys. |
-| **Shelters & Evacuation** | 8,014 CA shelters (CalOES mirror) with in-map routing + Open-in-Google-Maps; live Cal OES evacuation **orders / warnings / advisories / shelter-in-place**; 60s auto-refresh. |
+served from a validated per-year archive refreshed dailys. **3D view:** every CAL FIRE-inspected building
+(Overture Maps footprints joined to DINS, 334 fires) extruded and colored by damage class on MapLibre, with
+the year's fire perimeters, the California border, and zoomed-out damage dots. |
+| **Shelters & Evacuation** | Live shelters from **FEMA ESF#6 + American Red Cross** (deduplicated; a source that goes down is flagged in the page, logs and failure emails) with in-map routing + Open-in-Google-Maps; live Cal OES evacuation **orders / warnings / advisories / shelter-in-place**; 60s auto-refresh. On this map only shelters, evacuation zones and fires are clickable, and business icons are hidden. |
 | **Alerts** | Per-user master switch + four channel toggles (high-risk zones / breaking news / evacuation / wildfire-in-your-county); RFC 8058 one-click unsubscribe. |
 | **Admin** | User management, refresh schedules, model configuration. |
 
@@ -146,8 +150,11 @@ Details in [`backend/ml/README.md`](backend/ml/README.md) and [docs/ARCHITECTURE
 - **Fire agencies** — CAL FIRE Incidents & Historic Perimeters, NIFC WFIGS, NIFC InterAgency Fire
   Perimeter History (2,475 fires CAL FIRE lacks), CAL FIRE DINS damage
   (77,500+ fire-damaged structures, 2013→present; archived in `backend/data/dins/`)
-- **Emergency management** — Cal OES `CA_EVACUATIONS_PROD` (Genasys PROTECT + county feeds),
-  CalOES shelter mirror (8,014 facilities)
+- **Emergency management** — Cal OES `CA_EVACUATIONS_PROD` (Genasys PROTECT + county feeds);
+  shelters from the FEMA ESF#6 National Shelter System and the American Red Cross open-shelter layer
+  (the CalOES shelter mirror layer was removed from ArcGIS in 2026)
+- **3D building damage** — Overture Maps building footprints (release 2026-11-18.0) joined to CAL FIRE
+  DINS; basemap OpenFreeMap / OpenMapTiles / OpenStreetMap contributors
 - **Weather & news** — Open-Meteo + NASA POWER (weather), NOAA NWS ATOM feed, GNews + Google
   Programmable Search and agency RSS feeds including Cal OES News (wildfire news)
   - *Known limitation:* Cal OES's website firewall intermittently refuses our server's cloud IP
