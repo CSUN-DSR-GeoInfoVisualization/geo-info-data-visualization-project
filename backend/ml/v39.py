@@ -35,6 +35,8 @@ NEW_CST = [0, -1, 0, 0]
 PARTS = {"years_since_fire": ("place", "growth"), "rh_max_overnight": ("place", "day", "growth"),
          "wet_pct": ("place", "day", "growth"), "tree_stress": ("place", "growth")}
 CAP = 0.003
+if os.environ.get("V39_PARTS"):  # research override (tie loop), e.g. '{"wet_pct": ["place", "growth"]}'
+    PARTS = {**PARTS, **{k: tuple(v) for k, v in json.loads(os.environ["V39_PARTS"]).items()}}
 
 
 def _key(d):

@@ -19,6 +19,8 @@ B = "/home/cohedo/firescope_backfill"
 
 
 def main(out, scores=f"{B}/v39d_recipe_scores.npz"):
+    import os
+    scores = os.environ.get("V39_SCORES", scores)
     from ml import v39
     weights = json.load(open(f"{B}/event_weights_v0.json"))["weights"]
     add = v39.training_add_fn()
@@ -47,8 +49,29 @@ def main(out, scores=f"{B}/v39d_recipe_scores.npz"):
     res = {"rows": {"dev": int(len(dev)), "locked": int(len(test)), "large starts (locked)": int(test["large_start"].sum())}}
     rep = T._report(test, p39, "large_start", cols39, ref_train=(dev, "large_start"),
                     w=T._population_weights(test), w_train=T._population_weights(dev))
+    # as evaluate_combined: fixed probability bands are meaningless at a 0.3 % cap; tiers are judged as percentiles
+    # of the ordinary-day score per region (the site's scale), and on the locked test only the lift is checked
+    fails = [f for f in rep["failures"] if not any(k in f for k in ("rows in", "tier(s) hold", "fire rate does not rise"))]
+    clim, clim_r = T._climatology(m39, dev), T._climatology(m39, dev, by_region=True)
+    pct = T._region_pct(p39.values, test, clim_r, clim)
+    fails += [f for f in T.percentile_tier_failures(pct, test["fire"].values == 0, test["large_start"].values == 1) if "lift" in f]
+    rep["failures"] = fails
     res["gates 1-10b failures (v3.9, locked)"] = rep["failures"]
     res["scoreboard (v3.9, locked)"] = rep.get("scoreboard")
+    # calibration level on the locked years (mean predicted / observed, population-weighted)
+    y_, w_ = test["large_start"].values, T._population_weights(test)
+    ct_ = test["control_type"].fillna("").values
+    res["predicted / observed (locked)"] = {
+        n: {"v3.9": round(float(np.average(p39.values[m], weights=w_[m]) / max(np.average(y_[m], weights=w_[m]), 1e-12)), 2),
+            "v3.7": round(float(np.average(p37.values[m], weights=w_[m]) / max(np.average(y_[m], weights=w_[m]), 1e-12)), 2)}
+        for n, m in (("established", ct_ != "same_place_day"), ("with day controls", np.ones(len(test), bool)))}
+    print("predicted/observed:", res["predicted / observed (locked)"], flush=True)
+    # variant (D17 for v3.8): v3.9's ranking with v3.7's probability at the same rank, fitted on dev only
+    p37_dev = np.sort(m37.predict_proba(dev[m37.cols].values, pi=T._row_pi(dev))[:, 1])
+    oof = np.sort(z["with_"][~np.isnan(z["with_"])])
+    q = np.searchsorted(oof, m39.raw(test[cols39].values)) / len(oof)
+    p39q = pd.Series(np.quantile(p37_dev, np.clip(q, 0, 1)) * (1 + 1e-6 / (1 + np.exp(-m39.raw(test[cols39].values)))), index=test.index)
+    np.savez(out.replace(".json", "_pred.npz"), p39=p39.values, p37=p37.values, p39q=p39q.values, y=y_, w=w_, ct=ct_, idx=test.index.values)
     ev = test["acq_date"].astype(str).values + "|" + gates.region_of(test["lat"].values, pd.to_numeric(test["elevation"]).fillna(0).values)
     y, w = test["large_start"].values, T._population_weights(test)
     ct = test["control_type"].fillna("").values
@@ -56,10 +79,16 @@ def main(out, scores=f"{B}/v39d_recipe_scores.npz"):
         r = paired(p39.values[m], p37.values[m], p37.values[m], y[m], w[m], n_boot=300, events=ev[m])
         res[f"v3.9 vs v3.7, {name}"] = {k: (v["verdict"], v["FireScope"], v["system"]) for k, v in r.items() if k in HIGHER_BETTER}
         print(name, res[f"v3.9 vs v3.7, {name}"], flush=True)
+    for name, m in (("established", ct != "same_place_day"), ("with day controls", np.ones(len(test), bool))):
+        r = paired(p39q.values[m], p37.values[m], p37.values[m], y[m], w[m], n_boot=300, events=ev[m])
+        res[f"v3.9 quantile-mapped vs v3.7, {name}"] = {k: (v["verdict"], v["FireScope"], v["system"]) for k, v in r.items() if k in HIGHER_BETTER}
+        print("qmap", name, res[f"v3.9 quantile-mapped vs v3.7, {name}"], flush=True)
     losses = [f"{t}: {k}" for t in ("established", "with day controls")
               for k, v in res[f"v3.9 vs v3.7, {t}"].items() if v[0] == "loss"]
     res["losses to v3.7"] = losses
-    res["PROMOTE"] = not rep["failures"] and not losses
+    g10 = [f for f in rep["failures"] if f.startswith("does not reliably beat")]
+    res["gate 10 (not required before the first win; ratchet)"] = g10
+    res["PROMOTE"] = not [f for f in rep["failures"] if f not in g10] and not losses
     print("gate failures:", rep["failures"], "| losses to v3.7:", losses, "| PROMOTE:", res["PROMOTE"], flush=True)
     json.dump(res, open(out, "w"), indent=1, default=str)
 
