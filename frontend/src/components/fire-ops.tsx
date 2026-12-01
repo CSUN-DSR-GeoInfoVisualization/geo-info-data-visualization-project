@@ -170,7 +170,7 @@ export function OpsPanel({ show, setShow, t, setT, playing, setPlaying, forecast
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span className="tabular-nums" data-testid="ops-source">
-            {!f ? 'The 12-hour forecast loads when Wind, Fire danger or Spread is on.' : runAt ? `HRRR run ${pacific(runAt)}` : 'HRRR'}{times[h] ? ` · valid ${times[h].slice(11, 16)} ${tz}` : ''}{f ? ` · fetched ${pacific(f.fetchedAt)}` : ''}
+            {!f ? 'The 12-hour forecast loads when Wind, Fire danger or Spread is on.' : runAt ? `HRRR run ${pacific(runAt)}` : 'HRRR'}{times[h] ? ` · valid ${times[h].slice(11, 16)} ${tz}` : ''}{f ? ` · fetched ${pacific(f.fetchedAt)}` : ''}{f?.stale ? ' · forecast service unavailable, showing this older forecast' : ''}
           </span>
           <span role="group" aria-label="Wind speed units" className="inline-flex overflow-hidden rounded-md border">
             {(['mph', 'kn'] as const).map((u) => (

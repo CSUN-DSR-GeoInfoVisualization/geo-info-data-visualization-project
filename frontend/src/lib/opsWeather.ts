@@ -12,6 +12,7 @@ export const HOURS = 13; // now + 12
 export const MODEL = 'gfs_hrrr';
 export const SOURCE_LINE = 'Forecast: NOAA HRRR (blended with GFS) via Open-Meteo, updated hourly';
 const TTL_MS = 30 * 60 * 1000;
+const STALE_MAX_MS = 6 * 60 * 60 * 1000; // on an Open-Meteo error/429, keep showing a forecast up to 6 h old
 const LS_KEY = 'firescope.opsWeather.v1';
 
 export interface Cell { lat: number; lon: number }
@@ -25,6 +26,7 @@ export interface OpsForecast {
   dir: number[][];     // deg, direction the wind blows FROM
   gust: number[][];    // mph
   fetchedAt: number;   // epoch ms
+  stale?: string;      // set when Open-Meteo failed and an older cached forecast is shown (the reason)
 }
 
 const RINGS = (caOutline as any).features[0].geometry.coordinates as number[][][];
@@ -69,10 +71,12 @@ let inflight: Promise<OpsForecast> | null = null;
 export function loadOpsForecast(): Promise<OpsForecast> {
   const now = Date.now();
   if (memo && now - memo.fetchedAt < TTL_MS) return Promise.resolve(memo);
+  let saved: OpsForecast | null = null;
   try {
-    const s = JSON.parse(localStorage.getItem(LS_KEY) || 'null') as OpsForecast | null;
-    if (s && now - s.fetchedAt < TTL_MS && s.cells?.length) return Promise.resolve((memo = s));
+    saved = JSON.parse(localStorage.getItem(LS_KEY) || 'null') as OpsForecast | null;
+    if (saved && now - saved.fetchedAt < TTL_MS && saved.cells?.length) return Promise.resolve((memo = saved));
   } catch { /* storage blocked or corrupt: fetch fresh */ }
+  const fallback = [memo, saved].find((x) => x && x.cells?.length && now - x.fetchedAt < STALE_MAX_MS) ?? null;
   if (inflight) return inflight;
   const cells = caGrid();
   inflight = fetch(forecastUrl(cells))
@@ -92,6 +96,12 @@ export function loadOpsForecast(): Promise<OpsForecast> {
       memo = f;
       try { localStorage.setItem(LS_KEY, JSON.stringify(f)); } catch { /* quota or private mode */ }
       return f;
+    })
+    .catch((e) => {
+      // shortcut: per-IP free tier (10,000 calls/day, 172 per load); a shared office IP can run out. Keep the last
+      // forecast, clearly dated, instead of a blank layer; upgrade to a server-side shared cache if this recurs.
+      if (fallback) return { ...fallback, stale: String(e?.message || e) };
+      throw e;
     })
     .finally(() => { inflight = null; });
   return inflight;
