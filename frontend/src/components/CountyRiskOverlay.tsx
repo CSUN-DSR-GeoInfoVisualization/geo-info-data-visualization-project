@@ -62,7 +62,7 @@ export function CountyRiskOverlay({ overrides, onCountyClick, visible = true }: 
   // Create overlay ONCE per map mount — survives subsequent renders
   useEffect(() => {
     if (!map) return;
-    const overlay = new GoogleMapsOverlay({ layers: [] });
+    const overlay = new GoogleMapsOverlay({ layers: [], style: { zIndex: '0' } }) // zones always below fires and ops layers;
     overlay.setMap(map);
     overlayRef.current = overlay;
     return () => {

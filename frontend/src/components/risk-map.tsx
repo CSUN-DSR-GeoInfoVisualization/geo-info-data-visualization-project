@@ -265,10 +265,10 @@ export function RiskMap() {
                 <NeighborhoodRiskOverlay visible={show.zones} onZoneClick={(name, risk) => pickZone({ ...risk, name, level: "City / neighborhood" })} />
               )}
               {/* Fire outlines plus the ops layers share one overlay above the zones; wind particles ride on top. */}
-              <FirePerimetersOverlay showFires={show.fires} layersBelow={below} layersAbove={above} onPerimeters={setPerimeters} restackKey={zoneLevel} />
-              <WindParticles mode="spread" field={fd} tRef={tRef} sourcesRef={spreadRef} enabled={show.spread && motion} restackKey={zoneLevel} />
-              <WindParticles field={fd} tRef={tRef} enabled={show.wind && motion} restackKey={zoneLevel} />
-              <HotspotPulse clusters={clusters} enabled={show.hotspots && motion} restackKey={zoneLevel} />
+              <FirePerimetersOverlay showFires={show.fires} layersBelow={below} layersAbove={above} onPerimeters={setPerimeters} />
+              <WindParticles mode="spread" field={fd} tRef={tRef} sourcesRef={spreadRef} enabled={show.spread && motion} />
+              <WindParticles field={fd} tRef={tRef} enabled={show.wind && motion} />
+              <HotspotPulse clusters={clusters} enabled={show.hotspots && motion} />
             </GoogleMap>
                   {selectedZone && (
                     <div

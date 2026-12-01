@@ -62,7 +62,7 @@ export function NeighborhoodRiskOverlay({ onZoneClick, zoneType = "neighborhoods
 
   useEffect(() => {
     if (!map) return;
-    const overlay = new GoogleMapsOverlay({ layers: [] });
+    const overlay = new GoogleMapsOverlay({ layers: [], style: { zIndex: '0' } }) // zones always below fires and ops layers;
     overlay.setMap(map);
     overlayRef.current = overlay;
     return () => { overlay.setMap(null); overlay.finalize(); overlayRef.current = null; };

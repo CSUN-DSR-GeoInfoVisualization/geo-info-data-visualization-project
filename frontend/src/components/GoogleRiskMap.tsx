@@ -92,14 +92,11 @@ export function FirePerimetersOverlay({
   layersBelow = NO_LAYERS,
   layersAbove = NO_LAYERS,
   onPerimeters,
-  restackKey,
 }: {
   showFires?: boolean;
   layersBelow?: Layer[];
   layersAbove?: Layer[];
   onPerimeters?: (fc: any) => void;
-  /** Change it after another overlay mounts (zone level switch) to lift this overlay back on top. */
-  restackKey?: string;
 } = {}) {
   const map = useMap();
   const overlayRef = useRef<GoogleMapsOverlay | null>(null);
@@ -143,7 +140,7 @@ export function FirePerimetersOverlay({
   // Create the overlay ONCE per map; layers change in place via setProps below.
   useEffect(() => {
     if (!map) return;
-    const overlay = new GoogleMapsOverlay({ layers: [], pickingRadius: 8 });
+    const overlay = new GoogleMapsOverlay({ layers: [], pickingRadius: 8, style: { zIndex: '1' } });
     overlay.setMap(map);
     overlayRef.current = overlay;
     return () => {
@@ -153,13 +150,6 @@ export function FirePerimetersOverlay({
     };
   }, [map]);
 
-  // Re-attach (not rebuild) so this canvas stacks above a zone overlay that mounted after it.
-  const firstStack = useRef(true);
-  useEffect(() => {
-    if (firstStack.current) { firstStack.current = false; return; }
-    const o = overlayRef.current;
-    if (o && map) { o.setMap(null); o.setMap(map); }
-  }, [restackKey, map]);
 
   useEffect(() => {
     if (!overlayRef.current) return;
