@@ -1,0 +1,371 @@
+{
+ "rows": {
+  "dev": 44015,
+  "locked": 3878,
+  "large starts (locked)": 557
+ },
+ "gates 1-10b failures (v3.9, locked)": [
+  "does not reliably beat USFS ERC on Brier (gain 5th pct -0.0000)",
+  "does not reliably beat USFS Burning Index on Brier (gain 5th pct -0.0000)",
+  "does not reliably beat Fosberg FFWI on Brier (gain 5th pct -0.0000)",
+  "does not reliably beat Hot-Dry-Windy on Brier (gain 5th pct -0.0000)",
+  "does not reliably beat NWS Red Flag Warning on Brier (gain 5th pct -0.0000)"
+ ],
+ "scoreboard (v3.9, locked)": {
+  "FireScope": {
+   "AUROC": 0.697,
+   "PR-AUC": 0.0001579,
+   "Brier": 4.881e-05,
+   "Brier skill": -0.0005225,
+   "log loss": 0.0005537,
+   "fire capture top 20%": 0.4883,
+   "fire capture top 10%": 0.3214,
+   "FAR top 10%": 0.9998,
+   "CSI top 10%": 0.0001563,
+   "Heidke top 10%": 0.000215,
+   "lift top 10%": 3.204,
+   "fire capture top 3%": 0.1652,
+   "precision top 1%": 0.0003131
+  },
+  "USFS ERC": {
+   "AUROC": 0.6404,
+   "PR-AUC": 7.308e-05,
+   "Brier": 4.879e-05,
+   "Brier skill": -1.684e-05,
+   "log loss": 0.000536,
+   "fire capture top 20%": 0.3357,
+   "fire capture top 10%": 0.1885,
+   "FAR top 10%": 0.9999,
+   "CSI top 10%": 9.186e-05,
+   "Heidke top 10%": 8.618e-05,
+   "lift top 10%": 1.884,
+   "fire capture top 3%": 0.03411,
+   "precision top 1%": 3.422e-05,
+   "_FireScope_same_rows": {
+    "AUROC": 0.697,
+    "PR-AUC": 0.0001579,
+    "Brier": 4.881e-05,
+    "Brier skill": -0.0005225,
+    "log loss": 0.0005537,
+    "fire capture top 20%": 0.4883,
+    "fire capture top 10%": 0.3214,
+    "FAR top 10%": 0.9998,
+    "CSI top 10%": 0.0001563,
+    "Heidke top 10%": 0.000215,
+    "lift top 10%": 3.204,
+    "fire capture top 3%": 0.1652,
+    "precision top 1%": 0.0003131
+   }
+  },
+  "USFS Burning Index": {
+   "AUROC": 0.5627,
+   "PR-AUC": 5.817e-05,
+   "Brier": 4.879e-05,
+   "Brier skill": -1.709e-05,
+   "log loss": 0.0005393,
+   "fire capture top 20%": 0.2693,
+   "fire capture top 10%": 0.1113,
+   "FAR top 10%": 0.9999,
+   "CSI top 10%": 5.062e-05,
+   "Heidke top 10%": 3.713e-06,
+   "lift top 10%": 1.038,
+   "fire capture top 3%": 0.04309,
+   "precision top 1%": 8.476e-05,
+   "_FireScope_same_rows": {
+    "AUROC": 0.697,
+    "PR-AUC": 0.0001579,
+    "Brier": 4.881e-05,
+    "Brier skill": -0.0005225,
+    "log loss": 0.0005537,
+    "fire capture top 20%": 0.4883,
+    "fire capture top 10%": 0.3214,
+    "FAR top 10%": 0.9998,
+    "CSI top 10%": 0.0001563,
+    "Heidke top 10%": 0.000215,
+    "lift top 10%": 3.204,
+    "fire capture top 3%": 0.1652,
+    "precision top 1%": 0.0003131
+   }
+  },
+  "100h fuel moisture": {
+   "AUROC": 0.6421,
+   "PR-AUC": 7.153e-05,
+   "Brier": 5.105e-05,
+   "Brier skill": -0.04651,
+   "log loss": 0.0008269,
+   "fire capture top 20%": 0.3285,
+   "fire capture top 10%": 0.1634,
+   "FAR top 10%": 0.9999,
+   "CSI top 10%": 7.964e-05,
+   "Heidke top 10%": 6.175e-05,
+   "lift top 10%": 1.633,
+   "fire capture top 3%": 0.0395,
+   "precision top 1%": 3.977e-05,
+   "_FireScope_same_rows": {
+    "AUROC": 0.697,
+    "PR-AUC": 0.0001579,
+    "Brier": 4.881e-05,
+    "Brier skill": -0.0005225,
+    "log loss": 0.0005537,
+    "fire capture top 20%": 0.4883,
+    "fire capture top 10%": 0.3214,
+    "FAR top 10%": 0.9998,
+    "CSI top 10%": 0.0001563,
+    "Heidke top 10%": 0.000215,
+    "lift top 10%": 3.204,
+    "fire capture top 3%": 0.1652,
+    "precision top 1%": 0.0003131
+   }
+  },
+  "1000h fuel moisture": {
+   "AUROC": 0.6443,
+   "PR-AUC": 7.504e-05,
+   "Brier": 4.973e-05,
+   "Brier skill": -0.01929,
+   "log loss": 0.0007248,
+   "fire capture top 20%": 0.3196,
+   "fire capture top 10%": 0.2262,
+   "FAR top 10%": 0.9999,
+   "CSI top 10%": 0.000107,
+   "Heidke top 10%": 0.0001165,
+   "lift top 10%": 2.195,
+   "fire capture top 3%": 0.02873,
+   "precision top 1%": 4.277e-05,
+   "_FireScope_same_rows": {
+    "AUROC": 0.697,
+    "PR-AUC": 0.0001579,
+    "Brier": 4.881e-05,
+    "Brier skill": -0.0005225,
+    "log loss": 0.0005537,
+    "fire capture top 20%": 0.4883,
+    "fire capture top 10%": 0.3214,
+    "FAR top 10%": 0.9998,
+    "CSI top 10%": 0.0001563,
+    "Heidke top 10%": 0.000215,
+    "lift top 10%": 3.204,
+    "fire capture top 3%": 0.1652,
+    "precision top 1%": 0.0003131
+   }
+  },
+  "Fosberg FFWI": {
+   "AUROC": 0.4539,
+   "PR-AUC": 4.515e-05,
+   "Brier": 4.879e-05,
+   "Brier skill": -7.062e-06,
+   "log loss": 0.000536,
+   "fire capture top 20%": 0.1759,
+   "fire capture top 10%": 0.0772,
+   "FAR top 10%": 1.0,
+   "CSI top 10%": 3.758e-05,
+   "Heidke top 10%": -2.237e-05,
+   "lift top 10%": 0.7707,
+   "fire capture top 3%": 0.03232,
+   "precision top 1%": 6.973e-05,
+   "_FireScope_same_rows": {
+    "AUROC": 0.697,
+    "PR-AUC": 0.0001579,
+    "Brier": 4.881e-05,
+    "Brier skill": -0.0005225,
+    "log loss": 0.0005537,
+    "fire capture top 20%": 0.4883,
+    "fire capture top 10%": 0.3214,
+    "FAR top 10%": 0.9998,
+    "CSI top 10%": 0.0001563,
+    "Heidke top 10%": 0.000215,
+    "lift top 10%": 3.204,
+    "fire capture top 3%": 0.1652,
+    "precision top 1%": 0.0003131
+   }
+  },
+  "Hot-Dry-Windy": {
+   "AUROC": 0.4619,
+   "PR-AUC": 4.272e-05,
+   "Brier": 4.879e-05,
+   "Brier skill": -5.625e-05,
+   "log loss": 0.0005466,
+   "fire capture top 20%": 0.1346,
+   "fire capture top 10%": 0.05745,
+   "FAR top 10%": 1.0,
+   "CSI top 10%": 2.794e-05,
+   "Heidke top 10%": -4.165e-05,
+   "lift top 10%": 0.573,
+   "fire capture top 3%": 0.02513,
+   "precision top 1%": 1.75e-05,
+   "_FireScope_same_rows": {
+    "AUROC": 0.697,
+    "PR-AUC": 0.0001579,
+    "Brier": 4.881e-05,
+    "Brier skill": -0.0005225,
+    "log loss": 0.0005537,
+    "fire capture top 20%": 0.4883,
+    "fire capture top 10%": 0.3214,
+    "FAR top 10%": 0.9998,
+    "CSI top 10%": 0.0001563,
+    "Heidke top 10%": 0.000215,
+    "lift top 10%": 3.204,
+    "fire capture top 3%": 0.1652,
+    "precision top 1%": 0.0003131
+   }
+  },
+  "NWS Red Flag Warning": {
+   "AUROC": 0.5402,
+   "PR-AUC": 6.311e-05,
+   "Brier": 4.684e-05,
+   "Brier skill": -0.0002121,
+   "log loss": 0.00056,
+   "fire capture top 20%": 1.0,
+   "fire capture top 10%": 1.0,
+   "FAR top 10%": 1.0,
+   "CSI top 10%": 4.683e-05,
+   "Heidke top 10%": -1.601e-20,
+   "lift top 10%": 1.0,
+   "fire capture top 3%": 1.0,
+   "precision top 1%": 0.0002025,
+   "_FireScope_same_rows": {
+    "AUROC": 0.7007,
+    "PR-AUC": 0.0001592,
+    "Brier": 4.686e-05,
+    "Brier skill": -0.0005973,
+    "log loss": 0.000537,
+    "fire capture top 20%": 0.4979,
+    "fire capture top 10%": 0.318,
+    "FAR top 10%": 0.9999,
+    "CSI top 10%": 0.0001485,
+    "Heidke top 10%": 0.0002033,
+    "lift top 10%": 3.172,
+    "fire capture top 3%": 0.1736,
+    "precision top 1%": 0.0003313
+   },
+   "_own_rate": {
+    "alarm share": 0.0242,
+    "reference capture": 0.1046,
+    "reference CSI": 0.0002021,
+    "FireScope capture": 0.1527,
+    "FireScope CSI": 0.0002934
+   }
+  }
+ },
+ "predicted / observed (locked)": {
+  "established": {
+   "v3.9": 0.87,
+   "v3.7": 0.77
+  },
+  "with day controls": {
+   "v3.9": 2.58,
+   "v3.7": 1.96
+  }
+ },
+ "v3.9 vs v3.7, established": {
+  "AUROC": [
+   "win",
+   0.7058,
+   0.6466
+  ],
+  "PR-AUC": [
+   "tie",
+   0.0004691,
+   0.002043
+  ],
+  "precision top 1%": [
+   "win",
+   0.0009269,
+   0.0001825
+  ],
+  "Brier skill": [
+   "tie",
+   0.0001092,
+   -2.675e-06
+  ],
+  "log loss": [
+   "win",
+   0.001421,
+   0.001446
+  ]
+ },
+ "v3.9 vs v3.7, with day controls": {
+  "AUROC": [
+   "tie",
+   0.697,
+   0.7016
+  ],
+  "PR-AUC": [
+   "tie",
+   0.0001579,
+   0.001897
+  ],
+  "precision top 1%": [
+   "win",
+   0.0003131,
+   0.0001358
+  ],
+  "Brier skill": [
+   "loss",
+   -0.0005225,
+   -0.0001454
+  ],
+  "log loss": [
+   "loss",
+   0.0005537,
+   0.0005365
+  ]
+ },
+ "v3.9 quantile-mapped vs v3.7, established": {
+  "AUROC": [
+   "win",
+   0.7058,
+   0.6466
+  ],
+  "PR-AUC": [
+   "tie",
+   0.0004691,
+   0.002043
+  ],
+  "precision top 1%": [
+   "win",
+   0.0009269,
+   0.0001825
+  ],
+  "Brier skill": [
+   "win",
+   0.0001213,
+   -2.675e-06
+  ],
+  "log loss": [
+   "win",
+   0.001415,
+   0.001446
+  ]
+ },
+ "v3.9 quantile-mapped vs v3.7, with day controls": {
+  "AUROC": [
+   "tie",
+   0.697,
+   0.7016
+  ],
+  "PR-AUC": [
+   "tie",
+   0.0001579,
+   0.001897
+  ],
+  "precision top 1%": [
+   "win",
+   0.0003131,
+   0.0001358
+  ],
+  "Brier skill": [
+   "tie",
+   -0.0002091,
+   -0.0001454
+  ],
+  "log loss": [
+   "loss",
+   0.0005484,
+   0.0005365
+  ]
+ },
+ "losses to v3.7": [
+  "with day controls: Brier skill",
+  "with day controls: log loss"
+ ],
+ "PROMOTE": false
+}
