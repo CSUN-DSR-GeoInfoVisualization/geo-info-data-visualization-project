@@ -3,6 +3,8 @@ import math
 import logging
 from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor
+import time
+
 import requests as http_requests
 from flask import Blueprint, request, jsonify
 
@@ -41,8 +43,17 @@ CACHE_TTL = 300  # 5 min: Red Cross status is live; shared by internal_alerts
 
 
 def _arcgis_get(url: str, params: dict) -> list:
-    r = http_requests.get(url, params={**params, 'f': 'geojson', 'outSR': '4326'},
-                          timeout=TIMEOUT, headers=HEADERS)
+    # one retry on a timeout / dropped connection (2026-12-01: FEMA's server timed out twice in a day, dropping
+    # 6,895 shelters for a cache period); HTTP and ArcGIS errors still fail at once
+    for attempt in (1, 2):
+        try:
+            r = http_requests.get(url, params={**params, 'f': 'geojson', 'outSR': '4326'},
+                                  timeout=TIMEOUT, headers=HEADERS)
+            break
+        except (http_requests.Timeout, http_requests.ConnectionError):
+            if attempt == 2:
+                raise
+            time.sleep(2)
     r.raise_for_status()
     body = r.json() or {}
     if 'error' in body:  # ArcGIS reports errors with HTTP 200
