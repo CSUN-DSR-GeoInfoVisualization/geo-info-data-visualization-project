@@ -143,7 +143,7 @@ export default function History3D({ fire, start }: { fire: FootprintFire; start:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Phones and narrow screens open on the heaviest damage (houses big enough to tap); wide screens on the whole fire.
+  // Opens on the heaviest damage (buildings large enough to read as 3D and to tap); "Whole fire" frames the fire.
   const frame = (mode: 'close' | 'whole') => {
     const map = mapRef.current;
     if (!map || !data) return;
@@ -157,8 +157,9 @@ export default function History3D({ fire, start }: { fire: FootprintFire; start:
   };
   useEffect(() => {
     if (!data) return;
-    const narrow = COARSE || (boxRef.current?.clientWidth ?? 1000) < 640;
-    frame(narrow && worst ? 'close' : 'whole');
+    // 2026-12-01 owner: "3D view still isn't working" — the whole-fire view on desktop looked flat (houses ~1 px),
+    // so every screen now opens on the heaviest damage, where buildings visibly stand up; "Whole fire" is one tap away.
+    frame(worst ? 'close' : 'whole');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
