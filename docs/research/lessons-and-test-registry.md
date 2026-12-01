@@ -100,6 +100,9 @@ south-high region). "Live recipe" means v3.7's recipe trained the same way. Ties
 | D33 (1) | Fires vs random spots only | Case-crossover wins AUROC 0.745 vs 0.726, ties rest; one-model v3.8 loses 4 of 5 | Case-crossover = v3.9; v3.8 retired | §13r, `d33_spatial.json` |
 | D23 | Morning Red Flag on 2021–23 (JMA day-ahead) | Red Flag 7.7 % vs case-crossover 2.8 % (loss); live 0.35 %; end of day 4.9 % | Not the forecasts | §13r, `morning_eval_cc_2021_23.json` |
 | D35 | Which fires Red Flag catches and FireScope misses | 11 of 19 = one dry-lightning day (2023-08-15); FireScope has no lightning input | D36 lightning input, D37 event bootstrap | §13r, `d35.json` |
+| D38c | Years since the point last burned (FRAP + NIFC 1950+), place + growth models | AUROC wins on all 3 designs (+0.002 to +0.004), no losses | **Kept** in v3.9 recipe | §13s, `d38c_pg.json` |
+| D41 | ENSO / PDO as an input | Which-place win, which-day loss | Rejected as input; re-test as calibration | §13s, `d41.json` |
+| D42 | Weekends, holidays, July 4 | No effect | Rejected | §13s, `d42.json` |
 | D34 | Morning-time Red Flag | 10.1 % vs 11.7 % (tie, CI [−6.7, +3.9]); v3.7 6.2 %, D19 8.4 % | Needs more fires (D23) | §13r, `morning_eval_cc.json` |
 
 ### Data and evaluation infrastructure
