@@ -161,6 +161,7 @@ export default function History3D({ year, hasBuildings, perimeters = [], focus, 
   // Footprint files loaded for this year's fires (fire position -> file); `detailTick` re-renders when one lands.
   const detailRef = useRef(new Map<number, FireFile>());
   const [detailTick, setDetailTick] = useState(0);
+  const [slowFire, setSlowFire] = useState<string | null>(null); // the picked fire's buildings still loading after 300 ms
   const inflightRef = useRef(new Map<number, AbortController>());
   const dataRef = useRef<YearPoints | null>(null);
   dataRef.current = data;
@@ -188,10 +189,15 @@ export default function History3D({ year, hasBuildings, perimeters = [], focus, 
       if (cached) { detailRef.current.set(k, cached); setDetailTick((t) => t + 1); continue; }
       const ctl = new AbortController();
       inflightRef.current.set(k, ctl);
+      const picked = k === focusIdxRef.current;
+      const slow = picked ? window.setTimeout(() => setSlowFire(fire.name), 300) : 0;
       loadFireFile(d.year, fire.id, ctl.signal)
         .then((f) => { if (dataRef.current === d) { detailRef.current.set(k, f); setDetailTick((t) => t + 1); } })
         .catch(() => {})
-        .finally(() => { if (inflightRef.current.get(k) === ctl) inflightRef.current.delete(k); });
+        .finally(() => {
+          if (inflightRef.current.get(k) === ctl) inflightRef.current.delete(k);
+          if (picked) { window.clearTimeout(slow); setSlowFire(null); }
+        });
     }
   };
   const ensureRef = useRef(ensureFires);
@@ -322,7 +328,12 @@ export default function History3D({ year, hasBuildings, perimeters = [], focus, 
     } else {
       const [w, s, e, n] = targets.whole;
       const state = !focus;
-      map.fitBounds([[w, s], [e, n]], { padding: state ? 16 : 32, pitch: state ? STATE_PITCH : PITCH, bearing: 0, duration: ms(state ? 600 : 1200), maxZoom: 16 });
+      if (state) {
+        map.fitBounds([[w, s], [e, n]], { padding: 16, pitch: STATE_PITCH, bearing: 0, duration: ms(600) });
+      } else {
+        const cam = map.cameraForBounds([[w, s], [e, n]], { padding: 48, maxZoom: 16 });
+        if (cam) map.flyTo({ center: cam.center, zoom: cam.zoom, pitch: PITCH, bearing: 0, duration: ms(1600), curve: 1.42, essential: true });
+      }
       setFraming('whole');
     }
   };
@@ -419,6 +430,12 @@ export default function History3D({ year, hasBuildings, perimeters = [], focus, 
               </button>
             )}
           </div>
+          {slowFire && status === 'ready' && (
+            <div className="absolute bg-white/95 border rounded-md shadow text-xs text-gray-800" role="status"
+              style={{ top: 10, left: '50%', transform: 'translateX(-50%)', zIndex: 3, padding: '6px 10px', pointerEvents: 'none', whiteSpace: 'nowrap' }}>
+              Loading {slowFire} Fire buildings…
+            </div>
+          )}
           {(status !== 'ready' || noWebgl) && (
             <div className="absolute inset-0 flex items-center justify-center text-sm text-gray-800" style={{ zIndex: 3, pointerEvents: 'none' }}>
               <div className="bg-white/95 border rounded-md shadow flex items-center gap-3" style={{ padding: '8px 12px', pointerEvents: 'auto' }} role="status">

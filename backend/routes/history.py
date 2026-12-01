@@ -110,6 +110,9 @@ def history_perimeters():
       year_from/year_to (ints)   — inclusive range.
       If neither is given, defaults to the last 5 years so the page loads fast.
 
+      simplify (1)               — Douglas-Peucker at ~0.002 deg (~200 m), 4 dp coordinates:
+                                     the History 3D view's state/region payload (~5-10x smaller).
+
       min_acres (int, default 0) — optional size floor. Defaults to every fire:
                                      a 100-acre floor hid ~70% of each year's fires
                                      (2025: 113 of 521), including small fires that
@@ -151,6 +154,9 @@ def history_perimeters():
     sup_ids = sorted(str(f['properties'].get('SOURCE_ID')) for f in fire_history_archive.features_for(year_from, year_to, min_acres))
     sig = hashlib.sha1('|'.join(sup_ids).encode()).hexdigest()[:10]
     cache_key = f"history_perimeters:v2:{sig}:{year_from}:{year_to}:{min_acres}"
+    simplify = (request.args.get('simplify') or '').lower() in ('1', 'true')
+    if simplify:
+        cache_key += ':s002'
 
     def _compute():
         try:
@@ -178,6 +184,10 @@ def history_perimeters():
         empty = [y for y in sup.get('empty_years', []) if year_from <= y <= year_to]
         if empty and not data['features']:
             data['note'] = 'No mapped fire perimeters exist for this year in any source (CAL FIRE or NIFC).'
+        if simplify:
+            for f in data['features']:
+                f['geometry'] = _simplify_geometry(f.get('geometry'), PERIM_SIMPLIFY_DEG)
+            data['simplified'] = PERIM_SIMPLIFY_DEG
         return data
 
     from services.cache import serve_cached
@@ -189,6 +199,49 @@ def history_perimeters():
         db_freshness_seconds=_freshness(year_to),
         cache_control='public, max-age=86400, stale-while-revalidate=604800, immutable',
     )
+
+
+PERIM_SIMPLIFY_DEG = 0.002
+
+
+def _dp(points, tol):
+    """Douglas-Peucker on one ring/line (iterative), keeping the endpoints."""
+    if len(points) < 3:
+        return points
+    keep = [False] * len(points)
+    keep[0] = keep[-1] = True
+    stack = [(0, len(points) - 1)]
+    while stack:
+        a, b = stack.pop()
+        (ax, ay), (bx, by) = points[a][:2], points[b][:2]
+        dx, dy = bx - ax, by - ay
+        norm = (dx * dx + dy * dy) ** 0.5
+        best, idx = -1.0, -1
+        for i in range(a + 1, b):
+            px, py = points[i][:2]
+            d = abs(dy * px - dx * py + bx * ay - by * ax) / norm if norm else ((px - ax) ** 2 + (py - ay) ** 2) ** 0.5
+            if d > best:
+                best, idx = d, i
+        if best > tol:
+            keep[idx] = True
+            stack += [(a, idx), (idx, b)]
+    return [p for p, k in zip(points, keep) if k]
+
+
+def _simplify_geometry(geom, tol):
+    """Simplify a GeoJSON Polygon/MultiPolygon; rings that collapse below 4 points are dropped
+    (a polygon whose outer ring collapses keeps its original outer ring, so no fire disappears)."""
+    if not geom or geom.get('type') not in ('Polygon', 'MultiPolygon'):
+        return geom
+    def ring(r):
+        out = [[round(x, 4), round(y, 4)] for x, y in (pt[:2] for pt in _dp(r, tol))]
+        return out if len(out) >= 4 else None
+    def poly(rings):
+        outer = ring(rings[0]) or [[round(x, 4), round(y, 4)] for x, y in (pt[:2] for pt in rings[0])]
+        return [outer] + [r for r in (ring(h) for h in rings[1:]) if r]
+    if geom['type'] == 'Polygon':
+        return {'type': 'Polygon', 'coordinates': poly(geom['coordinates'])}
+    return {'type': 'MultiPolygon', 'coordinates': [poly(p) for p in geom['coordinates'] if p]}
 
 
 _DINS_MEMO = {}
@@ -204,7 +257,8 @@ def history_dins():
     inaccessible inspections are tallied per incident in `inspection_summary`.
     A year with no archive file falls back to a live, identically filtered fetch.
 
-    Query params: year (int, required).
+    Query params: year (int, required); summary=1 returns only the per-incident inspection tally
+    (no structure points: what the History 3D view's fire card needs).
     """
     from data import dins_archive
     try:
@@ -231,9 +285,12 @@ def history_dins():
                 logger.warning('DINS live fallback failed (year=%s): %s', year, e)
                 return jsonify({'type': 'FeatureCollection', 'features': [], 'inspection_summary': {},
                                 'error': 'structure damage temporarily unavailable'}), 503
-        hit = (mtime, json.dumps(data, separators=(',', ':')).encode())
+        hit = (mtime, json.dumps(data, separators=(',', ':')).encode(),
+               json.dumps({'year': year, 'inspection_summary': data.get('inspection_summary', {}), 'features': []},
+                          separators=(',', ':')).encode())
         _DINS_MEMO[year] = hit
-    return Response(hit[1], mimetype='application/json',
+    body = hit[2] if (request.args.get('summary') or '') == '1' else hit[1]
+    return Response(body, mimetype='application/json',
                     headers={'Cache-Control': 'public, max-age=3600, stale-while-revalidate=86400'})
 
 
