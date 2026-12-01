@@ -315,3 +315,21 @@ def test_payload_cap_truncates_and_degrades():
 
 def test_live_sized_payloads_stay_under_cap(client):
     assert len(client.get('/api/ops/facilities').data) < ops.MAX_PAYLOAD_BYTES
+
+
+def test_lightning_warm_path_reads_memory_only(monkeypatch):
+    """2026-12-01: requests aggregate what the background warmer read; no S3 calls in the request."""
+    from datetime import datetime, timedelta, timezone
+    from services import ops_layers as ops
+    now = datetime.now(timezone.utc)
+    def key(dt):
+        return f"GLM-L2-LCFA/x/OR_GLM-L2-LCFA_G18_s{dt.year}{dt.timetuple().tm_yday:03d}{dt.hour:02d}{dt.minute:02d}{dt.second:02d}0_e.nc"
+    k_new, k_old, k_unread = key(now - timedelta(minutes=10)), key(now - timedelta(hours=5)), key(now - timedelta(minutes=5))
+    monkeypatch.setattr(ops, "_get", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no network in request path")))
+    monkeypatch.setitem(ops._glm_warm, "keys", [k_new, k_old, k_unread])
+    monkeypatch.setattr(ops, "_glm_memo", {k_new: {"t": ops._glm_start(k_new).timestamp(), "cells": {(34.0, -118.0): 3}},
+                                           k_old: {"t": ops._glm_start(k_old).timestamp(), "cells": {(36.0, -120.0): 2}}})
+    feats, n_read, n_files = ops._glm_cells_warm(1)
+    assert (n_read, n_files) == (1, 2) and feats[0]["count"] == 3          # 1 h window: the 5 h-old file is excluded
+    p = ops.compute_lightning(1)
+    assert p["status"] == "degraded" and p["coverage"] == {"files_read": 1, "files_expected": 2}

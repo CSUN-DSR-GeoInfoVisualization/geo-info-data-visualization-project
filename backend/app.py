@@ -164,6 +164,11 @@ def create_app(config_class=Config):
     # schema the live table never had. Nothing called it; live alerts go through
     # the token-protected /internal/alerts/* routes.
 
+    # Lightning: read GOES GLM files in the background so /api/ops/lightning never downloads in-request.
+    if not app.config.get('TESTING'):
+        from services.ops_layers import start_glm_warmer
+        start_glm_warmer()
+
     @app.route('/health')
     def health():
         return jsonify({'status': 'ok'})

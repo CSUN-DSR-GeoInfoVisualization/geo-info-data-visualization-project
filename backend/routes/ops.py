@@ -78,7 +78,8 @@ def lightning():
     h = _hours(3, range(1, ops.GLM_MAX_HOURS + 1))
     if h is None:
         return _bad(f'hours must be an integer 1-{ops.GLM_MAX_HOURS}')
-    return _serve(f'ops_lightning_{h}', 300, lambda: ops.compute_lightning(h))
+    ops.start_glm_warmer()  # idempotent; also started at boot
+    return _serve(f'ops_lightning_{h}', 60, lambda: ops.compute_lightning(h))
 
 
 @ops_bp.route('/ops/stations', methods=['GET'])

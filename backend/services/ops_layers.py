@@ -338,11 +338,62 @@ def _glm_cells(hours: int):
     return feats, len(read), len(keys)
 
 
+GLM_WARM_EVERY_S = 60
+_glm_warm = {'started': False, 'keys': [], 'ok_at': None}
+
+
+def _glm_warm_loop():
+    """Keep the last GLM_MAX_HOURS of files read in the background, newest first, so a request
+    never downloads files (2026-12-01: a cold 6 h request took 29.6 s reading files on demand)."""
+    while True:
+        try:
+            now = datetime.now(timezone.utc)
+            keys = _glm_list(now - timedelta(hours=GLM_MAX_HOURS), now)
+            with _glm_lock:
+                cutoff = (now - timedelta(hours=GLM_MAX_HOURS + 1)).timestamp()
+                for k in [k for k, v in _glm_memo.items() if v['t'] < cutoff]:
+                    del _glm_memo[k]
+                todo = [k for k in keys if k not in _glm_memo]
+            wait([_glm_pool.submit(_glm_read, k) for k in sorted(todo, reverse=True)], timeout=GLM_BUDGET_S)
+            _glm_warm.update(keys=keys, ok_at=time.time())
+        except Exception as e:  # never let the warmer die; the next pass retries
+            logger.warning('lightning warmer pass failed: %s', e)
+        time.sleep(GLM_WARM_EVERY_S)
+
+
+def start_glm_warmer():
+    if os.environ.get('PYTEST_CURRENT_TEST'):
+        return  # tests drive the functions directly; no background S3 thread
+    if not _glm_warm['started']:
+        _glm_warm['started'] = True
+        threading.Thread(target=_glm_warm_loop, daemon=True, name='glm-warmer').start()
+
+
+def _glm_cells_warm(hours: int):
+    """Aggregate from what the warmer already read: no downloads in the request path."""
+    since = (datetime.now(timezone.utc) - timedelta(hours=hours)).timestamp()
+    keys = [k for k in _glm_warm['keys'] if _glm_start(k).timestamp() >= since]
+    agg: dict = {}
+    with _glm_lock:
+        read = [_glm_memo[k] for k in keys if k in _glm_memo]
+    for v in read:
+        for c, n in v['cells'].items():
+            cur = agg.setdefault(c, [0, 0.0])
+            cur[0] += n
+            cur[1] = max(cur[1], v['t'])
+    feats = [{'lat': round(c[0] + GLM_CELL / 2, 2), 'lon': round(c[1] + GLM_CELL / 2, 2), 'count': n,
+              'latest_utc': datetime.fromtimestamp(t, timezone.utc).isoformat().replace('+00:00', 'Z')}
+             for c, (n, t) in agg.items()]
+    feats.sort(key=lambda f: f['latest_utc'], reverse=True)
+    return feats, len(read), len(keys)
+
+
 def compute_lightning(hours: int) -> dict:
     cov = {}
 
     def loader():
-        feats, n_read, n_files = _glm_cells(hours)
+        # warm path once the warmer has listed files; before that (first minute after boot) read on demand
+        feats, n_read, n_files = _glm_cells_warm(hours) if _glm_warm['keys'] else _glm_cells(hours)
         cov.update(files_read=n_read, files_expected=n_files)
         return feats
     payload = collect('lightning', [('glm_goes18', 'GOES-18 GLM (NOAA open data, S3)', loader, False)],
