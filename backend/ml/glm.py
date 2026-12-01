@@ -59,8 +59,8 @@ def flashes(sat, key):
             break
         except requests.RequestException:
             time.sleep(5 * (attempt + 1))
-    else:
-        return np.empty(0), np.empty(0)
+    else:  # 2026-11-30: None, not "no flashes": a failed file is unknown, never zero lightning
+        return None, None
     with netCDF4.Dataset("mem.nc", memory=r.content) as ds:
         la, lo = ds["flash_lat"][:].filled(np.nan), ds["flash_lon"][:].filled(np.nan)
     m = (la >= CA[0]) & (la <= CA[1]) & (lo >= CA[2]) & (lo <= CA[3])
@@ -71,6 +71,8 @@ def cell_counts(sat, ks):
     c = {}
     for k in ks:
         la, lo = flashes(sat, k)
+        if la is None:  # failed file: skipped (research-only sampling comparison)
+            continue
         for a, b in zip(np.floor(la / CELL) * CELL, np.floor(lo / CELL) * CELL):
             c[(round(float(a), 2), round(float(b), 2))] = c.get((round(float(a), 2), round(float(b), 2)), 0) + 1
     return c
@@ -84,6 +86,8 @@ def save_day(day, path, limit=None):
     la_all, lo_all, fi_all = [], [], []
     for i, k in enumerate(ks):
         la, lo = flashes(sat, k)
+        if la is None:
+            continue
         la_all.append(la); lo_all.append(lo); fi_all.append(np.full(len(la), i))
     np.savez(path, lat=np.concatenate(la_all), lon=np.concatenate(lo_all), fidx=np.concatenate(fi_all), n_files=len(ks), sat=sat)
 
@@ -113,13 +117,16 @@ def backfill(data, out_dir, every=10, years=None, shard=None):
                 fh.write(f"{ds} {sat} no files in the public archive\n")
             continue
         ks = ks[::every]
-        la_all, lo_all, fi_all = [], [], []
+        la_all, lo_all, fi_all, failed = [], [], [], 0
         for j, k in enumerate(ks):
             la, lo = flashes(sat, k)
+            if la is None:
+                failed += 1
+                continue
             la_all.append(la); lo_all.append(lo); fi_all.append(np.full(len(la), j))
         np.savez(os.path.join(out_dir, f"glm_{ds}.npz"), lat=np.concatenate(la_all) if la_all else np.empty(0),
                  lon=np.concatenate(lo_all) if lo_all else np.empty(0), fidx=np.concatenate(fi_all) if fi_all else np.empty(0),
-                 n_files=len(ks), every=every, sat=sat)
+                 n_files=len(ks), n_failed=failed, every=every, sat=sat)
         if i % 10 == 0:
             print(i, ds, sat, len(ks), "files", flush=True)
 
