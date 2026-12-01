@@ -124,6 +124,31 @@ def backfill(data, out_dir, every=10, years=None, shard=None):
             print(i, ds, sat, len(ks), "files", flush=True)
 
 
+def lightning_event(rows, glm_dir, km=25.0):
+    """D36 input: GLM flashes within `km` of each row's point on its UTC day, scaled by the sampling rate
+    (a day kept 1 file in N counts N per flash). NaN where the day has no archive or was not fetched:
+    blank, never zero. rows: DataFrame with lat, lon, acq_date."""
+    import os
+    from scipy.spatial import cKDTree
+    out = np.full(len(rows), np.nan)
+    lat, lon = rows["lat"].astype(float).values, rows["lon"].astype(float).values
+    for ds, idx in rows.groupby("acq_date").indices.items():
+        f = os.path.join(glm_dir, f"glm_{ds}.npz")
+        if not os.path.exists(f):
+            continue
+        z = np.load(f)
+        scale = int(z["every"]) if "every" in z.files else 1
+        if len(z["lat"]) == 0:
+            out[idx] = 0.0
+            continue
+        k = 111.0  # km per degree; longitude scaled by cos(lat) at California's latitude
+        c = np.cos(np.radians(37.0))
+        tree = cKDTree(np.c_[z["lat"] * k, z["lon"] * k * c])
+        pts = np.c_[lat[idx] * k, lon[idx] * k * c]
+        out[idx] = np.array([len(v) for v in tree.query_ball_point(pts, r=km)], float) * scale
+    return out
+
+
 def test(out):
     import os
     res = {}
