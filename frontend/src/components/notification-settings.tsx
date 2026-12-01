@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   BellOff, BellRing, Flame, Newspaper, Siren, MapPin, AlertCircle, CheckCircle2,
 } from "lucide-react";
@@ -12,6 +12,13 @@ import {
 } from "./ui/dialog";
 import { apiFetch } from "../services/api";
 import { type NotificationPreference } from "../services/AuthService";
+
+// index.css is a precompiled Tailwind snapshot: classes it lacks (font-semibold,
+// max-w-2xl, text-red-700, divide-y, ...) silently do nothing, so those values are inline.
+const SEMIBOLD = { fontWeight: 600 } as const;
+const ERROR_TEXT = { color: "#b91c1c" } as const; // red-700, 6.5:1 on white
+const SUCCESS_TEXT = { color: "#047857" } as const; // emerald-700, 5.5:1 on white
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type NotificationSettingsProps = {
   token: string;
@@ -50,34 +57,56 @@ function fromServer(p: NotificationPreference): Prefs {
   };
 }
 
+function formatPacific(iso: string): string {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Los_Angeles", month: "short", day: "numeric", year: "numeric",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).format(d) + " PT";
+}
+
 export function NotificationSettings({ onNavigateToLocations }: NotificationSettingsProps) {
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   const [original, setOriginal] = useState<Prefs>(DEFAULT_PREFS);
+  const [lastSentAt, setLastSentAt] = useState<string | null>(null);
   const [locationCount, setLocationCount] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [needLocationDialog, setNeedLocationDialog] = useState(false);
+  const masterId = useId();
+  const emailId = useId();
 
-  // Initial load: prefs + saved location count (gates the high-risk toggle).
+  // Initial load: prefs + saved location count (gates the location-based channels).
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setLoadError(false);
     Promise.all([
-      apiFetch("/me/notifications").then(r => r.json()).catch(() => null),
-      apiFetch("/me/locations").then(r => r.json()).catch(() => []),
+      apiFetch("/me/notifications").then(r => (r.ok ? r.json() : null)).catch(() => null),
+      apiFetch("/me/locations").then(r => (r.ok ? r.json() : null)).catch(() => null),
     ]).then(([prefData, locs]) => {
       if (cancelled) return;
       if (prefData && prefData.user_id != null) {
         const p = fromServer(prefData);
         setPrefs(p);
         setOriginal(p);
+        setLastSentAt(prefData.last_sent_at ?? null);
+      } else {
+        // Never show defaults as if they were the user's saved settings:
+        // saving them would silently overwrite what is on the server.
+        setLoadError(true);
       }
-      setLocationCount(Array.isArray(locs) ? locs.length : 0);
+      // Unknown (null) when the request failed, so we don't wrongly claim "no locations".
+      setLocationCount(Array.isArray(locs) ? locs.length : null);
       setLoading(false);
     });
     return () => { cancelled = true; };
-  }, []);
+  }, [reloadKey]);
 
   const dirty =
     prefs.opted_in !== original.opted_in ||
@@ -89,13 +118,21 @@ export function NotificationSettings({ onNavigateToLocations }: NotificationSett
     prefs.fire_alerts_enabled !== original.fire_alerts_enabled;
 
   const noLocations = locationCount === 0;
+  const on = prefs.opted_in && prefs.email_enabled;
+  const trimmedEmail = prefs.contact_email.trim();
+  const emailInvalid = on && trimmedEmail !== "" && !EMAIL_RE.test(trimmedEmail);
+
+  function update(patch: Partial<Prefs>) {
+    setPrefs({ ...prefs, ...patch });
+    setMessage(null);
+  }
 
   function tryToggleHighRisk(checked: boolean) {
     if (checked && noLocations) {
       setNeedLocationDialog(true);
       return;
     }
-    setPrefs({ ...prefs, high_risk_enabled: checked });
+    update({ high_risk_enabled: checked });
   }
 
   function tryToggleFireAlerts(checked: boolean) {
@@ -105,7 +142,7 @@ export function NotificationSettings({ onNavigateToLocations }: NotificationSett
       setNeedLocationDialog(true);
       return;
     }
-    setPrefs({ ...prefs, fire_alerts_enabled: checked });
+    update({ fire_alerts_enabled: checked });
   }
 
   async function onSave() {
@@ -119,7 +156,7 @@ export function NotificationSettings({ onNavigateToLocations }: NotificationSett
         body: JSON.stringify({
           opted_in: prefs.opted_in,
           email_enabled: prefs.email_enabled,
-          contact_email: prefs.contact_email.trim() || null,
+          contact_email: trimmedEmail || null,
           breaking_news_enabled: prefs.breaking_news_enabled,
           high_risk_enabled: prefs.high_risk_enabled,
           evacuation_enabled: prefs.evacuation_enabled,
@@ -136,7 +173,9 @@ export function NotificationSettings({ onNavigateToLocations }: NotificationSett
       setOriginal(next);
       setMessage("Alert settings saved.");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Save failed");
+      setError(
+        `${(e instanceof Error ? e.message : "Save failed").replace(/\.$/, "")}. Your changes are still here; try again.`,
+      );
     } finally {
       setSaving(false);
     }
@@ -144,180 +183,218 @@ export function NotificationSettings({ onNavigateToLocations }: NotificationSett
 
   if (loading) {
     return (
-      <div className="max-w-2xl mx-auto p-8 text-center text-muted-foreground">
+      <div role="status" className="mx-auto py-8 text-center text-muted-foreground" style={{ maxWidth: "42rem" }}>
         Loading alert settings…
       </div>
     );
   }
 
+  if (loadError) {
+    return (
+      <div className="mx-auto space-y-6" style={{ maxWidth: "42rem" }}>
+        <h1 className="text-2xl font-bold">Alert Settings</h1>
+        <div role="alert" className="rounded-xl border bg-card p-4 space-y-3">
+          <div className="flex items-start gap-2" style={ERROR_TEXT}>
+            <AlertCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <div>
+              <div style={SEMIBOLD}>We couldn't load your alert settings.</div>
+              <p className="text-sm text-muted-foreground mt-1">
+                Nothing was changed. Your saved settings are still in place on our server.
+              </p>
+            </div>
+          </div>
+          <Button onClick={() => setReloadKey(k => k + 1)} style={{ minHeight: 44 }}>
+            Try again
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
+    <div className="mx-auto space-y-6" style={{ maxWidth: "42rem" }}>
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold">Alert Settings</h1>
           <p className="text-muted-foreground mt-1">
-            Choose which wildfire alerts you want emailed to you.
+            Choose which wildfire emails FireScope sends you. Changes apply after you save.
           </p>
+          {lastSentAt && formatPacific(lastSentAt) && (
+            <p className="text-sm text-muted-foreground mt-1">
+              Last alert emailed: {formatPacific(lastSentAt)}
+            </p>
+          )}
         </div>
         <Badge
           variant="outline"
-          className={`px-3 py-1.5 text-sm font-medium ${
-            prefs.opted_in && prefs.email_enabled
-              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-              : "border-zinc-200 bg-zinc-50 text-zinc-700"
-          }`}
+          className="px-3 py-1.5 text-sm font-medium"
+          style={on
+            ? { ...SUCCESS_TEXT, borderColor: "#a7f3d0", backgroundColor: "#ecfdf5" }
+            : { color: "#3f3f46", borderColor: "#e4e4e7", backgroundColor: "#fafafa" }}
         >
-          {prefs.opted_in && prefs.email_enabled ? (
-            <BellRing className="h-3.5 w-3.5 mr-1.5" />
+          {on ? (
+            <BellRing className="h-4 w-4 mr-1" aria-hidden="true" />
           ) : (
-            <BellOff className="h-3.5 w-3.5 mr-1.5" />
+            <BellOff className="h-4 w-4 mr-1" aria-hidden="true" />
           )}
-          {prefs.opted_in && prefs.email_enabled ? "Subscribed" : "Off"}
+          {on ? "Email alerts on" : "Email alerts off"}
         </Badge>
       </div>
 
       {/* Master switch + contact email */}
       <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base font-semibold">Email alerts</CardTitle>
-          <CardDescription>Master switch. Turn off to silence every channel below.</CardDescription>
+        <CardHeader>
+          <CardTitle className="text-base" style={SEMIBOLD}>Email alerts</CardTitle>
+          <CardDescription>
+            The main switch. Turning it off pauses every alert below; your choices are kept.
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between gap-4">
-            <div>
-              <div className="font-medium">Send me wildfire alerts by email</div>
-              <div className="text-xs text-muted-foreground mt-0.5">
-                Threshold is fixed at <span className="font-semibold">High</span> risk and above.
-              </div>
-            </div>
-            <Switch
-              checked={prefs.opted_in && prefs.email_enabled}
-              onCheckedChange={(checked) =>
-                setPrefs({ ...prefs, opted_in: checked, email_enabled: checked })
-              }
-            />
+            <label htmlFor={masterId} className="font-medium cursor-pointer">
+              Send me wildfire alerts by email
+            </label>
+            <SwitchTarget id={masterId}>
+              <Switch
+                id={masterId}
+                checked={on}
+                onCheckedChange={(checked) => update({ opted_in: checked, email_enabled: checked })}
+              />
+            </SwitchTarget>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium">Send to</label>
+          <div className="space-y-1">
+            <label htmlFor={emailId} className="text-sm font-medium block">Send alerts to</label>
             <Input
+              id={emailId}
               type="email"
-              placeholder="Leave blank to use your account email"
+              autoComplete="email"
+              inputMode="email"
+              placeholder="you@example.com"
               value={prefs.contact_email}
-              onChange={(e) => setPrefs({ ...prefs, contact_email: e.target.value })}
-              disabled={!prefs.opted_in || !prefs.email_enabled}
+              onChange={(e) => update({ contact_email: e.target.value })}
+              disabled={!on}
+              aria-invalid={emailInvalid || undefined}
+              aria-describedby={`${emailId}-help`}
+              style={{ minHeight: 44 }}
             />
+            <p id={`${emailId}-help`} className="text-xs" style={emailInvalid ? ERROR_TEXT : undefined}>
+              {emailInvalid
+                ? "Enter a full email address, like name@example.com, or leave it blank."
+                : <span className="text-muted-foreground">Leave blank to use the email on your account.</span>}
+            </p>
           </div>
         </CardContent>
       </Card>
 
       {/* Channels */}
       <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base font-semibold">Alert channels</CardTitle>
-          <CardDescription>Pick which kinds of fires & risk we email you about.</CardDescription>
+        <CardHeader>
+          <CardTitle className="text-base" style={SEMIBOLD}>What to alert me about</CardTitle>
+          <CardDescription>
+            {on
+              ? "Pick the kinds of fire news and risk you want emailed."
+              : "Turn on email alerts above to choose these."}
+          </CardDescription>
         </CardHeader>
-        <CardContent className="divide-y">
-          {/* High-risk zones */}
+        <CardContent>
           <ChannelRow
-            icon={<Flame className="h-4 w-4 text-red-500" />}
-            title="High risk near your saved locations"
-            description="Email when ANY of the 4 zone types at one of your saved locations reaches High (40%+) or above on the 5-tier NFDRS scale. All 4 zones are listed in the email regardless of which one triggered."
-            checked={prefs.high_risk_enabled && prefs.opted_in && prefs.email_enabled}
+            first
+            icon={<Flame className="h-4 w-4 text-red-500" aria-hidden="true" />}
+            title="High fire risk at my saved places"
+            summary="Email when fire risk at one of your saved places reaches High or above."
+            details="Checked every 30 min. Triggers when any of the 4 zone types (county, ZIP code, city or neighborhood, census tract) reaches High (40%+) on the 5-tier NFDRS scale: Low, Moderate, High, Very High, Extreme. Every email lists all 4 zones."
+            checked={prefs.high_risk_enabled && on}
             onChange={tryToggleHighRisk}
-            disabled={!prefs.opted_in || !prefs.email_enabled}
-            badge={noLocations ? "No locations saved" : null}
+            disabled={!on}
+            badge={noLocations ? "Needs a saved place" : null}
           />
 
-          {/* Breaking news */}
           <ChannelRow
-            icon={<Newspaper className="h-4 w-4 text-amber-500" />}
+            icon={<Newspaper className="h-4 w-4 text-orange-600" aria-hidden="true" />}
             title="Breaking fire news"
-            description="Hourly email when new is_breaking=true wildfire stories are published (NWS Red Flag Warnings, GNews feed)."
-            checked={prefs.breaking_news_enabled && prefs.opted_in && prefs.email_enabled}
-            onChange={(c) => setPrefs({ ...prefs, breaking_news_enabled: c })}
-            disabled={!prefs.opted_in || !prefs.email_enabled}
+            summary="Email when a new breaking wildfire story is published."
+            details="Checked every hour. Sources: NWS Red Flag Warnings and the GNews wildfire feed."
+            checked={prefs.breaking_news_enabled && on}
+            onChange={(c) => update({ breaking_news_enabled: c })}
+            disabled={!on}
             badge={null}
           />
 
-          {/* Evacuation */}
           <ChannelRow
-            icon={<Siren className="h-4 w-4 text-orange-600" />}
-            title="Evacuation warnings & orders"
-            description="Every 10 min — email when an active CalOES evacuation zone overlaps any of your saved locations (or is in the same county), plus the 3 nearest open shelters."
-            checked={prefs.evacuation_enabled && prefs.opted_in && prefs.email_enabled}
-            onChange={(c) => setPrefs({ ...prefs, evacuation_enabled: c })}
-            disabled={!prefs.opted_in || !prefs.email_enabled}
+            icon={<Siren className="h-4 w-4 text-orange-600" aria-hidden="true" />}
+            title="Evacuation warnings and orders"
+            summary="Email when an evacuation warning or order covers one of your saved places or its county."
+            details="Checked every 10 min against active CalOES evacuation zones. The email includes up to 3 of the nearest open shelters."
+            checked={prefs.evacuation_enabled && on}
+            onChange={(c) => update({ evacuation_enabled: c })}
+            disabled={!on}
             badge={null}
           />
 
-          {/* Wildfires in your county */}
           <ChannelRow
-            icon={<Flame className="h-4 w-4 text-orange-500" />}
-            title="Wildfires in your saved-location counties"
-            description="Every 10 min — email when an active CAL FIRE incident is reported in a county containing one of your saved locations, plus updates when containment, status, or size meaningfully changes (every 10% containment, new 100-acre bracket, or status flip). One email per county, with a direct link to the live fire perimeter map on the dashboard."
-            checked={prefs.fire_alerts_enabled && prefs.opted_in && prefs.email_enabled}
+            icon={<Flame className="h-4 w-4 text-orange-500" aria-hidden="true" />}
+            title="Wildfires in my saved places' counties"
+            summary="Email when CAL FIRE reports an active wildfire in a county with one of your saved places, and when it changes."
+            details="Checked every 10 min. Updates go out for every 10% of containment, each new 100-acre size bracket, or a status change. One email per county, with a link to the live fire perimeter map."
+            checked={prefs.fire_alerts_enabled && on}
             onChange={tryToggleFireAlerts}
-            disabled={!prefs.opted_in || !prefs.email_enabled}
-            badge={noLocations ? "No locations saved" : null}
+            disabled={!on}
+            badge={noLocations ? "Needs a saved place" : null}
           />
         </CardContent>
       </Card>
 
       {/* Save bar */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="text-sm">
-          {message && (
-            <span className="text-emerald-700 flex items-center gap-1.5">
-              <CheckCircle2 className="h-4 w-4" /> {message}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="text-sm min-w-0" aria-live="polite">
+          {error ? (
+            <span role="alert" className="flex items-start gap-1" style={ERROR_TEXT}>
+              <AlertCircle className="h-4 w-4 shrink-0 mt-1" aria-hidden="true" /> {error}
             </span>
-          )}
-          {error && (
-            <span className="text-red-700 flex items-center gap-1.5">
-              <AlertCircle className="h-4 w-4" /> {error}
+          ) : message && !dirty ? (
+            <span className="flex items-center gap-1" style={SUCCESS_TEXT}>
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" /> {message}
             </span>
-          )}
+          ) : dirty ? (
+            <span className="text-muted-foreground">You have unsaved changes.</span>
+          ) : null}
         </div>
-        <Button onClick={onSave} disabled={!dirty || saving}>
+        <Button onClick={onSave} disabled={!dirty || saving || emailInvalid} style={{ minHeight: 44 }}>
           {saving ? "Saving…" : "Save changes"}
         </Button>
       </div>
 
-      {/* No-locations dialog (gates the high-risk toggle) */}
+      {/* No-locations dialog (gates the location-based channels) */}
       <Dialog open={needLocationDialog} onOpenChange={setNeedLocationDialog}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <MapPin className="h-5 w-5 text-red-500" /> Add a location first
+              <MapPin className="h-5 w-5 text-red-500" aria-hidden="true" /> Add a saved place first
             </DialogTitle>
             <DialogDescription>
-              High-risk alerts watch the places that matter to you. Add a saved{" "}
-              <button
-                type="button"
-                onClick={() => {
-                  setNeedLocationDialog(false);
-                  onNavigateToLocations?.();
-                }}
-                className="text-red-600 underline font-medium hover:text-red-700"
-              >
-                location
-              </button>
-              {" "}before turning this channel on.
+              This alert watches the places that matter to you, such as home or work.
+              {onNavigateToLocations
+                ? " Save at least one place before turning it on."
+                : " Open Settings (gear icon, top right), then My Locations, to save one."}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setNeedLocationDialog(false)}>
-              Cancel
+            <Button variant="outline" onClick={() => setNeedLocationDialog(false)} style={{ minHeight: 44 }}>
+              {onNavigateToLocations ? "Cancel" : "Close"}
             </Button>
-            <Button
-              onClick={() => {
-                setNeedLocationDialog(false);
-                onNavigateToLocations?.();
-              }}
-            >
-              Add a location
-            </Button>
+            {onNavigateToLocations && (
+              <Button
+                style={{ minHeight: 44 }}
+                onClick={() => {
+                  setNeedLocationDialog(false);
+                  onNavigateToLocations();
+                }}
+              >
+                Add a place
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -325,32 +402,61 @@ export function NotificationSettings({ onNavigateToLocations }: NotificationSett
   );
 }
 
+// The shared Switch is 32x18 px; this label gives it a 44x44 px tap area
+// (WCAG 2.5.8 / HIG) without changing the shared component.
+function SwitchTarget({ id, children }: { id: string; children: React.ReactNode }) {
+  return (
+    <label
+      htmlFor={id}
+      className="inline-flex items-center justify-center shrink-0 cursor-pointer"
+      style={{ minWidth: 44, minHeight: 44, margin: "-13px -6px -13px 0" }}
+    >
+      {children}
+    </label>
+  );
+}
+
 function ChannelRow(props: {
   icon: React.ReactNode;
   title: string;
-  description: string;
+  summary: string;
+  details: string;
   checked: boolean;
   onChange: (c: boolean) => void;
   disabled?: boolean;
   badge?: string | null;
+  first?: boolean;
 }) {
+  const id = useId();
   return (
-    <div className="flex items-start justify-between gap-4 py-4 first:pt-0 last:pb-0">
+    <div
+      className={`flex items-start justify-between gap-4 ${props.first ? "" : "border-t"}`}
+      style={{ paddingTop: props.first ? 0 : 16, paddingBottom: 16 }}
+    >
       <div className="flex gap-3 flex-1 min-w-0">
-        <div className="mt-0.5 rounded-lg bg-muted/50 p-1.5">{props.icon}</div>
+        <div className="mt-1 rounded-lg bg-muted p-2 shrink-0" style={{ alignSelf: "flex-start" }}>{props.icon}</div>
         <div className="min-w-0">
-          <div className="font-medium flex flex-wrap items-center gap-2">
-            <span>{props.title}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <label id={`${id}-title`} htmlFor={id} className="font-medium cursor-pointer">{props.title}</label>
             {props.badge && (
-              <Badge variant="outline" className="text-xs font-normal text-muted-foreground border-zinc-200">
+              <Badge variant="outline" className="text-xs text-muted-foreground">
                 {props.badge}
               </Badge>
             )}
           </div>
-          <div className="text-xs text-muted-foreground mt-0.5">{props.description}</div>
+          <p id={`${id}-summary`} className="text-sm mt-1">{props.summary}</p>
+          <p id={`${id}-details`} className="text-xs text-muted-foreground mt-1 leading-relaxed">{props.details}</p>
         </div>
       </div>
-      <Switch checked={props.checked} onCheckedChange={props.onChange} disabled={props.disabled} />
+      <SwitchTarget id={id}>
+        <Switch
+          id={id}
+          checked={props.checked}
+          onCheckedChange={props.onChange}
+          disabled={props.disabled}
+          aria-describedby={`${id}-summary ${id}-details`}
+        />
+      </SwitchTarget>
     </div>
   );
 }
