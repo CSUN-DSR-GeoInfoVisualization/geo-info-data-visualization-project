@@ -333,3 +333,29 @@ def test_lightning_warm_path_reads_memory_only(monkeypatch):
     assert (n_read, n_files) == (1, 2) and feats[0]["count"] == 3          # 1 h window: the 5 h-old file is excluded
     p = ops.compute_lightning(1)
     assert p["status"] == "degraded" and p["coverage"] == {"files_read": 1, "files_expected": 2}
+
+
+def test_point_weather_shared_cache_and_validation(monkeypatch, client):
+    """2026-12-01: Dashboard weather goes through the server, one Open-Meteo call per ~1 km per 15 min."""
+    from routes import ops as R
+    calls = {"n": 0}
+
+    class Resp:
+        status_code = 200
+        headers = {}
+        def raise_for_status(self): pass
+        def json(self): return {"current": {"temperature_2m": 70, "time": "2026-12-01T15:00"}, "daily": {"time": ["2026-12-01"]}}
+
+    def fake_get(url, params=None, **k):
+        calls["n"] += 1
+        return Resp()
+    import requests
+    monkeypatch.setattr(requests, "get", fake_get)
+    monkeypatch.setattr("data.open_meteo.note", lambda r: None)
+    R._point_cache.clear()
+    a = client.get("/api/ops/point-weather?lat=34.1501&lon=-118.7611")
+    b = client.get("/api/ops/point-weather?lat=34.149&lon=-118.76")   # same ~1 km cell
+    assert a.status_code == 200 and b.status_code == 200 and calls["n"] == 1
+    assert a.get_json()["current"]["temperature_2m"] == 70
+    assert client.get("/api/ops/point-weather?lat=abc&lon=1").status_code == 400
+    assert client.get("/api/ops/point-weather?lat=95&lon=1").status_code == 400

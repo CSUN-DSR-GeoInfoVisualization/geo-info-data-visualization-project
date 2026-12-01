@@ -159,3 +159,55 @@ def sources():
     resp = jsonify({'status': 'ok', 'fetched_at': ops.now_iso(), 'source': 'FireScope', 'features': out})
     resp.headers['Cache-Control'] = 'no-store'
     return resp
+
+
+# ---------------------------------------------------------------- point weather (Dashboard)
+# One Open-Meteo call per ~1 km location per 15 min, shared by every visitor, instead of each browser
+# calling Open-Meteo itself (2026-12-01: a shared/home IP ran out of the free per-IP daily limit and
+# the Dashboard's current conditions and 7-day chart went blank). Memory only: per-location rows would
+# fill the small Postgres.
+POINT_TTL_S = 900
+POINT_MAX = 2000
+_point_cache: dict = {}
+_POINT_URL = 'https://api.open-meteo.com/v1/forecast'
+
+
+@ops_bp.route('/ops/point-weather', methods=['GET'])
+def point_weather():
+    import time
+    import requests
+    from data.open_meteo import RateLimited, charge, note, prepare
+    from services.failure_digest import redact
+    try:
+        lat, lon = round(float(request.args['lat']), 2), round(float(request.args['lon']), 2)
+    except (KeyError, ValueError, TypeError):
+        return _bad('lat and lon are required numbers')
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return _bad('lat/lon out of range')
+    now = time.time()
+    hit = _point_cache.get((lat, lon))
+    if hit and hit[0] > now:
+        resp = jsonify(hit[1])
+    else:
+        params = {'latitude': lat, 'longitude': lon,
+                  'current': 'temperature_2m,relative_humidity_2m,wind_speed_10m,wind_gusts_10m',
+                  'hourly': 'visibility', 'daily': 'temperature_2m_max,relative_humidity_2m_mean,wind_speed_10m_max',
+                  'temperature_unit': 'fahrenheit', 'wind_speed_unit': 'mph', 'timezone': 'auto', 'forecast_days': 7}
+        try:
+            charge(params, 'live')
+            r = requests.get(*prepare(_POINT_URL, params), timeout=12)
+            note(r)
+            r.raise_for_status()
+            body = r.json()
+        except RateLimited as e:
+            return jsonify({'status': 'down', 'error': redact(str(e))}), 503
+        except Exception as e:  # requests errors quote the URL (and, with a paid key, the apikey)
+            logger.warning('point weather failed: %s', redact(f'{type(e).__name__}: {e}'))
+            return jsonify({'status': 'down', 'error': 'weather source unavailable'}), 503
+        if len(_point_cache) >= POINT_MAX:
+            for k in sorted(_point_cache, key=lambda k: _point_cache[k][0])[:POINT_MAX // 10]:
+                _point_cache.pop(k, None)
+        _point_cache[(lat, lon)] = (now + POINT_TTL_S, body)
+        resp = jsonify(body)
+    resp.headers['Cache-Control'] = 'public, max-age=300'
+    return resp
