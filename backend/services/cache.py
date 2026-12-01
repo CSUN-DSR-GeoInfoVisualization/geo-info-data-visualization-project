@@ -23,6 +23,7 @@ Behavior:
 from __future__ import annotations
 
 import hashlib
+import json  # used by _load_from_db even when orjson is present (2026-12-01: DB hits were silently dropped)
 import logging
 import threading
 import time as _time
