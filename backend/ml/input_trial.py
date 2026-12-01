@@ -59,7 +59,8 @@ def _iso(s, y, w, g):
     ok = ~np.isnan(s)
     for grp in np.unique(g[ok]):
         tr, te = ok & (g != grp), ok & (g == grp)
-        p[te] = IsotonicRegression(out_of_bounds="clip", y_min=1e-7).fit(s[tr], y[tr], sample_weight=w[tr]).predict(s[te])
+        # capped (D32): uncapped isotonic fits near-certain steps on thin slices and made Brier skill read -2.8
+        p[te] = IsotonicRegression(out_of_bounds="clip", y_min=1e-7, y_max=0.003).fit(s[tr], y[tr], sample_weight=w[tr]).predict(s[te])
     return p
 
 
@@ -91,17 +92,19 @@ def trial(name, add_fn, cols, cst, out, n_boot=300, data=f"{B}/merged_v38.csv", 
     try:
         for v, (c, k) in (("without", (cols0, cst0)), ("with", (cols0 + cols, cst0 + cst))):
             T.COLS[:], T.CST[:] = c, k
-            S[v] = _cc_scores(dev, b_dev, {p: cols for p in ("place", "day", "growth") if p not in parts})
+            pp = parts if isinstance(parts, dict) else {c: parts for c in cols}  # per-input placement allowed
+            S[v] = _cc_scores(dev, b_dev, {p: [c for c in cols if p not in pp[c]] for p in ("place", "day", "growth")})
             print(name, v, "scored", flush=True)
     finally:
         T.COLS[:], T.CST[:] = cols0, cst0
+    np.savez(out.replace(".json", "_scores.npz"), without=S["without"], with_=S["with"], idx=dev.index.values)
     y, g = dev["large_start"].values, dev["_grp"].values
     ct = dev["control_type"].fillna("").values
     ev = dev["acq_date"].astype(str).values + "|" + gates.region_of(dev["lat"].values, pd.to_numeric(dev["elevation"]).fillna(0).values)
     ok = ~np.isnan(S["with"]) & ~np.isnan(S["without"])
     designs = {"all rows": ok, "established": ok & (ct != "same_place_day"),
                "fires vs random spots": ok & ((dev["fire"].values == 1) | (ct == "spatial"))}
-    res = {"candidate": name, "inputs": cols, "in parts": list(parts), "filled share": filled, "correlation with year": year_corr}
+    res = {"candidate": name, "inputs": cols, "in parts": parts if isinstance(parts, dict) else list(parts), "filled share": filled, "correlation with year": year_corr}
     for dn, m in designs.items():
         d = dev[m]
         yy, ww, gg, ee = y[m], T._population_weights(d), g[m], ev[m]
