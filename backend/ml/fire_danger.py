@@ -241,6 +241,49 @@ def human_at(year, points):
 # 2003-2020 mean of the same composite period. NDVI scale 1e-4.
 VEG_COLS = ["terra_ndvi_anom", "aqua_ndvi_anom"]
 
+WETSEASON_COLS = ["gridmet_wet_pct", "prism_wet_pct"]
+WET_MONTHS = (10, 11, 12, 1, 2, 3, 4)
+
+
+def wet_season(date_str):
+    """End year of the most recent COMPLETED Oct-Apr wet season before this date (never the season in
+    progress, so no same-season rain leaks in): May-Dec -> season ending April this year; Jan-Apr -> last year."""
+    y, m = int(date_str[:4]), int(date_str[5:7])
+    return y if m >= 5 else y - 1
+
+
+def wetseason_at(end_year, points):
+    """D39 (2026-12-01): prior wet-season (Oct-Apr) precipitation as % of each source's own 1991-2020 normal.
+    gridMET daily pr summed; PRISM monthly ppt summed vs PRISM's 1991-2020 monthly normals."""
+    ee = _ee()
+    y = int(end_year)
+    gm = ee.ImageCollection("IDAHO_EPSCOR/GRIDMET").select("pr")
+    gm_c = gm.filterDate(f"{y - 1}-10-01", f"{y}-05-01")
+    gm_season = gm_c.sum()
+    gm_norm = gm.filterDate("1990-10-01", "2020-05-01").filter(ee.Filter.Or(
+        ee.Filter.calendarRange(10, 12, "month"), ee.Filter.calendarRange(1, 4, "month"))).sum().divide(30)
+    # ANm, not the deprecated AN81m: AN81m stops at 2020-12 and summed 3 of 7 months for 2020-21 (13 % "of normal")
+    pr_c = ee.ImageCollection("OREGONSTATE/PRISM/ANm").select("ppt").filterDate(f"{y - 1}-10-01", f"{y}-05-01")
+    pr_season = pr_c.sum()
+    import datetime as _d
+    want_days = (_d.date(y, 5, 1) - _d.date(y - 1, 10, 1)).days
+    have_gm, have_pr = gm_c.size().getInfo(), pr_c.size().getInfo()
+    pr_norm = (ee.ImageCollection("OREGONSTATE/PRISM/Norm91m")
+               .filter(ee.Filter.inList("system:index", [f"{m:02d}" for m in WET_MONTHS])).select("ppt").sum())
+    # a season missing any day/month is left blank, never summed short
+    a = _reduce(gm_season.divide(gm_norm).multiply(100).rename("g"), points, 4000) if have_gm >= want_days - 1 else {}
+    b = _reduce(pr_season.divide(pr_norm).multiply(100).rename("p"), points, 4000) if have_pr == 7 else {}
+    out = {}
+    for k, _, _ in points:
+        k = str(k)
+        r = {}
+        if a.get(k, {}).get("g") is not None:
+            r["gridmet_wet_pct"] = round(a[k]["g"], 1)
+        if b.get(k, {}).get("p") is not None:
+            r["prism_wet_pct"] = round(b[k]["p"], 1)
+        out[k] = r
+    return out
+
 
 def veg_period(date_str):
     """(year, 16-day period index 0..22) of the MODIS Terra calendar containing date_str."""
