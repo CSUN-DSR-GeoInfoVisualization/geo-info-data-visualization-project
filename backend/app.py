@@ -19,6 +19,7 @@ from routes.history import history_bp
 from routes.internal_alerts import internal_alerts_bp
 from routes.overrides import overrides_bp
 from routes.ml_ingest import ml_ingest_bp
+from routes.ops import ops_bp
 
 
 def _ensure_notification_pref_schema(app):
@@ -133,6 +134,7 @@ def create_app(config_class=Config):
     app.register_blueprint(internal_alerts_bp, url_prefix='/api')
     app.register_blueprint(overrides_bp, url_prefix='/api')
     app.register_blueprint(ml_ingest_bp, url_prefix='/api')
+    app.register_blueprint(ops_bp, url_prefix='/api')
 
     # Ensure notification_preferences has every column the ORM model expects.
     # Render has no migration step, so new columns added to the model after the

@@ -19,3 +19,4 @@ feedparser>=6.0.0
 gunicorn>=21.2.0
 earthengine-api==1.0.0
 orjson>=3.9.0
+netCDF4
