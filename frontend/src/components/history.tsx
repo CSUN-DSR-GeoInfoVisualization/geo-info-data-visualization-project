@@ -1,7 +1,7 @@
-import { useState, useEffect, useRef, useMemo, useCallback, memo } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback, memo, lazy, Suspense } from "react";
 import { loadGeoJson } from "../lib/geojsonCache";
 import { apiFetch } from "../services/api";
-import { Calendar, TrendUp, Fire, MapPin, DownloadSimple, Info, Clock, Warning, ArrowLeft, X } from "@phosphor-icons/react";
+import { Calendar, TrendUp, Fire, MapPin, DownloadSimple, Info, Clock, Warning, ArrowLeft, X, Cube, MapTrifold } from "@phosphor-icons/react";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
@@ -12,6 +12,17 @@ import { Checkbox } from "./ui/checkbox";
 import { Map as GoogleMap, useMap } from '@vis.gl/react-google-maps';
 import { GoogleMapsOverlay } from '@deck.gl/google-maps';
 import { GeoJsonLayer, ScatterplotLayer } from '@deck.gl/layers';
+import type { FootprintFire } from './history3d';
+
+// 3D building-damage view (MapLibre + deck.gl), downloaded only when opened.
+const History3D = lazy(() => import('./history3d'));
+
+// Hands the Google map instance to the page so the 3D view can open at the same spot.
+function MapInstanceBridge({ mapRef }: { mapRef: { current: google.maps.Map | null } }) {
+  const map = useMap();
+  useEffect(() => { mapRef.current = map; }, [map, mapRef]);
+  return null;
+}
 
 // Historical fire perimeters overlay — mirrors the research page's
 // `UnifiedResearchOverlay` pattern: a single GoogleMapsOverlay per map,
@@ -613,6 +624,42 @@ export function History() {
   const [yearNote, setYearNote] = useState<string | null>(null); // e.g. a year with no mapped fires in any source
   const [perimError, setPerimError] = useState(false);
 
+  // 3D view: which fires have footprint data, and the camera to open at.
+  const googleMapRef = useRef<google.maps.Map | null>(null);
+  const toggle3dRef = useRef<HTMLButtonElement | null>(null);
+  const [footprintIndex, setFootprintIndex] = useState<(FootprintFire & { counts?: Record<string, number> })[]>([]);
+  const [show3d, setShow3d] = useState(false);
+  const [start3d, setStart3d] = useState<{ lat: number; lng: number; zoom: number } | null>(null);
+  useEffect(() => {
+    apiFetch('/history/footprints/index')
+      .then((r) => (r.ok ? r.json() : { fires: [] }))
+      .then((d: any) => setFootprintIndex(Array.isArray(d?.fires) ? d.fires : []))
+      .catch(() => setFootprintIndex([]));
+  }, []);
+  const fire3d = useMemo(() => {
+    if (!selectedFire) return null;
+    const name = normFireName(selectedFire.FIRE_NAME);
+    const year = Number(selectedFire.YEAR_);
+    return footprintIndex.find((f) => f.year === year && normFireName(f.name) === name) || null;
+  }, [selectedFire, footprintIndex]);
+  const reason3d = !selectedFire
+    ? 'Pick a fire that damaged buildings to see them in 3D.'
+    : !fire3d ? 'No 3D building data for this fire (it may not have damaged buildings).' : null;
+  const open3d = () => {
+    const m = googleMapRef.current;
+    const c = m?.getCenter();
+    setStart3d(c ? { lat: c.lat(), lng: c.lng(), zoom: m?.getZoom() ?? 6 } : null);
+    setShow3d(true);
+  };
+  const close3d = useCallback(() => { setShow3d(false); requestAnimationFrame(() => toggle3dRef.current?.focus()); }, []);
+  useEffect(() => { if (!fire3d) setShow3d(false); }, [fire3d]);
+  useEffect(() => {
+    if (!show3d) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close3d(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [show3d, close3d]);
+
   // Display controls — both layers independently toggleable; DINS off by default
   // (30k+ points; user opts in). Perimeters always render filled at full opacity.
   const [showPerimeters, setShowPerimeters] = useState(true);
@@ -943,12 +990,34 @@ export function History() {
                       </SelectContent>
                     </Select>
                   </div>
+
+                  {/* 3D building-damage view toggle (enabled for fires with footprint data). */}
+                  <Button
+                    ref={toggle3dRef}
+                    variant={show3d ? 'default' : 'outline'}
+                    onClick={() => (show3d ? close3d() : open3d())}
+                    disabled={!show3d && !fire3d}
+                    aria-pressed={show3d}
+                    aria-describedby={reason3d ? 'history-3d-reason' : undefined}
+                    style={{ minHeight: 44 }}
+                  >
+                    {show3d ? <MapTrifold className="h-4 w-4 mr-2" aria-hidden="true" /> : <Cube className="h-4 w-4 mr-2" aria-hidden="true" />}
+                    {show3d ? 'Back to map' : '3D view'}
+                  </Button>
                 </div>
               </div>
+              {reason3d && !show3d && (
+                <p id="history-3d-reason" className="text-xs text-muted-foreground">{reason3d}</p>
+              )}
             </CardHeader>
             <CardContent>
-              {/* Google Map */}
-              <div className="w-full h-96 rounded-lg overflow-hidden border relative">
+              {show3d && fire3d && (
+                <Suspense fallback={<div className="w-full h-96 rounded-lg border flex items-center justify-center text-sm text-muted-foreground" role="status">Loading 3D view…</div>}>
+                  <History3D fire={fire3d} start={start3d} />
+                </Suspense>
+              )}
+              {/* Google Map — stays mounted under the 3D view so "Back to map" returns to the same place. */}
+              <div className="w-full h-96 rounded-lg overflow-hidden border relative" style={show3d ? { display: 'none' } : undefined}>
                 <GoogleMap
                   style={{ width: '100%', height: '100%' }}
                   defaultCenter={{ lat: 36.7, lng: -119.8 }}
@@ -959,6 +1028,7 @@ export function History() {
                   gestureHandling={COARSE_POINTER ? 'cooperative' : 'greedy'}
                   disableDefaultUI={true}
                 >
+                  <MapInstanceBridge mapRef={googleMapRef} />
                   {/* Fire Perimeters Layer — full FRAP geometry from the trimmed
                       static GeoJSON, filtered client-side by selected year. */}
                   {/* Always mounted (layers emptied when off) so its overlay is attached first and the
@@ -986,7 +1056,7 @@ export function History() {
               </div>
 
               {/* Layer Controls */}
-              <div className="mt-4 bg-gray-50 rounded-lg p-4 space-y-4">
+              <div className="mt-4 bg-gray-50 rounded-lg p-4 space-y-4" style={show3d ? { display: 'none' } : undefined}>
                 <div className="flex flex-wrap items-center gap-4">
                   <div className="flex items-center gap-2" style={{ minHeight: 44 }}>
                     <Switch id="layer-perim" checked={showPerimeters} onCheckedChange={setShowPerimeters} />
