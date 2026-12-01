@@ -4,7 +4,40 @@ All notable changes to FireScope are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The authoritative working notes live in
 [`docs/SESSION_HANDOFF.md`](docs/SESSION_HANDOFF.md).
 
-## [Unreleased]
+## [Unreleased] — v3.9 (in progress)
+
+The interface changes below are already live on firescope.dev; they are documented under v3.9 and the
+v3.9 model ships with them when it passes the gate ratchet.
+
+### Model (v3.9 candidate, not yet live)
+- Candidate **V39d**: the case-crossover model (where × which day × will it grow) plus four inputs, each
+  from two sources: years since the place last burned (CAL FIRE + NIFC perimeters), overnight humidity
+  recovery (gridMET + ERA5-Land; live: RTMA + Open-Meteo), last winter's rain as % of normal
+  (gridMET + PRISM) and tree mortality (USFS LCMS + USFS aerial survey).
+- Against the seven official systems, 20 years out of fold, fires resampled by date and region:
+  **34 of 35 wins**; raw PR-AUC vs the Burning Index is a tie (0.00187 vs 0.00119).
+- Research fix: calibration now keeps the model's ranking (isotonic ties were flattening the top 82 rows,
+  which had made the Burning Index look ahead on PR-AUC).
+- Rejected after testing: coastal sea temperature, April 1 snowpack, dew point, ENSO/PDO, holidays.
+  Full record: [docs/research/v3.6-v3.7-findings.md](docs/research/v3.6-v3.7-findings.md).
+
+### Interface (live)
+- **Icons:** Phosphor Duotone across the site, replacing Lucide and emoji; Tailwind now compiles at
+  build time (styles that were silently missing now apply).
+- **History:** 3D view of every CAL FIRE-inspected building, colored by damage (334 fires, Overture
+  footprints); shows the year's perimeters, the California border and damage dots when zoomed out; the
+  button works on "All fires" and for complexes split into member fires (LNU = Hennessey + Walbridge).
+  Damaged buildings always draw above burned areas on the 2D map.
+- **Shelters & Evacuation:** live shelters from FEMA + American Red Cross with down-source warnings; only
+  non-zero evacuation counts are listed and shelter-in-place reads as a stay-indoors order; only shelters,
+  zones and fires are clickable, business icons hidden; the zones button matches the banner color.
+- **Research:** what-if groups appear once a zone is selected, start closed, and show each input's live
+  value; compact value fields, slim sliders, 44 px touch targets on phones.
+- **Dashboard:** the risk-zone and fire popups fit inside the map and scroll.
+- **Speed:** every page's code and the public live data are prefetched on first load (sign-in screen
+  included); GET responses are reused for 45 s; the Shelters map updates its layers in place instead of
+  rebuilding them on every zoom.
+- **Settings → About:** alert threshold stated as High (40 %+).
 
 ### Research page
 - **What-if sliders for every input the live model uses (24, was 6)**, grouped into wind, heat,
@@ -17,7 +50,7 @@ All notable changes to FireScope are documented here. The format is based on
   - Four controls the model never used (NDVI, a fire yes/no box, date, latitude/longitude) were removed.
 - Every what-if input can also be typed in everyday units (°F, people, %). A value applies on Enter or
   when leaving the field; Escape reverts; an out-of-range entry shows its error under the field.
-- Slider group icons are emoji, matching the zone popups.
+- Slider group icons are Phosphor Duotone (see v3.9 Interface).
 - Known issue: below about 640 px wide, the research side panel covers most of the map.
 
 ### Operations
