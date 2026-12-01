@@ -65,7 +65,7 @@ const GROUPS: { id: string; title: string; items: Def[] }[] = [
   { id: 'ops-sec-fire', title: 'Fire activity', items: [
     { key: 'fires', label: 'Active fires', Icon: Fire, source: 'NIFC WFIGS perimeters' },
     { key: 'hotspots', label: 'Satellite heat detections', Icon: Planet, source: 'NASA FIRMS (VIIRS + MODIS)' },
-    { key: 'lightning', label: 'Lightning', Icon: Lightning, source: 'NOAA GOES-18 GLM, last 3 h' },
+    { key: 'lightning', label: 'Lightning', Icon: Lightning, source: 'NOAA GOES-18 GLM, last 1 h' },
     { key: 'spread', label: 'Spread outlook', Icon: NavigationArrow, source: 'Guidance from HRRR wind' },
   ] },
   { id: 'ops-sec-weather', title: 'Weather', items: [
@@ -121,6 +121,9 @@ const CSS = `
 .fs-ops-scroll::-webkit-scrollbar-track { background: transparent; }
 .fs-ops-index { position: sticky; top: 0; z-index: 2; display: flex; gap: 4px; padding: 8px 12px; background: var(--background, #fff); border-bottom: 1px solid var(--border, #e4e4e7); margin-bottom: 12px; }
 @media (prefers-reduced-motion: no-preference) { .fs-ops-caret { transition: transform .2s cubic-bezier(.25,1,.5,1); } }
+.fs-ops-row[data-on="true"] { background: color-mix(in oklch, var(--muted, #f4f4f5) 55%, transparent); }
+@keyframes fs-ops-legend-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) { .fs-ops-legend { animation: fs-ops-legend-in .18s cubic-bezier(.25,1,.5,1); } }
 `;
 
 const Swatch = ({ rgb, a = 1 }: { rgb: readonly number[]; a?: number }) => (
@@ -245,8 +248,9 @@ export function OpsPanel({ show, setShow, t, setT, playing, setPlaying, forecast
                     const st = key ? status[key] : undefined;
                     const note = soon ?? (st?.state === 'down' ? `Unavailable: ${st.note ?? 'source down'}` : st?.state === 'loading' ? 'Loading…' : st?.note ?? '');
                     return (
-                      <li key={label}>
+                      <li key={label} className="fs-ops-row" data-on={on ? 'true' : 'false'}>
                         <button type="button" role="switch" aria-checked={on} aria-disabled={!key} disabled={!key}
+                          aria-controls={key && on ? `ops-legend-${key}` : undefined}
                           onClick={() => key && setShow({ ...show, [key]: !on })}
                           className="flex min-h-11 w-full items-center gap-3 px-3 py-1.5 text-left text-sm disabled:cursor-not-allowed disabled:opacity-60 hover:bg-muted/60">
                           <Icon size={18} weight="duotone" aria-hidden="true" className="shrink-0" />
@@ -258,11 +262,16 @@ export function OpsPanel({ show, setShow, t, setT, playing, setPlaying, forecast
                             <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-4' : 'translate-x-0.5'}`} />
                           </span>
                         </button>
+                        {key && on && (
+                          // the layer's legend lives in its own row and only while it is on (owner, 2026-12-01)
+                          <div id={`ops-legend-${key}`} className="fs-ops-legend pb-3 pl-[42px] pr-3">
+                            <Legends only={[key]} show={show} unit={unit} hifld={hifld} setHifld={setHifld} hotHours={hotHours} setHotHours={setHotHours} />
+                          </div>
+                        )}
                       </li>
                     );
                   })}
                 </ul>
-                <Legends only={g.items.map((i) => i.key).filter(Boolean) as OpsKey[]} show={show} unit={unit} hifld={hifld} setHifld={setHifld} hotHours={hotHours} setHotHours={setHotHours} />
               </div>
             ))}
             {(show.wind || show.danger) && <p className="flex items-center gap-1 text-xs text-muted-foreground"><CloudSun size={14} weight="duotone" aria-hidden="true" />Tap the map for the weather and model inputs at that spot.</p>}
@@ -284,10 +293,10 @@ function Legends({ only, show, unit, hifld, setHifld, hotHours, setHotHours }: {
   const ramp = GUST_STOPS.map(([v]) => `rgb(${gustRgb(v).join(',')}) ${(v / max) * 100}%`).join(', ');
   if (!only.some((x) => show[x])) return null;
   return (
-    <div className="mt-2 space-y-3 text-xs">
+    <div className="space-y-3 text-xs">
       {on('hotspots') && (
         <div>
-          <h4 className="mb-1 font-semibold">Satellite heat detections</h4>
+          
           <div role="group" aria-label="Detection time window" className="mb-2 inline-flex overflow-hidden rounded-md border">
             {[6, 24, 48].map((hh) => (
               <button key={hh} type="button" aria-pressed={hotHours === hh} onClick={() => setHotHours(hh)}
@@ -307,7 +316,7 @@ function Legends({ only, show, unit, hifld, setHifld, hotHours, setHotHours }: {
       )}
       {on('danger') && (
         <div>
-          <h4 className="mb-1 font-semibold">Fire danger heat map</h4>
+          
           <div className="h-2.5 rounded-full border" aria-hidden="true"
             style={{ background: `linear-gradient(to right, ${HEAT_STOPS.map(([v]) => `rgb(${dangerRgb(v).join(',')}) ${(v / 3.5) * 100}%`).join(', ')})` }} />
           <div className="relative h-8 tabular-nums text-muted-foreground">
@@ -321,7 +330,7 @@ function Legends({ only, show, unit, hifld, setHifld, hotHours, setHotHours }: {
       )}
       {on('wind') && (
         <div>
-          <h4 className="mb-1 font-semibold">Wind & gusts</h4>
+          
           <p className="mb-1 text-muted-foreground">Streaks flow with the 10 m wind; faster streaks mean stronger wind. Color is the gust speed:</p>
           <div className="h-2.5 rounded-full border" style={{ background: `linear-gradient(to right, ${ramp})` }} aria-hidden="true" />
           <div className="flex justify-between tabular-nums text-muted-foreground">
@@ -331,36 +340,36 @@ function Legends({ only, show, unit, hifld, setHifld, hotHours, setHotHours }: {
         </div>
       )}
       {on('spread') && (
-        <div><h4 className="mb-1 font-semibold">Spread outlook</h4>
+        <div>
           <div className="h-2.5 rounded-full border" aria-hidden="true" style={{ background: `linear-gradient(to right, ${[0, 0.3, 0.65, 1].map((a) => `rgb(${emberRgb(a).join(',')}) ${a * 100}%`).join(', ')})` }} />
           <div className="flex justify-between text-muted-foreground"><span>at the fire edge</span><span>farther downwind</span></div>
           <p>{SPREAD_NOTE}. Embers leave each active fire's edge and drift with the forecast wind; they travel farther where Hot-Dry-Windy is higher (about 30 km at most). With reduced motion: a static wedge. No acreage or rate of spread.</p></div>
       )}
       {on('wxstations') && (
-        <div><h4 className="mb-1 font-semibold">Live weather stations</h4>
+        <div>
           <ul className="space-y-0.5">{STATION_CLASSES.map((c) => <li key={c.label} className="flex items-start gap-2"><Swatch rgb={c.rgb} /><span><strong>{c.label}</strong>: {c.rule}</span></li>)}
             <li className="flex items-center gap-2"><Swatch rgb={[148, 163, 184]} />no humidity or gust reported</li></ul>
           <p className="text-muted-foreground">Dark ring = RAWS fire-weather station. Zoom in for temperature, humidity and gust labels. Near common California Red Flag criteria; FireScope classes, not an NWS product.</p></div>
       )}
       {on('fuel') && (
-        <div><h4 className="mb-1 font-semibold">Fuel dryness (100-hour fuel moisture, county)</h4>
+        <div>
           <ul className="space-y-0.5">{FUEL_BANDS.map((b) => <li key={b.label} className="flex items-center gap-2"><Swatch rgb={b.rgb} a={0.5} /><strong>{b.label}</strong> {b.range}</li>)}<li className="text-muted-foreground">16% and up: not shaded</li></ul></div>
       )}
       {on('tlines') && (
-        <div><h4 className="mb-1 font-semibold">Transmission lines</h4>
+        <div>
           <ul className="space-y-0.5">{KV_CLASSES.map((c) => <li key={c.label} className="flex items-center gap-2"><span aria-hidden="true" className="inline-block w-5 shrink-0 rounded" style={{ height: c.w + 1, background: `rgb(${c.rgb.join(',')})` }} />{c.label}</li>)}</ul>
           <label className="mt-1 flex min-h-11 items-center gap-2"><input type="checkbox" checked={hifld} onChange={(e) => setHifld(e.target.checked)} className="h-5 w-5" />Also show HIFLD lines (overlap CEC; adds lines CEC lacks)</label>
           <p className="text-muted-foreground">California Energy Commission lines (non-commercial use) by default; DHS HIFLD on request. Geometry simplified for display.</p></div>
       )}
       {on('outages') && (
-        <div><h4 className="mb-1 font-semibold">Power outages & shutoffs</h4>
+        <div>
           <ul className="space-y-0.5">
             <li className="flex items-center gap-2"><Swatch rgb={PSPS_RGB} />Public Safety Power Shutoff (PSPS)</li>
             <li className="flex items-center gap-2"><Swatch rgb={[71, 85, 105]} />Other outage, or PSPS not reported by the utility</li>
           </ul>
           <p className="text-muted-foreground">Circle size grows with customers out. Shaded areas: active SCE PSPS shutoffs (the only utility with an open PSPS area feed).</p></div>
       )}
-      {on('evac') && <div><h4 className="mb-1 font-semibold">Evacuation zones</h4><ul className="space-y-0.5">{EVAC_STYLE.map((s) => <li key={s.key} className="flex items-center gap-2"><Swatch rgb={s.rgb} a={0.4} />{s.label}</li>)}</ul></div>}
+      {on('evac') && <div><ul className="space-y-0.5">{EVAC_STYLE.map((s) => <li key={s.key} className="flex items-center gap-2"><Swatch rgb={s.rgb} a={0.4} />{s.label}</li>)}</ul></div>}
     </div>
   );
 }

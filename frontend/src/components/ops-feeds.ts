@@ -11,12 +11,12 @@ import type { OpsPick } from './ops-layers';
 
 export type FeedKey = 'hotspots' | 'lightning' | 'redflag' | 'wxstations' | 'smoke' | 'psps' | 'facilities' | 'tlines' | 'outages';
 export const FEED_PATH: Record<FeedKey, string> = {
-  hotspots: '/ops/hotspots?hours=24', lightning: '/ops/lightning?hours=3', redflag: '/ops/fire-weather-alerts',
+  hotspots: '/ops/hotspots?hours=24', lightning: '/ops/lightning?hours=1', redflag: '/ops/fire-weather-alerts',
   wxstations: '/ops/stations', smoke: '/ops/smoke', psps: '/ops/psps', facilities: '/ops/facilities',
   tlines: '/ops/transmission-lines', outages: '/ops/power-outages',
 };
 const NONE: Record<FeedKey, string> = {
-  hotspots: 'no detections in this window', lightning: 'no lightning in the last 3 h', redflag: 'no Red Flag Warning or Fire Weather Watch now',
+  hotspots: 'no detections in this window', lightning: 'no lightning in the last hour', redflag: 'no Red Flag Warning or Fire Weather Watch now',
   wxstations: 'no recent observations', smoke: 'no smoke over California now', psps: 'no active SCE shutoff areas', facilities: 'none',
   tlines: 'none', outages: 'no outages reported now',
 };
@@ -144,7 +144,7 @@ export function feedLayers(d: Partial<Record<FeedKey, Feed | null>>, show: Recor
     id: 'feed-lightning', data: d.lightning.features, visible: show.lightning, pickable: true, radiusUnits: 'pixels',
     getRadius: (c) => Math.min(4 + Math.sqrt(c.count) * 2, 16), getPosition: (c) => [c.lon, c.lat], stroked: true, lineWidthMinPixels: 1.5,
     getFillColor: [250, 204, 21, 230], getLineColor: [17, 24, 39, 255],
-    onClick: pick(onPick, (o) => ({ lon: o.lon, lat: o.lat, title: 'Lightning (GOES GLM)', info: [['Flashes, last 3 h', o.count], ['Latest', pt(o.latest_utc)], ['Cell', '0.1° (about 11 km)']] })),
+    onClick: pick(onPick, (o) => ({ lon: o.lon, lat: o.lat, title: 'Lightning (GOES GLM)', info: [['Flashes, last hour', o.count], ['Latest', pt(o.latest_utc)], ['Cell', '0.1° (about 11 km)']] })),
   }));
   // hotspots: drawn by ops-hotspots.tsx (clusters, footprints, new-start rings)
   return { below, above };
