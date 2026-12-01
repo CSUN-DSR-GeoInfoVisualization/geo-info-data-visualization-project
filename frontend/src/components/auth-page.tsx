@@ -1,8 +1,5 @@
 import { useState, useRef, type FormEvent } from "react";
-import {
-  Mail, Lock, Eye, EyeOff, Flame, Shield, MapPin, Activity,
-  ArrowRight, Loader2, CheckCircle2,
-} from "lucide-react";
+import { Envelope, Lock, Eye, EyeSlash, Fire, MapPin, ArrowRight, CircleNotch, CheckCircle, BellRinging } from "@phosphor-icons/react";
 import { FireScopeBrandMark } from "./firescope-brand";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -66,9 +63,9 @@ const STYLES = `
 `;
 
 const FEATURES = [
-  { icon: Activity, title: "Daily wildfire risk", desc: "The chance that a fire larger than 1,000 acres starts, updated every day." },
+  { icon: Fire, title: "Daily wildfire risk", desc: "The chance that a fire larger than 1,000 acres starts, updated every day." },
   { icon: MapPin, title: "Risk where you are", desc: "By county, ZIP code, census tract, and neighborhood across California." },
-  { icon: Shield, title: "Alerts with an account", desc: "Save your locations and choose when FireScope should notify you." },
+  { icon: BellRinging, title: "Alerts with an account", desc: "Save your locations and choose when FireScope should notify you." },
 ];
 
 const PURPOSE = "FireScope shows the daily chance of a large wildfire starting anywhere in California.";
@@ -95,7 +92,7 @@ function FormMessages({ error, status }: { error: string | null; status: string 
       <div role="status">
         {status && (
           <p className="text-sm flex items-center gap-2" style={{ margin: "0 0 12px", padding: "10px 12px", borderRadius: 8, background: "#ecfdf5", border: "1px solid #6ee7b7", color: "#065f46" }}>
-            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />
+            <CheckCircle className="h-4 w-4 shrink-0" aria-hidden />
             {status}
           </p>
         )}
@@ -245,7 +242,7 @@ export function AuthPage({ onAuthSuccess }: AuthPageProps) {
       aria-pressed={showPassword}
       aria-controls={controls}
     >
-      {showPassword ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
+      {showPassword ? <EyeSlash className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
     </button>
   );
 
@@ -255,7 +252,7 @@ export function AuthPage({ onAuthSuccess }: AuthPageProps) {
         <FireScopeBrandMark height={40} variant="plain" />
       </h1>
       <p className="text-sm" style={{ color: "#44403c", marginTop: 10, lineHeight: 1.5 }}>
-        <Flame className="h-4 w-4 inline-block" style={{ color: "#c2410c", marginRight: 6, verticalAlign: "-2px" }} aria-hidden />
+        <Fire className="h-4 w-4 inline-block" style={{ color: "#c2410c", marginRight: 6, verticalAlign: "-2px" }} aria-hidden />
         {PURPOSE}
       </p>
     </div>
@@ -323,7 +320,7 @@ export function AuthPage({ onAuthSuccess }: AuthPageProps) {
                     <div className="space-y-2">
                       <Label htmlFor="login-email">Email</Label>
                       <div className="relative">
-                        <Mail className="fs-auth-field-icon" aria-hidden />
+                        <Envelope className="fs-auth-field-icon" aria-hidden />
                         <Input
                           id="login-email"
                           type="email"
@@ -387,7 +384,7 @@ export function AuthPage({ onAuthSuccess }: AuthPageProps) {
                     <FormMessages error={error} status={success} />
                     <Button type="submit" className="fs-auth-primary" disabled={isLoading} aria-busy={isLoading}>
                       {isLoading ? (
-                        <Loader2 className="h-4 w-4 fs-auth-spin" aria-hidden />
+                        <CircleNotch className="h-4 w-4 fs-auth-spin" aria-hidden />
                       ) : (
                         <ArrowRight className="h-4 w-4" aria-hidden />
                       )}
@@ -411,7 +408,7 @@ export function AuthPage({ onAuthSuccess }: AuthPageProps) {
                     <div className="space-y-2">
                       <Label htmlFor="signup-email">Email</Label>
                       <div className="relative">
-                        <Mail className="fs-auth-field-icon" aria-hidden />
+                        <Envelope className="fs-auth-field-icon" aria-hidden />
                         <Input
                           id="signup-email"
                           type="email"
@@ -484,7 +481,7 @@ export function AuthPage({ onAuthSuccess }: AuthPageProps) {
                           minLength={8}
                         />
                         {signupConfirmPassword.length > 0 && signupPassword === signupConfirmPassword && (
-                          <CheckCircle2 className="h-4 w-4" style={{ position: "absolute", right: 14, top: 14, color: "#059669" }} aria-label="Passwords match" />
+                          <CheckCircle className="h-4 w-4" style={{ position: "absolute", right: 14, top: 14, color: "#059669" }} aria-label="Passwords match" />
                         )}
                       </div>
                       <FieldError id="signup-confirm-password-error" message={fieldErrors["signup-confirm-password"]} />
@@ -511,7 +508,7 @@ export function AuthPage({ onAuthSuccess }: AuthPageProps) {
                     <FormMessages error={error} status={success} />
                     <Button type="submit" className="fs-auth-primary" disabled={isLoading} aria-busy={isLoading}>
                       {isLoading ? (
-                        <Loader2 className="h-4 w-4 fs-auth-spin" aria-hidden />
+                        <CircleNotch className="h-4 w-4 fs-auth-spin" aria-hidden />
                       ) : (
                         <ArrowRight className="h-4 w-4" aria-hidden />
                       )}

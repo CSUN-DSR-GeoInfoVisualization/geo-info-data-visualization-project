@@ -1,3 +1,4 @@
+import { X } from "@phosphor-icons/react";
 import { useEffect, type ReactNode } from "react";
 
 interface CenteredInfoCardProps {
@@ -107,7 +108,7 @@ export function CenteredInfoCard({
               marginTop: -2,
             }}
           >
-            ×
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
       )}
@@ -132,7 +133,7 @@ export function CenteredInfoCard({
             borderRadius: 4,
           }}
         >
-          ×
+          <X size={16} aria-hidden="true" />
         </button>
       )}
 

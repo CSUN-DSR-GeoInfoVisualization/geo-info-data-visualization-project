@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Users, UserPlus, Shield, ShieldCheck, Search, Loader2, CheckCircle, XCircle } from "lucide-react";
+import { UsersThree, UserPlus, Shield, ShieldCheck, MagnifyingGlass, CircleNotch, CheckCircle, XCircle } from "@phosphor-icons/react";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
@@ -87,7 +87,7 @@ export function AdminPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        <CircleNotch className="h-8 w-8 animate-spin text-muted-foreground" />
       </div>
     );
   }
@@ -104,7 +104,7 @@ export function AdminPage() {
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
           <Card>
             <CardContent className="pt-6 text-center">
-              <Users className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
+              <UsersThree className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
               <div className="text-2xl font-bold">{stats.total_users}</div>
               <div className="text-sm text-muted-foreground">Total Users</div>
             </CardContent>
@@ -183,7 +183,7 @@ export function AdminPage() {
               <Shield className="h-5 w-5" /> User Management
             </CardTitle>
             <div className="relative w-full" style={{ maxWidth: "16rem" }}>
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <MagnifyingGlass className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="Search users..."
                 aria-label="Search users by email"

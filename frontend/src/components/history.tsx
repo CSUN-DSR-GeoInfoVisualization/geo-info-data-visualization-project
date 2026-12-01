@@ -1,19 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback, memo } from "react";
 import { loadGeoJson } from "../lib/geojsonCache";
 import { apiFetch } from "../services/api";
-import {
-  Calendar,
-  Filter,
-  Search,
-  TrendingUp,
-  Flame,
-  MapPin,
-  Download,
-  Info,
-  Clock,
-  AlertTriangle,
-  ChevronDown
-} from "lucide-react";
+import { Calendar, TrendUp, Fire, MapPin, DownloadSimple, Info, Clock, Warning, ArrowLeft, X } from "@phosphor-icons/react";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
@@ -137,7 +125,7 @@ const normFireName = (s: any): string => String(s || '')
   .replace(/[^A-Z0-9]+/g, ' ')
   .trim();
 
-const HistoricalFirePerimetersOverlay = memo(function HistoricalFirePerimetersOverlay({ fireData, selectedFire, onSelect, dinsSummary, loadError }: { fireData: any; selectedFire: any; onSelect: (props: any | null) => void; dinsSummary: Record<string, { name: string; counts: Record<string, number> }>; loadError: boolean }) {
+const HistoricalFirePerimetersOverlay = memo(function HistoricalFirePerimetersOverlay({ fireData, selectedFire, onSelect, dinsSummary, loadError, enabled = true }: { fireData: any; selectedFire: any; onSelect: (props: any | null) => void; dinsSummary: Record<string, { name: string; counts: Record<string, number> }>; loadError: boolean; enabled?: boolean }) {
   // Build incident-name → damage breakdown map (for the selected-fire card and
   // the year aggregate). Built from CAL FIRE's per-incident inspection tally,
   // which still counts undamaged/inaccessible inspections that the map omits.
@@ -197,7 +185,7 @@ const HistoricalFirePerimetersOverlay = memo(function HistoricalFirePerimetersOv
   useEffect(() => {
     const overlay = overlayRef.current;
     if (!overlay) return;
-    if (!fireData?.features?.length) {
+    if (!enabled || !fireData?.features?.length) {
       overlay.setProps({ layers: [] });
       return;
     }
@@ -235,7 +223,7 @@ const HistoricalFirePerimetersOverlay = memo(function HistoricalFirePerimetersOv
         }),
       ],
     });
-  }, [fireData]);
+  }, [fireData, enabled]);
 
   // Render tooltips
   // Aggregate stats used when no individual fire is selected. Computed inline
@@ -272,7 +260,7 @@ const HistoricalFirePerimetersOverlay = memo(function HistoricalFirePerimetersOv
           {selectedFire ? (
             <>
               <div className="flex items-center gap-2">
-                <Flame className="h-4 w-4 text-red-500 shrink-0" />
+                <Fire className="h-4 w-4 text-red-500 shrink-0" />
                 <span className="font-bold text-base">{selectedFire.FIRE_NAME || 'Unknown Fire'}</span>
               </div>
               <div className="space-y-1 text-xs">
@@ -314,16 +302,16 @@ const HistoricalFirePerimetersOverlay = memo(function HistoricalFirePerimetersOv
               </div>
               <button
                 onClick={() => onSelect(null)}
-                className="text-sm text-red-800 font-medium underline"
+                className="text-sm text-red-800 font-medium underline inline-flex items-center gap-1"
                 style={{ minHeight: 44 }}
               >
-                ← Back to summary
+                <ArrowLeft size={14} aria-hidden="true" /> Back to summary
               </button>
             </>
           ) : (
             <>
               <div className="flex items-center gap-2">
-                <Flame className="h-4 w-4 text-red-500 shrink-0" />
+                <Fire className="h-4 w-4 text-red-500 shrink-0" />
                 <span className="font-bold text-base">All fires this year</span>
               </div>
               {loadError ? (
@@ -394,13 +382,10 @@ function DINSDamageOverlay({
   enabled,
   dinsData,
   fireCauseByName,
-  stackKey,
 }: {
   enabled: boolean;
   dinsData: any[];
   fireCauseByName: Map<string, string>;
-  /** changes whenever another overlay is (re)attached to the map; re-attaching keeps this one drawn on top */
-  stackKey: string;
 }) {
   const opacity = DINS_OPACITY;
   const radius = DINS_RADIUS;
@@ -431,15 +416,6 @@ function DINSDamageOverlay({
       overlayRef.current = null;
     };
   }, [map]);
-
-  // Damaged buildings must always sit above the burn areas: overlays draw in attach order, and the
-  // perimeter overlay re-attaches whenever it is toggled back on, so re-attach this one after it.
-  useEffect(() => {
-    const o = overlayRef.current;
-    if (!o || !map) return;
-    o.setMap(null);
-    o.setMap(map);
-  }, [stackKey, map]);
 
   // Update layers via setProps — reuses the same WebGL context, no leak
   useEffect(() => {
@@ -505,7 +481,7 @@ function DINSDamageOverlay({
         })
       ]
     });
-  }, [dinsData, enabled, opacity, radius, hoveredStructure, stackKey]);  // stackKey: re-apply layers after a re-attach
+  }, [dinsData, enabled, opacity, radius, hoveredStructure]);
 
   return (
     <>
@@ -558,7 +534,7 @@ function DINSDamageOverlay({
             className="text-gray-600 text-xl"
             style={{ position: 'absolute', top: 0, right: 0, width: 44, height: 44 }}
           >
-            ×
+            <X size={20} aria-hidden="true" />
           </button>
           <h3 className="font-bold text-base mb-3" style={{ paddingRight: 28 }}>{selectedStructure.SITEADDRESS || [selectedStructure.CITY, selectedStructure.COUNTY].filter(Boolean).join(', ') || 'Address not recorded'}</h3>
           <div className="space-y-2 text-sm">
@@ -842,11 +818,11 @@ export function History() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={handleExportCsv} disabled={!hasFeatures} style={{ minHeight: 44 }} title="Spreadsheet of this year's fires: name, acres, dates, cause">
-            <Download className="h-4 w-4 mr-2" />
+            <DownloadSimple className="h-4 w-4 mr-2" />
             Export CSV
           </Button>
           <Button variant="outline" onClick={handleExportGeoJson} disabled={!hasFeatures} style={{ minHeight: 44 }} title="This year's fire perimeters as GeoJSON for GIS tools">
-            <Download className="h-4 w-4 mr-2" />
+            <DownloadSimple className="h-4 w-4 mr-2" />
             Export GeoJSON
           </Button>
         </div>
@@ -857,7 +833,7 @@ export function History() {
         <Card>
           <CardContent className="pt-6">
             <div className="flex items-center gap-2">
-              <Flame className="h-5 w-5 text-orange-500" />
+              <Fire className="h-5 w-5 text-orange-500" />
               <div>
                 <div className="text-2xl font-bold">{stats.totalFires.toLocaleString()}</div>
                 <div className="text-sm text-muted-foreground">
@@ -871,7 +847,7 @@ export function History() {
         <Card>
           <CardContent className="pt-6">
             <div className="flex items-center gap-2">
-              <TrendingUp className="h-5 w-5 text-red-500" />
+              <TrendUp className="h-5 w-5 text-red-500" />
               <div>
                 <div className="text-2xl font-bold" title={`${Math.round(stats.totalAcres).toLocaleString()} acres`}>{stats.totalAcres >= 1000000 ? `${(stats.totalAcres / 1000000).toFixed(2)}M` : Math.round(stats.totalAcres).toLocaleString()}</div>
                 <div className="text-sm text-muted-foreground">
@@ -985,8 +961,12 @@ export function History() {
                 >
                   {/* Fire Perimeters Layer — full FRAP geometry from the trimmed
                       static GeoJSON, filtered client-side by selected year. */}
-                  {showPerimeters && (
+                  {/* Always mounted (layers emptied when off) so its overlay is attached first and the
+                      damaged-buildings overlay below always draws on top of the burn areas. Unmounting
+                      re-attached it last, drawing burn areas over the buildings (2026-11-30). */}
+                  {(
                     <HistoricalFirePerimetersOverlay
+                      enabled={showPerimeters}
                       fireData={fireData}
                       selectedFire={selectedFire}
                       onSelect={handleOverlaySelect}
@@ -1001,7 +981,6 @@ export function History() {
                     enabled={showDins}
                     dinsData={dinsData}
                     fireCauseByName={fireCauseByName}
-                    stackKey={`${showPerimeters}`}
                   />
                 </GoogleMap>
               </div>
@@ -1118,7 +1097,7 @@ export function History() {
               </p>
               <div className="border-t" style={{ paddingTop: 8 }}>
                 <div className="flex items-start gap-2">
-                  <AlertTriangle className="h-4 w-4 text-orange-500 shrink-0" style={{ marginTop: 2 }} />
+                  <Warning className="h-4 w-4 text-orange-500 shrink-0" style={{ marginTop: 2 }} />
                   <p className="text-xs text-muted-foreground">
                     {yearNote ? <><strong>{yearNote}</strong> </> : null}
                     Every fire in CAL FIRE's record, plus fires found only in NIFC's interagency fire history. Fires never mapped by either agency cannot be shown.

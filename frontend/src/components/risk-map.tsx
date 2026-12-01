@@ -1,32 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import {
-  Map,
-  Layers,
-  Thermometer,
-  Wind,
-  Droplets,
-  Flame,
-  AlertTriangle,
-  MapPin,
-  ZoomIn,
-  ZoomOut,
-  Locate,
-  Filter,
-  Info,
-  Eye,
-  EyeOff,
-  Clock,
-  Search,
-  Pencil,
-  Hand,
-  MousePointer,
-  Circle,
-  Square,
-  Navigation,
-  Play,
-  Pause,
-  RotateCcw
-} from "lucide-react";
+import { MapTrifold, ThermometerHot, Wind, Drop, Fire, Warning, Info, Clock, Leaf, Mountains, Sun, X } from "@phosphor-icons/react";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
@@ -238,10 +211,10 @@ export function RiskMap() {
   }, [selectedZone]);
 
   const [layers, setLayers] = useState<MapLayer[]>([
-    { id: "fire-incidents", name: "Fire Incidents", icon: Flame, enabled: true, opacity: 100, color: "red" },
-    { id: "weather-stations", name: "Weather Stations", icon: Thermometer, enabled: true, opacity: 100, color: "blue" },
-    { id: "temperature", name: "Temperature", icon: Thermometer, enabled: false, opacity: 50, color: "orange" },
-    { id: "humidity", name: "Humidity", icon: Droplets, enabled: false, opacity: 50, color: "blue" },
+    { id: "fire-incidents", name: "Fire Incidents", icon: Fire, enabled: true, opacity: 100, color: "red" },
+    { id: "weather-stations", name: "Weather Stations", icon: ThermometerHot, enabled: true, opacity: 100, color: "blue" },
+    { id: "temperature", name: "Temperature", icon: ThermometerHot, enabled: false, opacity: 50, color: "orange" },
+    { id: "humidity", name: "Humidity", icon: Drop, enabled: false, opacity: 50, color: "blue" },
     { id: "wind", name: "Wind Patterns", icon: Wind, enabled: false, opacity: 50, color: "purple" },
   ]);
 
@@ -281,7 +254,7 @@ export function RiskMap() {
               <CardHeader>
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                   <CardTitle className="flex items-center gap-2">
-                    <Map className="h-5 w-5" />
+                    <MapTrifold className="h-5 w-5" />
                     Interactive Risk Map
                   </CardTitle>
                   <div className="flex flex-wrap items-center gap-2">
@@ -376,7 +349,7 @@ export function RiskMap() {
                         onClick={() => setSelectedZone(null)}
                         aria-label="Close zone details"
                         style={{ position: 'absolute', top: 0, right: 0, width: 44, height: 44, background: 'none', border: 'none', cursor: 'pointer', fontSize: 20, color: '#4b5563' }}
-                      >×</button>
+                      ><X size={18} aria-hidden="true" /></button>
                       <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.5, color: '#4b5563', marginBottom: 4, paddingRight: 32 }}>{selectedZone.level}</div>
                       <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 8, paddingRight: 32 }}>{selectedZone.name}</div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 10 }}>
@@ -391,27 +364,27 @@ export function RiskMap() {
                       {selectedZone.features ? (
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 6 }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                            <span><span aria-hidden="true">🌿</span> <strong>Vegetation greenness (EVI)</strong></span>
+                            <span><Leaf size={14} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> <strong>Vegetation greenness (EVI)</strong></span>
                             <span style={{ fontVariantNumeric: 'tabular-nums' }}>{selectedZone.features.evi?.toFixed(3)}</span>
                           </div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                            <span><span aria-hidden="true">🌡️</span> <strong>Air temperature</strong></span>
+                            <span><ThermometerHot size={14} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> <strong>Air temperature</strong></span>
                             <span style={{ fontVariantNumeric: 'tabular-nums' }}>{Number.isFinite(selectedZone.features.air_temp_encoded) ? ((((selectedZone.features.air_temp_encoded as number) * 0.02) - 273.15) * 9 / 5 + 32).toFixed(1) + '°F' : '—'}</span>
                           </div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                            <span><span aria-hidden="true">💨</span> <strong>Wind speed</strong></span>
+                            <span><Wind size={14} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> <strong>Wind speed</strong></span>
                             <span style={{ fontVariantNumeric: 'tabular-nums' }}>{selectedZone.features.wind?.toFixed(1) ?? '—'} m/s</span>
                           </div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                            <span><span aria-hidden="true">💧</span> <strong>Relative humidity</strong></span>
+                            <span><Drop size={14} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> <strong>Relative humidity</strong></span>
                             <span style={{ fontVariantNumeric: 'tabular-nums' }}>{selectedZone.features.humidity?.toFixed(0) ?? '—'}%</span>
                           </div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                            <span><span aria-hidden="true">⛰️</span> <strong>Elevation</strong></span>
+                            <span><Mountains size={14} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> <strong>Elevation</strong></span>
                             <span style={{ fontVariantNumeric: 'tabular-nums' }}>{Math.round(selectedZone.features.elevation ?? 0)} m</span>
                           </div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                            <span><span aria-hidden="true">🥵</span> <strong>Drought index (KBDI, 0 to 800)</strong></span>
+                            <span><Sun size={14} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> <strong>Drought index (KBDI, 0 to 800)</strong></span>
                             <span style={{ fontVariantNumeric: 'tabular-nums' }}>{selectedZone.features.kbdi?.toFixed(0) ?? '—'}</span>
                           </div>
                         </div>
@@ -524,11 +497,11 @@ export function RiskMap() {
                       <h3 className="font-medium">{selectedStationData.name}</h3>
                       <div className="grid grid-cols-2 gap-2 text-sm">
                         <div className="flex items-center gap-1">
-                          <Thermometer className="h-3 w-3" />
+                          <ThermometerHot className="h-3 w-3" />
                           {selectedStationData.temperature}°F
                         </div>
                         <div className="flex items-center gap-1">
-                          <Droplets className="h-3 w-3" />
+                          <Drop className="h-3 w-3" />
                           {selectedStationData.humidity}%
                         </div>
                         <div className="flex items-center gap-1">
@@ -552,7 +525,7 @@ export function RiskMap() {
           <Card>
             <CardContent className="pt-6">
               <div className="flex items-center gap-2">
-                <AlertTriangle className="h-5 w-5 text-red-500" />
+                <Warning className="h-5 w-5 text-red-500" />
                 <div>
                   <div className="text-2xl font-bold">
                     {loadingFires ? "..." : firesError ? "—" : fireIncidents.filter(f => f.status === "active").length}
@@ -566,7 +539,7 @@ export function RiskMap() {
           <Card>
             <CardContent className="pt-6">
               <div className="flex items-center gap-2">
-                <Flame className="h-5 w-5 text-orange-500" />
+                <Fire className="h-5 w-5 text-orange-500" />
                 <div>
                   <div className="text-2xl font-bold">
                     {loadingFires ? "..." : firesError ? "—" : fireIncidents.length}
@@ -580,7 +553,7 @@ export function RiskMap() {
           <Card>
             <CardContent className="pt-6">
               <div className="flex items-center gap-2">
-                <Map className="h-5 w-5 text-purple-500" />
+                <MapTrifold className="h-5 w-5 text-purple-500" />
                 <div>
                   <div className="text-2xl font-bold">Active</div>
                   <div className="text-sm text-muted-foreground">Risk Zones</div>
