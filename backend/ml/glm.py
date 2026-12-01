@@ -150,6 +150,8 @@ def lightning_event(rows, glm_dir, km=25.0):
             continue
         z = np.load(f)
         scale = int(z["every"]) if "every" in z.files else 1
+        if "n_failed" in z.files and int(z["n_files"]) and int(z["n_failed"]) / int(z["n_files"]) > 0.10:
+            continue  # >10 % of the day's files failed to download: unknown (blank), never a low count
         if len(z["lat"]) == 0:
             out[idx] = 0.0
             continue
