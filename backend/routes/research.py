@@ -883,41 +883,57 @@ def build_v35_grid():
         return jsonify({'status': 'already running'}), 409
     app_obj = current_app._get_current_object()
 
-    def _run():
-        try:
-            with app_obj.app_context():
-                from zoneinfo import ZoneInfo
-                from ml import v35
-                t0 = time.time()
-                today = datetime.now(ZoneInfo("America/Los_Angeles")).date()
+    def _build_once():
+        with app_obj.app_context():
+            from zoneinfo import ZoneInfo
+            from ml import v35
+            t0 = time.time()
+            today = datetime.now(ZoneInfo("America/Los_Angeles")).date()
 
-                def feature_in_ctx(lat, lon, name):  # grid worker threads need their own app context
+            def feature_in_ctx(lat, lon, name):  # grid worker threads need their own app context
+                with app_obj.app_context():
+                    return get_feature(lat, lon, name)
+            fuel_key = f"v35_fuel_{today}"  # the 90-day fuel request runs once a day
+            cached_fuel = (_load_cache_from_db(fuel_key) or {}).get("data")
+            power = ((_load_cache_from_db("power_tiles") or {}).get("data") or {}).get("tiles")
+            grid, fuel = v35.build_grid(today, feature_in_ctx, cached_fuel, power)
+            if not cached_fuel and fuel:
+                _save_cache_to_db(fuel_key, fuel)
+            _save_cache_to_db(v35.GRID_KEY, grid)
+            _V35_MEM.update(grid=grid, loaded=time.time())
+            for key in ("zip-codes", "neighborhoods", "census-tracts"):
+                data = _compute_zone_risk(key)
+                if data is not None:
+                    _zone_risk_cache[key] = _build_cache_entry(data, time.time() + _GRID_CACHE_TTL)
+                    _save_cache_to_db(key, data)
+            data = _compute_county_risk()
+            _zone_risk_cache["counties"] = _build_cache_entry(data, time.time() + _GRID_CACHE_TTL)
+            _save_cache_to_db("counties", data)
+            v35._progress("done")
+            logger.info("v3.5 grid built: %d tiles, inputs filled %.2f, %.0fs",
+                        len(grid["tiles"]), grid["inputs_filled_mean"], time.time() - t0)
+
+    def _run():
+        from sqlalchemy.exc import OperationalError
+        try:
+            for attempt in (1, 2):
+                try:
+                    _build_once()
+                    break
+                except OperationalError as e:
+                    # transient Postgres SSL fault ("bad record mac", 2026-11-29 and 2026-12-01): drop the broken pooled
+                    # connections and retry the build once; day-cached inputs make the retry cheap
+                    if attempt == 2:
+                        raise
+                    logger.warning("grid build: DB connection fault (%s); disposing the pool and retrying once", str(e).splitlines()[0][:160])
                     with app_obj.app_context():
-                        return get_feature(lat, lon, name)
-                fuel_key = f"v35_fuel_{today}"  # the 90-day fuel request runs once a day
-                cached_fuel = (_load_cache_from_db(fuel_key) or {}).get("data")
-                power = ((_load_cache_from_db("power_tiles") or {}).get("data") or {}).get("tiles")
-                grid, fuel = v35.build_grid(today, feature_in_ctx, cached_fuel, power)
-                if not cached_fuel and fuel:
-                    _save_cache_to_db(fuel_key, fuel)
-                _save_cache_to_db(v35.GRID_KEY, grid)
-                _V35_MEM.update(grid=grid, loaded=time.time())
-                for key in ("zip-codes", "neighborhoods", "census-tracts"):
-                    data = _compute_zone_risk(key)
-                    if data is not None:
-                        _zone_risk_cache[key] = _build_cache_entry(data, time.time() + _GRID_CACHE_TTL)
-                        _save_cache_to_db(key, data)
-                data = _compute_county_risk()
-                _zone_risk_cache["counties"] = _build_cache_entry(data, time.time() + _GRID_CACHE_TTL)
-                _save_cache_to_db("counties", data)
-                v35._progress("done")
-                logger.info("v3.5 grid built: %d tiles, inputs filled %.2f, %.0fs",
-                            len(grid["tiles"]), grid["inputs_filled_mean"], time.time() - t0)
+                        db.session.remove()
+                        db.engine.dispose()
         except Exception as e:
             from ml import v35
             # the message too (2026-12-01): a DB error can also stop the failure log, so this status is the only record
             v35.PROGRESS.update(stage="failed", error=f"{type(e).__name__}: {str(e).splitlines()[0][:200] if str(e) else ''}")
-            logger.error("v3.5 grid build failed (v3.4 keeps serving): %s", e, exc_info=True)
+            logger.error("grid build failed (the previous grid keeps serving): %s", e, exc_info=True)
         finally:
             _V35_BUILD_LOCK.release()
 
