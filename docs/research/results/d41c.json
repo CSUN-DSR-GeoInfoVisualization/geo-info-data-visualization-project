@@ -1,0 +1,82 @@
+{
+ "overall": {
+  "score only": -0.006041,
+  "score + ENSO + PDO": -0.02012
+ },
+ "by year-group": {
+  "2000-2004": {
+   "score only": 3.789e-05,
+   "score + ENSO + PDO": 8.613e-05
+  },
+  "2003-2009": {
+   "score only": 0.0002098,
+   "score + ENSO + PDO": -0.0001489
+  },
+  "2008-2014": {
+   "score only": -0.0005681,
+   "score + ENSO + PDO": -0.0005074
+  },
+  "2013-2019": {
+   "score only": -0.02648,
+   "score + ENSO + PDO": -0.1003
+  },
+  "2018-2023": {
+   "score only": -0.002839,
+   "score + ENSO + PDO": -0.001927
+  }
+ },
+ "level by year (mean p / true rate)": {
+  "2001-2002": {
+   "score only": 2.66,
+   "score + ENSO + PDO": 1.56
+  },
+  "2003-2004": {
+   "score only": 2.13,
+   "score + ENSO + PDO": 2.72
+  },
+  "2005-2006": {
+   "score only": 1.99,
+   "score + ENSO + PDO": 3.92
+  },
+  "2007-2008": {
+   "score only": 1.23,
+   "score + ENSO + PDO": 1.78
+  },
+  "2009-2010": {
+   "score only": 2.36,
+   "score + ENSO + PDO": 1.87
+  },
+  "2011-2012": {
+   "score only": 2.53,
+   "score + ENSO + PDO": 1.31
+  },
+  "2013-2014": {
+   "score only": 2.16,
+   "score + ENSO + PDO": 2.53
+  },
+  "2015-2016": {
+   "score only": 2.53,
+   "score + ENSO + PDO": 8.99
+  },
+  "2017-2018": {
+   "score only": 3.65,
+   "score + ENSO + PDO": 4.71
+  },
+  "2019-2020": {
+   "score only": 1.75,
+   "score + ENSO + PDO": 2.21
+  },
+  "2021-2022": {
+   "score only": 1.62,
+   "score + ENSO + PDO": 1.1
+  },
+  "2023-2024": {
+   "score only": 0.92,
+   "score + ENSO + PDO": 0.24
+  }
+ },
+ "AUROC": {
+  "score only": 0.7658,
+  "score + ENSO + PDO": 0.7131
+ }
+}
