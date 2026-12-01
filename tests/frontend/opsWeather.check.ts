@@ -1,8 +1,9 @@
 // Self-check for frontend/src/lib/opsWeather.ts. Run from frontend/:
 //   npx esbuild ../tests/frontend/opsWeather.check.ts --bundle --platform=node --outfile=/tmp/ops.cjs --log-level=warning && node /tmp/ops.cjs
 import assert from 'node:assert/strict';
+import { createParticles, emberRgb, gustRgb, K } from '../../frontend/src/lib/particles';
 import { caGrid, inCalifornia, hdw, hdwClass, gustClass, compass, downwind, hourLabel, nearestCell, spreadCone, forecastUrl, type OpsForecast } from '../../frontend/src/lib/opsWeather';
-import { countyAt, distBearing, fromStation, buildField, sampleAll, dangerScore, dangerClass, dangerZones, rankCells, speed, COUNTY_NAMES, GRID } from '../../frontend/src/lib/opsField';
+import { countyAt, distBearing, fromStation, buildField, sampleAll, dangerScore, dangerClass, dangerZones, dangerGrid, dangerRgb, stationClass, rankCells, speed, COUNTY_NAMES, GRID } from '../../frontend/src/lib/opsField';
 
 assert.ok(inCalifornia(-119.4, 36.8), 'Fresno is in CA');
 assert.ok(!inCalifornia(-125.5, 36.8), 'Pacific is not CA');
@@ -90,3 +91,57 @@ assert.equal(tie[0].county, 'Shasta', 'equal HDW: higher FireScope tier first');
 const tie2 = rankCells(ff, cc, () => 'Low', [{ lon: -121.75, lat: 39.75 }]).filter((r) => r.lat > 36);
 assert.ok(tie2[0].fireKm < 40, 'equal HDW and tier: closest to a fire first');
 console.log('opsField self-check passed:', zones.length, 'danger polygons at +12 h');
+
+// ---- heat map: same field as the contours, green -> red ramp, clear off land ----
+const grid12 = dangerGrid(fd, 12, () => 'Low');
+assert.ok(Number.isNaN(grid12[0]), 'south-west corner (Pacific) is off land');
+const at = (lon: number, lat: number) => grid12[Math.round((lat - 32.5) / 0.05) * 211 + Math.round((lon + 124.5) / 0.05)];
+assert.ok(at(-116.5, 33.3) >= 3, `southern desert at +12 h is Extreme (${at(-116.5, 33.3)})`);
+assert.ok(at(-121.5, 39.5) < 1, `calm north stays below Elevated (${at(-121.5, 39.5)})`);
+assert.deepEqual(dangerRgb(0), [34, 197, 94], 'score 0 = green');
+assert.deepEqual(dangerRgb(1), [250, 204, 21], 'Elevated = yellow');
+assert.deepEqual(dangerRgb(3), [220, 38, 38], 'Extreme = red');
+assert.ok(dangerRgb(1.5)[1] < 204 && dangerRgb(1.5)[1] > 115, 'between yellow and orange');
+// station fire-weather classes (near CA Red Flag criteria)
+assert.equal(stationClass(12, 30)?.label, 'Critical');
+assert.equal(stationClass(12, 10)?.label, 'Elevated');
+assert.equal(stationClass(60, 36)?.label, 'Elevated');
+assert.equal(stationClass(30, 5)?.label, 'Watch');
+assert.equal(stationClass(70, 10)?.label, 'Low');
+assert.equal(stationClass(null, null), null);
+console.log('heat map + station class self-check passed');
+
+// ---- particle engine (wind from the north at 20 mph in the synthetic field) ----
+const view = { w: -121.5, s: 35.5, e: -118.5, n: 38.5 };
+const wind = createParticles(fd, 'wind', 500);
+wind.step(view, 7, 3, 1, 500);
+const p0 = wind.positions();
+for (let i = 0; i < 20; i++) wind.step(view, 7, 3, 1, 500);
+const p1 = wind.positions();
+const meanLat = (ps: number[][]) => ps.reduce((a, p) => a + p[1], 0) / ps.length;
+assert.ok(p0.length > 400 && meanLat(p1) < meanLat(p0), `wind particles drift south (${meanLat(p0).toFixed(3)} -> ${meanLat(p1).toFixed(3)})`);
+const fr = wind.step(view, 7, 3, 1, 500);
+assert.equal(fr.length, 500 * (K - 1));
+assert.ok(fr.col.some((v, i) => i % 4 === 3 && v > 0), 'trail segments have visible alpha');
+// spread: emitted at a fire edge, drifts downwind (south), plume length bounded and growing with HDW
+const fire = { lon: -119.6, lat: 37.2 };
+const reach = (h: number) => {
+  const sp = createParticles(fd, 'spread', 400, () => [{ ...fire, hdw: h }]);
+  let maxKm = 0, south = 0, n = 0;
+  for (let i = 0; i < 400; i++) {
+    sp.step(view, 7, 3, 1, 400);
+    for (const [lo, la] of sp.positions()) {
+      const d = distBearing(fire.lat, fire.lon, la, lo).km;
+      maxKm = Math.max(maxKm, d); n++; if (la < fire.lat - 0.01) south++;
+    }
+  }
+  return { maxKm, southShare: south / n };
+};
+const lo = reach(20), hi = reach(400);
+assert.ok(hi.southShare > 0.8, `spread particles go downwind (${(hi.southShare * 100).toFixed(0)}% south of the fire)`);
+assert.ok(hi.maxKm < 35 && hi.maxKm > 15, `high-HDW plume about 30 km at 20 mph (${hi.maxKm.toFixed(1)} km)`);
+assert.ok(lo.maxKm < hi.maxKm * 0.6, `low HDW plume shorter (${lo.maxKm.toFixed(1)} vs ${hi.maxKm.toFixed(1)} km)`);
+assert.deepEqual(emberRgb(0), [255, 237, 160]);
+assert.deepEqual(emberRgb(1), [139, 92, 246]);
+assert.notDeepEqual(emberRgb(0.5), gustRgb(35), 'spread palette differs from gust colors');
+console.log(`particle engine self-check passed: plume ${lo.maxKm.toFixed(1)} km (HDW 20) vs ${hi.maxKm.toFixed(1)} km (HDW 400)`);

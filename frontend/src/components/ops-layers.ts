@@ -1,11 +1,12 @@
 // deck.gl layers for the Risk Map operations view. Everything goes into FirePerimetersOverlay's single
 // overlay (below = under the fire outlines, above = over them); the wind particles have their own overlay on top.
 import { useMemo } from 'react';
-import { IconLayer, PolygonLayer, SolidPolygonLayer, ScatterplotLayer, TextLayer, GeoJsonLayer } from '@deck.gl/layers';
-import type { Layer } from '@deck.gl/core';
+import { IconLayer, PolygonLayer, SolidPolygonLayer, ScatterplotLayer, TextLayer, GeoJsonLayer, BitmapLayer } from '@deck.gl/layers';
+import { COORDINATE_SYSTEM, type Layer } from '@deck.gl/core';
 import countyGeo from '../Data/california-counties.json';
 import { hdw, downwind, nearestCell, spreadCone, gustClass } from '../lib/opsWeather';
-import { type Field, DANGER, dangerZones } from '../lib/opsField';
+import { type Field, DANGER, dangerZones, dangerGrid, dangerRgb, MASK } from '../lib/opsField';
+import type { SpreadSource } from '../lib/particles';
 
 import type { FeedKey } from './ops-feeds';
 export type OpsKey = 'zones' | 'fuel' | 'fires' | 'spread' | 'wind' | 'danger' | 'evac' | 'shelters' | FeedKey;
@@ -54,6 +55,42 @@ export const fireCenters = (perimeters: any) => (perimeters?.features ?? []).map
   name: ft.properties?.poly_IncidentName || ft.properties?.attr_IncidentName || 'Fire', c: fireCenter(ft),
 })).filter((x: any) => x.c) as { name: string; c: { lon: number; lat: number; rKm: number } }[];
 
+// Paint the danger grid (0.05 deg, south row first) into a translucent canvas: green where risk eases, red
+// where it peaks; higher danger is also more opaque so the eye lands there first. Off-land pixels are clear.
+export function paintHeat(grid: Float64Array): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = MASK.nx; c.height = MASK.ny;
+  const ctx = c.getContext('2d')!;
+  const img = ctx.createImageData(MASK.nx, MASK.ny);
+  for (let j = 0; j < MASK.ny; j++) for (let i = 0; i < MASK.nx; i++) {
+    const v = grid[j * MASK.nx + i], o = ((MASK.ny - 1 - j) * MASK.nx + i) * 4;
+    if (Number.isNaN(v)) continue;
+    const [r, g, b] = dangerRgb(v);
+    img.data[o] = r; img.data[o + 1] = g; img.data[o + 2] = b; img.data[o + 3] = Math.round(70 + Math.min(v, 3) * 25);
+  }
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+export const HEAT_BOUNDS: [number, number, number, number] = [MASK.lon0 - MASK.step / 2, MASK.lat0 - MASK.step / 2, MASK.lon0 + (MASK.nx - 0.5) * MASK.step, MASK.lat0 + (MASK.ny - 0.5) * MASK.step];
+
+// Emission points for the spread particles: up to 60 vertices of each active perimeter, with the HDW there.
+export function spreadSources(perimeters: any, fd: Field | null, hour: number): SpreadSource[] {
+  if (!fd) return [];
+  const f = fd.f, out: SpreadSource[] = [];
+  for (const ft of perimeters?.features ?? []) {
+    const g = ft.geometry;
+    const rings: number[][][] = g?.type === 'Polygon' ? [g.coordinates[0]] : g?.type === 'MultiPolygon' ? g.coordinates.map((p: any) => p[0]) : [];
+    const pts = rings.flat();
+    if (!pts.length) continue;
+    const i = nearestCell(f.cells, pts[0][0], pts[0][1]);
+    if (i < 0) continue;
+    const h = hdw(f.vpd[i][hour], f.wind[i][hour]);
+    const stride = Math.max(1, Math.floor(pts.length / 60));
+    for (let k = 0; k < pts.length; k += stride) out.push({ lon: pts[k][0], lat: pts[k][1], hdw: h });
+  }
+  return out;
+}
+
 export function useOpsLayers(o: {
   fd: Field | null; t: number; motion: boolean; perimeters: any; show: OpsToggles; tierOf: (c: string) => string;
   countyRisk: Record<string, any> | null; evac: any; shelters: any[] | null; station: Station | null; radiusMi: number;
@@ -62,7 +99,9 @@ export function useOpsLayers(o: {
   const { fd, t, motion, perimeters, show, tierOf, countyRisk, evac, shelters, station, radiusMi, onPick } = o;
   const hour = Math.round(t);
   const fires = useMemo(() => fireCenters(perimeters), [perimeters]);
-  const zones = useMemo(() => (fd && show.danger ? dangerZones(fd, t, tierOf) : []), [fd, t, show.danger, tierOf]);
+  const grid = useMemo(() => (fd && show.danger ? dangerGrid(fd, t, tierOf) : null), [fd, t, show.danger, tierOf]);
+  const zones = useMemo(() => (fd && grid ? dangerZones(fd, t, tierOf, grid) : []), [fd, grid, t, tierOf]);
+  const heat = useMemo(() => (grid ? paintHeat(grid) : null), [grid]);
 
   const cones = useMemo(() => {
     if (!fd) return [];
@@ -96,10 +135,16 @@ export function useOpsLayers(o: {
         getLineColor: [255, 255, 255, 90], updateTriggers: { getFillColor: fuelData },
       }));
     }
+    if (heat) {
+      below.push(new BitmapLayer({
+        id: 'ops-heat', image: heat, bounds: HEAT_BOUNDS, visible: show.danger, _imageCoordinateSystem: COORDINATE_SYSTEM.LNGLAT,
+        textureParameters: { minFilter: 'linear', magFilter: 'linear' },
+      } as any));
+    }
     if (zones.length) {
       below.push(new PolygonLayer<any>({
-        id: 'ops-danger', data: zones, visible: show.danger, stroked: true, filled: true, lineWidthUnits: 'pixels', getLineWidth: 1.5,
-        getPolygon: (d) => d.polygon, getFillColor: (d) => [...DANGER[d.level - 1].rgb, 70], getLineColor: (d) => [...DANGER[d.level - 1].rgb, 230],
+        id: 'ops-danger', data: zones, visible: show.danger, stroked: true, filled: false, lineWidthUnits: 'pixels', getLineWidth: 1,
+        getPolygon: (d) => d.polygon, getLineColor: (d) => [...DANGER[d.level - 1].rgb, 200],
       }));
     }
     if (evac?.features?.length) {
@@ -110,10 +155,11 @@ export function useOpsLayers(o: {
       }));
     }
     if (cones.length) {
-      above.push(new SolidPolygonLayer<any>({ id: 'ops-spread', data: cones, visible: show.spread, getPolygon: (d) => d.polygon, getFillColor: [124, 58, 237, 34] }));
+      // moving particles carry the spread cue; the static wedges are the reduced-motion version
+      above.push(new SolidPolygonLayer<any>({ id: 'ops-spread', data: cones, visible: show.spread && !motion, getPolygon: (d) => d.polygon, getFillColor: [124, 58, 237, 34] }));
       above.push(new IconLayer<any>({
         id: 'ops-spread-arrow', data: cones.filter((c) => c.k === 6), visible: show.spread, pickable: true, getIcon: () => ARROW, sizeUnits: 'pixels',
-        getPosition: (d) => [d.lon, d.lat], getSize: 22, getAngle: (d) => -d.bearing, getColor: [109, 40, 217, 255],
+        getPosition: (d) => [d.lon, d.lat], getSize: motion ? 16 : 22, getAngle: (d) => -d.bearing, getColor: [109, 40, 217, 255],
         onClick: (info: any) => { if (!info.object) return false; onPick({ lon: info.object.lon, lat: info.object.lat, title: info.object.name, cone: true }); return true; },
       }));
     }
@@ -153,5 +199,5 @@ export function useOpsLayers(o: {
       }));
     }
     return { below, above };
-  }, [fd, show, motion, fuelData, zones, evac, cones, shelters, station, radiusMi, hour, onPick]);
+  }, [fd, show, motion, fuelData, heat, zones, evac, cones, shelters, station, radiusMi, hour, onPick]);
 }

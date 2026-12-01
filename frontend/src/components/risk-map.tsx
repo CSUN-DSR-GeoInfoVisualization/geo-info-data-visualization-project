@@ -10,11 +10,11 @@ import { CensusTractRiskOverlay } from "./CensusTractRiskOverlay";
 import { NeighborhoodRiskOverlay } from "./NeighborhoodRiskOverlay";
 import { ZoneV35Details, type V35Zone } from "./ZoneV35Details";
 import { OpsPanel, useOpsForecast, usePlayback, type LayerStatus } from "./fire-ops";
-import { useOpsLayers, fireCenters, type OpsToggles, type OpsPick, type OpsKey, type Station } from "./ops-layers";
+import { useOpsLayers, fireCenters, spreadSources, type OpsToggles, type OpsPick, type OpsKey, type Station } from "./ops-layers";
 import { OpsDetail } from "./ops-detail";
 import { WatchList, useStored } from "./ops-watchlist";
 import { useFeed, feedLayers, type FeedKey } from "./ops-feeds";
-import { WindParticles } from "./WindParticles";
+import { WindParticles, type SpreadSource } from "./WindParticles";
 import { buildField, countyAt, type SpeedUnit, type WatchRow } from "../lib/opsField";
 
 type ZoneLevel = "counties" | "zip-codes" | "census-tracts" | "neighborhoods";
@@ -47,7 +47,7 @@ function zoneLabelColors(label: string, score: number) {
 }
 
 const DEFAULT_SHOW: OpsToggles = { zones: true, fuel: false, fires: true, spread: false, wind: false, danger: false, evac: false, shelters: false,
-  hotspots: false, lightning: false, redflag: false, wxstations: false, smoke: false, psps: false, facilities: false };
+  hotspots: false, lightning: false, redflag: false, wxstations: false, smoke: false, psps: false, facilities: false, tlines: false, outages: false };
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const isOpenCAShelter = (f: any) => f?.properties?.state === "CA" && String(f.properties.shelter_status_code || "").toUpperCase() === "OPEN";
 
@@ -72,6 +72,12 @@ export function RiskMap() {
   const [evac, setEvac] = useState<any>(null);
   const [shelters, setShelters] = useState<any[] | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [zoomedIn, setZoomedIn] = useState(false); // station labels from zoom 10 (they collide below); flips only at the threshold
+  useEffect(() => {
+    if (!map) return;
+    const l = map.addListener("zoom_changed", () => setZoomedIn((map.getZoom() ?? 7) >= 10));
+    return () => l.remove();
+  }, [map]);
   const [status, setStatus] = useState<Partial<Record<OpsKey, LayerStatus>>>({});
   const [opsPick, setOpsPick] = useState<OpsPick | null>(null);
   const weatherOn = show.wind || show.danger || show.spread;
@@ -104,13 +110,23 @@ export function RiskMap() {
       })
       .catch((e) => mark("shelters", { state: "down", note: String(e.message) }));
   }, [show.shelters, shelters]);
+  const [hifld, setHifld] = useStored<boolean>("firescope.ops.hifld", false);
   const feeds = {
     hotspots: useFeed("hotspots", show.hotspots), lightning: useFeed("lightning", show.lightning), redflag: useFeed("redflag", show.redflag),
-    wxstations: useFeed("wxstations", show.wxstations), smoke: useFeed("smoke", show.smoke), psps: useFeed("psps", show.psps),
+    wxstations: useFeed("wxstations", show.wxstations), smoke: useFeed("smoke", show.smoke), psps: useFeed("psps", show.outages),
+    tlines: useFeed("tlines", show.tlines), outages: useFeed("outages", show.outages), // lines load only when toggled on
     facilities: useFeed("facilities", show.facilities || !!forecast.f), // also feeds the "My station" picker
   };
   const feedKeys = Object.keys(feeds) as FeedKey[];
   const allStatus = { ...status, ...Object.fromEntries(feedKeys.filter((k) => feeds[k].st).map((k) => [k, feeds[k].st])) };
+  if (feeds.tlines.st && feeds.tlines.data?.status !== 'down' && feeds.tlines.data) { // count what is drawn, not the raw total
+    const all = feeds.tlines.data.features.length, cec = feeds.tlines.data.features.filter((l: any) => l.source === 'cec').length;
+    allStatus.tlines = { ...feeds.tlines.st, note: (feeds.tlines.st.note ?? '').replace(/^[\d,]+ shown/, hifld ? `${all.toLocaleString()} lines shown (CEC + HIFLD)` : `${cec.toLocaleString()} CEC lines shown`) };
+  }
+  if (feeds.outages.st && feeds.psps.data) { // one row for outages + SCE PSPS areas
+    const n = feeds.psps.data.features.length;
+    allStatus.outages = { ...feeds.outages.st, note: `${feeds.outages.st.note ?? ''} · SCE PSPS areas: ${feeds.psps.data.status === 'down' ? 'source down' : n || 'none'}` };
+  }
 
   useEffect(() => {
     if (!selectedZone && !opsPick) return;
@@ -149,8 +165,12 @@ export function RiskMap() {
   const tq = Math.round(t * 4) / 4; // danger contours follow the timeline in 15-minute steps
   const opsLayers = useOpsLayers({ fd, t: tq, motion, perimeters, show, tierOf, countyRisk, evac, shelters, station, radiusMi, onPick: onDeckPick });
   const feedData = feedKeys.map((k) => feeds[k].data);
-  const fLayers = useMemo(() => feedLayers(Object.fromEntries(feedKeys.map((k, i) => [k, feedData[i]])), show, onDeckPick),
-    [...feedData, ...feedKeys.map((k) => show[k]), onDeckPick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fLayers = useMemo(() => feedLayers(Object.fromEntries(feedKeys.map((k, i) => [k, feedData[i]])), { ...show, psps: show.outages }, onDeckPick, zoomedIn, hifld),
+    [...feedData, ...feedKeys.map((k) => show[k]), onDeckPick, zoomedIn, hifld]); // eslint-disable-line react-hooks/exhaustive-deps
+  // spread particles read their emission points through a ref, so an hour change never restarts the flow
+  const spreadRef = useRef<SpreadSource[]>([]);
+  const hourNow = Math.round(t);
+  useEffect(() => { spreadRef.current = spreadSources(perimeters, fd, hourNow); }, [perimeters, fd, hourNow]);
   const below = useMemo(() => [...opsLayers.below, ...fLayers.below], [opsLayers.below, fLayers.below]);
   const above = useMemo(() => [...opsLayers.above, ...fLayers.above], [opsLayers.above, fLayers.above]);
 
@@ -220,6 +240,7 @@ export function RiskMap() {
               )}
               {/* Fire outlines plus the ops layers share one overlay above the zones; wind particles ride on top. */}
               <FirePerimetersOverlay showFires={show.fires} layersBelow={below} layersAbove={above} onPerimeters={setPerimeters} restackKey={zoneLevel} />
+              <WindParticles mode="spread" field={fd} tRef={tRef} sourcesRef={spreadRef} enabled={show.spread && motion} restackKey={zoneLevel} />
               <WindParticles field={fd} tRef={tRef} enabled={show.wind && motion} restackKey={zoneLevel} />
             </GoogleMap>
                   {selectedZone && (
@@ -358,7 +379,7 @@ export function RiskMap() {
           </p>
         </div>
 
-        <OpsPanel show={show} setShow={setShow} t={t} setT={setT} playing={playing} setPlaying={setPlaying} forecast={forecast} unit={unit} setUnit={setUnit} status={allStatus} open={sheetOpen} setOpen={setSheetOpen}>
+        <OpsPanel show={show} setShow={setShow} t={t} setT={setT} playing={playing} setPlaying={setPlaying} forecast={forecast} unit={unit} setUnit={setUnit} status={allStatus} open={sheetOpen} setOpen={setSheetOpen} hifld={hifld} setHifld={setHifld}>
           {forecast.f ? (
             <WatchList f={forecast.f} cellCounty={cellCounty} tierOf={tierOf} fires={fires} unit={unit} station={station} setStation={setStation} radiusMi={radiusMi} setRadiusMi={setRadiusMi} onSelect={flyTo} facilities={feeds.facilities.data?.features ?? null} />
           ) : (

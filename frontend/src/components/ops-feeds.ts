@@ -2,20 +2,23 @@
 // 5 min, turn the {status, fetched_at, sources, features} envelope into a per-layer status line, and
 // build the deck layers. An empty "ok" list means none active; "down" never reads as "nothing there".
 import { useEffect, useState } from 'react';
-import { GeoJsonLayer, ScatterplotLayer, IconLayer } from '@deck.gl/layers';
+import { GeoJsonLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers';
 import type { Layer } from '@deck.gl/core';
 import { apiFetch } from '../services/api';
 import { compass } from '../lib/opsWeather';
+import { stationClass } from '../lib/opsField';
 import type { OpsPick } from './ops-layers';
 
-export type FeedKey = 'hotspots' | 'lightning' | 'redflag' | 'wxstations' | 'smoke' | 'psps' | 'facilities';
+export type FeedKey = 'hotspots' | 'lightning' | 'redflag' | 'wxstations' | 'smoke' | 'psps' | 'facilities' | 'tlines' | 'outages';
 export const FEED_PATH: Record<FeedKey, string> = {
   hotspots: '/ops/hotspots?hours=24', lightning: '/ops/lightning?hours=3', redflag: '/ops/fire-weather-alerts',
   wxstations: '/ops/stations', smoke: '/ops/smoke', psps: '/ops/psps', facilities: '/ops/facilities',
+  tlines: '/ops/transmission-lines', outages: '/ops/power-outages',
 };
 const NONE: Record<FeedKey, string> = {
   hotspots: 'no detections in the last 24 h', lightning: 'no lightning in the last 3 h', redflag: 'no Red Flag Warning or Fire Weather Watch now',
-  wxstations: 'no recent observations', smoke: 'no smoke over California now', psps: 'no active SCE shutoffs', facilities: 'none',
+  wxstations: 'no recent observations', smoke: 'no smoke over California now', psps: 'no active SCE shutoff areas', facilities: 'none',
+  tlines: 'none', outages: 'no outages reported now',
 };
 export interface Feed { status: 'ok' | 'degraded' | 'down'; fetched_at?: string; source?: string; sources?: { name: string; label?: string; ok: boolean }[]; features: any[] }
 export type FeedState = { state: 'ok' | 'loading' | 'down'; note?: string };
@@ -56,16 +59,46 @@ const SMOKE_A: Record<string, number> = { light: 50, medium: 90, heavy: 140 };
 const FAC: Record<string, [number, number, number]> = { fire_station: [185, 28, 28], air_attack_base: [14, 116, 144], helitack_base: [109, 40, 217] };
 export const FACILITY_LABEL: Record<string, string> = { fire_station: 'Fire station', air_attack_base: 'Air attack base', helitack_base: 'Helitack base' };
 
-const ARROW = {
-  url: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path d="M32 4 L50 30 L37 30 L37 60 L27 60 L27 30 L14 30 Z" fill="white"/></svg>'),
-  width: 64, height: 64, mask: true,
-};
+const stationLabel = (s: any) => [s.temp_f != null ? `${Math.round(s.temp_f)}°` : null, s.rh != null ? `${Math.round(s.rh)}%` : null, s.gust_mph != null ? `G${Math.round(s.gust_mph)}` : null].filter(Boolean).join(' ');
 
 const pick = (onPick: (p: OpsPick) => void, toPick: (o: any) => OpsPick) => (info: any) => { if (!info.object) return false; onPick(toPick(info.object)); return true; };
 
 // below = under the fire outlines (areas), above = over them (points)
-export function feedLayers(d: Partial<Record<FeedKey, Feed | null>>, show: Record<FeedKey, boolean>, onPick: (p: OpsPick) => void) {
+// Transmission voltage classes (kV): blues, never danger colors; heavier lines carry more power.
+export const KV_CLASSES = [
+  { min: 345, label: '345 kV and up', rgb: [30, 58, 138] as const, w: 2.5 },
+  { min: 200, label: '200 to 344 kV', rgb: [3, 105, 161] as const, w: 2 },
+  { min: 100, label: '100 to 199 kV', rgb: [14, 165, 233] as const, w: 1.5 },
+  { min: 0, label: 'under 100 kV or unknown', rgb: [148, 163, 184] as const, w: 1 },
+];
+export const kvClass = (kv: number | null | undefined) => KV_CLASSES.find((c) => (kv ?? 0) >= c.min)!;
+export const PSPS_RGB: [number, number, number] = [192, 38, 211];
+const pspsText = (v: boolean | null | undefined) => (v === true ? 'yes, a Public Safety Power Shutoff' : v === false ? 'no' : 'not reported by utility');
+
+export function feedLayers(d: Partial<Record<FeedKey, Feed | null>>, show: Record<FeedKey, boolean>, onPick: (p: OpsPick) => void, zoomedIn = false, hifld = false) {
   const below: Layer[] = [], above: Layer[] = [];
+  if (d.tlines?.features.length) {
+    // CEC and HIFLD overlap: CEC by default, HIFLD added only on request
+    below.push(new GeoJsonLayer({
+      id: 'feed-tlines', data: asGeo(d.tlines.features.filter((l) => hifld || l.source === 'cec')) as any, visible: show.tlines, pickable: true,
+      stroked: true, filled: false, lineWidthUnits: 'pixels', getLineWidth: (f: any) => kvClass(f.properties.kv).w,
+      getLineColor: (f: any) => [...kvClass(f.properties.kv).rgb, 230], updateTriggers: { getLineWidth: hifld },
+      onClick: (info: any) => { if (!info.object || !info.coordinate) return false; const p = info.object.properties;
+        onPick({ lon: info.coordinate[0], lat: info.coordinate[1], title: p.name || `${p.owner ?? 'Transmission'} line`, info: [
+          ['Voltage', p.kv ? `${p.kv} kV` : 'not given'], ['Owner', p.owner], ['Status', p.status], ['Type', p.type === 'OH' ? 'overhead' : p.type === 'UG' ? 'underground' : p.type],
+          ['Source', p.source === 'cec' ? 'California Energy Commission (non-commercial use)' : 'DHS HIFLD']] }); return true; },
+    }));
+  }
+  if (d.outages?.features.length) above.push(new ScatterplotLayer<any>({
+    id: 'feed-outages', data: d.outages.features, visible: show.outages, pickable: true, radiusUnits: 'pixels',
+    getRadius: (o) => Math.min(18, 3 + Math.sqrt(o.customers ?? 1) / 5), getPosition: (o) => [o.lon, o.lat], stroked: true,
+    lineWidthUnits: 'pixels', getLineWidth: (o) => (o.is_psps ? 3 : 1.5),
+    getFillColor: (o) => (o.is_psps ? [...PSPS_RGB, 220] : [71, 85, 105, 190]), getLineColor: (o) => (o.is_psps ? [255, 255, 255, 255] : [226, 232, 240, 255]),
+    onClick: pick(onPick, (o) => ({ lon: o.lon, lat: o.lat, title: `Power outage: ${o.utility}`, info: [
+      ['Customers out', (o.customers ?? 0).toLocaleString()], ['PSPS', pspsText(o.is_psps)], ['Cause', o.cause], ['Type', o.type], ['County', o.county],
+      ['Started', o.start ? new Date(o.start).toLocaleString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : ''],
+      ['Estimated restore', o.est_restore ? new Date(o.est_restore).toLocaleString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : 'not given']] })),
+  }));
   if (d.smoke?.features.length) below.push(new GeoJsonLayer({
     id: 'feed-smoke', data: asGeo(d.smoke.features) as any, visible: show.smoke, pickable: true, filled: true, stroked: false,
     getFillColor: (f: any) => [100, 116, 139, SMOKE_A[f.properties.density] ?? 60],
@@ -88,14 +121,26 @@ export function feedLayers(d: Partial<Record<FeedKey, Feed | null>>, show: Recor
     getPosition: (f) => [f.lon, f.lat], getFillColor: [255, 255, 255, 255], getLineColor: (f) => [...(FAC[f.kind] ?? FAC.fire_station), 255],
     onClick: pick(onPick, (o) => ({ lon: o.lon, lat: o.lat, title: o.name, info: [['Type', FACILITY_LABEL[o.kind] ?? o.kind], ['Address', [o.address, o.city].filter(Boolean).join(', ')], ['Unit', o.unit]] })),
   }));
-  if (d.wxstations?.features.length) above.push(new IconLayer<any>({
-    id: 'feed-wxstations', data: d.wxstations.features.filter((s) => s.wind_mph != null && s.wind_dir != null), visible: show.wxstations, pickable: true,
-    getIcon: () => ARROW, sizeUnits: 'pixels', getSize: (s) => Math.min(12 + s.wind_mph * 0.8, 36), getAngle: (s) => -((s.wind_dir + 180) % 360),
-    getPosition: (s) => [s.lon, s.lat], getColor: (s) => (s.raws ? [21, 128, 61, 255] : [30, 64, 175, 255]),
-    onClick: pick(onPick, (o) => ({ lon: o.lon, lat: o.lat, title: `${o.name} (${o.raws ? 'RAWS' : o.network})`, info: [
-      ['Observed', pt(o.time_utc)], ['Temperature', o.temp_f != null ? `${Math.round(o.temp_f)}°F` : 'not reported'], ['Humidity', o.rh != null ? `${Math.round(o.rh)}%` : 'not reported'],
-      ['Wind', o.wind_mph != null ? `${Math.round(o.wind_mph)} mph from ${compass(o.wind_dir)}` : 'not reported'], ['Gusts', o.gust_mph != null ? `${Math.round(o.gust_mph)} mph` : 'not reported']] })),
-  }));
+  if (d.wxstations?.features.length) {
+    const st = d.wxstations.features;
+    above.push(new ScatterplotLayer<any>({
+      id: 'feed-wxstations', data: st, visible: show.wxstations, pickable: true, radiusUnits: 'pixels', getRadius: (s) => (s.raws ? 6 : 5),
+      stroked: true, lineWidthUnits: 'pixels', getLineWidth: (s) => (s.raws ? 2.5 : 1.5), getPosition: (s) => [s.lon, s.lat],
+      getFillColor: (s) => [...(stationClass(s.rh, s.gust_mph)?.rgb ?? [148, 163, 184]), 255] as [number, number, number, number],
+      getLineColor: (s) => (s.raws ? [17, 24, 39, 255] : [255, 255, 255, 255]),
+      onClick: pick(onPick, (o) => ({ lon: o.lon, lat: o.lat, title: o.name, info: [
+        ['Network', o.raws ? `RAWS (${o.network})` : o.network], ['Observed', `${pt(o.time_utc)} Pacific`],
+        ['Fire-weather class', stationClass(o.rh, o.gust_mph)?.label ?? 'not enough data'],
+        ['Temperature', o.temp_f != null ? `${Math.round(o.temp_f)}°F` : 'not reported'], ['Humidity', o.rh != null ? `${Math.round(o.rh)}%` : 'not reported'],
+        ['Wind', o.wind_mph != null ? `from ${compass(o.wind_dir ?? 0)} at ${Math.round(o.wind_mph)} mph` : 'not reported'],
+        ['Gusts', o.gust_mph != null ? `${Math.round(o.gust_mph)} mph` : 'not reported']] })),
+    }));
+    above.push(new TextLayer<any>({
+      id: 'feed-wxstations-label', data: st, visible: show.wxstations && zoomedIn, getPosition: (s) => [s.lon, s.lat], getText: stationLabel,
+      getSize: 11, getPixelOffset: [0, -15], getColor: [17, 24, 39, 255], background: true, getBackgroundColor: [255, 255, 255, 225],
+      backgroundPadding: [3, 1], characterSet: 'auto', fontWeight: 600,
+    } as any));
+  }
   if (d.lightning?.features.length) above.push(new ScatterplotLayer<any>({
     id: 'feed-lightning', data: d.lightning.features, visible: show.lightning, pickable: true, radiusUnits: 'pixels',
     getRadius: (c) => Math.min(4 + Math.sqrt(c.count) * 2, 16), getPosition: (c) => [c.lon, c.lat], stroked: true, lineWidthMinPixels: 1.5,
