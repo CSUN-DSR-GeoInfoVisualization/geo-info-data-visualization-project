@@ -108,6 +108,7 @@ south-high region). "Live recipe" means v3.7's recipe trained the same way. Ties
 | D45 | Dew point (3-source blend) | Which-place win, which-day loss | Rejected | §13s, `d45.json` |
 | D46 | Overnight humidity recovery (gridMET max RH) | AUROC wins on all 3 designs (+0.005 to +0.0075), no losses | **Passes; needs a 2nd source** before shipping | §13s, `d46.json` |
 | D39 | Prior wet-season precip % of normal (gridMET + PRISM) | AUROC +0.019 established, Brier positive, no losses | **Kept** | `d39.json` |
+| D40 | April 1 snowpack % of normal (ERA5-Land, 1 source) | Ranking wins, Brier losses (18 % coverage) | Rejected | `d40.json` |
 | D44 | Coastal SST anomaly (detrended) | Ranking wins, Brier losses | Rejected | §13s, `d44.json` |
 | D42 | Weekends, holidays, July 4 | No effect | Rejected | §13s, `d42.json` |
 | D34 | Morning-time Red Flag | 10.1 % vs 11.7 % (tie, CI [−6.7, +3.9]); v3.7 6.2 %, D19 8.4 % | Needs more fires (D23) | §13r, `morning_eval_cc.json` |
