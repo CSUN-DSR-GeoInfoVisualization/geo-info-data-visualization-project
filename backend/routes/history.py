@@ -287,6 +287,46 @@ def history_footprints():
                              'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800'})
 
 
+@history_bp.route('/footprints/year', methods=['GET'])
+def history_footprints_year():
+    """Every 3D damage file of one year merged into one gzip body ("All fires" in the 3D view).
+    Built from the per-fire files and memoised per (year, index mtime); ~2 MB gzip for the largest year."""
+    from data import footprints
+    try:
+        year = int(request.args.get('year') or '')
+    except ValueError:
+        return jsonify({'error': 'year must be an integer'}), 400
+    mtime, index, _ = _footprint_index()
+    if not any(f.get('year') == year for f in index.get('fires', [])):
+        return jsonify({'error': 'no 3D building data for this year'}), 404
+    key = ('year', year)
+    hit = _FOOTPRINT_MEMO.get(key)
+    if hit is None or hit[0] != mtime:
+        hit = (mtime, footprints.combine_year(year, index))
+        _FOOTPRINT_MEMO[key] = hit
+    return Response(hit[1], mimetype='application/json',
+                    headers={'Content-Encoding': 'gzip', 'Vary': 'Accept-Encoding',
+                             'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800'})
+
+
+_COUNTS_MEMO = {}
+
+
+@history_bp.route('/structure-counts', methods=['GET'])
+def history_structure_counts():
+    """Fire-level structures destroyed/damaged before DINS (pre-2013): ICS-209-PLUS 1999-2012 and
+    CAL FIRE's Top 20 Most Destructive list. Counts only; no building locations. See data/structure_counts.py."""
+    from data import structure_counts
+    path = structure_counts.OUT
+    mtime = os.path.getmtime(path) if os.path.exists(path) else None
+    hit = _COUNTS_MEMO.get('all')
+    if hit is None or hit[0] != mtime:
+        hit = (mtime, json.dumps(structure_counts.load(), separators=(',', ':')).encode())
+        _COUNTS_MEMO['all'] = hit
+    return Response(hit[1], mimetype='application/json',
+                    headers={'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800'})
+
+
 def _freshness(last_year):
     """Past years never change, so their cached rows never expire. Recomputing one
     rewrites a multi-MB row, and that write OOM-killed the 256 MB Postgres

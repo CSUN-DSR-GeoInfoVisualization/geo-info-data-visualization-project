@@ -12,7 +12,18 @@ import { Checkbox } from "./ui/checkbox";
 import { Map as GoogleMap, useMap } from '@vis.gl/react-google-maps';
 import { GoogleMapsOverlay } from '@deck.gl/google-maps';
 import { GeoJsonLayer, ScatterplotLayer } from '@deck.gl/layers';
-import type { FootprintFire } from './history3d';
+import type { FootprintFire, Focus3D } from './history3d';
+
+// Bounds of GeoJSON features (kept here: importing it from the lazy 3D chunk would pull that chunk in).
+const bboxOfFeatures = (features: any[]): [number, number, number, number] | null => {
+  let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+  const walk = (c: any) => {
+    if (typeof c?.[0] === 'number') { w = Math.min(w, c[0]); e = Math.max(e, c[0]); s = Math.min(s, c[1]); n = Math.max(n, c[1]); }
+    else if (Array.isArray(c)) c.forEach(walk);
+  };
+  for (const f of features) walk(f?.geometry?.coordinates);
+  return Number.isFinite(w) ? [w, s, e, n] : null;
+};
 
 // 3D building-damage view (MapLibre + deck.gl), downloaded only when opened.
 const History3D = lazy(() => import('./history3d'));
@@ -133,7 +144,6 @@ const COARSE_POINTER = typeof window !== 'undefined' && !!window.matchMedia?.('(
 // ("LNU Lightning Cmplx" vs "LNU LIGHTNING COMPLEX", "Saddleridge" vs "SADDLE RIDGE"); 77 of 334 never matched.
 const key3d = (s: any): string => String(s || '').toUpperCase().replace(/\s*\([^)]*\)\s*$/, '')
   .replace(/\bCMPLX\b/g, 'COMPLEX').replace(/\b(FIRE|COMPLEX)\b/g, '').replace(/[^A-Z0-9]/g, '');
-const damaged = (c?: Record<string, number>) => Object.entries(c || {}).reduce((a, [k, v]) => a + (k === 'No Damage' ? 0 : v), 0);
 
 const normFireName = (s: any): string => String(s || '')
   .toUpperCase()
@@ -142,29 +152,107 @@ const normFireName = (s: any): string => String(s || '')
   .replace(/[^A-Z0-9]+/g, ' ')
   .trim();
 
-const HistoricalFirePerimetersOverlay = memo(function HistoricalFirePerimetersOverlay({ fireData, selectedFire, onSelect, dinsSummary, loadError, enabled = true }: { fireData: any; selectedFire: any; onSelect: (props: any | null) => void; dinsSummary: Record<string, { name: string; counts: Record<string, number> }>; loadError: boolean; enabled?: boolean }) {
+type DamageTally = { total: number; destroyed: number; major: number; minor: number; affected: number; noDamage: number; other: number };
+// Incident name -> damage breakdown, from CAL FIRE's per-incident inspection tally (counts undamaged and
+// inaccessible inspections the map omits).
+const damageIndex = (dinsSummary: Record<string, { name: string; counts: Record<string, number> }>) => {
+  const m = new Map<string, { total: number; destroyed: number; major: number; minor: number; affected: number; noDamage: number; other: number }>();
+  for (const inc of Object.values(dinsSummary || {})) {
+    const name = normFireName(inc.name);
+    if (!name) continue;
+    const cur = m.get(name) || { total: 0, destroyed: 0, major: 0, minor: 0, affected: 0, noDamage: 0, other: 0 };
+    for (const [d, n] of Object.entries(inc.counts || {})) {
+      cur.total += n;
+      if (d.includes('Destroyed')) cur.destroyed += n;
+      else if (d.includes('Major')) cur.major += n;
+      else if (d.includes('Minor')) cur.minor += n;
+      else if (d.includes('Affected')) cur.affected += n;
+      else if (d.includes('No Damage')) cur.noDamage += n;
+      else cur.other += n;
+    }
+    m.set(name, cur);
+  }
+  return m;
+};
+
+// Pre-2013 structure counts matched to a fire (data/structure_counts.py: ICS-209-PLUS, CAL FIRE Top 20).
+type PreCounts = { rows: { destroyed: number; damaged: number | null; source: string }[]; sources: Record<string, { name: string; url?: string }> };
+
+// The selected fire's details card: shared by the 2D map's in-map card and the 3D view's panel.
+function FireDetails({ fire, damage, pre, onBack }: { fire: any; damage: DamageTally | null | undefined; pre: PreCounts | null; onBack: () => void }) {
+  return (
+    <>
+      <div className="flex items-center gap-2">
+        <Fire className="h-4 w-4 text-red-500 shrink-0" />
+        <span className="font-bold text-base">{fire.FIRE_NAME || 'Unknown Fire'}</span>
+      </div>
+      <div className="space-y-1 text-xs">
+        {fire.YEAR_ != null && <div><strong>Year:</strong> {fire.YEAR_}</div>}
+        {fire.INC_NUM && <div><strong>Incident #:</strong> {fire.INC_NUM}</div>}
+        {fire.GIS_ACRES != null && <div><strong>Acres:</strong> {Number(fire.GIS_ACRES).toLocaleString(undefined, { maximumFractionDigits: 1 })}</div>}
+        {fire.AGENCY && <div><strong>Agency:</strong> {fire.AGENCY}</div>}
+        {fire.UNIT_ID && <div><strong>Unit:</strong> {fire.UNIT_ID}</div>}
+        {fire.SOURCE && <div><strong>Source:</strong> {fire.SOURCE}{fire.YEAR_SOURCE ? ` (year ${fire.YEAR_SOURCE})` : ''}</div>}
+        {fire.ALARM_DATE && (
+          <div><strong>Start:</strong> {fireStart(fire.ALARM_DATE)}</div>
+        )}
+        {fire.CONT_DATE && (
+          <div><strong>Contained:</strong> {fireStart(fire.CONT_DATE)}</div>
+        )}
+        {fire.CAUSE != null && fire.CAUSE !== '' && <div><strong>Cause:</strong> {causeLabel(fire.CAUSE)}</div>}
+        {fire.COMPLEX_NAME && <div><strong>Complex:</strong> {fire.COMPLEX_NAME}</div>}
+      </div>
+      {/* Per-fire DINS damage summary. CAL FIRE only inspects fires
+          that destroyed structures, so a missing entry means the fire
+          burned wildland with no buildings affected — that's the most
+          common case in California. */}
+      <div className="border-t" style={{ paddingTop: 8 }}>
+        <div className="text-xs font-medium text-muted-foreground mb-1">{pre ? 'Buildings destroyed (reported counts)' : 'Buildings damaged (CAL FIRE inspections)'}</div>
+        {fire.YEAR_ != null && Number(fire.YEAR_) < 2013 ? (
+          pre ? (
+        <div className="text-xs space-y-1" data-testid="pre2013-counts">
+          {pre.rows.map((r, i) => (
+            <div key={i}>
+              <strong>{r.destroyed.toLocaleString()}</strong> destroyed{r.damaged ? <>, <strong>{r.damaged.toLocaleString()}</strong> damaged</> : null}
+              {' '}<span className="text-muted-foreground">({pre.sources[r.source]?.url
+                ? <a href={pre.sources[r.source].url} target="_blank" rel="noopener" className="underline">{pre.sources[r.source].name}</a>
+                : pre.sources[r.source]?.name || r.source})</span>
+            </div>
+          ))}
+          <div className="text-muted-foreground">Counts only: no building locations exist before 2013.</div>
+        </div>
+      ) : (
+        <div className="text-xs text-muted-foreground">Building damage records start in 2013.</div>
+      )
+        ) : damage ? (
+          <div className="text-xs space-y-1">
+            <div><strong>{damage.total.toLocaleString()}</strong> buildings inspected</div>
+            {damage.destroyed > 0 && <div className="text-red-800">• {damage.destroyed.toLocaleString()} destroyed (&gt;50%)</div>}
+            {damage.major > 0 && <div className="text-orange-800">• {damage.major.toLocaleString()} major (25–50%)</div>}
+            {damage.minor > 0 && <div className="text-yellow-800">• {damage.minor.toLocaleString()} minor (10–25%)</div>}
+            {damage.affected > 0 && <div className="text-green-800">• {damage.affected.toLocaleString()} affected (1–10%)</div>}
+            {damage.noDamage > 0 && <div className="text-blue-800">• {damage.noDamage.toLocaleString()} inspected, no damage</div>}
+          </div>
+        ) : (
+          <div className="text-xs text-muted-foreground">No damaged buildings on record: this fire burned wildland.</div>
+        )}
+      </div>
+      <button
+        onClick={onBack}
+        className="text-sm text-red-800 font-medium underline inline-flex items-center gap-1"
+        style={{ minHeight: 44 }}
+      >
+        <ArrowLeft size={14} aria-hidden="true" /> Back to summary
+      </button>
+    </>
+  );
+}
+
+const HistoricalFirePerimetersOverlay = memo(function HistoricalFirePerimetersOverlay({ fireData, selectedFire, onSelect, dinsSummary, loadError, enabled = true, preCounts = null }: { fireData: any; selectedFire: any; onSelect: (props: any | null) => void; dinsSummary: Record<string, { name: string; counts: Record<string, number> }>; loadError: boolean; enabled?: boolean; preCounts?: PreCounts | null }) {
   // Build incident-name → damage breakdown map (for the selected-fire card and
   // the year aggregate). Built from CAL FIRE's per-incident inspection tally,
   // which still counts undamaged/inaccessible inspections that the map omits.
-  const damageByFire = useMemo(() => {
-    const m = new Map<string, { total: number; destroyed: number; major: number; minor: number; affected: number; noDamage: number; other: number }>();
-    for (const inc of Object.values(dinsSummary || {})) {
-      const name = normFireName(inc.name);
-      if (!name) continue;
-      const cur = m.get(name) || { total: 0, destroyed: 0, major: 0, minor: 0, affected: 0, noDamage: 0, other: 0 };
-      for (const [d, n] of Object.entries(inc.counts || {})) {
-        cur.total += n;
-        if (d.includes('Destroyed')) cur.destroyed += n;
-        else if (d.includes('Major')) cur.major += n;
-        else if (d.includes('Minor')) cur.minor += n;
-        else if (d.includes('Affected')) cur.affected += n;
-        else if (d.includes('No Damage')) cur.noDamage += n;
-        else cur.other += n;
-      }
-      m.set(name, cur);
-    }
-    return m;
-  }, [dinsSummary]);
+  const damageByFire = useMemo(() => damageIndex(dinsSummary), [dinsSummary]);
   const yearDamageTotal = useMemo(() => {
     let total = 0; let destroyed = 0; let firesWithDamage = 0;
     for (const v of damageByFire.values()) {
@@ -276,54 +364,7 @@ const HistoricalFirePerimetersOverlay = memo(function HistoricalFirePerimetersOv
         <div className="p-4 text-sm space-y-3">
           {selectedFire ? (
             <>
-              <div className="flex items-center gap-2">
-                <Fire className="h-4 w-4 text-red-500 shrink-0" />
-                <span className="font-bold text-base">{selectedFire.FIRE_NAME || 'Unknown Fire'}</span>
-              </div>
-              <div className="space-y-1 text-xs">
-                {selectedFire.YEAR_ != null && <div><strong>Year:</strong> {selectedFire.YEAR_}</div>}
-                {selectedFire.INC_NUM && <div><strong>Incident #:</strong> {selectedFire.INC_NUM}</div>}
-                {selectedFire.GIS_ACRES != null && <div><strong>Acres:</strong> {Number(selectedFire.GIS_ACRES).toLocaleString(undefined, { maximumFractionDigits: 1 })}</div>}
-                {selectedFire.AGENCY && <div><strong>Agency:</strong> {selectedFire.AGENCY}</div>}
-                {selectedFire.UNIT_ID && <div><strong>Unit:</strong> {selectedFire.UNIT_ID}</div>}
-                {selectedFire.SOURCE && <div><strong>Source:</strong> {selectedFire.SOURCE}{selectedFire.YEAR_SOURCE ? ` (year ${selectedFire.YEAR_SOURCE})` : ''}</div>}
-                {selectedFire.ALARM_DATE && (
-                  <div><strong>Start:</strong> {fireStart(selectedFire.ALARM_DATE)}</div>
-                )}
-                {selectedFire.CONT_DATE && (
-                  <div><strong>Contained:</strong> {fireStart(selectedFire.CONT_DATE)}</div>
-                )}
-                {selectedFire.CAUSE != null && selectedFire.CAUSE !== '' && <div><strong>Cause:</strong> {causeLabel(selectedFire.CAUSE)}</div>}
-                {selectedFire.COMPLEX_NAME && <div><strong>Complex:</strong> {selectedFire.COMPLEX_NAME}</div>}
-              </div>
-              {/* Per-fire DINS damage summary. CAL FIRE only inspects fires
-                  that destroyed structures, so a missing entry means the fire
-                  burned wildland with no buildings affected — that's the most
-                  common case in California. */}
-              <div className="border-t" style={{ paddingTop: 8 }}>
-                <div className="text-xs font-medium text-muted-foreground mb-1">Buildings damaged (CAL FIRE inspections)</div>
-                {selectedFire.YEAR_ != null && Number(selectedFire.YEAR_) < 2013 ? (
-                  <div className="text-xs text-muted-foreground">Building damage records start in 2013.</div>
-                ) : selectedFireDamage ? (
-                  <div className="text-xs space-y-1">
-                    <div><strong>{selectedFireDamage.total.toLocaleString()}</strong> buildings inspected</div>
-                    {selectedFireDamage.destroyed > 0 && <div className="text-red-800">• {selectedFireDamage.destroyed.toLocaleString()} destroyed (&gt;50%)</div>}
-                    {selectedFireDamage.major > 0 && <div className="text-orange-800">• {selectedFireDamage.major.toLocaleString()} major (25–50%)</div>}
-                    {selectedFireDamage.minor > 0 && <div className="text-yellow-800">• {selectedFireDamage.minor.toLocaleString()} minor (10–25%)</div>}
-                    {selectedFireDamage.affected > 0 && <div className="text-green-800">• {selectedFireDamage.affected.toLocaleString()} affected (1–10%)</div>}
-                    {selectedFireDamage.noDamage > 0 && <div className="text-blue-800">• {selectedFireDamage.noDamage.toLocaleString()} inspected, no damage</div>}
-                  </div>
-                ) : (
-                  <div className="text-xs text-muted-foreground">No damaged buildings on record: this fire burned wildland.</div>
-                )}
-              </div>
-              <button
-                onClick={() => onSelect(null)}
-                className="text-sm text-red-800 font-medium underline inline-flex items-center gap-1"
-                style={{ minHeight: 44 }}
-              >
-                <ArrowLeft size={14} aria-hidden="true" /> Back to summary
-              </button>
+              <FireDetails fire={selectedFire} damage={selectedFireDamage} pre={preCounts} onBack={() => onSelect(null)} />
             </>
           ) : (
             <>
@@ -642,12 +683,12 @@ export function History() {
       .then((d: any) => setFootprintIndex(Array.isArray(d?.fires) ? d.fires : []))
       .catch(() => setFootprintIndex([]));
   }, []);
+  // The selected fire's 3D-index entry (null when CAL FIRE inspected none of its buildings, e.g. Garnet 2025).
   const fire3d = useMemo(() => {
-    const year = Number(selectedFire?.YEAR_ ?? selectedYear);
+    if (!selectedFire) return null;
+    const year = Number(selectedFire.YEAR_ ?? selectedYear);
     const sameYear = footprintIndex.filter((f) => f.year === year);
     if (!sameYear.length) return null;
-    // "All fires": the year's fire with the most damaged buildings (owner: the button must always be usable)
-    if (!selectedFire) return sameYear.reduce((a, b) => (damaged(b.counts) > damaged(a.counts) ? b : a));
     const k = key3d(selectedFire.FIRE_NAME);
     // By name first; else by the perimeters that actually contain the fire's inspected buildings (index
     // `perimeters`, built from the DINS points): complexes are split in the perimeter data (LNU 2020 =
@@ -656,9 +697,8 @@ export function History() {
       || sameYear.find((f) => ((f as any).perimeters as string[] | undefined)?.some((n) => key3d(n) === k))
       || null;
   }, [selectedFire, selectedYear, footprintIndex]);
-  const reason3d = !fire3d
-    ? (selectedFire ? 'No 3D building data for this fire (CAL FIRE recorded no damaged buildings).' : `No fire in ${selectedYear} has CAL FIRE building inspections.`)
-    : !selectedFire ? `3D view opens the ${fire3d.name} Fire, which damaged the most buildings in ${selectedYear}. Pick a fire to see another.` : null;
+  // 3D shows the whole year (every inspected building + every perimeter); it works for any year with mapped fires.
+  const yearHas3d = footprintIndex.some((f) => f.year === selectedYear);
   const open3d = () => {
     const m = googleMapRef.current;
     const c = m?.getCenter();
@@ -666,7 +706,6 @@ export function History() {
     setShow3d(true);
   };
   const close3d = useCallback(() => { setShow3d(false); requestAnimationFrame(() => toggle3dRef.current?.focus()); }, []);
-  useEffect(() => { if (!fire3d) setShow3d(false); }, [fire3d]);
   useEffect(() => {
     if (!show3d) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close3d(); };
@@ -679,14 +718,39 @@ export function History() {
   const [showPerimeters, setShowPerimeters] = useState(true);
   const [showDins, setShowDins] = useState(false);
   const [fireData, setFireData] = useState<any>(null); // Filtered features for the selected year
-  // The year's perimeters for the 3D view (already loaded for the 2D map); the 3D fire's own perimeter(s) flagged
-  // `_main` so they draw emphasized. Matched the same way as fire3d: by name, else by the index's `perimeters`.
+  // The year's perimeters for the 3D view (already loaded for the 2D map); the selected fire's own perimeter(s)
+  // flagged `_main` so they draw emphasized. Matched the same way as fire3d: by name, else the index's `perimeters`.
   const perims3d = useMemo(() => {
-    if (!fire3d || !fireData?.features?.length) return [];
-    const keys = new Set<string>([key3d(fire3d.name), ...(((fire3d as any).perimeters as string[] | undefined) || []).map(key3d)]);
-    if (selectedFire) keys.add(key3d(selectedFire.FIRE_NAME));
+    if (!fireData?.features?.length) return [];
+    const keys = new Set<string>(selectedFire ? [key3d(selectedFire.FIRE_NAME), ...(((fire3d as any)?.perimeters as string[] | undefined) || []).map(key3d)] : []);
     return fireData.features.map((f: any) => ({ ...f, properties: { ...f.properties, _main: keys.has(key3d(f.properties?.FIRE_NAME)) } }));
   }, [fireData, fire3d, selectedFire]);
+  const can3d = (fireData?.features?.length ?? 0) > 0 || yearHas3d;
+  const reason3d = can3d ? null : `No fires are mapped for ${selectedYear}, so there is nothing to show in 3D.`;
+  // The 3D view's focus: the selected fire (if it belongs to the year shown), flown to and emphasized.
+  const focus3d = useMemo<Focus3D | null>(() => {
+    if (!selectedFire || Number(selectedFire.YEAR_) !== selectedYear) return null;
+    const name = fire3d?.name || String(selectedFire.FIRE_NAME || 'Unnamed').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+    return { key: keyFor(selectedFire), name, fireId: fire3d?.id ?? null, bbox: bboxOfFeatures(perims3d.filter((f: any) => f.properties._main)) };
+  }, [selectedFire, selectedYear, fire3d, perims3d]);
+  // Fire-level structure counts before DINS (1999-2012 ICS-209-PLUS, CAL FIRE Top 20): fetched once, only when a
+  // pre-2013 fire is opened; matched by name + year, and by the report's origin point lying near the perimeter.
+  const [structureCounts, setStructureCounts] = useState<{ sources: PreCounts['sources']; fires: any[] } | null>(null);
+  const needsCounts = !!selectedFire && Number(selectedFire.YEAR_) < 2013;
+  useEffect(() => {
+    if (!needsCounts || structureCounts) return;
+    apiFetch('/history/structure-counts').then((r) => (r.ok ? r.json() : null)).then((d) => d && setStructureCounts(d)).catch(() => {});
+  }, [needsCounts, structureCounts]);
+  const preCounts = useMemo<PreCounts | null>(() => {
+    if (!needsCounts || !structureCounts) return null;
+    const k = key3d(selectedFire.FIRE_NAME); const y = Number(selectedFire.YEAR_);
+    const feat = (fireData?.features || []).find((f: any) => keyFor(f.properties || {}) === keyFor(selectedFire));
+    const bb = feat ? bboxOfFeatures([feat]) : null;
+    const near = (r: any) => r.lat == null || !bb || (r.lon >= bb[0] - 0.25 && r.lon <= bb[2] + 0.25 && r.lat >= bb[1] - 0.25 && r.lat <= bb[3] + 0.25);
+    const rows = structureCounts.fires.filter((r: any) => r.year === y && key3d(r.name) === k && near(r));
+    return rows.length ? { rows, sources: structureCounts.sources } : null;
+  }, [needsCounts, structureCounts, selectedFire, fireData]);
+  const damage3d = useMemo(() => damageIndex(dinsSummary), [dinsSummary]);
   // Fire name -> FRAP-recorded cause, so a damaged structure's popup can say what
   // started the fire that damaged it.
   const fireCauseByName = useMemo(() => {
@@ -1018,7 +1082,7 @@ export function History() {
                     ref={toggle3dRef}
                     variant={show3d ? 'default' : 'outline'}
                     onClick={() => (show3d ? close3d() : open3d())}
-                    disabled={!show3d && !fire3d}
+                    disabled={!show3d && !can3d}
                     aria-describedby={reason3d ? 'history-3d-reason' : undefined}
                     style={{ minHeight: 44 }}
                   >
@@ -1032,9 +1096,19 @@ export function History() {
               )}
             </CardHeader>
             <CardContent>
-              {show3d && fire3d && (
+              {show3d && (
                 <Suspense fallback={<div className="w-full h-96 rounded-lg border flex items-center justify-center text-sm text-muted-foreground" role="status">Loading 3D view…</div>}>
-                  <History3D fire={fire3d} start={start3d} perimeters={perims3d} />
+                  <History3D
+                    year={selectedYear}
+                    hasBuildings={yearHas3d}
+                    start={start3d}
+                    perimeters={perims3d}
+                    focus={focus3d}
+                    onPickPerimeter={handleOverlaySelect}
+                    fireCard={focus3d ? (
+                      <FireDetails fire={selectedFire} damage={damage3d.get(normFireName(selectedFire.FIRE_NAME))} pre={preCounts} onBack={() => handleOverlaySelect(null)} />
+                    ) : null}
+                  />
                 </Suspense>
               )}
               {/* Google Map — stays mounted under the 3D view so "Back to map" returns to the same place. */}
@@ -1063,6 +1137,7 @@ export function History() {
                       onSelect={handleOverlaySelect}
                       dinsSummary={dinsSummary}
                       loadError={perimError}
+                      preCounts={preCounts}
                     />
                   )}
                   {/* Structure Damage (DINS) — sits on top of the perimeter
