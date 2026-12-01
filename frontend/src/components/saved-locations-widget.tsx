@@ -34,16 +34,17 @@ interface PredictionResult {
 // 5-tier NFDRS → one distinct badge color per tier (Low=green, Moderate=yellow,
 // High=orange, Very High=red, Extreme=dark red). Mirrors my-locations.tsx so
 // the badge looks identical on dashboard sidebar and Locations page.
+// Only classes present in the precompiled index.css work (the *-700/-900 shades are not).
 function colorForLabel(label: string): string {
-  if (label === "Extreme")   return "bg-red-200 text-red-900 border-red-300";
-  if (label === "Very High") return "bg-red-100 text-red-700 border-red-200";
-  if (label === "High")      return "bg-orange-100 text-orange-700 border-orange-200";
-  if (label === "Moderate")  return "bg-yellow-100 text-yellow-700 border-yellow-200";
-  return "bg-green-100 text-green-700 border-green-200";
+  if (label === "Extreme")   return "bg-red-600 text-white border-red-200";
+  if (label === "Very High") return "bg-red-100 text-red-800 border-red-200";
+  if (label === "High")      return "bg-orange-100 text-orange-800 border-orange-200";
+  if (label === "Moderate")  return "bg-yellow-100 text-yellow-800 border-yellow-200";
+  return "bg-green-100 text-green-800 border-green-200";
 }
 
 function dotForLabel(label: string): string {
-  if (label === "Extreme")   return "bg-red-700";
+  if (label === "Extreme")   return "bg-red-600";
   if (label === "Very High") return "bg-red-500";
   if (label === "High")      return "bg-orange-500";
   if (label === "Moderate")  return "bg-yellow-500";
@@ -136,31 +137,33 @@ export function SavedLocationsWidget({ onAddLocation, zoneKey = "county", locati
       <CardHeader className="flex flex-row items-center justify-between pb-3">
         <div>
           <CardTitle className="text-base">My Locations</CardTitle>
-          <p className="text-[11px] text-muted-foreground mt-0.5">Up to 20 locations shown on the maps</p>
+          <p className="text-xs text-muted-foreground" style={{ marginTop: 2 }}>Up to 20 locations shown on the maps</p>
         </div>
         {onAddLocation && (
           <button
             onClick={onAddLocation}
-            className="flex items-center gap-1 text-xs text-muted-foreground hover:text-red-500 transition-colors"
+            className="flex items-center justify-center gap-1 text-sm text-muted-foreground hover:text-red-500 transition-colors rounded-md px-2"
+            style={{ minHeight: 44, minWidth: 44 }}
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="h-4 w-4" />
             Add
           </button>
         )}
       </CardHeader>
       <CardContent>
         {loading ? (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground py-4">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground py-3">
             <Loader2 className="h-4 w-4 animate-spin" /> Loading…
           </div>
         ) : locations.length === 0 ? (
-          <div className="text-center py-6 text-muted-foreground">
+          <div className="text-center text-muted-foreground" style={{ paddingBlock: 24 }}>
             <MapPin className="h-8 w-8 mx-auto mb-2 opacity-30" />
             <p className="text-sm">No saved locations yet.</p>
             {onAddLocation && (
               <button
                 onClick={onAddLocation}
-                className="text-xs text-red-500 hover:underline mt-1"
+                className="text-sm text-red-600 hover:underline px-2"
+                style={{ minHeight: 44 }}
               >
                 Add your first location
               </button>
@@ -180,18 +183,18 @@ export function SavedLocationsWidget({ onAddLocation, zoneKey = "county", locati
                       <span className={`h-2 w-2 rounded-full shrink-0 ${dotForLabel(pred.risk_level)}`} />
                     )}
                     <div className="min-w-0">
-                      <p className="text-sm font-medium truncate">{loc.name}</p>
+                      <p className="text-sm font-medium" style={{ overflowWrap: "anywhere" }}>{loc.name}</p>
                       {loc.address && (
-                        <p className="text-xs text-muted-foreground truncate">{loc.address}</p>
+                        <p className="text-xs text-muted-foreground" style={{ overflowWrap: "anywhere" }}>{loc.address}</p>
                       )}
                     </div>
                   </div>
 
                   <div className="shrink-0">
                     {predicting && !pred ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
+                      <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
                     ) : pred ? (
-                      <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${colorForLabel(pred.risk_level)}`}>
+                      <span className={`text-xs px-2 py-1 rounded-full border ${colorForLabel(pred.risk_level)}`} style={{ fontWeight: 600 }}>
                         {pred.risk_level}
                       </span>
                     ) : null}
