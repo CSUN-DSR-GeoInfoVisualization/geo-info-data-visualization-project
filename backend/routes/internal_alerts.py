@@ -1398,6 +1398,10 @@ def _fetch_open_shelters():
             compute_fn=_compute_shelters,
             db_freshness_seconds=CACHE_TTL * 2,
         )
+        if isinstance(data, dict) and data.get("source_status") == "down":
+            logger.error("shelters fetch failed: all shelter sources down (%s) — shelter-opened alerts will skip this tick",
+                         "; ".join(f"{s.get('name')}: {s.get('error')}" for s in data.get("sources") or []))
+            return []
         # /api/shelters returns GeoJSON features OR a flat list depending on
         # the cache helper shape; handle both. Normalize to the flat row
         # format internal_alerts expects (lat/lon at top level).
