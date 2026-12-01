@@ -79,6 +79,13 @@ def trial(name, add_fn, cols, cst, out, n_boot=300, data=f"{B}/merged_v38.csv", 
     finally:
         T.build_inputs = _bi
     filled = {c: round(float(dev[c].notna().mean()), 3) for c in cols}
+    # gate (lesson 15, 2026-11-30): an input must not encode the calendar year (D38's first cap did, and the
+    # models learned the year trend instead of burn history)
+    yr = pd.to_numeric(dev["acq_date"].astype(str).str[:4], errors="coerce")
+    year_corr = {c: round(float(pd.to_numeric(dev[c], errors="coerce").corr(yr)), 3) for c in cols}
+    bad = {c: r for c, r in year_corr.items() if abs(r) > 0.3}
+    if bad:
+        raise SystemExit(f"{name}: input encodes the calendar year {bad}; fix the input before trialling it")
     cols0, cst0 = list(T.COLS), list(T.CST)
     S = {}
     try:
@@ -94,7 +101,7 @@ def trial(name, add_fn, cols, cst, out, n_boot=300, data=f"{B}/merged_v38.csv", 
     ok = ~np.isnan(S["with"]) & ~np.isnan(S["without"])
     designs = {"all rows": ok, "established": ok & (ct != "same_place_day"),
                "fires vs random spots": ok & ((dev["fire"].values == 1) | (ct == "spatial"))}
-    res = {"candidate": name, "inputs": cols, "in parts": list(parts), "filled share": filled}
+    res = {"candidate": name, "inputs": cols, "in parts": list(parts), "filled share": filled, "correlation with year": year_corr}
     for dn, m in designs.items():
         d = dev[m]
         yy, ww, gg, ee = y[m], T._population_weights(d), g[m], ev[m]
