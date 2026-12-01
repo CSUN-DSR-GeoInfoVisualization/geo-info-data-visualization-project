@@ -288,12 +288,12 @@ def raw_grid(date, get_feature, fuel=None, power=None):
     _progress("weather", 0, len(cells))
     budget = {}  # one Open-Meteo pacing budget for the whole build
     cw = L.cell_weather(cells, ds, state=budget)
-    for k in ("air_temp_encoded", "wind", "humidity"):
+    for k in ("air_temp_encoded", "wind", "humidity", "om_rh_max"):
         df[k] = [cw.get(L.cell_of(*t), {}).get(k, np.nan) for t in tiles]
 
     _progress("earth-engine")
     rt = L.rtma_event_grid(ds, tiles)
-    for k in ("rtma_gust_event", "rtma_offshore_event", "rtma_rh_min_event", "rtma_vpd_max_event"):
+    for k in ("rtma_gust_event", "rtma_offshore_event", "rtma_rh_min_event", "rtma_vpd_max_event", "rtma_rh_max_night"):
         df[k] = [rt.get(i, {}).get(k, np.nan) for i in range(len(tiles))]
     corr_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "forecast_correction_v0.json")
     corr = json.load(open(corr_path))
@@ -380,8 +380,24 @@ def build_grid(date, get_feature, fuel=None, power=None):
             "official": {k: (None if pd.isna(r.get(c)) else round(float(r.get(c)), 1))
                          for k, c in (("erc", "bench_erc"), ("bi", "bench_bi"),
                                       ("fm100", "gridmet_fm100"), ("fm1000", "gridmet_fm1000"))}}
-    return {"date": str(date), "model": art["meta"].get("version", "v3.5"), "built_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-            "tiles": tiles, "inputs_filled_mean": round(float(filled.mean()), 3)}, fuel
+    payload = {"date": str(date), "model": art["meta"].get("version", "v3.5"), "built_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+               "tiles": tiles, "inputs_filled_mean": round(float(filled.mean()), 3)}
+    # v3.9 shadow (2026-12-01): scored beside the live model, never shown, until the gates promote it.
+    # Compact [probability, percentile] per tile keeps the cached grid row small. Never fails the build.
+    try:
+        from ml import v39
+        if os.path.exists(v39.ARTIFACT):
+            _progress("v39-shadow")
+            sh, info = v39.score(raw, date)
+            for i, r in raw.iterrows():
+                key = f"{r.lat:.1f},{r.lon:.1f}"
+                if key in tiles and np.isfinite(sh.probability[i]):
+                    tiles[key]["v39"] = [float(f"{sh.probability[i]:.4g}"), round(float(sh.percentile[i]), 1)]
+            payload["v39_shadow"] = info
+    except Exception as e:
+        logger.warning("v35 grid: v3.9 shadow scoring failed: %s", e)
+        payload["v39_shadow"] = {"error": str(e)[:200]}
+    return payload, fuel
 
 
 def lookup(grid, lat, lon):

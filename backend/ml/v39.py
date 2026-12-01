@@ -24,7 +24,9 @@ import pandas as pd
 from ml import gates, train_ab as T
 from ml.absolute_risk import _logit
 
-B = "/home/cohedo/firescope_backfill"
+B = "/home/cohedo/firescope_backfill"  # research backfill files (training only; never read by the live path)
+ARTIFACT = os.path.join(os.path.dirname(__file__), "models", "v39_ab.pkl")
+STATIC_DIR = os.path.join(os.path.dirname(__file__), "..", "data", "v39_static")
 BETA = 3.0
 PLACE_CTL = ("spatial", "same_season")
 DAY_CTL = ("same_place", "same_place_day")
@@ -89,6 +91,42 @@ class CaseCrossover:
         s = self.raw(X)
         p = self.iso.predict(s) * (1.0 + 1e-6 / (1.0 + np.exp(-s)))  # iso_keep_order: ranking kept
         return np.c_[1 - p, p]
+
+
+def live_columns(df, date):
+    """The four v3.9 inputs for live tiles: yearly per-tile file (scripts/v39_static_tiles.py) + overnight humidity
+    = mean of RTMA night max (00-07 PT) and Open-Meteo daily max RH (lag-matched sources; parity checked)."""
+    path = os.path.join(STATIC_DIR, f"tiles_{date.year}.json")
+    if not os.path.exists(path):  # e.g. January before the new year's file: last year's values, never blanks
+        path = os.path.join(STATIC_DIR, f"tiles_{date.year - 1}.json")
+    st = json.load(open(path))["tiles"] if os.path.exists(path) else {}
+    for c in ("years_since_fire", "wet_pct", "tree_stress"):
+        df[c] = [(st.get(f"{la:.1f},{lo:.1f}") or {}).get(c, np.nan) for la, lo in zip(df["lat"], df["lon"])]
+    srcs = [pd.to_numeric(df[c], errors="coerce") for c in ("rtma_rh_max_night", "om_rh_max") if c in df]
+    df["rh_max_overnight"] = pd.concat(srcs, axis=1).mean(axis=1) if srcs else np.nan
+    return df, os.path.basename(path)
+
+
+_loaded = {}
+
+
+def score(raw, date):
+    """Live tiles -> (DataFrame probability / percentile, info dict). Same percentile scale as v3.5-v3.7."""
+    if "a" not in _loaded:
+        _loaded["a"] = joblib.load(ARTIFACT)
+    art = _loaded["a"]
+    m = art["model"]
+    d = T.build_inputs(raw.copy(), art["weights"])
+    d, static = live_columns(d, date)
+    X = d[m.cols].values.astype(float)
+    p = m.predict_proba(X)[:, 1]
+    region = gates.region_of(d["lat"].values, pd.to_numeric(d["elevation"]).values)
+    pct = np.array([np.interp(pi, art["climatology"][r], np.arange(101)) if r in art["climatology"] else np.nan
+                    for pi, r in zip(p, region)])
+    info = {"version": art["meta"]["version"], "static_file": static,
+            "filled": {c: round(float(d[c].notna().mean()), 3) for c in NEW},
+            "inputs_filled_mean": round(float(d[m.cols].notna().mean(axis=1).mean()), 3)}
+    return pd.DataFrame({"probability": p, "percentile": pct}, index=d.index), info
 
 
 def train(out, scores=f"{B}/v39d_recipe_scores.npz"):
