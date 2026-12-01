@@ -187,6 +187,38 @@ def build_fire(con, inc, no_damage):
     return body, gz, len(rows)
 
 
+def combine_year(year, index=None):
+    """One year's fires merged into a single gzip body for the 3D view's "All fires": structures
+    concatenated (each with `f`, its fire's position in `fires`), feature `s` offsets shifted.
+    Built from the per-fire files on request (no duplicate data in the repo)."""
+    entries = [f for f in (index or load_index())["fires"] if f.get("year") == year]
+    fires, structures, features = [], [], []
+    counts = {c: 0 for c in CLASSES.values()}
+    for e in sorted(entries, key=lambda e: e["id"]):
+        path = path_for(e["year"], e["id"])
+        if not os.path.exists(path):
+            continue
+        with gzip.open(path, "rb") as fh:
+            body = json.loads(fh.read())
+        k, off = len(fires), len(structures)
+        fires.append({"id": e["id"], "name": body["fire"], "incident": body.get("incident"),
+                      "started": body.get("started"), "counts": body["counts"], "bbox": body.get("bbox"),
+                      "perimeters": e.get("perimeters", [])})
+        for st in body["structures"]:
+            st["f"] = k
+            structures.append(st)
+        for ft in body["features"]:
+            ft["properties"]["s"] += off
+            features.append(ft)
+        for c, n in body["counts"].items():
+            counts[c] = counts.get(c, 0) + n
+    boxes = [f["bbox"] for f in fires if f["bbox"]]
+    bbox = [min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)] if boxes else None
+    out = {"type": "FeatureCollection", "year": year, "fires": fires, "counts": counts, "bbox": bbox,
+           "overture_release": OVERTURE_RELEASE, "structures": structures, "features": features}
+    return gzip.compress(json.dumps(out, separators=(",", ":")).encode(), compresslevel=6, mtime=0)
+
+
 def build(selectors=None, everything=False, force=False):
     os.makedirs(FOOTPRINT_DIR, exist_ok=True)
     incs = incidents()

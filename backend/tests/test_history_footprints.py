@@ -79,3 +79,39 @@ def test_link_records_perimeters_that_hold_the_fires_buildings(tmp_path, monkeyp
               open(perims / "perimeters_2020.json", "w"))
     fp.link(str(perims))
     assert json.load(open(fp.INDEX_PATH))["fires"][0]["perimeters"] == ["HENNESSEY"]  # STRAY holds 1 point < 3
+
+
+def test_year_merges_every_fire_and_offsets_structure_indexes(tmp_path, client):
+    other = {**FIRE, "fire": "Franklin", "counts": {"Destroyed": 0, "Major": 1, "Minor": 0, "Affected": 0, "No Damage": 0},
+             "structures": [{"damage": "Major"}],
+             "features": [{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-118.7, 34.0]},
+                           "properties": {"damage": "Major", "s": 0}}]}
+    (tmp_path / "2025_franklin.geojson.gz").write_bytes(gzip.compress(json.dumps(other).encode()))
+    idx = json.loads((tmp_path / "index.json").read_text())
+    idx["fires"].append({"id": "franklin", "year": 2025, "name": "Franklin", "counts": other["counts"], "bytes": 1})
+    (tmp_path / "index.json").write_text(json.dumps(idx))
+    r = client.get("/api/history/footprints/year?year=2025")
+    assert r.status_code == 200 and r.headers["Content-Encoding"] == "gzip"
+    d = json.loads(gzip.decompress(r.data))
+    assert [f["name"] for f in d["fires"]] == ["Eaton", "Franklin"]
+    assert d["counts"]["Destroyed"] == 1 and d["counts"]["Major"] == 1 and d["counts"]["No Damage"] == 1
+    assert len(d["structures"]) == 3 and [s["f"] for s in d["structures"]] == [0, 0, 1]
+    franklin = [f for f in d["features"] if f["properties"]["damage"] == "Major"][0]
+    assert d["structures"][franklin["properties"]["s"]]["damage"] == "Major"  # index shifted past Eaton's 2
+
+
+def test_year_without_data_is_404_and_bad_year_400(client):
+    assert client.get("/api/history/footprints/year?year=1990").status_code == 404
+    assert client.get("/api/history/footprints/year?year=../x").status_code == 400
+
+
+def test_structure_counts_served_with_sources(tmp_path, monkeypatch, client):
+    from data import structure_counts as sc
+    from routes import history
+    p = tmp_path / "pre2013.json"
+    p.write_text(json.dumps({"sources": {"ics209": {"name": "ICS-209-PLUS"}},
+                             "fires": [{"name": "CEDAR", "year": 2003, "destroyed": 2820, "source": "ics209"}]}))
+    monkeypatch.setattr(sc, "OUT", str(p))
+    history._COUNTS_MEMO.clear()
+    d = client.get("/api/history/structure-counts").get_json()
+    assert d["fires"][0]["destroyed"] == 2820 and "ics209" in d["sources"]
