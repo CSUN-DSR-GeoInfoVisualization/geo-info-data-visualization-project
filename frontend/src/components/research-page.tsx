@@ -1025,7 +1025,7 @@ function ResearchMapView() {
                           >Open in Google Maps</a>
                         </div>
                       )}
-                      <div style={{ paddingTop: 4 }}>Source: <a href="https://data.ca.gov/" target="_blank" rel="noopener noreferrer" style={{ textDecoration: "underline" }}>CalOES CA Shelter system</a></div>
+                      <div style={{ paddingTop: 4 }}>Source: {selectedShelter.source === 'red_cross' ? 'American Red Cross open shelters' : 'FEMA National Shelter System'}</div>
                     </div>
                   </div>
                 )}
