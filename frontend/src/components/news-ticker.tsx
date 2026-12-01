@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Flame } from "lucide-react";
+import { Fire } from "@phosphor-icons/react";
 import { fetchNews, type NewsArticleDTO } from "../services/newsApi";
 
 export function NewsTicker() {
@@ -30,7 +30,7 @@ export function NewsTicker() {
   return (
     <div className="ticker flex items-center gap-3 rounded-lg border bg-card px-3 py-1 overflow-hidden">
       <div className="flex items-center gap-1.5 shrink-0 text-red-600">
-        <Flame className="h-4 w-4" />
+        <Fire className="h-4 w-4" />
         <span className="text-xs" style={{ fontWeight: 600 }}>Breaking</span>
       </div>
       <div className="w-px h-4 bg-border shrink-0" />

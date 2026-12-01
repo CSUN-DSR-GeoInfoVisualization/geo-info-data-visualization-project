@@ -1,4 +1,4 @@
-import { ShieldAlert, Flame, Home, Building2 } from "lucide-react";
+import { ShieldWarning, Fire, Buildings, PersonSimpleRun, HouseLine, Bank } from "@phosphor-icons/react";
 
 /**
  * Shared legend for any page that renders FireScope shelter + evacuation
@@ -46,21 +46,21 @@ export function ShelterEvacLegend({
       {showEvacZones && (
         <div className={compact ? "" : "space-y-1.5"}>
           {!compact && <div className="font-medium" style={{ color: SUB }}>Evacuation zones</div>}
-          <LegendRow swatchColor={EVAC_ORDER}            icon={<ShieldAlert className="h-3 w-3 text-white" />} label="Order: leave now" />
-          <LegendRow swatchColor={EVAC_WARNING}          icon={<ShieldAlert className="h-3 w-3 text-white" />} label="Warning: be ready to leave" />
-          <LegendRow swatchColor={EVAC_SHELTER_IN_PLACE} icon={<ShieldAlert className="h-3 w-3 text-white" />} label="Shelter in place: stay indoors" />
-          <LegendRow swatchColor={EVAC_ADVISORY}         icon={<ShieldAlert className="h-3 w-3 text-white" />} label="Advisory" />
+          <LegendRow swatchColor={EVAC_ORDER}            icon={<ShieldWarning className="h-3 w-3 text-white" />} label="Order: leave now" />
+          <LegendRow swatchColor={EVAC_WARNING}          icon={<ShieldWarning className="h-3 w-3 text-white" />} label="Warning: be ready to leave" />
+          <LegendRow swatchColor={EVAC_SHELTER_IN_PLACE} icon={<ShieldWarning className="h-3 w-3 text-white" />} label="Shelter in place: stay indoors" />
+          <LegendRow swatchColor={EVAC_ADVISORY}         icon={<ShieldWarning className="h-3 w-3 text-white" />} label="Advisory" />
         </div>
       )}
 
       {showShelters && (
         <div className={compact ? "" : "space-y-1.5"}>
           {!compact && <div className="font-medium" style={{ color: SUB }}>Open shelters</div>}
-          <LegendRow swatchColor="rgb(59, 130, 246)" icon={<Home className="h-3 w-3 text-white" />} label="Evacuation shelter" />
-          <LegendRow swatchColor="rgb(34, 197, 94)"  icon={<Home className="h-3 w-3 text-white" />} label="Post-impact shelter" />
-          <LegendRow swatchColor="rgb(147, 51, 234)" icon={<Home className="h-3 w-3 text-white" />} label="Both uses" />
-          {!compact && <LegendRow swatchColor="#dc2626" icon={<Flame className="h-3 w-3 text-white" />}    label="Active fire area" />}
-          {!compact && <LegendRow swatchColor="#9ca3af" icon={<Building2 className="h-3 w-3 text-white" />} label="Other facility" />}
+          <LegendRow swatchColor="rgb(59, 130, 246)" icon={<PersonSimpleRun className="h-3 w-3 text-white" />} label="Evacuation shelter" />
+          <LegendRow swatchColor="rgb(34, 197, 94)"  icon={<HouseLine className="h-3 w-3 text-white" />} label="Post-impact shelter" />
+          <LegendRow swatchColor="rgb(147, 51, 234)" icon={<Bank className="h-3 w-3 text-white" />} label="Both uses" />
+          {!compact && <LegendRow swatchColor="#dc2626" icon={<Fire className="h-3 w-3 text-white" />}    label="Active fire area" />}
+          {!compact && <LegendRow swatchColor="#9ca3af" icon={<Buildings className="h-3 w-3 text-white" />} label="Other facility" />}
         </div>
       )}
     </div>

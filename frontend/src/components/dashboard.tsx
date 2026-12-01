@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Thermometer, Droplets, Wind, Eye, MapPin, Info } from "lucide-react";
+import { ThermometerHot, Drop, Wind, Eye, MapPin, Info } from "@phosphor-icons/react";
 import { RiskLevelBadge, RiskLevel } from "./risk-level-badge";
 import { ConditionCard } from "./condition-card";
 import { RiskChart } from "./risk-chart";
@@ -325,14 +325,14 @@ export function Dashboard({ onAddLocation }: DashboardProps) {
             title="Temperature"
             value={value(weather?.temperature)}
             unit="°F"
-            icon={Thermometer}
+            icon={ThermometerHot}
             trendValue={note("Hotter air dries out vegetation")}
           />
           <ConditionCard
             title="Humidity"
             value={value(weather?.humidity)}
             unit="%"
-            icon={Droplets}
+            icon={Drop}
             trendValue={note("Lower humidity means drier, more flammable vegetation")}
           />
           <ConditionCard

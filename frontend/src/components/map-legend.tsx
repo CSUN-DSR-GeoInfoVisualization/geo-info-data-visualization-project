@@ -1,3 +1,4 @@
+import { Bank, HouseLine, Info, PersonSimpleRun } from "@phosphor-icons/react";
 import { RISK_TIERS_ASC } from "../lib/riskTiers";
 
 /**
@@ -47,7 +48,7 @@ export function MapLegend({ showHowTo = true, showCluster = true }: MapLegendPro
           {/* Evacuation Shelters */}
           <div className="flex items-center gap-2 p-2 rounded hover:bg-gray-100">
             <div className="w-6 h-6 rounded-full flex items-center justify-center" style={{ backgroundColor: 'rgb(59, 130, 246)' }}>
-              <span className="text-base">🏃</span>
+              <PersonSimpleRun size={16} color="white" aria-hidden="true" />
             </div>
             <div>
               <div><strong>Evacuation Shelter</strong></div>
@@ -58,7 +59,7 @@ export function MapLegend({ showHowTo = true, showCluster = true }: MapLegendPro
           {/* Post-Impact Shelters */}
           <div className="flex items-center gap-2 p-2 rounded hover:bg-gray-100">
             <div className="w-6 h-6 rounded-full flex items-center justify-center" style={{ backgroundColor: 'rgb(34, 197, 94)' }}>
-              <span className="text-base">🏠</span>
+              <HouseLine size={16} color="white" aria-hidden="true" />
             </div>
             <div>
               <div><strong>Post-Impact Shelter</strong></div>
@@ -69,7 +70,7 @@ export function MapLegend({ showHowTo = true, showCluster = true }: MapLegendPro
           {/* Both */}
           <div className="flex items-center gap-2 p-2 rounded hover:bg-gray-100">
             <div className="w-6 h-6 rounded-full flex items-center justify-center" style={{ backgroundColor: 'rgb(147, 51, 234)' }}>
-              <span className="text-base">🏛️</span>
+              <Bank size={16} color="white" aria-hidden="true" />
             </div>
             <div>
               <div><strong>Dual-Purpose Shelter</strong></div>
@@ -138,7 +139,7 @@ export function MapLegend({ showHowTo = true, showCluster = true }: MapLegendPro
       {showHowTo && (
         <div className="mt-4 pt-4 border-t border-gray-200">
           <p className="text-sm text-muted-foreground">
-            💡 <strong>How to use:</strong> Click blue clusters to zoom in. Click individual shelters to see capacity, accessibility, and amenities. Drag to pan, scroll to zoom. FEMA - National Shelter System Facilities
+            <Info size={16} aria-hidden="true" className="inline-block align-text-bottom mr-1" /><strong>How to use:</strong> Click blue clusters to zoom in. Click individual shelters to see capacity, accessibility, and amenities. Drag to pan, scroll to zoom. FEMA - National Shelter System Facilities
           </p>
         </div>
       )}

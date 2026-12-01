@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Buildings, CloudRain, Compass, Drop, Leaf, Lightning, Mountains, RoadHorizon, Sun, ThermometerHot, TreeEvergreen, UsersThree, Wind, type Icon } from "@phosphor-icons/react";
 
 /**
  * v3.5 per-zone detail: real-world chance, percentile vs ordinary days, the model's
@@ -24,27 +25,27 @@ const fmt = (v: number | null | undefined, digits: number, unit = "") =>
 const signed = (v: number | null | undefined, digits: number, unit: string) =>
   typeof v === "number" && Number.isFinite(v) ? `${v > 0 ? "+" : ""}${v.toFixed(digits)}${unit}` : "—";
 
-// [key, label, hint, render]; the first four are shown by default (highest-weight inputs)
-const INPUTS: [InputKey, string, string, (v: number | null | undefined) => string][] = [
-  ["gust_event", "💨 Peak gust", "Strongest gust, today and yesterday", (v) => fmt(v, 1, " m/s")],
-  ["rh_min_event", "💧 Lowest humidity", "Driest hour, today and yesterday", (v) => fmt(v, 0, "%")],
-  ["fm100", "🪵 100-hour fuel moisture", "Dead branches 1-3 in; lower = drier", (v) => fmt(v, 1, "%")],
-  ["rain_7d", "🌧️ Rain, last 7 days", "Recent rain wets fuels", (v) => fmt(v, 1, " mm")],
-  ["offshore_event", "🌬️ Offshore wind push", "Santa Ana / Diablo direction; above 0 = offshore", (v) => fmt(v, 1, " m/s")],
-  ["vpd_max_event", "☀️ Peak drying power (VPD)", "How hard the air pulls moisture from fuel", (v) => fmt(v, 2, " kPa")],
-  ["fm1000", "🌲 1000-hour fuel moisture", "Logs 3-8 in; the slow, seasonal dryness", (v) => fmt(v, 1, "%")],
-  ["temp_anom", "🌡️ Temperature vs normal", "Compared with 1991-2020 for this month", (v) => signed(typeof v === "number" ? v * 1.8 : v, 1, "°F")],
-  ["rh_anom", "💦 Humidity vs normal", "Compared with 1991-2020 for this month", (v) => signed(v, 0, " pts")],
-  ["soil", "🟫 Soil moisture", "Top soil layer, volumetric", (v) => fmt(typeof v === "number" ? v * 100 : v, 0, "%")],
-  ["slope", "⛰️ Slope", "Fire runs faster uphill", (v) => fmt(v, 0, "°")],
-  ["southness", "🧭 Sun exposure", "South-facing slopes dry out first",
+// [key, icon, label, hint, render]; the first four are shown by default (highest-weight inputs)
+const INPUTS: [InputKey, Icon, string, string, (v: number | null | undefined) => string][] = [
+  ["gust_event", Wind, "Peak gust", "Strongest gust, today and yesterday", (v) => fmt(v, 1, " m/s")],
+  ["rh_min_event", Drop, "Lowest humidity", "Driest hour, today and yesterday", (v) => fmt(v, 0, "%")],
+  ["fm100", Drop, "100-hour fuel moisture", "Dead branches 1-3 in; lower = drier", (v) => fmt(v, 1, "%")],
+  ["rain_7d", CloudRain, "Rain, last 7 days", "Recent rain wets fuels", (v) => fmt(v, 1, " mm")],
+  ["offshore_event", Wind, "Offshore wind push", "Santa Ana / Diablo direction; above 0 = offshore", (v) => fmt(v, 1, " m/s")],
+  ["vpd_max_event", Sun, "Peak drying power (VPD)", "How hard the air pulls moisture from fuel", (v) => fmt(v, 2, " kPa")],
+  ["fm1000", Drop, "1000-hour fuel moisture", "Logs 3-8 in; the slow, seasonal dryness", (v) => fmt(v, 1, "%")],
+  ["temp_anom", ThermometerHot, "Temperature vs normal", "Compared with 1991-2020 for this month", (v) => signed(typeof v === "number" ? v * 1.8 : v, 1, "°F")],
+  ["rh_anom", Drop, "Humidity vs normal", "Compared with 1991-2020 for this month", (v) => signed(v, 0, " pts")],
+  ["soil", Drop, "Soil moisture", "Top soil layer, volumetric", (v) => fmt(typeof v === "number" ? v * 100 : v, 0, "%")],
+  ["slope", Mountains, "Slope", "Fire runs faster uphill", (v) => fmt(v, 0, "°")],
+  ["southness", Compass, "Sun exposure", "South-facing slopes dry out first",
     (v) => (typeof v === "number" ? (v > 0.33 ? "South-facing" : v < -0.33 ? "North-facing" : "East/West") : "—")],
-  ["built", "🏙️ Built-up area", "Share of built-up surface (GHSL + NLCD)", (v) => (typeof v === "number" ? `${Math.round(v * 100)}%` : "—")],
-  ["pop_log", "🏘️ People within 1 km", "Most fires are started by people", (v) => (typeof v === "number" ? Math.round(Math.expm1(v)).toLocaleString() : "—")],
-  ["road_m", "🛣️ Nearest road", "Roadsides are common ignition points", (v) => (typeof v === "number" ? (v >= 1000 ? `${(v / 1000).toFixed(1)} km` : `${Math.round(v)} m`) : "—")],
-  ["tline_m", "⚡ Nearest power line", "Transmission lines (CEC + HIFLD)", (v) => (typeof v === "number" ? (v >= 1000 ? `${(v / 1000).toFixed(1)} km` : `${Math.round(v)} m`) : "—")],
-  ["veg_anom", "🌾 Greenness vs normal", "Vegetation (NDVI) compared with 2003-2020; below 0 = drier, cured fuel", (v) => signed(v, 2, "")],
-  ["wildland", "🌲 Wildland", "Burnable land cover (NLCD + MODIS)", (v) => (typeof v === "number" ? (v >= 0.75 ? "Wildland" : v <= 0.25 ? "Developed / farmland" : "Mixed") : "—")],
+  ["built", Buildings, "Built-up area", "Share of built-up surface (GHSL + NLCD)", (v) => (typeof v === "number" ? `${Math.round(v * 100)}%` : "—")],
+  ["pop_log", UsersThree, "People within 1 km", "Most fires are started by people", (v) => (typeof v === "number" ? Math.round(Math.expm1(v)).toLocaleString() : "—")],
+  ["road_m", RoadHorizon, "Nearest road", "Roadsides are common ignition points", (v) => (typeof v === "number" ? (v >= 1000 ? `${(v / 1000).toFixed(1)} km` : `${Math.round(v)} m`) : "—")],
+  ["tline_m", Lightning, "Nearest power line", "Transmission lines (CEC + HIFLD)", (v) => (typeof v === "number" ? (v >= 1000 ? `${(v / 1000).toFixed(1)} km` : `${Math.round(v)} m`) : "—")],
+  ["veg_anom", Leaf, "Greenness vs normal", "Vegetation (NDVI) compared with 2003-2020; below 0 = drier, cured fuel", (v) => signed(v, 2, "")],
+  ["wildland", TreeEvergreen, "Wildland", "Burnable land cover (NLCD + MODIS)", (v) => (typeof v === "number" ? (v >= 0.75 ? "Wildland" : v <= 0.25 ? "Developed / farmland" : "Mixed") : "—")],
 ];
 
 const labelStyle = { fontSize: 10, textTransform: "uppercase" as const, letterSpacing: 0.5, color: "#6b7280", marginBottom: 6 };
@@ -85,9 +86,9 @@ export function ZoneV35Details({ zone }: { zone: V35Zone }) {
 
       <div style={labelStyle}>Fire weather and fuels</div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 6 }}>
-        {shown.map(([k, label, hint, render]) => (
+        {shown.map(([k, RowIcon, label, hint, render]) => (
           <div key={k} style={rowStyle}>
-            <span><strong>{label}:</strong><br /><span style={{ color: "#6b7280", fontSize: 11 }}>{hint}</span></span>
+            <span><strong><RowIcon size={14} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> {label}:</strong><br /><span style={{ color: "#6b7280", fontSize: 11 }}>{hint}</span></span>
             <span style={num}>{render(zone.inputs?.[k])}</span>
           </div>
         ))}

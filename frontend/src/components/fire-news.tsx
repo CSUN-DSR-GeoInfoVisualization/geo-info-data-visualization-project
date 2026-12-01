@@ -1,16 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
-import {
-  Newspaper,
-  Clock,
-  ExternalLink,
-  AlertTriangle,
-  Flame,
-  Shield,
-  BookOpen,
-  Search,
-  Loader2,
-} from "lucide-react";
+import { Newspaper, Clock, ArrowSquareOut, Warning, Fire, Shield, BookOpen, MagnifyingGlass, CircleNotch } from "@phosphor-icons/react";
 import { Card, CardContent, CardHeader } from "./ui/card";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
@@ -221,8 +211,8 @@ export function FireNews() {
 
   const categories = [
     { id: "all" as const, label: "All News", icon: Newspaper },
-    { id: "breaking" as const, label: "Breaking", icon: AlertTriangle },
-    { id: "updates" as const, label: "Updates", icon: Flame },
+    { id: "breaking" as const, label: "Breaking", icon: Warning },
+    { id: "updates" as const, label: "Updates", icon: Fire },
     { id: "safety" as const, label: "Safety", icon: Shield },
     { id: "research" as const, label: "Research", icon: BookOpen },
   ];
@@ -405,7 +395,7 @@ export function FireNews() {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" type="button" style={TAP}>
-              <ExternalLink className="h-4 w-4 shrink-0" />
+              <ArrowSquareOut className="h-4 w-4 shrink-0" />
               Official agency sites
             </Button>
           </DropdownMenuTrigger>
@@ -413,7 +403,7 @@ export function FireNews() {
             {EXTERNAL_SOURCE_LINKS.map((link) => (
               <DropdownMenuItem key={link.href} asChild>
                 <a href={link.href} target="_blank" rel="noopener noreferrer" className="cursor-pointer">
-                  <ExternalLink className="h-4 w-4" />
+                  <ArrowSquareOut className="h-4 w-4" />
                   {link.label}
                 </a>
               </DropdownMenuItem>
@@ -424,7 +414,7 @@ export function FireNews() {
 
       {usingFallback && (
         <Alert style={{ borderColor: "#fde68a", background: "#fffbeb" }}>
-          <AlertTriangle className="h-4 w-4" style={{ color: "#b45309" }} />
+          <Warning className="h-4 w-4" style={{ color: "#b45309" }} />
           <AlertDescription style={{ color: "#92400e" }}>
             <strong>Live news is unavailable right now, so these are sample articles, not real events.</strong>{" "}
             For current warnings, use the official agency sites above, or reload this page to try again.
@@ -435,7 +425,7 @@ export function FireNews() {
       {/* Sample data never gets the "Live" banner: a fake breaking warning would mislead. */}
       {breakingNews.length > 0 && !usingFallback && (
         <Alert className="border-red-200 bg-red-50">
-          <AlertTriangle className="h-4 w-4" />
+          <Warning className="h-4 w-4" />
           <AlertDescription>
             <div className="flex items-start justify-between gap-2 w-full">
               <div className="min-w-0 flex-1">
@@ -459,7 +449,7 @@ export function FireNews() {
         <CardContent className="pt-6">
           <div className="flex flex-col md:flex-row gap-4">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+              <MagnifyingGlass className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
               <Input
                 type="search"
                 aria-label="Search loaded articles by title, text or source"
@@ -495,9 +485,8 @@ export function FireNews() {
       </Card>
 
       {loadingRecent ? (
-        // animate-spin has no @keyframes in the compiled CSS; animate-pulse does.
         <div className="flex flex-col items-center gap-3 py-16 text-muted-foreground" role="status">
-          <Loader2 className="h-10 w-10 animate-pulse" aria-hidden="true" />
+          <CircleNotch className="h-10 w-10 animate-spin" aria-hidden="true" />
           <p className="text-sm">Loading fire news…</p>
         </div>
       ) : (
@@ -535,7 +524,7 @@ export function FireNews() {
             <div className="space-y-4">
               <div className="flex items-center gap-2">
                 <div className="rounded-lg bg-red-100" style={{ padding: 6 }}>
-                  <AlertTriangle className="h-4 w-4 text-red-600" aria-hidden="true" />
+                  <Warning className="h-4 w-4 text-red-600" aria-hidden="true" />
                 </div>
                 <h2 className="text-lg" style={SEMIBOLD}>Breaking, past 7 days</h2>
                 <Badge variant="outline" className="bg-red-50 border-red-200 text-xs" style={{ color: "#b91c1c" }}>
@@ -612,7 +601,7 @@ export function FireNews() {
                       >
                         {loadingOlder ? (
                           <>
-                            <Loader2 className="h-4 w-4 mr-2 animate-pulse inline" aria-hidden="true" />
+                            <CircleNotch className="h-4 w-4 mr-2 animate-spin inline" aria-hidden="true" />
                             Loading…
                           </>
                         ) : (

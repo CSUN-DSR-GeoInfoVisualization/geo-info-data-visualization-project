@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, lazy, Suspense } from "react";
-import { Bell, Menu, Settings, Search, LogOut } from "lucide-react";
+import { BellRinging, List, Gear, MagnifyingGlass, SignOut } from "@phosphor-icons/react";
 import { GooeyNav } from "./components/GooeyNav";
 import { FireScopeBrandMark } from "./components/firescope-brand";
 import { Button } from "./components/ui/button";
@@ -296,7 +296,7 @@ export default function App() {
                 {!isGuest && (
                   <>
                     <Button variant="ghost" size="sm" className="fs-touch" onClick={() => goToSettings("notifications")} title="Alert preferences" aria-label="Alert preferences">
-                      <Bell className="h-4 w-4" aria-hidden="true" />
+                      <BellRinging className="h-4 w-4" aria-hidden="true" />
                     </Button>
                     <Button
                       variant="ghost"
@@ -307,7 +307,7 @@ export default function App() {
                       aria-label="Settings"
                       aria-current={currentPage === "settings" ? "page" : undefined}
                     >
-                      <Settings className="h-4 w-4" aria-hidden="true" />
+                      <Gear className="h-4 w-4" aria-hidden="true" />
                     </Button>
                   </>
                 )}
@@ -320,7 +320,7 @@ export default function App() {
                   title={isGuest ? "Exit guest mode" : "Sign out"}
                   aria-label={isGuest ? "Exit guest mode" : "Sign out"}
                 >
-                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  <SignOut className="h-4 w-4" aria-hidden="true" />
                 </Button>
 
                 <DropdownMenu
@@ -336,7 +336,7 @@ export default function App() {
                       aria-label="Open navigation menu"
                       id="mobile-navigation-trigger"
                     >
-                      <Menu className="h-4 w-4" aria-hidden="true" />
+                      <List className="h-4 w-4" aria-hidden="true" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent
@@ -384,7 +384,7 @@ export default function App() {
                       style={{ minHeight: 44 }}
                       aria-current={currentPage === "settings" ? "page" : undefined}
                     >
-                      <Settings className="mr-2 h-4 w-4" aria-hidden="true" />
+                      <Gear className="mr-2 h-4 w-4" aria-hidden="true" />
                       Settings
                     </DropdownMenuItem>
                   </DropdownMenuContent>

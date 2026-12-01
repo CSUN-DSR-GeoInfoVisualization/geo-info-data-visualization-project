@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  FlaskConical, Map as MapIcon, SlidersHorizontal, Layers, Flame, Send, Clock, Loader2,
-} from "lucide-react";
+import { Flask, MapTrifold as MapIcon, SlidersHorizontal, Stack, Fire, PaperPlaneTilt, Clock, CircleNotch, Wheelchair, Lightning, Check, X } from "@phosphor-icons/react";
 import { Map, useMap } from "@vis.gl/react-google-maps";
 import { GoogleMapsOverlay } from "@deck.gl/google-maps";
 import { GeoJsonLayer, IconLayer } from "@deck.gl/layers";
@@ -65,7 +63,7 @@ function RequestAccessView({ isGuest, onLoginRequired }: { isGuest?: boolean; on
   if (loading) {
     return (
       <div className="flex justify-center" style={{ padding: "80px 0" }}>
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" aria-label="Loading" />
+        <CircleNotch className="h-8 w-8 animate-spin text-muted-foreground" aria-label="Loading" />
       </div>
     );
   }
@@ -73,7 +71,7 @@ function RequestAccessView({ isGuest, onLoginRequired }: { isGuest?: boolean; on
   return (
     <div className="mx-auto space-y-6" style={{ maxWidth: 768 }}>
       <div className="text-center space-y-4">
-        <FlaskConical className="mx-auto text-blue-500" style={{ width: 56, height: 56 }} aria-hidden="true" />
+        <Flask className="mx-auto text-blue-500" style={{ width: 56, height: 56 }} aria-hidden="true" />
         <h1 className="text-3xl font-bold">Research Portal</h1>
         <p className="text-lg text-muted-foreground mx-auto" style={{ maxWidth: 576 }}>
           A tool for fire researchers and agency staff: test what-if scenarios on the live risk model,
@@ -85,8 +83,8 @@ function RequestAccessView({ isGuest, onLoginRequired }: { isGuest?: boolean; on
         {[
           { icon: MapIcon, title: "Interactive fire map", desc: "Satellite fire detections (NASA FIRMS), active fire perimeters (NIFC) and model risk zones on one map" },
           { icon: SlidersHorizontal, title: "What-if sliders", desc: "Change any of the live model's inputs (wind, heat, moisture, vegetation, terrain, people) for a zone and see its risk re-scored" },
-          { icon: Layers, title: "Four zone levels", desc: "Counties, ZIP codes, cities and neighborhoods, or census tracts, plus an optional layer of California shelters (FEMA and American Red Cross)" },
-          { icon: Flame, title: "Five risk tiers", desc: "Zones are colored Low, Moderate, High, Very High or Extreme, and every tier is also named in text" },
+          { icon: Stack, title: "Four zone levels", desc: "Counties, ZIP codes, cities and neighborhoods, or census tracts, plus an optional layer of California shelters (FEMA and American Red Cross)" },
+          { icon: Fire, title: "Five risk tiers", desc: "Zones are colored Low, Moderate, High, Very High or Extreme, and every tier is also named in text" },
         ].map(({ icon: Icon, title, desc }) => (
           <Card key={title}>
             <CardContent className="pt-6">
@@ -127,7 +125,7 @@ function RequestAccessView({ isGuest, onLoginRequired }: { isGuest?: boolean; on
               to submit a request; you'll come right back here once you're done.
             </p>
             <Button onClick={() => onLoginRequired?.()} className="w-full">
-              <Send className="h-4 w-4 mr-2" /> Sign in to request access
+              <PaperPlaneTilt className="h-4 w-4 mr-2" /> Sign in to request access
             </Button>
           </CardContent>
         </Card>
@@ -151,7 +149,7 @@ function RequestAccessView({ isGuest, onLoginRequired }: { isGuest?: boolean; on
               />
             </div>
             <Button onClick={submit} disabled={!reason.trim()} className="w-full">
-              <Send className="h-4 w-4 mr-2" /> Submit Request
+              <PaperPlaneTilt className="h-4 w-4 mr-2" /> Submit Request
             </Button>
           </CardContent>
         </Card>
@@ -182,6 +180,7 @@ interface UnifiedOverlayProps {
 import { riskRgba as getRiskColor, tierForScore } from "../lib/riskTiers";
 import { WhatIfSliders, type WhatIfInput } from "./WhatIfSliders";
 import { ZoneV35Details } from "./ZoneV35Details";
+import { shelterPinSvg } from "../lib/shelter-pin-icons";
 
 function UnifiedResearchOverlay({ features, zoneGeoJson, zoneRiskData, zoneNameKey, onZoneClick, nifcPerimeters, showPerimeters, onPerimeterClick, shelters = [], showShelters = false, onShelterClick }: UnifiedOverlayProps) {
   const map = useMap();
@@ -304,19 +303,19 @@ function UnifiedResearchOverlay({ features, zoneGeoJson, zoneRiskData, zoneNameK
       );
     }
 
-    // 5. Shelters (researcher-only). Same SVG-circle-with-emoji icons as the
+    // 5. Shelters (researcher-only). Same SVG-circle-with-icon pins as the
     // user-facing Shelters & Evac page, colored by facility_usage_code:
     //   EVAC = blue, POST = green, BOTH = purple, default = gray.
     // 8014 icons in one deck.gl IconLayer is well within budget — no
     // clustering, no heatmap. Smooth because UnifiedResearchOverlay's ref
     // pattern only calls setProps on data change, never rebuilds the canvas.
     if (showShelters && shelters.length > 0) {
-      const usageStyle = (usageCode: string): { color: string; emoji: string } => {
+      const usageColor = (usageCode: string): string => {
         switch ((usageCode || '').toUpperCase()) {
-          case 'EVAC': return { color: 'rgb(59,130,246)',  emoji: '🏃' };  // blue
-          case 'POST': return { color: 'rgb(34,197,94)',   emoji: '🏠' };  // green
-          case 'BOTH': return { color: 'rgb(147,51,234)',  emoji: '🏛️' };  // purple
-          default:     return { color: 'rgb(156,163,175)', emoji: '🏢' };  // gray
+          case 'EVAC': return 'rgb(59,130,246)';  // blue
+          case 'POST': return 'rgb(34,197,94)';   // green
+          case 'BOTH': return 'rgb(147,51,234)';  // purple
+          default:     return 'rgb(156,163,175)'; // gray
         }
       };
       layers.push(
@@ -327,14 +326,10 @@ function UnifiedResearchOverlay({ features, zoneGeoJson, zoneRiskData, zoneNameK
           getPosition: (s: any) => [s.longitude, s.latitude],
           getSize: 32,
           getIcon: (s: any) => {
-            const { color, emoji } = usageStyle(s.facility_usage_code);
-            const size = 32, radius = 14, fontSize = 14;
+            const size = 32, radius = 14;
             return {
               url: 'data:image/svg+xml;utf8,' + encodeURIComponent(
-                `<svg width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">` +
-                `<circle cx="${size/2}" cy="${size/2}" r="${radius}" fill="${color}" stroke="white" stroke-width="2"/>` +
-                `<text x="${size/2}" y="${size/2 + fontSize/2.5}" font-size="${fontSize}" text-anchor="middle" fill="white">${emoji}</text>` +
-                `</svg>`
+                shelterPinSvg(s.facility_usage_code, usageColor(s.facility_usage_code), size, radius, 16)
               ),
               width: size, height: size, anchorY: size,
             };
@@ -958,7 +953,7 @@ function ResearchMapView() {
                   <div className="border-t" style={{ paddingTop: 12 }}>
                     <div className="text-muted-foreground" style={{ ...SECTION, marginBottom: 8 }}>Selected fire</div>
                     <div className="flex items-center gap-2 mb-2">
-                      <Flame className="h-4 w-4 text-red-500 shrink-0" />
+                      <Fire className="h-4 w-4 text-red-500 shrink-0" />
                       <div className="font-bold text-sm">
                         {selectedPerimeter.poly_IncidentName || "Unknown Fire"}
                       </div>
@@ -1019,8 +1014,8 @@ function ResearchMapView() {
                       {selectedShelter.facility_usage_code && <div>Usage: <span className="font-medium text-foreground">{selectedShelter.facility_usage_code}</span></div>}
                       {selectedShelter.evacuation_capacity ? <div>Evac capacity: <span className="font-medium text-foreground">{selectedShelter.evacuation_capacity} people</span></div> : null}
                       {selectedShelter.post_impact_capacity ? <div>Post-impact capacity: <span className="font-medium text-foreground">{selectedShelter.post_impact_capacity} people</span></div> : null}
-                      {selectedShelter.wheelchair_accessible === 'YES' && <div style={{ color: '#047857' }}>♿ Wheelchair accessible</div>}
-                      {selectedShelter.generator_onsite === 'YES' && <div style={{ color: '#047857' }}>⚡ Generator on-site</div>}
+                      {selectedShelter.wheelchair_accessible === 'YES' && <div className="flex items-center gap-1" style={{ color: '#047857' }}><Wheelchair size={14} aria-hidden="true" /> Wheelchair accessible</div>}
+                      {selectedShelter.generator_onsite === 'YES' && <div className="flex items-center gap-1" style={{ color: '#047857' }}><Lightning size={14} aria-hidden="true" /> Generator on-site</div>}
                       {selectedShelter.latitude != null && selectedShelter.longitude != null && (
                         <div style={{ paddingTop: 4 }}>
                           <a
@@ -1063,7 +1058,7 @@ function ResearchMapView() {
                             aria-label={`Deselect ${selectedZone}`}
                             className="text-muted-foreground text-lg leading-none"
                             style={{ minWidth: TAP, minHeight: TAP }}
-                          >×</button>
+                          ><X size={18} aria-hidden="true" /></button>
                         </div>
                         <div className="flex items-center gap-2 mb-1">
                           <div
@@ -1145,7 +1140,7 @@ function ResearchMapView() {
                             : atCap
                               ? `Limit reached (${MAX_SAVED_ZONES})`
                               : savedZones[selectedZone]
-                                ? "Saved ✓ · Save again to restart 24 h"
+                                ? <span className="inline-flex items-center gap-1"><Check size={14} aria-hidden="true" /> Saved · Save again to restart 24 h</span>
                                 : "Save for 24 hours"}
                         </button>
                         {saveError && (
