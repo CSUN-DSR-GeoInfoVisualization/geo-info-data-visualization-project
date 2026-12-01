@@ -1352,7 +1352,7 @@ export function EvacuationRoutes() {
         <div>
           <h1 className="text-3xl font-bold mb-2">Shelters & Evacuation</h1>
           <p className="text-muted-foreground">
-            Find a shelter near you, get directions, and review evacuation guidance — anytime, not just during an emergency.
+            Find a shelter near you, get directions, and review evacuation guidance, anytime, not only during an emergency.
           </p>
         </div>
         <div className="flex gap-2">
@@ -1375,7 +1375,7 @@ export function EvacuationRoutes() {
             : evacCounts.shelterInPlace > 0 ? 'purple' : 'zinc'}
           icon={<Warning className="h-4 w-4" />}
           action={zoneTotal > 0 ? (
-            <Button size="sm" variant="destructive" style={TOUCH} onClick={() => { scrollToMap(); fitZonesRef.current?.(); }}>
+            <Button size="sm" variant="destructive" style={{ ...TOUCH, ...(evacCounts && evacCounts.orders === 0 ? { background: evacCounts.warnings > 0 ? '#c2410c' : '#7e22ce', color: 'white' } : {}) }} onClick={() => { scrollToMap(); fitZonesRef.current?.(); }}>
               Show zones on map
             </Button>
           ) : undefined}

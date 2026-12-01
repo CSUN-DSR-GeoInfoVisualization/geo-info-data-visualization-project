@@ -166,12 +166,20 @@ const WI_CSS = `
 .fs-wi-range:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px ${ACCENT}40; }
 .fs-wi-group > summary { list-style: none; }
 .fs-wi-group > summary::-webkit-details-marker { display: none; }
-.fs-wi-caret { color: #71717a; transition: transform .15s; }
+.fs-wi-caret { color: #71717a; }
 .fs-wi-group[open] .fs-wi-caret { transform: rotate(180deg); }
 .fs-wi-live { flex-shrink: 0; white-space: nowrap; font-variant-numeric: tabular-nums; color: #52525b; }
 .fs-wi-was { flex-shrink: 0; white-space: nowrap; font-variant-numeric: tabular-nums; color: ${RED}; background: #fef2f2;
   border-radius: 999px; padding: 1px 8px; font-weight: 500; }
-@media (prefers-reduced-motion: no-preference) { .fs-wi-field { transition: border-color .15s, box-shadow .15s; } }
+@media (prefers-reduced-motion: no-preference) {
+  .fs-wi-field { transition: border-color .15s, box-shadow .15s; }
+  .fs-wi-caret { transition: transform .2s cubic-bezier(.25,1,.5,1); }
+}
+/* touch screens: 44 px targets (ui-ux-pro-max touch-target-size) without making the desktop panel bulky */
+@media (pointer: coarse) {
+  .fs-wi-field { height: 44px; }
+  .fs-wi-range { height: 44px; margin: 0; }
+}
 `;
 
 const differs = (a: number | undefined, b: number | undefined) =>
