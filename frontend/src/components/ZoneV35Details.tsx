@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Buildings, CloudRain, Compass, Drop, Leaf, Lightning, Mountains, RoadHorizon, Sun, ThermometerHot, TreeEvergreen, UsersThree, Wind, type Icon } from "@phosphor-icons/react";
+import { Buildings, CloudRain, Compass, Drop, Fire, Leaf, Lightning, Mountains, RoadHorizon, Sun, ThermometerHot, Tree, TreeEvergreen, UsersThree, Wind, type Icon } from "@phosphor-icons/react";
 
 /**
  * v3.5 per-zone detail: real-world chance, percentile vs ordinary days, the model's
@@ -18,7 +18,11 @@ export interface V35Zone {
 
 type InputKey =
   | "gust_event" | "offshore_event" | "rh_min_event" | "vpd_max_event" | "rain_7d" | "fm100" | "fm1000"
-  | "temp_anom" | "rh_anom" | "soil" | "slope" | "southness" | "built" | "pop_log" | "road_m" | "tline_m" | "wildland" | "veg_anom";
+  | "temp_anom" | "rh_anom" | "soil" | "slope" | "southness" | "built" | "pop_log" | "road_m" | "tline_m" | "wildland" | "veg_anom"
+  | "rh_max_overnight" | "wet_pct" | "tree_stress" | "years_since_fire";
+
+// v3.9 inputs: a row appears only when the zone's model supplies the value (never an empty row on a v3.7 zone)
+const V39_ONLY = new Set<InputKey>(["rh_max_overnight", "wet_pct", "tree_stress", "years_since_fire"]);
 
 const fmt = (v: number | null | undefined, digits: number, unit = "") =>
   typeof v === "number" && Number.isFinite(v) ? `${v.toFixed(digits)}${unit}` : "—";
@@ -29,8 +33,10 @@ const signed = (v: number | null | undefined, digits: number, unit: string) =>
 const INPUTS: [InputKey, Icon, string, string, (v: number | null | undefined) => string][] = [
   ["gust_event", Wind, "Peak gust", "Strongest gust, today and yesterday", (v) => fmt(v, 1, " m/s")],
   ["rh_min_event", Drop, "Lowest humidity", "Driest hour, today and yesterday", (v) => fmt(v, 0, "%")],
+  ["rh_max_overnight", Drop, "Overnight humidity recovery", "How damp it got overnight; low means fuel never recovered", (v) => fmt(v, 0, "%")],
   ["fm100", Drop, "100-hour fuel moisture", "Dead branches 1-3 in; lower = drier", (v) => fmt(v, 1, "%")],
   ["rain_7d", CloudRain, "Rain, last 7 days", "Recent rain wets fuels", (v) => fmt(v, 1, " mm")],
+  ["wet_pct", CloudRain, "Last winter's rain", "October to April total, compared with normal", (v) => fmt(v, 0, "% of normal")],
   ["offshore_event", Wind, "Offshore wind push", "Santa Ana / Diablo direction; above 0 = offshore", (v) => fmt(v, 1, " m/s")],
   ["vpd_max_event", Sun, "Peak drying power (VPD)", "How hard the air pulls moisture from fuel", (v) => fmt(v, 2, " kPa")],
   ["fm1000", Drop, "1000-hour fuel moisture", "Logs 3-8 in; the slow, seasonal dryness", (v) => fmt(v, 1, "%")],
@@ -45,6 +51,8 @@ const INPUTS: [InputKey, Icon, string, string, (v: number | null | undefined) =>
   ["road_m", RoadHorizon, "Nearest road", "Roadsides are common ignition points", (v) => (typeof v === "number" ? (v >= 1000 ? `${(v / 1000).toFixed(1)} km` : `${Math.round(v)} m`) : "—")],
   ["tline_m", Lightning, "Nearest power line", "Transmission lines (CEC + HIFLD)", (v) => (typeof v === "number" ? (v >= 1000 ? `${(v / 1000).toFixed(1)} km` : `${Math.round(v)} m`) : "—")],
   ["veg_anom", Leaf, "Greenness vs normal", "Vegetation (NDVI) compared with 2003-2020; below 0 = drier, cured fuel", (v) => signed(v, 2, "")],
+  ["tree_stress", Tree, "Stressed or dying trees", "Forest within 1 km hit by insects, disease or drought (USFS)", (v) => (typeof v === "number" ? `${Math.round(v * 100)}%` : "—")],
+  ["years_since_fire", Fire, "Years since last fire", "Time since a mapped fire burned here", (v) => (typeof v === "number" ? (v >= 100 ? "Not since 1950" : `${Math.round(v)} yr`) : "—")],
   ["wildland", TreeEvergreen, "Wildland", "Burnable land cover (NLCD + MODIS)", (v) => (typeof v === "number" ? (v >= 0.75 ? "Wildland" : v <= 0.25 ? "Developed / farmland" : "Mixed") : "—")],
 ];
 
@@ -68,7 +76,8 @@ function chance(p: number) {
 export function ZoneV35Details({ zone }: { zone: V35Zone }) {
   const [all, setAll] = useState(false);
   if (!zone.model || !zone.model.startsWith("v3.") || zone.model === "v3.4") return null;
-  const shown = all ? INPUTS : INPUTS.slice(0, 4);
+  const rows = INPUTS.filter(([k]) => !V39_ONLY.has(k) || typeof zone.inputs?.[k] === "number");
+  const shown = all ? rows : rows.slice(0, 4);
   const o = zone.official || {};
   return (
     <div style={{ fontSize: 12, lineHeight: 1.55 }}>
@@ -99,7 +108,7 @@ export function ZoneV35Details({ zone }: { zone: V35Zone }) {
         aria-expanded={all}
         style={{ marginTop: 6, padding: "6px 0", minHeight: 32, background: "none", border: "none", cursor: "pointer", color: "#2563eb", fontSize: 11, fontWeight: 600 }}
       >
-        {all ? "Show fewer inputs" : `Show all ${INPUTS.length} inputs`}
+        {all ? "Show fewer inputs" : `Show all ${rows.length} inputs`}
       </button>
 
       <div style={{ ...labelStyle, marginTop: 8 }}>Official indices, same spot (USFS NFDRS via gridMET)</div>
