@@ -48,8 +48,9 @@ function zoneLabelColors(label: string, score: number) {
   return { bg: tier.hex, fg: tier.cutoff >= 0.6 ? "#ffffff" : "#1c1917" };
 }
 
-const DEFAULT_SHOW: OpsToggles = { zones: true, fuel: false, fires: true, spread: false, wind: false, danger: false, evac: false, shelters: false,
-  hotspots: false, lightning: false, redflag: false, wxstations: false, smoke: false, psps: false, facilities: false, tlines: false, outages: false };
+// Owner default set 2026-12-01: active fires, heat detections (24 h), lightning, spread, wind & gusts, fire danger.
+const DEFAULT_SHOW: OpsToggles = { zones: true, fuel: false, fires: true, spread: true, wind: true, danger: true, evac: false, shelters: false,
+  hotspots: true, lightning: true, redflag: false, wxstations: false, smoke: false, psps: false, facilities: false, tlines: false, outages: false };
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const isOpenCAShelter = (f: any) => f?.properties?.state === "CA" && String(f.properties.shelter_status_code || "").toUpperCase() === "OPEN";
 
@@ -59,7 +60,7 @@ export function RiskMap() {
   const [mapTypeId, setMapTypeId] = useState<'roadmap' | 'satellite' | 'hybrid' | 'terrain'>('satellite');
   const [zoneLevel, setZoneLevel] = useState<ZoneLevel>("counties");
   const [calfire, setCalfire] = useState<number | null | undefined>(undefined);
-  const [storedShow, setShow] = useStored<Partial<OpsToggles>>("firescope.ops.layers", {});
+  const [storedShow, setShow] = useStored<Partial<OpsToggles>>("firescope.ops.layers.v2", {});
   const show: OpsToggles = useMemo(() => ({ ...DEFAULT_SHOW, ...storedShow }), [storedShow]); // remembered; new layers start from their default
   const [t, setTState] = useState(0);
   const tRef = useRef(0);
@@ -114,7 +115,7 @@ export function RiskMap() {
       .catch((e) => mark("shelters", { state: "down", note: String(e.message) }));
   }, [show.shelters, shelters]);
   const [hifld, setHifld] = useStored<boolean>("firescope.ops.hifld", false);
-  const [hotHours, setHotHours] = useStored<number>("firescope.ops.hotHours", 24);
+  const [hotHours, setHotHours] = useStored<number>("firescope.ops.hotHours.v2", 24);
   const feeds = {
     // heat detections always load (about 5 kB): the page status line counts new heat outside known fires
     hotspots: useFeed("hotspots", true, `/ops/hotspots?hours=${hotHours}`), lightning: useFeed("lightning", show.lightning), redflag: useFeed("redflag", show.redflag),
