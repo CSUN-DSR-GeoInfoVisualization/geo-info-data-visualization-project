@@ -3,6 +3,7 @@ docs in docs/ops-layers.md. Every response: {status: ok|degraded|down, fetched_a
 from flask import Blueprint, jsonify, request
 
 from services import ops_layers as ops
+from services import ops_power
 
 ops_bp = Blueprint('ops', __name__)
 
@@ -27,8 +28,16 @@ LAYERS = [
      'USGS National Structures Dataset fire stations + CAL FIRE air attack / helitack bases (static build)',
      'USGS: public domain; CAL FIRE: public dataset, no-warranty disclaimer', 'static, rebuilt manually'),
     ('psps', '/api/ops/psps', ['ops_psps'], 300,
-     'SCE PSPS active outage areas (SCE EOC public ArcGIS layer); PG&E/SDG&E: no open feed',
+     'SCE PSPS active outage areas (SCE EOC public ArcGIS layer); PG&E PSPS points are in power-outages',
      'Public unauthenticated layer, no stated license', 'live during PSPS events; cached 5 min'),
+    ('transmission-lines', '/api/ops/transmission-lines', ['ops_transmission_lines'], 86400,
+     'CEC California Electric Transmission Lines + DHS HIFLD Electric Power Transmission Lines (static build)',
+     'CEC: free public use with credit, non-commercial (energy.ca.gov/conditions-of-use); HIFLD: public domain',
+     'static, rebuilt manually'),
+    ('power-outages', '/api/ops/power-outages', ['ops_power_outages'], 300,
+     'Cal OES Statewide Power Outages (PG&E, SCE, SDG&E, SMUD; all causes) + PG&E public outage map (PSPS-marked)',
+     'Cal OES: Public Use, unverified; PG&E: public unauthenticated map service, no stated license',
+     'Cal OES every 15 min, PG&E live; cached 5 min'),
 ]
 
 
@@ -82,17 +91,31 @@ def smoke():
     return _serve('ops_smoke', 900, ops.compute_smoke)
 
 
-_facilities_entry = {}
+_static_entries = {}
+
+
+def _serve_static(key, compute):
+    """Static files in the repo: memory-only cache (no Postgres row for data that ships with the code)."""
+    from services.cache import _make_entry, _respond, _mem
+    if key not in _static_entries:
+        _static_entries[key] = _make_entry(compute(), 86400)
+        _mem[key] = _static_entries[key]  # visible to /api/ops/sources
+    return _respond(_static_entries[key], 'public, max-age=86400')
 
 
 @ops_bp.route('/ops/facilities', methods=['GET'])
 def facilities():
-    # Static file in the repo: memory-only cache (no Postgres row for data that ships with the code).
-    from services.cache import _make_entry, _respond, _mem
-    if 'e' not in _facilities_entry:
-        _facilities_entry['e'] = _make_entry(ops.compute_facilities(), 86400)
-        _mem['ops_facilities'] = _facilities_entry['e']  # visible to /api/ops/sources
-    return _respond(_facilities_entry['e'], 'public, max-age=86400')
+    return _serve_static('ops_facilities', ops.compute_facilities)
+
+
+@ops_bp.route('/ops/transmission-lines', methods=['GET'])
+def transmission_lines():
+    return _serve_static('ops_transmission_lines', ops_power.compute_transmission)
+
+
+@ops_bp.route('/ops/power-outages', methods=['GET'])
+def power_outages():
+    return _serve('ops_power_outages', 300, ops_power.compute_power_outages)
 
 
 @ops_bp.route('/ops/psps', methods=['GET'])

@@ -44,7 +44,7 @@ def _clear():
     def wipe():
         for k in [k for k in cache._mem if k.startswith(('ops_', 'nws_zone_'))]:
             cache._mem.pop(k)
-        ops_routes._facilities_entry.clear()
+        ops_routes._static_entries.clear()
         ops._glm_memo.clear()
     wipe()
     yield
@@ -297,7 +297,8 @@ def test_sources_lists_every_layer_with_last_status(monkeypatch, client):
     client.get('/api/ops/hotspots?hours=24')
     d = client.get('/api/ops/sources').get_json()
     by = {s['layer']: s for s in d['features']}
-    assert set(by) == {'hotspots', 'fire-weather-alerts', 'lightning', 'stations', 'smoke', 'facilities', 'psps'}
+    assert set(by) == {'hotspots', 'fire-weather-alerts', 'lightning', 'stations', 'smoke', 'facilities', 'psps',
+                       'transmission-lines', 'power-outages'}
     assert by['hotspots']['status'] == 'ok' and by['smoke']['status'] == 'unknown'
     assert all(s['license'] and s['source'] and s['cadence'] for s in d['features'])
 
