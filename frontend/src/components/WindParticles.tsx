@@ -9,8 +9,8 @@ import { createParticles, frameData, type SpreadSource } from '../lib/particles'
 
 export { GUST_STOPS, gustRgb, emberRgb, type SpreadSource } from '../lib/particles';
 
-export function WindParticles({ field, tRef, enabled, restackKey, mode = 'wind', sourcesRef }: {
-  field: Field | null; tRef: MutableRefObject<number>; enabled: boolean; restackKey?: string;
+export function WindParticles({ field, tRef, enabled, mode = 'wind', sourcesRef }: {
+  field: Field | null; tRef: MutableRefObject<number>; enabled: boolean;
   mode?: 'wind' | 'spread'; sourcesRef?: MutableRefObject<SpreadSource[]>;
 }) {
   const spread = mode === 'spread';
@@ -19,19 +19,12 @@ export function WindParticles({ field, tRef, enabled, restackKey, mode = 'wind',
 
   useEffect(() => {
     if (!map) return;
-    const o = new GoogleMapsOverlay({ layers: [] });
+    const o = new GoogleMapsOverlay({ layers: [], style: { zIndex: '2' } });
     o.setMap(map);
     overlayRef.current = o;
     return () => { o.setMap(null); o.finalize(); overlayRef.current = null; };
   }, [map]);
 
-  // Stay above the fire overlay when it re-attaches after a zone-level switch.
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) { first.current = false; return; }
-    const o = overlayRef.current;
-    if (o && map) { o.setMap(null); o.setMap(map); }
-  }, [restackKey, map]);
 
   useEffect(() => {
     const o = overlayRef.current;

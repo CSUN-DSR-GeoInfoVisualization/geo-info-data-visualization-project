@@ -53,21 +53,15 @@ export function hotspotLayers(clusters: HeatCluster[], visible: boolean, detail:
 }
 
 // Pulse around fresh possible new starts (latest pass under 12 h), in its own small overlay (~30 fps); off with reduced motion.
-export function HotspotPulse({ clusters, enabled, restackKey }: { clusters: HeatCluster[]; enabled: boolean; restackKey?: string }) {
+export function HotspotPulse({ clusters, enabled }: { clusters: HeatCluster[]; enabled: boolean }) {
   const map = useMap();
   const ref = useRef<GoogleMapsOverlay | null>(null);
   useEffect(() => {
     if (!map) return;
-    const o = new GoogleMapsOverlay({ layers: [] });
+    const o = new GoogleMapsOverlay({ layers: [], style: { zIndex: '3' } });
     o.setMap(map); ref.current = o;
     return () => { o.setMap(null); o.finalize(); ref.current = null; };
   }, [map]);
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) { first.current = false; return; }
-    const o = ref.current;
-    if (o && map) { o.setMap(null); o.setMap(map); }
-  }, [restackKey, map]);
   useEffect(() => {
     const o = ref.current;
     const fresh = clusters.filter((c) => !c.known && c.latestAge < 12); // pulse only fresh possible starts
