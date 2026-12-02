@@ -241,8 +241,14 @@ def rank(items: list[dict], category: str, now: datetime | None = None, always: 
     return [a for _, _, a in scored[:MAX_ITEMS]]
 
 
+_cooldown: dict = {}  # source key -> epoch until which a rate-limited source is not asked again
+COOLDOWN_S = 6 * 3600
+
+
 def _run(src):
     key, fn = src
+    if time.time() < _cooldown.get(key, 0):  # rate-limited earlier: serve its last good items, don't ask again yet
+        return _last_good.get(key, []), key
     for attempt in (1, 2):
         try:
             items = fn()
@@ -255,8 +261,10 @@ def _run(src):
                 continue
             # the status code says whether it is a rate limit (429), a block (403) or an outage (5xx): 2026-12-01
             # OpenAlex failed from the server only and the log could not tell which
-            logger.warning("topical news source %s failed: %s%s (serving its last good items)", key, type(e).__name__,
-                           f" {code}" if code else "")
+            if code == 429:
+                _cooldown[key] = time.time() + COOLDOWN_S
+            logger.warning("topical news source %s failed: %s%s (serving its last good items%s)", key, type(e).__name__,
+                           f" {code}" if code else "", "; paused 6 h" if code == 429 else "")
             return _last_good.get(key, []), key
 
 
@@ -284,7 +292,9 @@ def get_topical(category: str, force: bool = False) -> list[dict]:
         # all sources down: retry in 10 min; some down (e.g. OpenAlex 429): retry in 30 min, not 6 h (2026-12-01: a
         # partial list saved to the DB was pinned for 6 h)
         all_down = failed and len(failed) == len(_sources(category))
-        at = time.time() - (CACHE_TTL_S - 600 if all_down else CACHE_TTL_S - 1800 if failed else 0)
+        # back-date so the warmer (refreshes at age > TTL - 1800) retries all-down lists in 10 min and partial ones in
+        # 30 min. 2026-12-01: back-dating by TTL - 1800 made the list look due at once and the warmer re-fetched every 90 s.
+        at = time.time() - (CACHE_TTL_S - 2400 if all_down else CACHE_TTL_S - 3600 if failed else 0)
         _cache[category] = {"at": at, "items": items}
         _to_db(category, _cache[category])
         return items
@@ -316,3 +326,4 @@ def _to_db(category, entry):
 def clear_cache_for_tests() -> None:
     _cache.clear()
     _last_good.clear()
+    _cooldown.clear()

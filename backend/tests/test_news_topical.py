@@ -130,7 +130,8 @@ def test_cache_six_hours_and_last_good_on_failure(monkeypatch):
 def test_everything_down_from_cold_returns_empty_and_retries_soon(monkeypatch):
     _mock(monkeypatch, gnews=False, openalex=False)
     assert topical.get_topical("research") == []
-    assert topical.CACHE_TTL_S - (topical.time.time() - topical._cache["research"]["at"]) <= 601
+    age = topical.time.time() - topical._cache["research"]["at"]
+    assert 500 <= (topical.CACHE_TTL_S - 1800) - age <= 601  # the warmer (age > TTL - 1800) retries in ~10 min, not every 90 s
 
 
 def test_news_research_tab_ranks_feed_items_by_the_same_bar(monkeypatch, client):
@@ -196,4 +197,22 @@ def test_partial_failure_retries_in_30_minutes(monkeypatch):
     topical._cache.clear()
     topical.get_topical("research")
     age = _t.time() - topical._cache["research"]["at"]
-    assert topical.CACHE_TTL_S - 1900 < age < topical.CACHE_TTL_S - 1700  # stale again in ~30 min
+    assert topical.CACHE_TTL_S - 3700 < age < topical.CACHE_TTL_S - 3500  # the warmer (age > TTL - 1800) retries in ~30 min
+
+
+def test_a_429_source_is_paused_not_hammered(monkeypatch):
+    """2026-12-01: OpenAlex answered 429 and the warmer asked again every 90 s."""
+    import requests
+    calls = {"n": 0}
+
+    class R429:
+        status_code = 429
+
+    def fn():
+        calls["n"] += 1
+        e = requests.HTTPError("429"); e.response = R429(); raise e
+    monkeypatch.setattr(topical.time, "sleep", lambda s: None)
+    topical._cooldown.clear()
+    topical._run(("openalex:x", fn)); n = calls["n"]
+    topical._run(("openalex:x", fn))
+    assert n == 2 and calls["n"] == 2  # one retry the first time, then paused
