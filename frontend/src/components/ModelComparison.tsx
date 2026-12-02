@@ -115,7 +115,7 @@ function BeatsCell({ sys }: { sys: string }) {
 function verdict(i: any) {
   // the v3.9 weights file stores each input's verdict (20 years of unseen fires, overall and which-day)
   if (i.verdict === "earns its weight") return { text: "Earns its weight", color: GOOD };
-  if (i.verdict === "over-fitted") return { text: "Over-fitted; being fixed in v3.10", color: BAD };
+  if (i.verdict === "over-fitted") return { text: "Over-fitted, under review", color: BAD };
   return { text: "Not yet proven", color: OPEN };
 }
 const pc = (v: number) => `${(v * 100).toFixed(1)} %`;
@@ -222,8 +222,8 @@ export function ModelComparison() {
           return (
             <ul className="text-xs" style={{ listStyle: "disc", paddingLeft: 20, display: "grid", gap: 4, marginBottom: 8 }}>
               <li><strong style={{ color: GOOD }}>Earns its weight</strong> ({n("Earns its weight")} inputs): retrained without it, the model ranks unseen fires clearly worse; the 90 % confidence interval of the loss sits above zero.</li>
-              <li><strong style={{ color: OPEN }}>Not yet proven</strong> ({n("Not yet proven")}): no reliable effect either way yet on either question. Each is kept for a physical reason and is being worked on.</li>
-              <li><strong style={{ color: BAD }}>Over-fitted; being fixed in v3.10</strong> ({n("Over-fitted; being fixed in v3.10")}): removing it makes predictions on unseen fires better, so the model learned noise from it. The next model must fix it.</li>
+              <li><strong style={{ color: OPEN }}>Not yet proven</strong> ({n("Not yet proven")}): no reliable effect when it is removed on its own. Often a look-alike input in the same family (humidity, heat, wind, fuel moisture) carries the same information; the humidity family earns its weight when removed together.</li>
+              <li><strong style={{ color: BAD }}>Over-fitted, under review</strong> ({n("Over-fitted, under review")}): removing it alone helped slightly on unseen fires. With 28 inputs tested, about 3 can land here by chance, and removing these together failed the locked test (v3.10a), so they stay until the family-level study decides.</li>
             </ul>
           );
         })()}
