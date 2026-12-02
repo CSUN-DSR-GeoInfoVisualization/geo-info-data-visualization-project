@@ -188,3 +188,12 @@ def test_topical_list_survives_a_restart_via_the_db(monkeypatch):
     topical._cache.clear()                     # simulate a restart: memory gone, DB row kept
     again = topical.get_topical("research")
     assert again == first and len(calls) == n   # no outside fetch after the restart
+
+
+def test_partial_failure_retries_in_30_minutes(monkeypatch):
+    import time as _t
+    _mock(monkeypatch, openalex=False)
+    topical._cache.clear()
+    topical.get_topical("research")
+    age = _t.time() - topical._cache["research"]["at"]
+    assert topical.CACHE_TTL_S - 1900 < age < topical.CACHE_TTL_S - 1700  # stale again in ~30 min

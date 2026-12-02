@@ -281,8 +281,10 @@ def get_topical(category: str, force: bool = False) -> list[dict]:
         except Exception:
             logger.exception("topical news %s failed; serving the previous list", category)
             return (c or {}).get("items", [])
-        # all sources down and nothing to show: retry in 10 min instead of caching emptiness for 6 h
-        at = time.time() - (CACHE_TTL_S - 600 if failed and len(failed) == len(_sources(category)) else 0)
+        # all sources down: retry in 10 min; some down (e.g. OpenAlex 429): retry in 30 min, not 6 h (2026-12-01: a
+        # partial list saved to the DB was pinned for 6 h)
+        all_down = failed and len(failed) == len(_sources(category))
+        at = time.time() - (CACHE_TTL_S - 600 if all_down else CACHE_TTL_S - 1800 if failed else 0)
         _cache[category] = {"at": at, "items": items}
         _to_db(category, _cache[category])
         return items
@@ -293,7 +295,7 @@ def _from_db(category):
     OpenAlex and Google News; the last good list now survives restarts in the endpoint cache table."""
     try:
         from services.cache import _load_from_db
-        e = _load_from_db(f"topical_{category}")
+        e = _load_from_db(f"topical_v2_{category}")
         d = (e or {}).get("data")
         if d and d.get("items"):
             _cache[category] = {"at": float(d["at"]), "items": d["items"]}
@@ -306,7 +308,7 @@ def _from_db(category):
 def _to_db(category, entry):
     try:
         from services.cache import _make_entry, _save_to_db
-        _save_to_db(f"topical_{category}", _make_entry(entry, CACHE_TTL_S))
+        _save_to_db(f"topical_v2_{category}", _make_entry(entry, CACHE_TTL_S))
     except Exception:
         pass
 
