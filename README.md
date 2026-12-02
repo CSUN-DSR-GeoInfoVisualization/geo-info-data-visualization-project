@@ -71,44 +71,43 @@ admin console (the `role_requests` table tracks pending/approved/denied).
 
 ## Risk model
 
-**Live model: v3.15** (released 2026-12-02, [`v3.15-stable`](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.15-stable)): v3.10 plus a separate **lightning part**.
-v3.10 asks three questions separately and combines them: **which places** burn (a place model), **which
-day** at a place (a day model that compares the fire day with other days at the same place), and **will
-a start grow** past 1,000 acres (a growth model). Its ranking is mapped to v3.7's probability level and
-averaged 50/50 with v3.7 (weights fixed in advance). Lightning starts about a quarter of California's
-large fires, so v3.15 adds a small model trained only on lightning-caused large fires and combines them
-as the chance that either kind of fire starts: P = 1 - (1 - P_v3.10)(1 - P_lightning). Every tile is
-ranked against ordinary days in its region to give the NFDRS-style tiers (Low < 60th percentile,
-Moderate 60–80, High 80–90, Very High 90–97, Extreme ≥ 97).
+**Live model: v3.16** (released 2026-12-02, [`v3.16-stable`](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.16-stable)): v3.15 without the **heat family**
+(air temperature, temperature vs normal, peak drying power), which over-fitted when measured as a family.
+It asks which places burn, which day at a place and whether a start grows past 1,000 acres (v3.10's
+three-part case-crossover model, mapped to v3.7's probability level and averaged 50/50 with v3.7), plus a
+separate **lightning part** trained only on lightning-caused large fires: P = 1 - (1 - P_main)(1 - P_lightning).
+Every tile is ranked against ordinary days in its region to give the NFDRS-style tiers (Low < 60th
+percentile, Moderate 60–80, High 80–90, Very High 90–97, Extreme ≥ 97).
 
-The model reads **28 inputs**, each from at least two sources:
+The model reads **25 inputs**, each from at least two sources:
 
 | Factor | Inputs |
 |---|---|
 | Wind | fire-day peak gust, offshore wind push, 7-day wind |
-| Heat | air temperature, temperature vs normal, peak drying power (VPD) |
 | Moisture and drought | lowest humidity, overnight humidity recovery, 7-day humidity, humidity vs normal, 100 h / 1000 h fuel moisture, KBDI, soil moisture, 7-day rain, last winter's rain vs normal |
-| Vegetation | greenness (EVI), greenness vs normal (NDVI anomaly), stressed or dying trees (USFS LCMS + USFS aerial survey) |
-| Fire history | years since the place last burned (CAL FIRE + NIFC perimeters) |
+| Vegetation | greenness (EVI), greenness vs normal (NDVI anomaly), stressed or dying trees |
+| Fire history | years since the place last burned |
 | Terrain | elevation, slope, sun exposure |
 | People and infrastructure | built-up area, people within 1 km, nearest transmission line, wildland share |
-| Lightning | **lightning risk today** (new; NOAA SPC morning thunderstorm outlook + airport-station thunder in the 3 days before, calibrated to GOES GLM lightning; known by 6 AM) |
+| Lightning | lightning risk today (NOAA SPC morning thunderstorm outlook + airport-station thunder in the 3 days before, calibrated to GOES GLM; known by 6 AM) |
+
+**What earns its weight** (each family removed together, 20 years out of fold, Bonferroni-corrected over 8
+families): fuel moisture and drought (+0.016 AUROC), vegetation (+0.014), lightning (+0.010), terrain
+(+0.005), fire history (+0.002). Wind, humidity and people/infrastructure are not yet proven as families;
+heat was over-fitted and is removed in v3.16.
 
 **How it was judged:** ranking on every comparison row; probability accuracy (Brier skill, log loss) on
-fires against random spots, the closest stand-in for the real map population; and a fresh locked test,
-the **2026 season**, that no earlier model was judged on.
+fires against random spots; and a fresh locked test, the **2026 season**.
 
-**Results:** across 20 years of fires it never trained on, v3.15 beat v3.10 on AUROC (0.825 vs 0.815),
-PR-AUC, Brier skill and log loss, and won **34 of 35** comparisons against ERC, Burning Index, 100 h /
-1000 h fuel moisture, Fosberg, Hot-Dry-Windy and NWS Red Flag Warnings. On the 2026 season it matched
-v3.10's ranking and beat its probability accuracy (predicted / observed 0.75 vs 0.59), and at Red Flag
-Warnings' own alarm rate it caught 10.0 % of large fires vs 6.8 %. Lightning risk earns its weight
-(removing it costs 0.010 AUROC overall, 90 % CI 0.008 to 0.012). **Open targets:** raw PR-AUC against
-the Burning Index is a tie; the 6 AM Red Flag comparison for 2021–23 is being re-scored with v3.15.
-Every test, result and decision is recorded in
+**Results:** against the live v3.15 on the same rows, v3.16 won AUROC and log loss across 20 years of
+unseen fires and lost nothing on the 2026 season. Against the seven official systems it wins **34 of 35**
+comparisons (ERC, Burning Index, 100 h / 1000 h fuel moisture, Fosberg, Hot-Dry-Windy, NWS Red Flag
+Warnings), and at Red Flag Warnings' own alarm rate in 2026 it caught 9.4 % of large fires vs 6.8 %.
+**Open targets:** raw PR-AUC against the Burning Index is a tie; the 6 AM Red Flag comparison for 2021–23 is
+being re-scored. Every test, result and decision is recorded in
 [docs/research/lessons-and-test-registry.md](docs/research/lessons-and-test-registry.md).
 
-v3.10 stays on the server as the rollback; v3.7 remains half of the blend.
+v3.15 stays on the server as the rollback; v3.7 remains half of the blend.
 
 The model **loads once at startup** and is kept current by a **GitHub-Actions pipeline** with no
 database cost-risk (the dataset lives in-repo):

@@ -4,6 +4,18 @@ All notable changes to FireScope are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The authoritative working notes live in
 [`docs/SESSION_HANDOFF.md`](docs/SESSION_HANDOFF.md).
 
+## [3.16] — 2026-12-02 (promoted by the gate ratchet; [`v3.16-stable`](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.16-stable))
+
+- v3.15 minus the heat family (air temperature, temperature vs normal, VPD) in the case-crossover half;
+  the lightning part and the v3.7 half are unchanged. 25 inputs.
+- Why: family-level weights (each family removed together, Bonferroni over 8 families) found heat
+  over-fitted (-0.0075 AUROC overall, -0.0095 which-day); fuel moisture, vegetation, terrain, fire history
+  and lightning earn their weight.
+- Judged against the live v3.15 on the same rows: 20 years out of fold AUROC + log loss win, rest tie;
+  2026 locked window ties plus PR-AUC win with day controls; no loss; gates 1-9 pass.
+- Fix: saving a zone override required air temperature as a slider; the legacy fields now fill from the
+  zone's live values.
+
 ## [3.15] — 2026-12-02 (promoted by the gate ratchet; [`v3.15-stable`](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.15-stable))
 
 - v3.10 plus a separate lightning part, P = 1 - (1 - P_v3.10)(1 - P_lightning); the lightning part is trained
