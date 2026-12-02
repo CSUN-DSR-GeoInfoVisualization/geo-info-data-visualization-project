@@ -154,8 +154,17 @@ def score(raw, date, p37=None):
 
 
 def load():
+    """The case-crossover artifact serving the map: the one the live switch names (v3.10: v310_ab.pkl), else v3.9's."""
     if "a" not in _loaded:
-        _loaded["a"] = joblib.load(ARTIFACT)
+        path = ARTIFACT
+        try:
+            from ml import v35
+            name = json.load(open(v35.LIVE_SWITCH)).get("artifact")
+            if name:
+                path = os.path.join(os.path.dirname(ARTIFACT), os.path.basename(name))
+        except (OSError, ValueError):
+            pass
+        _loaded["a"] = joblib.load(path)
     return _loaded["a"]
 
 
@@ -170,6 +179,9 @@ def train(out, scores=f"{B}/v39f_recipe_scores.npz"):
     g = pd.read_csv(f"{B}/growth_merged.csv", low_memory=False)
     g["control_type"] = ""
     g = pd.concat([add(T.build_inputs(g, weights)), d[d["source"].eq("fpa_fod")]], ignore_index=True)
+    drop = [c for c in os.environ.get("V39_DROP", "").split(",") if c]  # v3.10: inputs removed (fitter drops all-blank)
+    for c in drop:
+        d[c], g[c] = np.nan, np.nan
     a, b, _, _ = T.combined_rows(d, g)
     cols, cst = list(T.COLS) + NEW, list(T.CST) + NEW_CST
     model = CaseCrossover(a, b, cols, cst)  # every row, locked tests included (evaluated already)
@@ -196,7 +208,7 @@ def train(out, scores=f"{B}/v39f_recipe_scores.npz"):
     p = blend(art_tmp, model.raw(ctrl[cols].values), p37_of(ctrl))
     region = gates.region_of(ctrl["lat"].values, pd.to_numeric(ctrl["elevation"]).values)
     clim = {r: np.percentile(p[region == r], np.arange(101)).tolist() for r in np.unique(region)}
-    meta = {"version": "v3.9", "kind": "case_crossover", "trained_at": dt.datetime.now().isoformat(timespec="seconds"),
+    meta = {"version": os.environ.get("V39_VERSION", "v3.9"), "kind": "case_crossover", "dropped_inputs": drop, "trained_at": dt.datetime.now().isoformat(timespec="seconds"),
             "rows_a": int(len(a)), "rows_b": int(len(b)), "cols": cols, "new_inputs": NEW, "parts": PARTS,
             "calibration": f"V39g: 0.5 x (v3.9 ranking mapped to {os.path.basename(v35.ARTIFACT)} probability level) + 0.5 x {os.path.basename(v35.ARTIFACT)}",
             "climatology_rows": {r: int((region == r).sum()) for r in clim}}
@@ -209,7 +221,8 @@ if __name__ == "__main__":
     sub = ap.add_subparsers(dest="cmd", required=True)
     t = sub.add_parser("train")
     t.add_argument("--out", default=os.path.join(os.path.dirname(__file__), "models", "v39_ab.pkl"))
+    t.add_argument("--scores", default=f"{B}/v39f_recipe_scores.npz", help="evaluated OOF scores for calibration + blend tables")
     a = ap.parse_args()
     # import from the module, not __main__: pickle must record ml.v39.CaseCrossover, or the server cannot load it
     from ml.v39 import train as _train
-    _train(a.out)
+    _train(a.out, a.scores)

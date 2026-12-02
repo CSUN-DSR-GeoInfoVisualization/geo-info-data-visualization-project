@@ -297,3 +297,22 @@ def test_paced_get_retries_a_transient_timeout(monkeypatch):
     monkeypatch.setattr("data.open_meteo.charge", lambda p, pr: None)
     monkeypatch.setattr("data.open_meteo.note", lambda r: None)
     assert L._paced_get({"latitude": "1", "longitude": "2"}, 1, {}) == [{"daily": {}}] and calls["n"] == 2
+
+
+def test_live_switch_names_v310_and_its_artifact(tmp_path, monkeypatch):
+    """2026-12-01: v3.10 = the v3.9 case-crossover code path with its own artifact; v3.9's file stays for rollback."""
+    import json, datetime as dt
+    from ml import v35, v39
+    sw = tmp_path / "live_model.json"
+    sw.write_text(json.dumps({"model": "v3.10", "from": "2026-12-01", "artifact": "v310_ab.pkl"}))
+    monkeypatch.setattr(v35, "LIVE_SWITCH", str(sw))
+    assert v35.live_model(dt.date(2026, 12, 2)) == "v3.10" and v35.live_model(dt.date(2026, 11, 30)) is None
+    seen = {}
+    monkeypatch.setattr(v39.joblib, "load", lambda p: seen.setdefault("path", p) and {"meta": {"version": "v3.10"}})
+    v39._loaded.clear()
+    assert v39.load()["meta"]["version"] == "v3.10" and seen["path"].endswith("v310_ab.pkl")
+    v39._loaded.clear()
+    sw.write_text(json.dumps({"model": "v3.9", "from": "2026-12-01"}))
+    seen.clear(); v39.load()
+    assert seen["path"].endswith("v39_ab.pkl")
+    v39._loaded.clear()

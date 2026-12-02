@@ -162,7 +162,7 @@ def what_if_meta():
     """Slider metadata for the live artifact: only inputs the model uses, with its direction rule
     (+1 risk never falls as the input rises, -1 never rises, 0 free)."""
     from ml import train_ab as T
-    if live_model(dt.date.today()) == "v3.9":
+    if live_model(dt.date.today()) in CASE_CROSSOVER:
         from ml import v39
         cols = set(v39.load()["model"].cols)
         extra = dict(zip(v39.NEW, v39.NEW_CST))
@@ -212,7 +212,8 @@ def what_if(lat, inputs, date=None):
     art = load()
     comb = art["model"]
     day = str(date or dt.date.today())
-    if live_model(dt.date.fromisoformat(day)) == "v3.9":  # the map's model: v3.9 blend, v3.9 percentiles
+    live = live_model(dt.date.fromisoformat(day))
+    if live in CASE_CROSSOVER:  # the map's model: v3.9/v3.10 blend and percentiles
         from ml import v39
         a39 = v39.load()
         m39 = a39["model"]
@@ -225,7 +226,7 @@ def what_if(lat, inputs, date=None):
         pct = float(np.interp(p, a39["climatology"][region], np.arange(101))) if region in a39["climatology"] else float("nan")
         disp = display_score(pct) if np.isfinite(pct) else 0.0
         return {"probability": float(f"{p:.4g}"), "percentile": round(pct, 1), "risk_score": round(disp, 4),
-                "label": risk_label(disp), "region": str(region), "model": "v3.9"}
+                "label": risk_label(disp), "region": str(region), "model": live}
     row = pd.DataFrame([{**{c: inputs.get(c, np.nan) for c in comb.cols},
                          "lat": float(lat), "lon": np.nan, "acq_date": day}])
     row["elevation"] = pd.to_numeric(row.get("elevation"), errors="coerce").fillna(0.0)
@@ -379,6 +380,7 @@ def raw_grid(date, get_feature, fuel=None, power=None):
 
 
 LIVE_SWITCH = os.path.join(_MODELS, "live_model.json")
+CASE_CROSSOVER = ("v3.9", "v3.10")
 
 
 def live_model(date):
@@ -386,8 +388,8 @@ def live_model(date):
     artifact. Deleting the file, or a 'from' date later than today, rolls back to v3.7 at the next build."""
     try:
         sw = json.load(open(LIVE_SWITCH))
-        if sw.get("model") == "v3.9" and str(date) >= sw.get("from", "9999"):
-            return "v3.9"
+        if sw.get("model") in CASE_CROSSOVER and str(date) >= sw.get("from", "9999"):
+            return sw["model"]  # v3.9 or v3.10 (same case-crossover code path; artifact named in the switch)
     except (OSError, ValueError):
         pass
     return None
@@ -434,7 +436,7 @@ def build_grid(date, get_feature, fuel=None, power=None):
                     tiles[key]["v39"] = [float(f"{sh.probability[i]:.4g}"), round(float(sh.percentile[i]), 1)]
             payload["v39_shadow"] = info
             live = live_model(date)
-            if live == "v3.9":  # promoted: v3.9 serves the map; v3.7's values stay on each tile (comparison + rollback)
+            if live in CASE_CROSSOVER:  # promoted: v3.9/v3.10 serves the map; v3.7's values stay on each tile (comparison + rollback)
                 for i, r in raw.iterrows():
                     t = tiles.get(f"{r.lat:.1f},{r.lon:.1f}")
                     if not t or "v39" not in t:
@@ -446,7 +448,7 @@ def build_grid(date, get_feature, fuel=None, power=None):
                     t["label"] = risk_label(t["risk_score"])
                     t.setdefault("inputs", {}).update({c: (None if pd.isna(sh.at[i, c]) else round(float(sh.at[i, c]), 3))
                                                        for c in v39.NEW if c in sh})
-                payload["model"] = "v3.9"
+                payload["model"] = live
                 payload["rollback"] = art["meta"].get("version", "v3.7")
     except Exception as e:
         logger.warning("v35 grid: v3.9 shadow scoring failed: %s", e)
