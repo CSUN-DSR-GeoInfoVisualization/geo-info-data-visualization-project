@@ -11,6 +11,7 @@ on the row, so reads never recompute and never drift.
 
 Auth mirrors routes/locations.py: JWT identity -> int user id, owner-scoped.
 """
+import math
 from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, request, jsonify
@@ -122,6 +123,17 @@ def save_override():
         lat, model_inputs, err = v35.clean_what_if(data.get('lat'), data.get('inputs'))
         if err:
             return jsonify({'error': err}), 400
+        # legacy v3.4 fields are stored only; when the live model no longer takes one as a slider (v3.16 dropped
+        # air temperature), the zone's live value from the request's `features` fills it (finite numbers only)
+        legacy = data.get('features') if isinstance(data.get('features'), dict) else {}
+        for k in _FEATURES:
+            if k not in model_inputs and k in legacy:
+                try:
+                    v = float(legacy[k])
+                except (TypeError, ValueError):
+                    continue
+                if math.isfinite(v):
+                    model_inputs = {**model_inputs, k: v}
         missing = [k for k in _FEATURES if k not in model_inputs]
         if missing:
             return jsonify({'error': f'inputs must include {", ".join(missing)}'}), 400

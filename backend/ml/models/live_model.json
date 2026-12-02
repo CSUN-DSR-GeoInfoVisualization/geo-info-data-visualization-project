@@ -1,11 +1,11 @@
 {
- "model": "v3.15",
+ "model": "v3.16",
  "from": "2026-12-02",
- "artifact": "v315_ab.pkl",
- "note": "v3.15 = v3.10 + lightning part, P = 1-(1-P_v3.10)(1-P_L); promoted by the gate ratchet 2026-12-02 (v315.json: dev OOF no loss, 34/35 vs systems, 2026 locked Brier + log loss win, ranking ties, gates 1-9 pass). Rollback: model v3.10 + artifact v310_ab.pkl (kept).",
+ "artifact": "v316_ab.pkl",
+ "note": "v3.16 = v3.15 minus the heat family (air temperature, temperature vs normal, VPD) in the case-crossover half; v3.7 half and lightning part unchanged. Promoted by the gate ratchet 2026-12-02 vs the live v3.15: dev OOF AUROC + log loss win, rest tie; 2026 locked ties + PR-AUC win (day controls), no loss; gates 1-9 pass. Rollback: model v3.15 + artifact v315_ab.pkl (kept).",
  "previous": {
-  "model": "v3.10",
-  "from": "2026-12-01",
-  "artifact": "v310_ab.pkl"
+  "model": "v3.15",
+  "from": "2026-12-02",
+  "artifact": "v315_ab.pkl"
  }
 }

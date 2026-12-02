@@ -668,7 +668,9 @@ function ResearchMapView() {
     try {
       const r = await apiFetch("/overrides", {
         method: "POST",
-        body: JSON.stringify({ scope, zone_id: name, zone_name: name, lat: zoneLat(name), inputs: values }),
+        // features: the zone's live legacy values, stored for inputs the live model no longer takes as sliders
+        body: JSON.stringify({ scope, zone_id: name, zone_name: name, lat: zoneLat(name), inputs: values,
+                               features: (zoneRiskData as any)?.[name]?.features || {} }),
       });
       if (r.ok) {
         const o = await r.json();
