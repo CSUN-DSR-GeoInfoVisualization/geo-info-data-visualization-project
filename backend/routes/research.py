@@ -985,7 +985,14 @@ def v35_status():
         return jsonify({'model': 'v3.4', 'v35_grid': None, 'build': build,
                         'artifact': os.path.basename(v35.ARTIFACT), 'open_meteo_today': open_meteo.snapshot()})
     labels = [t["label"] for t in g["tiles"].values()]
-    return jsonify({'model': g.get('model', 'v3.5'), 'date': g['date'], 'built_at': g['built_at'], 'tiles': len(labels),
+    # v3.9 shadow (scored alongside the live model until promotion): coverage + tier spread from its percentile
+    def tier(p):
+        return 'Low' if p < 60 else 'Moderate' if p < 80 else 'High' if p < 90 else 'Very High' if p < 97 else 'Extreme'
+    sh = [t["v39"][1] for t in g["tiles"].values() if t.get("v39")]
+    live_pct = [t.get("percentile") for t in g["tiles"].values() if t.get("v39") and t.get("percentile") is not None]
+    shadow = {'tiles_scored': len(sh), 'tiers': {k: sum(1 for p in sh if tier(p) == k) for k in ("Low", "Moderate", "High", "Very High", "Extreme")},
+              'mean_abs_pct_diff_vs_live': round(sum(abs(a - b) for a, b in zip(sh, live_pct)) / len(sh), 1) if sh and len(live_pct) == len(sh) else None}
+    return jsonify({'model': g.get('model', 'v3.5'), 'date': g['date'], 'built_at': g['built_at'], 'tiles': len(labels), 'v39_shadow': shadow,
                     'inputs_filled_mean': g['inputs_filled_mean'],
                     'tiers': {k: labels.count(k) for k in ("Low", "Moderate", "High", "Very High", "Extreme")},
                     'build': build, 'artifact': os.path.basename(v35.ARTIFACT), 'open_meteo_today': open_meteo.snapshot()})
