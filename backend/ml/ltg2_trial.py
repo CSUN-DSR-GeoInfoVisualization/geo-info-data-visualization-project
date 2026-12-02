@@ -45,7 +45,8 @@ def main():
     cal = xm[(xm["acq_date"] >= "2018-02-13") & xm["nexrad_cells"].notna()].sample(20000, random_state=0)
     g = np.asarray(glm.lightning_event(cal, f"{B}/glm_daily"), float)
     ok = ~np.isnan(g)
-    X = lambda t: np.c_[np.log1p(t["nexrad_cells"]), np.log1p(t["nexrad_hail"]), np.log1p(t["nexrad_vil_max"].fillna(0)),
+    # v3.11b: no hail index, it is not published live (live gate 2026-12-02); cells + VIL come live from AWS Level-3
+    X = lambda t: np.c_[np.log1p(t["nexrad_cells"]), np.log1p(t["nexrad_vil_max"].fillna(0)),
                         t["station_thunder"].fillna(0), t["station_thunder"].notna()]  # LTG3: station share + known flag
     lr = LogisticRegression(max_iter=1000).fit(X(cal[ok]), (g[ok] > 0).astype(int))
     from sklearn.metrics import roc_auc_score
@@ -71,11 +72,11 @@ def main():
     keep = [i for i, c in enumerate(T.COLS) if c != "road_m"]
     T.COLS[:] = [T.COLS[i] for i in keep] + [c for c in v39.NEW if c not in T.COLS]
     T.CST[:] = [T.CST[i] for i in keep] + list(v39.NEW_CST)
-    res = trial("v3.11 candidate (pre-registered): v3.10 + lightning likelihood (NEXRAD + station thunder, calibrated to GLM)",
-                add_fn, ["lightning_likelihood"], [1], f"{B}/ltg3.json")
+    res = trial("v3.11b candidate (pre-registered): v3.10 + lightning likelihood (NEXRAD cells + VIL, no hail, + station thunder, calibrated to GLM)",
+                add_fn, ["lightning_likelihood"], [1], f"{B}/ltg3b.json")
     json.dump({"calibration_auroc": auc, "coef": lr.coef_.tolist(), "intercept": lr.intercept_.tolist()},
-              open(f"{B}/ltg3_calibration.json", "w"), indent=1)
-    print("DECISION LTG3 / v3.11:", res.get("decision"), flush=True)
+              open(f"{B}/ltg3b_calibration.json", "w"), indent=1)
+    print("DECISION v3.11b:", res.get("decision"), flush=True)
 
 
 if __name__ == "__main__":
