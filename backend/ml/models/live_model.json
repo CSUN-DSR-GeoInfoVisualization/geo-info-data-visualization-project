@@ -1,0 +1,1 @@
+{"model": "v3.9", "from": "2026-12-01", "note": "promoted by the gate ratchet (V39g: gates 1-9 pass, no loss to v3.7 on either locked test; 20-y OOF 34/35 wins vs 7 official systems); owner asked for tonight after a healthy shadow (4,142/4,142 tiles). Rollback: delete this file and rebuild."}
