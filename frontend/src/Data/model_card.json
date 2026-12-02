@@ -370,7 +370,7 @@
   "reference CSI": 0.0001129,
   "morning": "2021-2023 morning-time comparison not yet re-scored with v3.15's lightning part"
  },
- "beats_note": "Probability and ranking measures (AUROC, PR-AUC, precision at the riskiest 1 %, Brier skill, log loss) are judged on 20 years of fires the model never trained on, the release's primary evidence; capture, CSI, Heidke skill, lift and false-alarm ratio on the locked 2024-2025 test; Red Flag Warnings at their own alarm rate on the locked test, plus the morning-time comparison (still pending, so open).",
+ "beats_note": "Probability and ranking measures (AUROC, PR-AUC, precision at the riskiest 1 %, Brier skill, log loss) are judged on 20 years of fires the model never trained on, the release's primary evidence; capture, CSI, Heidke skill, lift and false-alarm ratio on the locked test (the 2026 season since v3.15); Red Flag Warnings at their own alarm rate on the locked test, plus the morning-time comparison (still pending, so open).",
  "inputs": [
   {
    "key": "evi",
@@ -1093,6 +1093,260 @@
    }
   }
  ],
+ "families": [
+  {
+   "name": "wind",
+   "members": [
+    "Wind (7-day)",
+    "Peak gust (fire day)",
+    "Offshore wind push"
+   ],
+   "overall": {
+    "auroc_loss": -0.0024,
+    "ci90": [
+     -0.0074,
+     0.0024
+    ],
+    "ci_level": 0.9875,
+    "verdict": "not yet proven"
+   },
+   "which_day": {
+    "auroc_loss": -0.0015,
+    "ci90": [
+     -0.0068,
+     0.0038
+    ],
+    "ci_level": 0.9875,
+    "verdict": "not yet proven"
+   },
+   "verdict": "not yet proven",
+   "removed": false
+  },
+  {
+   "name": "heat",
+   "members": [
+    "Air temperature",
+    "Temperature vs normal",
+    "Peak drying power (VPD)"
+   ],
+   "overall": {
+    "auroc_loss": -0.0075,
+    "ci90": [
+     -0.0125,
+     -0.003
+    ],
+    "ci_level": 0.9875,
+    "verdict": "over-fitted"
+   },
+   "which_day": {
+    "auroc_loss": -0.0095,
+    "ci90": [
+     -0.0142,
+     -0.0051
+    ],
+    "ci_level": 0.9875,
+    "verdict": "over-fitted"
+   },
+   "verdict": "over-fitted",
+   "removed": true
+  },
+  {
+   "name": "humidity",
+   "members": [
+    "Humidity (7-day)",
+    "Lowest humidity (fire day)",
+    "Humidity vs normal",
+    "Overnight humidity recovery"
+   ],
+   "overall": {
+    "auroc_loss": 0.0025,
+    "ci90": [
+     -0.0031,
+     0.0088
+    ],
+    "ci_level": 0.9875,
+    "verdict": "not yet proven"
+   },
+   "which_day": {
+    "auroc_loss": 0.0019,
+    "ci90": [
+     -0.0038,
+     0.0082
+    ],
+    "ci_level": 0.9875,
+    "verdict": "not yet proven"
+   },
+   "verdict": "not yet proven",
+   "removed": false
+  },
+  {
+   "name": "fuel moisture and drought",
+   "members": [
+    "100-hour fuel moisture",
+    "1000-hour fuel moisture",
+    "Drought (KBDI)",
+    "Rain, last 7 days",
+    "Soil moisture",
+    "Last winter's rain vs normal"
+   ],
+   "overall": {
+    "auroc_loss": 0.0162,
+    "ci90": [
+     0.0097,
+     0.0222
+    ],
+    "ci_level": 0.9875,
+    "verdict": "earns its weight"
+   },
+   "which_day": {
+    "auroc_loss": 0.0161,
+    "ci90": [
+     0.0093,
+     0.0223
+    ],
+    "ci_level": 0.9875,
+    "verdict": "earns its weight"
+   },
+   "verdict": "earns its weight",
+   "removed": false
+  },
+  {
+   "name": "vegetation",
+   "members": [
+    "Vegetation greenness (EVI)",
+    "Greenness vs normal (NDVI)",
+    "Stressed or dying trees"
+   ],
+   "overall": {
+    "auroc_loss": 0.0144,
+    "ci90": [
+     0.0089,
+     0.0199
+    ],
+    "ci_level": 0.9875,
+    "verdict": "earns its weight"
+   },
+   "which_day": {
+    "auroc_loss": 0.0119,
+    "ci90": [
+     0.0065,
+     0.0176
+    ],
+    "ci_level": 0.9875,
+    "verdict": "earns its weight"
+   },
+   "verdict": "earns its weight",
+   "removed": false
+  },
+  {
+   "name": "terrain",
+   "members": [
+    "Elevation",
+    "Slope",
+    "Sun exposure (aspect)"
+   ],
+   "overall": {
+    "auroc_loss": 0.0048,
+    "ci90": [
+     0.0011,
+     0.0084
+    ],
+    "ci_level": 0.9875,
+    "verdict": "earns its weight"
+   },
+   "which_day": {
+    "auroc_loss": 0.0042,
+    "ci90": [
+     0.0,
+     0.0083
+    ],
+    "ci_level": 0.9875,
+    "verdict": "earns its weight"
+   },
+   "verdict": "earns its weight",
+   "removed": false
+  },
+  {
+   "name": "people and infrastructure",
+   "members": [
+    "Built-up area",
+    "People within 1 km",
+    "Nearest transmission line",
+    "Wildland share"
+   ],
+   "overall": {
+    "auroc_loss": -0.0002,
+    "ci90": [
+     -0.0037,
+     0.0034
+    ],
+    "ci_level": 0.9875,
+    "verdict": "not yet proven"
+   },
+   "which_day": {
+    "auroc_loss": -0.0017,
+    "ci90": [
+     -0.005,
+     0.0018
+    ],
+    "ci_level": 0.9875,
+    "verdict": "not yet proven"
+   },
+   "verdict": "not yet proven",
+   "removed": false
+  },
+  {
+   "name": "fire history",
+   "members": [
+    "Years since last fire"
+   ],
+   "overall": {
+    "auroc_loss": 0.0022,
+    "ci90": [
+     0.0007,
+     0.0037
+    ],
+    "ci_level": 0.9875,
+    "verdict": "earns its weight"
+   },
+   "which_day": {
+    "auroc_loss": 0.0023,
+    "ci90": [
+     0.0005,
+     0.0041
+    ],
+    "ci_level": 0.9875,
+    "verdict": "earns its weight"
+   },
+   "verdict": "earns its weight",
+   "removed": false
+  },
+  {
+   "name": "lightning",
+   "members": [
+    "Lightning risk today"
+   ],
+   "overall": {
+    "auroc_loss": 0.01,
+    "ci90": [
+     0.0081,
+     0.012
+    ],
+    "verdict": "earns its weight"
+   },
+   "which_day": {
+    "auroc_loss": 0.012,
+    "ci90": [
+     0.0102,
+     0.0141
+    ],
+    "verdict": "earns its weight"
+   },
+   "verdict": "earns its weight",
+   "removed": false
+  }
+ ],
+ "family_correction": "Bonferroni over 8 families, alpha 0.0125",
  "weights_evidence": {
   "source": "20 years of unseen fires, out-of-fold",
   "large_fires": 2758,
