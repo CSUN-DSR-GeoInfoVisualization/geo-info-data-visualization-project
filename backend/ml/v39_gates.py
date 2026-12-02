@@ -31,6 +31,9 @@ def main(out, scores=f"{B}/v39d_recipe_scores.npz"):
     g = pd.read_csv(f"{B}/growth_merged.csv", low_memory=False)
     g["control_type"] = ""
     g = pd.concat([add(T.build_inputs(g, weights)), d[d["source"].eq("fpa_fod")]], ignore_index=True)
+    drop = [c for c in os.environ.get("V39_DROP", "").split(",") if c]  # v3.10 candidates (2026-12-01): inputs removed
+    for c in drop:
+        d[c], g[c] = np.nan, np.nan
     a, b, locked, b_locked = T.combined_rows(d, g)
     dev, test, b_dev = a[~locked], a[locked], b[~b_locked]
 
@@ -84,6 +87,16 @@ def main(out, scores=f"{B}/v39d_recipe_scores.npz"):
     pct_b = T._region_pct(pbl.values, test, clim_b, np.percentile(pbl_dev[ctrl], np.arange(101)))
     fb += [f for f in T.percentile_tier_failures(pct_b, test["fire"].values == 0, test["large_start"].values == 1) if "lift" in f]
     res["V39g blend gates 1-9 failures (gate 10 listed separately)"] = [f for f in fb if not f.startswith("does not reliably beat")]
+    if os.environ.get("V39_VS_PRED"):  # a v3.10 candidate must not lose to the shipped v3.9 blend on the locked test
+        zp = np.load(os.environ["V39_VS_PRED"])
+        assert (zp["idx"] == test.index.values).all(), "shipped-model predictions do not line up with the locked rows"
+        pb0 = 0.5 * zp["p39q"] + 0.5 * zp["p37"]
+        ev_ = test["acq_date"].astype(str).values + "|" + gates.region_of(test["lat"].values, pd.to_numeric(test["elevation"]).fillna(0).values)
+        ct_l = test["control_type"].fillna("").values
+        for name, m in (("established", ct_l != "same_place_day"), ("with day controls", np.ones(len(test), bool))):
+            r = paired(pbl.values[m], pb0[m], pb0[m], y_[m], w_[m], n_boot=300, events=ev_[m])
+            res[f"candidate blend vs shipped v3.9, {name}"] = {k: (v["verdict"], v["FireScope"], v["system"]) for k, v in r.items() if k in HIGHER_BETTER}
+            print("vs shipped v3.9", name, res[f"candidate blend vs shipped v3.9, {name}"], flush=True)
     res["V39g blend gate 10 (not yet required)"] = [f for f in fb if f.startswith("does not reliably beat")]
     print("V39g gates 1-9 failures:", res["V39g blend gates 1-9 failures (gate 10 listed separately)"], flush=True)
     np.savez(out.replace(".json", "_pred.npz"), p39=p39.values, p37=p37.values, p39q=p39q.values, y=y_, w=w_, ct=ct_, idx=test.index.values)
