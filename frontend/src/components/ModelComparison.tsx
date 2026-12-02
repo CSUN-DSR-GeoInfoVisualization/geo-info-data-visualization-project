@@ -48,26 +48,9 @@ const COLS2: Col[] = [  // log loss and alarm quality
   { key: "Heidke top 10%", label: "Heidke skill", fmt: sci },
   { key: "lift top 10%", label: "Lift", fmt: (v) => `${v.toFixed(2)}×` },
 ];
-const NAMES: Record<string, string> = {
-  evi: "Vegetation greenness (EVI)", air_temp_encoded: "Air temperature", wind: "Wind (7-day)", humidity: "Humidity (7-day)",
-  elevation: "Elevation", kbdi: "Drought (KBDI)", gust_event: "Peak gust (fire day)", offshore_event: "Offshore wind push",
-  rh_min_event: "Lowest humidity (fire day)", vpd_max_event: "Peak drying power (VPD)", rain_7d: "Rain, last 7 days",
-  fm100: "100-hour fuel moisture", fm1000: "1000-hour fuel moisture", temp_anom: "Temperature vs normal",
-  rh_anom: "Humidity vs normal", soil: "Soil moisture", slope: "Slope", southness: "Sun exposure (aspect)",
-  built: "Built-up area", pop_log: "People within 1 km", road_m: "Nearest road", tline_m: "Nearest transmission line",
-  wildland: "Wildland share", veg_anom: "Greenness vs normal (NDVI)",
-  rh_max_overnight: "Overnight humidity recovery", wet_pct: "Last winter's rain vs normal",
-  tree_stress: "Stressed or dying trees (USFS)", years_since_fire: "Years since last fire",
-};
-const WHY: Record<string, string> = {
-  wind: "Wind drives spread; many of California's most destructive fires are wind-driven (Keeley & Syphard, 2019).",
-  heat: "Heat and drying power raise fuel aridity (Abatzoglou & Williams, 2016).",
-  moisture: "Dry fuel and soil ignite more easily and burn hotter (NFDRS fuel moisture; Preisler et al., 2004).",
-  vegetation: "How much live fuel there is.",
-  terrain: "Terrain shapes local climate and spread; slope helps explain where Southern California ignitions occur (Faivre et al., 2014).",
-  human: "Most California ignitions are human-caused, near roads and housing (Syphard et al., 2007; Faivre et al., 2014); power lines started several of the most destructive wind-driven fires (Keeley & Syphard, 2019).",
-};
 const FS = board["FireScope"];
+const C = card as any;
+const RF = "NWS Red Flag Warning";
 const best = (k: string) => Math.max(...SYSTEMS.slice(1).map((s) => (board[s.key]?.[k] as number) ?? -1).filter((v) => v >= 0 && v < 1));
 
 const GOOD = "#047857", BAD = "#b91c1c", OPEN = "#b45309";
@@ -98,7 +81,7 @@ function ScoreTable({ cols, label }: { cols: Col[]; label: string }) {
           {SYSTEMS.map((s) => {
             const r = board[s.key];
             if (!r) return null;
-            const binary = !!r.own_rate;
+            const binary = s.key === RF; // a yes/no product: no riskiest-X % values
             const fs = s.key === "FireScope";
             const bg = fs ? "#fef2f2" : "#fff";
             return (
@@ -130,35 +113,45 @@ function BeatsCell({ sys }: { sys: string }) {
 }
 
 function verdict(i: any) {
-  // ml.input_weights_oof stores the verdict itself (decided on 20 years of unseen fires, two measures)
+  // the v3.9 weights file stores each input's verdict (20 years of unseen fires, overall and which-day)
   if (i.verdict === "earns its weight") return { text: "Earns its weight", color: GOOD };
-  if (i.verdict === "earns weight with its group") return { text: "Earns weight with its group", color: GOOD };
-  if (i.verdict === "over-fitted") return { text: "Over-fitted; being fixed", color: BAD };
-  if (i.verdict === "not yet proven") return { text: "Not yet proven", color: OPEN };
-  if (i.earned_significant) return { text: "Earns its weight", color: GOOD };
-  if (i.twin_significant) return { text: "Earns weight with its group", color: GOOD };
-  if (i.earned_ci90 && i.earned_ci90[1] <= 0) return { text: "Over-fitted; being fixed", color: BAD };
+  if (i.verdict === "over-fitted") return { text: "Over-fitted; being fixed in v3.10", color: BAD };
   return { text: "Not yet proven", color: OPEN };
 }
+const pc = (v: number) => `${(v * 100).toFixed(1)} %`;
+const loss = (m?: { auroc_loss: number; ci90: [number, number] }) => m && (
+  <>
+    {m.auroc_loss >= 0 ? "+" : ""}{m.auroc_loss.toFixed(4)}
+    <div className="text-muted-foreground">90 % CI {m.ci90[0].toFixed(4)} to {m.ci90[1].toFixed(4)}</div>
+  </>
+);
+// "PR-AUC against the Burning Index (a statistical tie)" from the card's open list
+const openText = (o: string) => { const sys = SYSTEMS.find((x) => o.startsWith(x.key)); return sys ? `${o.slice(sys.key.length).trim()} against the ${sys.label}` : o; };
 
 export function ModelComparison() {
-  const rf = board["NWS Red Flag Warning"]?.own_rate;
+  const rf = C.red_flag ?? {};
+  const oof = C.oof ?? {};
+  const bestCap10 = best("fire capture top 10%");
   return (
     <div className="text-sm" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <style>{STYLES}</style>
       <p className="text-muted-foreground">
-        Scored on fires the model never saw: every wildfire in {card.test.years} plus the whole south-high region, weighted to the
-        real mix of days (most tile-days have no fire). The question each system answers: will a wildfire that grows past 1,000
-        acres start in this tile today?
+        FireScope {card.version} is scored two ways on fires it never saw: 20 years of large fires held out of training
+        ({oof.large_fires?.toLocaleString()} large fires), the release's primary evidence, and a locked test of every large-fire start in{" "}
+        {C.test?.years} ({C.test?.large_starts?.toLocaleString()} starts and their comparison days, {C.test?.rows?.toLocaleString()} rows). The question
+        each system answers: will a wildfire that grows past 1,000 acres start in this tile today?
       </p>
       <div>
         <h4 style={H4}>How we beat them, and where we don't yet</h4>
         <ul style={LIST}>
-          <li>Ranking: FireScope's AUROC is {FS.AUROC.toFixed(3)} against {best("AUROC").toFixed(3)} for the best official index, a statistically reliable lead over all six indices.</li>
-          <li>Alarms: in its riskiest 10 % of tiles FireScope caught {(FS["fire capture top 10%"] * 100).toFixed(1)} % of large-fire starts, against {(best("fire capture top 10%") * 100).toFixed(1)} % for the best index.</li>
-          <li>Why: the indices each read one slice of fire weather or fuel; FireScope combines fire-day wind, dryness, fuels, terrain and where people are, and separately models whether a fire starts and whether it grows.</li>
-          <li>Probability accuracy: across 20 years of fires the model never trained on (2,758 large fires), FireScope's probabilities beat every official index (Brier and log loss), and FireScope is the only system better than climatology. On the smaller 2024–2025 test the margin over ERC and Fosberg is not yet statistically separable.</li>
-          <li>Not yet: Red Flag Warnings, compared on what each side knew by 6 am (warnings issued before 6 am vs FireScope's forecast-based morning score), caught 11.7 % of large-fire starts in 2024–2025 against FireScope's 6.2 %. FireScope scores every zone every day, so it judges where and when together. Of those two, its weaker half is telling a dangerous day from an ordinary day at the same zone, and that is exactly where forecasters are sharpest (wind-driven days). Training is adding more same-zone comparisons on other days to strengthen it.</li>
+          <li>Ranking: over the 20 held-out years FireScope's AUROC is {oof.fs?.AUROC?.toFixed(3)} against {oof.best_system_auroc?.toFixed(3)} for the best official system.</li>
+          <li>Head to head: FireScope wins {oof.wins} of {oof.total} probability and ranking comparisons against the seven official systems (AUROC, PR-AUC, precision at the riskiest 1 %, Brier skill, log loss).
+            {oof.open?.length ? ` Still open: ${oof.open.map(openText).join("; ")} (a statistical tie).` : ""}</li>
+          <li>Alarms: on the {C.test?.years} test, FireScope's riskiest 10 % of tiles caught {pc(FS["fire capture top 10%"])} of large-fire starts, against {pc(bestCap10)} for the best index.</li>
+          <li>Why: the indices each read one slice of fire weather or fuel; FireScope combines fire-day wind, dryness, fuels, drought, terrain, fire history and where people are, and separately models whether a fire starts and whether it grows.</li>
+          {rf["reference capture"] != null && (
+            <li>Not yet: at their own alarm rate ({pc(rf["alarm share"])} of days) on the {C.test?.years} test, Red Flag Warnings caught {pc(rf["reference capture"])} of large-fire starts against FireScope's {pc(rf["FireScope capture"])}. {rf.morning ? `The morning-time comparison is still open: ${rf.morning}.` : ""}</li>
+          )}
         </ul>
       </div>
 
@@ -179,18 +172,10 @@ export function ModelComparison() {
       </p>
       <p className="text-muted-foreground" style={{ fontSize: 12 }}>
         <strong>Beats it?</strong> is Yes only if FireScope wins on every measure against that system: AUROC, PR-AUC, precision
-        at the riskiest 1 %, fire capture at 20 / 10 / 3 %, Brier skill, log loss, false-alarm ratio, CSI, Heidke skill and lift (for Red Flag: capture
-        and CSI at its own alarm rate). Each measure uses the 2024–2025 test, or 20 years of fires the model never saw where the
-        test is too small to separate the two; Red Flag Warnings are judged on what each side knew by 6 am. A statistical
-        tie counts as No: it stays an open target until FireScope clearly wins.
+        at the riskiest 1 %, fire capture at 20 / 10 / 3 %, Brier skill, log loss, false-alarm ratio, CSI, Heidke skill and lift (for
+        Red Flag: capture and CSI at its own alarm rate, and the morning-time comparison). {C.beats_note} A statistical tie or a
+        comparison not yet scored counts as No: it stays an open target until FireScope clearly wins.
       </p>
-      {rf && (
-        <p className="text-xs text-muted-foreground">
-          Red Flag Warnings are yes/no, so they are compared at their own alarm rate: warnings were in effect on{" "}
-          {(rf["alarm share"] * 100).toFixed(1)} % of days and caught {(rf["reference capture"] * 100).toFixed(1)} % of large-fire
-          starts; FireScope's riskiest {(rf["alarm share"] * 100).toFixed(1)} % caught {(rf["FireScope capture"] * 100).toFixed(1)} %.
-        </p>
-      )}
 
       <div>
         <h4 style={H4}>What the scores mean</h4>
@@ -224,14 +209,11 @@ export function ModelComparison() {
       <div>
         <h4 style={H4}>How much weight each input carries, and why</h4>
         <p className="text-xs text-muted-foreground mb-2">
-          <strong>Used by the model:</strong> how far a tile's risk percentile moves when that input goes from low (5th
-          percentile) to high (95th), everything else held fixed. <strong>Earned on unseen fires:</strong> how much worse the
-          model ranks fires it never saw (AUROC) when retrained without that input, measured over 20 years of fires
-          ({(card as any).weights_evidence?.large_fires?.toLocaleString() ?? "2,758"} large fires), each 5-year span scored by a model trained without it.
-          Two questions are measured: <em>overall</em> (does it help tell risky places and days from ordinary ones) and{" "}
-          <em>which day</em> (does it help tell a dangerous day from an ordinary day at the same place). Wind, fuel moisture
-          and rain mostly answer the second, so an input is judged on whichever it answers; the table marks which. An input
-          whose twin carries the same signal can earn little alone but a lot as a group.
+          Every one of the {card.inputs.length} inputs has its own weight, earned on fires the model never saw: how much worse the
+          model ranks unseen fires (AUROC) when it is retrained without that input, over 20 years of fires
+          ({C.weights_evidence?.large_fires?.toLocaleString()} large fires), each 5-year span scored by a model trained without it. Two
+          questions are measured: <em>overall</em> (does it help tell risky places and days from ordinary ones) and <em>which day</em>{" "}
+          (does it help tell a dangerous day from an ordinary day at the same place). Positive means the model needs the input.
         </p>
         {(() => {
           const counts: Record<string, number> = {};
@@ -239,40 +221,34 @@ export function ModelComparison() {
           const n = (t: string) => counts[t] ?? 0;
           return (
             <ul className="text-xs" style={{ listStyle: "disc", paddingLeft: 20, display: "grid", gap: 4, marginBottom: 8 }}>
-              <li><strong style={{ color: GOOD }}>Earns its weight</strong> ({n("Earns its weight")} inputs): retrained without this input alone, the model ranks fires it never saw clearly worse; the 90 % confidence interval of the loss sits above zero.</li>
-              <li><strong style={{ color: GOOD }}>Earns weight with its group</strong> ({n("Earns weight with its group")}): dropping it alone barely matters because a twin input carries the same signal (for example lowest humidity and humidity vs normal), but dropping the whole group clearly hurts. The group earns the weight and its members share it.</li>
-              {n("Not yet proven") > 0 && <li><strong style={{ color: OPEN }}>Not yet proven</strong> ({n("Not yet proven")}): neither the input alone nor its group shows a reliable effect on either question yet. Each is kept for a physical reason and is being worked on.</li>}
-              <li><strong style={{ color: BAD }}>Over-fitted; being fixed</strong> ({n("Over-fitted; being fixed")}): removing it makes predictions on unseen fires better on both questions, so the model has learned noise from it. It is flagged and the next model must fix it.</li>
+              <li><strong style={{ color: GOOD }}>Earns its weight</strong> ({n("Earns its weight")} inputs): retrained without it, the model ranks unseen fires clearly worse; the 90 % confidence interval of the loss sits above zero.</li>
+              <li><strong style={{ color: OPEN }}>Not yet proven</strong> ({n("Not yet proven")}): no reliable effect either way yet on either question. Each is kept for a physical reason and is being worked on.</li>
+              <li><strong style={{ color: BAD }}>Over-fitted; being fixed in v3.10</strong> ({n("Over-fitted; being fixed in v3.10")}): removing it makes predictions on unseen fires better, so the model learned noise from it. The next model must fix it.</li>
             </ul>
           );
         })()}
         <div className="fs-mc-scroll" role="region" aria-label="Input weights (scrolls sideways)" tabIndex={0}>
-          <table className="w-full text-xs" style={{ minWidth: "34rem" }}>
+          <table className="w-full text-xs" style={{ minWidth: "40rem" }}>
             <thead>
               <tr className="text-left text-muted-foreground border-b">
                 <th scope="col" className="py-2 px-2 font-medium">Input</th>
-                <th scope="col" className="py-2 px-2 font-medium text-right">Used by model</th>
-                <th scope="col" className="py-2 px-2 font-medium text-right">Earned on unseen fires</th>
+                <th scope="col" className="py-2 px-2 font-medium text-right">Weight, overall</th>
+                <th scope="col" className="py-2 px-2 font-medium text-right">Weight, which day</th>
                 <th scope="col" className="py-2 px-2 font-medium">Verdict</th>
               </tr>
             </thead>
             <tbody>
-              {[...card.inputs].sort((a: any, b: any) => (b.shipped_pct_points ?? 0) - (a.shipped_pct_points ?? 0)).map((i: any) => {
+              {[...card.inputs].sort((a: any, b: any) => Math.max(b.overall?.auroc_loss ?? 0, b.which_day?.auroc_loss ?? 0) - Math.max(a.overall?.auroc_loss ?? 0, a.which_day?.auroc_loss ?? 0)).map((i: any) => {
                 const v = verdict(i);
                 return (
                   <tr key={i.key} className="border-b" style={{ verticalAlign: "top" }}>
-                    <td className="py-2 px-2">
-                      <div className="font-medium">{NAMES[i.key] ?? i.key}</div>
-                      <div className="text-muted-foreground">{WHY[i.group] ?? ""}</div>
+                    <td className="py-2 px-2" style={{ minWidth: "16rem" }}>
+                      <div className="font-medium">{i.name}</div>
+                      <div className="text-muted-foreground">{i.description}</div>
+                      <div className="text-muted-foreground" style={{ marginTop: 2 }}>Source: {i.sources}</div>
                     </td>
-                    <td className="py-2 px-2 text-right" style={NUM}>{i.shipped_pct_points} pts</td>
-                    <td className="py-2 px-2 text-right" style={NUM}>
-                      {i.earned_auroc >= 0 ? "+" : ""}{i.earned_auroc?.toFixed(3)}
-                      {i.decided_by && <div className="text-muted-foreground">{i.decided_by.includes("overall") ? "overall" : "which day"}</div>}
-                      <div className="text-muted-foreground">
-                        {i.earned_ci90 ? `90 % CI ${i.earned_ci90[0].toFixed(3)} to ${i.earned_ci90[1].toFixed(3)}` : ""}
-                      </div>
-                    </td>
+                    <td className="py-2 px-2 text-right" style={NUM}>{loss(i.overall)}</td>
+                    <td className="py-2 px-2 text-right" style={NUM}>{loss(i.which_day)}</td>
                     <td className="py-2 px-2 font-medium" style={{ color: v.color }}>{v.text}</td>
                   </tr>
                 );

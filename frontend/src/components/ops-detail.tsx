@@ -2,14 +2,15 @@
 // the selected hour, the peak of the next 12 h, and the FireScope model inputs for the area beneath.
 import { useState } from 'react';
 import { X } from '@phosphor-icons/react';
-import { INPUTS, type InputKey } from './ZoneV35Details';
+import { INPUTS, BASE_INPUTS, type InputKey, type BaseKey } from './ZoneV35Details';
 import { hdwClass, compass, hourLabel, HOURS } from '../lib/opsWeather';
 import { type Field, sampleAll, countyAt, dangerScore, dangerClass, speed, type SpeedUnit } from '../lib/opsField';
 import { SPREAD_NOTE, type OpsPick } from './ops-layers';
 
 // How far a reading sits on the fire-prone side of typical (0 = typical, 1 = strongly). A reading guide for
 // ordering the list, not the model's own weights. Units follow the zone payload (m/s, %, kPa, mm, deg C).
-const PUSH: Partial<Record<InputKey, (v: number) => number>> = {
+const PUSH: Partial<Record<InputKey | BaseKey, (v: number) => number>> = {
+  kbdi: (v) => (v - 300) / 300, humidity: (v) => (40 - v) / 30, wind: (v) => (v - 4) / 4, air_temp_encoded: (v) => (v * 0.02 - 273.15 - 20) / 10,
   gust_event: (v) => (v - 8) / 10, rh_min_event: (v) => (35 - v) / 25, rh_max_overnight: (v) => (75 - v) / 35,
   fm100: (v) => (18 - v) / 10, fm1000: (v) => (20 - v) / 10, rain_7d: (v) => (3 - v) / 3, wet_pct: (v) => (100 - v) / 50,
   offshore_event: (v) => v / 4, vpd_max_event: (v) => (v - 1) / 2, temp_anom: (v) => v / 3, rh_anom: (v) => -v / 15,
@@ -37,9 +38,14 @@ export function OpsDetail({ pick, fd, t, unit, countyRisk, onClose, model, peakH
     if (s.gust > gpk.v) gpk = { v: s.gust, h: k, from: s.fromDeg };
   }
   const danger = w ? dangerClass(dangerScore(w.hdw, tier)) : null;
-  const inputs = Object.entries((zone?.inputs ?? {}) as Record<InputKey, number | null>)
-    .filter(([k, v]) => typeof v === 'number' && INPUTS.some(([key]) => key === k))
-    .map(([k, v]) => ({ k: k as InputKey, v: v as number, push: PUSH[k as InputKey]?.(v as number) ?? 0 }))
+  // all 28 inputs: the 22 fire-weather and place inputs (zone.inputs) plus the 6 base inputs (zone.features)
+  const DEFS = [...INPUTS, ...BASE_INPUTS] as unknown as [InputKey | BaseKey, any, string, string, (v: number) => string][];
+  const inputs = [
+    ...Object.entries((zone?.inputs ?? {}) as Record<string, number | null>),
+    ...Object.entries((zone?.features ?? {}) as Record<string, number | null>).filter(([k]) => BASE_INPUTS.some(([b]) => b === k)),
+  ]
+    .filter(([k, v]) => typeof v === 'number' && DEFS.some(([key]) => key === k))
+    .map(([k, v]) => ({ k: k as InputKey | BaseKey, v: v as number, push: PUSH[k as InputKey | BaseKey]?.(v as number) ?? 0 }))
     .sort((a, b) => b.push - a.push);
   const shownInputs = all ? inputs : inputs.slice(0, 6);
   const title = pick.title ?? pick.evac?.ZONE_NAME ?? pick.evac?.NAME ?? pick.shelter?.shelter_name ?? (zone?.name || (county ? `${county} County` : 'This point'));
@@ -98,7 +104,7 @@ export function OpsDetail({ pick, fd, t, unit, countyRisk, onClose, model, peakH
           <p className="mb-1 text-xs text-muted-foreground">Most fire-prone first: ordered by how far each reading is on the dry, hot or windy side of typical (a reading guide, not the model's weights).</p>
           <ul>
             {shownInputs.map(({ k, v, push }) => {
-              const def = INPUTS.find(([key]) => key === k)!;
+              const def = DEFS.find(([key]) => key === k)!;
               const [, Icon, label, hint, render] = def;
               return (
                 <li key={k} className="flex items-start justify-between gap-3 border-t py-1.5 first:border-t-0">

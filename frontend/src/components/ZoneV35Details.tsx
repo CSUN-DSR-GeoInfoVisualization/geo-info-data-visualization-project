@@ -14,6 +14,7 @@ export interface V35Zone {
   grid_date?: string;
   inputs?: Partial<Record<InputKey, number | null>>;
   official?: { erc?: number | null; bi?: number | null; fm100?: number | null; fm1000?: number | null };
+  features?: Partial<Record<BaseKey, number | null>>; // the 6 base inputs (zone.features)
 }
 
 export type InputKey =
@@ -56,6 +57,17 @@ export const INPUTS: [InputKey, Icon, string, string, (v: number | null | undefi
   ["wildland", TreeEvergreen, "Wildland", "Burnable land cover (NLCD + MODIS)", (v) => (typeof v === "number" ? (v >= 0.75 ? "Wildland" : v <= 0.25 ? "Developed / farmland" : "Mixed") : "—")],
 ];
 
+// The 6 base inputs the model has used since v3.4, read from zone.features. With INPUTS that makes all 28 v3.9 inputs.
+export type BaseKey = "evi" | "air_temp_encoded" | "wind" | "humidity" | "elevation" | "kbdi";
+export const BASE_INPUTS: [BaseKey, Icon, string, string, (v: number | null | undefined) => string][] = [
+  ["kbdi", Sun, "Drought (KBDI)", "0 = saturated, 800 = severe drought", (v) => fmt(v, 0, " of 800")],
+  ["humidity", Drop, "Humidity (7-day)", "Moist air slows how fast dead fuel dries", (v) => fmt(v, 0, "%")],
+  ["wind", Wind, "Wind (7-day)", "Steady wind dries fuel and pushes fire", (v) => fmt(v, 1, " m/s")],
+  ["air_temp_encoded", ThermometerHot, "Air temperature", "Hotter air dries fuel", (v) => (typeof v === "number" && Number.isFinite(v) ? `${((v * 0.02 - 273.15) * 9 / 5 + 32).toFixed(1)}°F` : "—")],
+  ["evi", Leaf, "Vegetation greenness (EVI)", "More green plants means more fuel once it cures", (v) => fmt(v, 3)],
+  ["elevation", Mountains, "Elevation", "Shapes local climate and vegetation", (v) => fmt(v, 0, " m")],
+];
+
 const labelStyle = { fontSize: 10, textTransform: "uppercase" as const, letterSpacing: 0.5, color: "#6b7280", marginBottom: 6 };
 const rowStyle = { display: "flex", justifyContent: "space-between", gap: 12 };
 const num = { fontVariantNumeric: "tabular-nums" as const, whiteSpace: "nowrap" as const };
@@ -73,10 +85,14 @@ function chance(p: number) {
   return `1 in ${Math.round(n).toLocaleString()}`;
 }
 
-export function ZoneV35Details({ zone }: { zone: V35Zone }) {
+// includeBase: also list the 6 base inputs (only where no base block is shown above, e.g. the Research panel)
+export function ZoneV35Details({ zone, includeBase = false }: { zone: V35Zone; includeBase?: boolean }) {
   const [all, setAll] = useState(false);
   if (!zone.model || !zone.model.startsWith("v3.") || zone.model === "v3.4") return null;
-  const rows = INPUTS.filter(([k]) => !V39_ONLY.has(k) || typeof zone.inputs?.[k] === "number");
+  const rows = [
+    ...INPUTS.filter(([k]) => !V39_ONLY.has(k) || typeof zone.inputs?.[k] === "number").map(([k, I, l, h, r]) => ({ k, I, l, h, r, v: zone.inputs?.[k] })),
+    ...(includeBase ? BASE_INPUTS.filter(([k]) => typeof zone.features?.[k] === "number").map(([k, I, l, h, r]) => ({ k, I, l, h, r, v: zone.features?.[k] })) : []),
+  ];
   const shown = all ? rows : rows.slice(0, 4);
   const o = zone.official || {};
   return (
@@ -95,10 +111,10 @@ export function ZoneV35Details({ zone }: { zone: V35Zone }) {
 
       <div style={labelStyle}>Fire weather and fuels</div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 6 }}>
-        {shown.map(([k, RowIcon, label, hint, render]) => (
+        {shown.map(({ k, I: RowIcon, l: label, h: hint, r: render, v }) => (
           <div key={k} style={rowStyle}>
             <span><strong><RowIcon size={14} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> {label}:</strong><br /><span style={{ color: "#6b7280", fontSize: 11 }}>{hint}</span></span>
-            <span style={num}>{render(zone.inputs?.[k])}</span>
+            <span style={num}>{render(v)}</span>
           </div>
         ))}
       </div>
