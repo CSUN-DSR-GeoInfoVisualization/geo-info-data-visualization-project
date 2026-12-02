@@ -245,7 +245,7 @@ def get_topical(category: str, force: bool = False) -> list[dict]:
     warmer), while visitors keep getting the previous list."""
     if category not in WINDOW_DAYS:
         return []
-    c = _cache.get(category)
+    c = _cache.get(category) or _from_db(category)  # a restart reloads the list instead of re-fetching every source
     if c and not force and time.time() - c["at"] < CACHE_TTL_S:
         return c["items"]
     with _lock:
@@ -253,7 +253,7 @@ def get_topical(category: str, force: bool = False) -> list[dict]:
         if c and not force and time.time() - c["at"] < CACHE_TTL_S:
             return c["items"]
         try:
-            with ThreadPoolExecutor(max_workers=6) as pool:
+            with ThreadPoolExecutor(max_workers=2) as pool:  # no bursts from the shared server IP (429s, 2026-12-01)
                 results = list(pool.map(_run, _sources(category)))
             raw = [a for items, _ in results for a in items] + (_evergreen() if category == "safety" else [])
             failed = [k for _, k in results if k]
@@ -264,7 +264,31 @@ def get_topical(category: str, force: bool = False) -> list[dict]:
         # all sources down and nothing to show: retry in 10 min instead of caching emptiness for 6 h
         at = time.time() - (CACHE_TTL_S - 600 if failed and len(failed) == len(_sources(category)) else 0)
         _cache[category] = {"at": at, "items": items}
+        _to_db(category, _cache[category])
         return items
+
+
+def _from_db(category):
+    """2026-12-01: every deploy re-fetched all sources at once from the server's shared IP and got HTTP 429 from
+    OpenAlex and Google News; the last good list now survives restarts in the endpoint cache table."""
+    try:
+        from services.cache import _load_from_db
+        e = _load_from_db(f"topical_{category}")
+        d = (e or {}).get("data")
+        if d and d.get("items"):
+            _cache[category] = {"at": float(d["at"]), "items": d["items"]}
+            return _cache[category]
+    except Exception:  # no app context (tests, scripts) or DB down: fetch as before
+        pass
+    return None
+
+
+def _to_db(category, entry):
+    try:
+        from services.cache import _make_entry, _save_to_db
+        _save_to_db(f"topical_{category}", _make_entry(entry, CACHE_TTL_S))
+    except Exception:
+        pass
 
 
 def clear_cache_for_tests() -> None:

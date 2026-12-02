@@ -173,3 +173,18 @@ def test_a_failed_source_is_logged_and_the_rest_served(monkeypatch, caplog):
     items = topical.get_topical("research")
     assert items and all(i["provenance"] != "openalex" for i in items)
     assert any("openalex" in r.message for r in caplog.records)
+
+
+def test_topical_list_survives_a_restart_via_the_db(monkeypatch):
+    """2026-12-01: deploys re-fetched every source and hit HTTP 429; a restart now reloads the stored list."""
+    import time as _t
+    from services import cache as C
+    calls = _mock(monkeypatch)
+    store = {}
+    monkeypatch.setattr(C, "_save_to_db", lambda k, e: store.__setitem__(k, e))
+    monkeypatch.setattr(C, "_load_from_db", lambda k: {"data": __import__("json").loads(store[k]["body"])} if k in store else None)
+    topical._cache.clear()
+    first = topical.get_topical("research"); n = len(calls)
+    topical._cache.clear()                     # simulate a restart: memory gone, DB row kept
+    again = topical.get_topical("research")
+    assert again == first and len(calls) == n   # no outside fetch after the restart

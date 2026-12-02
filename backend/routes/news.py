@@ -158,10 +158,10 @@ def start_news_warmer(app):
             try:
                 with app.app_context():
                     _merged_news(datetime.now(timezone.utc), force=True)
-                for cat in ("research", "safety"):
-                    c = topical._cache.get(cat)
-                    if not c or _t.time() - c["at"] > topical.CACHE_TTL_S - 1800:
-                        topical.get_topical(cat, force=True)
+                    for cat in ("research", "safety"):  # app context: the topical lists persist in the DB cache
+                        c = topical._cache.get(cat) or topical._from_db(cat)
+                        if not c or _t.time() - c["at"] > topical.CACHE_TTL_S - 1800:
+                            topical.get_topical(cat, force=True)
             except Exception as e:  # never let the warmer die
                 logger.warning("news warmer pass failed: %s", e)
             _t.sleep(90)
