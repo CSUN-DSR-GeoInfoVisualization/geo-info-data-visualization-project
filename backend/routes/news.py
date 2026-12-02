@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required
 
+from services.fire_news import topical
 from services.fire_news.aggregator import get_articles_cached
 from services.fire_news.persistence import load_primary_and_fallback, sync_from_feeds
 from services.fire_news.web_discovery import get_fallback_articles_cached, normalize_url_key
@@ -69,6 +70,13 @@ def _merge_fire_news_90d(
     return out
 
 
+def _topical_tab(category: str, merged: list[dict], now: datetime) -> list[dict]:
+    """Research/Safety: feed items already in the category (the feeds keep 90 days) plus
+    services/fire_news/topical.py items (up to 730 / 365 days), ranked by topic score then recency."""
+    feed = [a for a in merged if a.get("category") == category]
+    return topical.rank(feed + topical.get_topical(category), category, now, always={a.get("id") for a in feed})
+
+
 @news_bp.route("/news", methods=["GET"])
 @jwt_required(optional=True)
 def list_news():
@@ -93,7 +101,12 @@ def list_news():
 
     now = datetime.now(timezone.utc)
     merged = _merged_news(now)
-    merged_cat = [a for a in merged if _category_ok(a, category)]
+    if category in ("research", "safety"):
+        # Topical tabs: ranked by relevance, not a 90-day timeline. 'all' stays the news timeline
+        # and does not include these topical items.
+        merged_cat = _topical_tab(category, merged, now)
+    else:
+        merged_cat = [a for a in merged if _category_ok(a, category)]
 
     page = merged_cat[offset : offset + limit]
     has_more = offset + len(page) < len(merged_cat)

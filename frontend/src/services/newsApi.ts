@@ -20,6 +20,7 @@ export interface NewsArticleDTO {
   is_breaking: boolean;
   is_fallback?: boolean;
   provenance?: string;
+  evergreen?: boolean; // official guidance page: published_at is the last link check, not a publish date
 }
 
 /** Items per “load more”; first page uses DEFAULT_NEWS_PAGE in the UI. */
