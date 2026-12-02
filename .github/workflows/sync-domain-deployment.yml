@@ -30,6 +30,19 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Wait while a risk-grid build is running
+        # 2026-12-02: a deploy restarted the API mid-build ("cannot schedule new futures after interpreter
+        # shutdown"); the previous grid kept serving, but the build was lost. Defer the deploy until the
+        # build finishes (public status endpoint, no secrets), at most 45 minutes.
+        run: |
+          for i in $(seq 1 45); do
+            stage=$(curl -s --max-time 20 https://firescope-api.onrender.com/api/research/admin/v35-status \
+              | python3 -c "import json,sys; b=(json.load(sys.stdin).get('build') or {}); print('' if b.get('error') else (b.get('stage') or ''))" 2>/dev/null || echo "")
+            if [ -z "$stage" ] || [ "$stage" = "done" ]; then echo "no grid build running (stage='${stage}')"; exit 0; fi
+            echo "grid build running (stage=${stage}); waiting 60 s ($i/45)"; sleep 60
+          done
+          echo "::warning::grid build still running after 45 min; deploying anyway"
+
       - name: Sync domain-deployment to main (FF, fallback to merge)
         run: |
           git config user.name "IdoCohen560"
