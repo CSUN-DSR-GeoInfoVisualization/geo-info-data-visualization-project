@@ -109,6 +109,19 @@ v3.9 model ships with them when it passes the gate ratchet.
 - 2002–2005 Red Flag Warning backfill (parser gate: 84 % precision / 90 % recall so far, needs >= 90 % both).
 - Weekly 28-input training ingest is live (Mondays); new rows reach a model only through the gate ratchet.
 
+## [3.11] — 2026-12-02 (never promoted; [research release](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.11))
+
+- Four attempts to add lightning as one more input, all failed: same-day lightning leaked the future at
+  06:00 scoring (lesson 21) and live radar did not match the archive (lesson 22); morning-known lightning
+  risk and dry lightning lost all-rows AUROC because lightning starts ~8 % of fires.
+- Lightning continues as its own model part (v3.12).
+
+## [3.10c] — 2026-12-02 (rejected v3.10 candidates; [research release](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.10c))
+
+- v3.10a (locked AUROC loss, selection on scoring folds), v3.10b2 (locked AUROC loss + Red Flag own-rate
+  gate) and v3.10c (10-hour fuel moisture, 95 % redundant with humidity and temperature). v3.10 itself
+  passed and is live.
+
 ## [3.8] — 2026-11-29 (held, never promoted; [research release](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.8))
 
 - v3.7 minus 7-day mean wind and power-line distance, trained with 28,405 same-place other-day controls.
