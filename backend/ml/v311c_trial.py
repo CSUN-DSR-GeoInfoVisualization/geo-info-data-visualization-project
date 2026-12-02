@@ -16,6 +16,10 @@ from ml import glm, thunder_risk, v39, train_ab as T
 from ml.input_trial import B, trial
 
 KEY = ["lat", "lon", "acq_date"]
+# v3.11d (pre-registered 2026-12-02 06:40 PST after v3.11c lost all-rows AUROC): thunder days are humid, so a plain
+# lightning input lowers risk for the 92 % human-caused fires; dry lightning (RH min < 40 %, full at <= 10 %) is the
+# physical ignition case. One candidate, no picking among variants on the scoring folds (lesson 20).
+DRY = os.environ.get("V311_DRY") == "1"
 MORNING = {"spc_category": "SPC Day-1 product issued before 14:00 UTC of the scored day",
            "prior_thunder": "station reports from the 3 UTC days before the scored day"}
 
@@ -52,16 +56,20 @@ def main():
         df = _v39(df)
         k = pd.MultiIndex.from_arrays([pd.to_numeric(df["lat"]).round(4), pd.to_numeric(df["lon"]).round(4), df["acq_date"].astype(str).str[:10]])
         df["lightning_risk"] = lk.reindex(k).values
+        if DRY:  # v3.11d: dry lightning = lightning risk x dryness of the day's forecast minimum humidity
+            rh = pd.to_numeric(df["rh_min_event"], errors="coerce")
+            df["lightning_risk"] = df["lightning_risk"] * np.clip((40.0 - rh) / 30.0, 0.0, 1.0)
         return df
 
     keep = [i for i, c in enumerate(T.COLS) if c != "road_m"]  # the live v3.10 inputs in both arms
     T.COLS[:] = [T.COLS[i] for i in keep] + [c for c in v39.NEW if c not in T.COLS]
     T.CST[:] = [T.CST[i] for i in keep] + list(v39.NEW_CST)
-    res = trial("v3.11c (pre-registered): v3.10 + lightning risk known by morning (SPC Day-1 outlook + prior 3-day station thunder)",
-                add_fn, ["lightning_risk"], [1], f"{B}/v311c.json")
+    tag = "v311d" if DRY else "v311c"
+    res = trial(f"{tag} (pre-registered): v3.10 + {'dry ' if DRY else ''}lightning risk known by morning (SPC Day-1 outlook + prior 3-day station thunder)",
+                add_fn, ["lightning_risk"], [1], f"{B}/{tag}.json")
     json.dump({"calibration_auroc": auc, "coef": lr.coef_.tolist(), "intercept": lr.intercept_.tolist(), "morning": MORNING},
-              open(f"{B}/v311c_calibration.json", "w"), indent=1)
-    print("DECISION v3.11c:", res.get("decision"), flush=True)
+              open(f"{B}/{tag}_calibration.json", "w"), indent=1)
+    print(f"DECISION {tag}:", res.get("decision"), flush=True)
 
 
 if __name__ == "__main__":
