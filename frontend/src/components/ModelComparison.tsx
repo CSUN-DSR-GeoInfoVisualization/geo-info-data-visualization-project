@@ -150,7 +150,7 @@ export function ModelComparison() {
           <li>Alarms: on the {C.test?.years} test, FireScope's riskiest 10 % of tiles caught {pc(FS["fire capture top 10%"])} of large-fire starts, against {pc(bestCap10)} for the best index.</li>
           <li>Why: the indices each read one slice of fire weather or fuel; FireScope combines fire-day wind, dryness, fuels, drought, terrain, fire history and where people are, and separately models whether a fire starts and whether it grows.</li>
           {rf["reference capture"] != null && (
-            <li>Not yet: at their own alarm rate ({pc(rf["alarm share"])} of days) on the {C.test?.years} test, Red Flag Warnings caught {pc(rf["reference capture"])} of large-fire starts against FireScope's {pc(rf["FireScope capture"])}. {rf.morning ? `The morning-time comparison is still open: ${rf.morning}.` : ""}</li>
+            <li>{rf["FireScope capture"] > rf["reference capture"] ? "Red Flag Warnings" : "Not yet"}: at their own alarm rate ({pc(rf["alarm share"])} of days) on the {C.test?.years} test, Red Flag Warnings caught {pc(rf["reference capture"])} of large-fire starts against FireScope's {pc(rf["FireScope capture"])}. {rf.morning ? `Before 06:00, the open comparison: ${rf.morning}` : ""}</li>
           )}
         </ul>
       </div>

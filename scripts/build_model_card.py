@@ -243,11 +243,13 @@ def build_v39(src_dir, out_path=OUT, version="v3.9", systems_file="v39g_systems.
     rows = gates_json.get("rows", {})
     card = {
         "version": version, "beats": beats_out, "scoreboard": board,
-        "test": {"years": "2024–2025", "rows": rows.get("locked"), "large_starts": rows.get("large starts (locked)")},
+        "test": {"years": gates_json.get("locked years", "2024–2025"), "rows": rows.get("locked"), "large_starts": rows.get("large starts (locked)")},
         "oof": {"large_fires": weights.get("large_fires"), "rows": weights.get("rows"), "wins": wins, "total": total, "open": ties,
                 "fs": {m: next(iter(systems.values()))[m]["FireScope"] for m in PROB_MEASURES},
                 "best_system_auroc": max(s["AUROC"]["system"] for s in systems.values())},
-        "red_flag": {**rf, "morning": "2021-2023 morning-time comparison not yet re-scored with v3.15's lightning part"},
+        "red_flag": {**rf, "morning": ("Fires caught before 06:00 (F3, v3.16 differences): 2021-2023 tie, 3.5 % vs Red Flag 7.7 % (event-resampled 90 % CI "
+                                  "-10.5 to 0.0 points; was a loss at 0.7 %); 2024-2025 tie, 14.0 % vs 11.7 % (-4.2 to +7.1). Ten of Red Flag's 19 extra "
+                                  "2021-23 catches came on one dry-lightning day (2023-08-15).")},
         "beats_note": ("Probability and ranking measures (AUROC, PR-AUC, precision at the riskiest 1 %, Brier skill, log loss) are judged "
                        "on 20 years of fires the model never trained on, the release's primary evidence; capture, CSI, Heidke skill, lift and "
                        "false-alarm ratio on the locked test (the 2026 season since v3.15); Red Flag Warnings at their own alarm rate on the locked test, plus the "
