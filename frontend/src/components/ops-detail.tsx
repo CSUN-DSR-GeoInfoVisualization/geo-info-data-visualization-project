@@ -19,8 +19,9 @@ const PUSH: Partial<Record<InputKey, (v: number) => number>> = {
 
 const row = 'flex items-baseline justify-between gap-3 py-0.5';
 
-export function OpsDetail({ pick, fd, t, unit, countyRisk, onClose }: {
+export function OpsDetail({ pick, fd, t, unit, countyRisk, onClose, model, peakHour, dangerMode }: {
   pick: OpsPick; fd: Field | null; t: number; unit: SpeedUnit; countyRisk: Record<string, any> | null; onClose: () => void;
+  model?: { tier: string; text: string; model: string; date: string } | null; peakHour?: { score: number; hour: number } | null; dangerMode?: 'now' | 'peak' | null;
 }) {
   const [all, setAll] = useState(false);
   const county = countyAt(pick.lon, pick.lat);
@@ -52,7 +53,12 @@ export function OpsDetail({ pick, fd, t, unit, countyRisk, onClose }: {
       <div className="text-xs text-muted-foreground tabular-nums">
         {county ? `${county} County · ` : ''}{pick.lat.toFixed(3)}°, {pick.lon.toFixed(3)}°{tier ? ` · FireScope tier ${tier}` : ''}
       </div>
-      {danger && <p className="mt-2 font-medium">Fire danger at {f ? hourLabel(f.times, h) : ''}: {danger.label}</p>}
+      {model && (
+        <p className="mt-2" data-testid="model-tile"><span className="font-medium">FireScope model: {model.tier}.</span> {model.text} <span className="text-muted-foreground">Model {model.model}, grid {model.date}.</span></p>
+      )}
+      {dangerMode === 'peak' && peakHour && f
+        ? <p className="mt-2 font-medium" data-testid="peak-line">Weather fire danger peaks at {f.times[peakHour.hour]?.slice(11, 16)} ({hourLabel(f.times, peakHour.hour)}): {dangerClass(peakHour.score)?.label ?? 'Low'}</p>
+        : danger && <p className="mt-2 font-medium">Fire danger at {f ? hourLabel(f.times, h) : ''}: {danger.label}</p>}
       {pick.cone && <p className="mt-2">{SPREAD_NOTE}.{w ? ` Pointing toward ${compass((w.fromDeg + 180) % 360)}.` : ''}</p>}
       {pick.evac && <p className="mt-2">{String(pick.evac.STATUS ?? 'Evacuation zone')}{pick.evac.ZONE_ID ? ` · zone ${pick.evac.ZONE_ID}` : ''}</p>}
       {pick.shelter && <p className="mt-2">Open shelter · {[pick.shelter.address_1, pick.shelter.city].filter(Boolean).join(', ')}</p>}

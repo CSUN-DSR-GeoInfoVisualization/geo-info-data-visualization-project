@@ -1106,3 +1106,27 @@ def v35_grid_export():
         return jsonify({'error': 'no current grid'}), 404
     return Response(v35.grid_to_csv(grid), mimetype='text/csv',
                     headers={'Content-Disposition': f'attachment; filename="tiles_{grid.get("date")}.csv"'})
+
+
+_TILES_MEM: dict = {}
+
+
+@research_bp.route('/risk-tiles', methods=['GET'])
+def risk_tiles():
+    """Model risk per 0.1-degree tile for the Risk Map's model heat map (2026-12-01): tier + percentile only
+    (the same facts every zone map already shows), rebuilt once per grid build."""
+    g = _v35_grid()
+    if not g:
+        return jsonify({'status': 'down', 'error': 'no current grid', 'tiles': []}), 503
+    if _TILES_MEM.get('built_at') != g['built_at']:
+        tiers = ['Low', 'Moderate', 'High', 'Very High', 'Extreme']
+        rows = []
+        for k, t in g['tiles'].items():
+            lat, lon = (float(x) for x in k.split(','))
+            rows.append([lat, lon, t.get('percentile'), tiers.index(t['label']) if t.get('label') in tiers else None])
+        _TILES_MEM.update(built_at=g['built_at'], body={
+            'status': 'ok', 'date': g['date'], 'built_at': g['built_at'], 'model': g.get('model'), 'step': 0.1,
+            'tiers': tiers, 'fields': ['lat', 'lon', 'percentile', 'tier_index'], 'tiles': rows})
+    resp = jsonify(_TILES_MEM['body'])
+    resp.headers['Cache-Control'] = 'public, max-age=600'
+    return resp

@@ -3,8 +3,9 @@
 import assert from 'node:assert/strict';
 import { createParticles, emberRgb, gustRgb, K } from '../../frontend/src/lib/particles';
 import { clusterDetections, knownFire, classify, frpBand, ageAlpha, footprintM, describe } from '../../frontend/src/lib/hotspots';
+import { tierForPct, modelRgba, TIER_RGB, TIER_NAMES, indexTiles, tileAt, describeTile, modelPixels } from '../../frontend/src/lib/modelHeat';
 import { caGrid, inCalifornia, hdw, hdwClass, gustClass, compass, downwind, hourLabel, nearestCell, spreadCone, forecastUrl, fetchShared, loadOpsForecast, type OpsForecast } from '../../frontend/src/lib/opsWeather';
-import { countyAt, distBearing, fromStation, buildField, sampleAll, dangerScore, dangerClass, dangerZones, dangerGrid, dangerRgb, stationClass, rankCells, speed, COUNTY_NAMES, GRID } from '../../frontend/src/lib/opsField';
+import { countyAt, distBearing, fromStation, buildField, sampleAll, dangerScore, dangerClass, dangerZones, dangerGrid, dangerPeakGrid, maskIndex, dangerRgb, stationClass, rankCells, speed, COUNTY_NAMES, GRID } from '../../frontend/src/lib/opsField';
 
 assert.ok(inCalifornia(-119.4, 36.8), 'Fresno is in CA');
 assert.ok(!inCalifornia(-125.5, 36.8), 'Pacific is not CA');
@@ -172,6 +173,31 @@ assert.ok(/Intensity 1\.7 MW: low\. Confidence: nominal\. Outside any known fire
 assert.ok(!/—/.test(one.text + describe(cls[1]).text), 'no em dashes in card copy');
 assert.ok(describe(cls[1]).text.includes('Inside a known fire (Test Fire).'));
 console.log('heat detection self-check passed:', one.text);
+
+// ---- model heat map (risk-tiles) ----
+assert.deepEqual([0, 59.9, 60, 79.9, 80, 90, 96.9, 97, 100].map(tierForPct), [0, 0, 1, 1, 2, 3, 3, 4, 4], 'percentile breakpoints');
+const vh = modelRgba(96.99), vhStart = modelRgba(90);
+assert.deepEqual(vh.slice(0, 3), TIER_RGB[3], 'end of Very High band = the zone palette Very High color');
+assert.ok(vhStart[1] > TIER_RGB[3][1], 'start of a band is a lighter shade of the same tier');
+assert.deepEqual(TIER_RGB[0], [34, 197, 94]); assert.deepEqual(TIER_RGB[4], [127, 29, 29]);
+const rt = { status: 'ok', date: '2026-12-01', model: 'v3.9', step: 0.1, tiers: TIER_NAMES, fields: ['lat', 'lon', 'percentile', 'tier_index'],
+  tiles: [[36.7, -119.8, 85, 2], [36.7, -119.7, 98, 4], [36.8, -119.8, 40, 0]] as [number, number, number, number][] };
+const ti = indexTiles(rt);
+assert.deepEqual(tileAt(ti, -119.75, 36.75), [36.7, -119.8, 85, 2], 'point in the lower-left-addressed tile');
+assert.deepEqual(tileAt(ti, -119.65, 36.71), [36.7, -119.7, 98, 4]);
+assert.equal(tileAt(ti, -118, 34), null);
+assert.equal(describeTile([36.7, -119.8, 85, 2], rt).text, 'Riskier than 85% of ordinary days in this region.');
+const px = modelPixels(rt);
+const pAt = (lon: number, lat: number) => { const i = Math.round((lon + 124.5) / 0.05), j = Math.round((lat - 32.5) / 0.05); return px[((191 - 1 - j) * 211 + i) * 4 + 3]; };
+assert.ok(pAt(-119.75, 36.75) > 0, 'tile area painted');
+assert.equal(pAt(-125, 36.75) ?? 0, 0, 'Pacific stays clear (California-clipped)');
+assert.equal(pAt(-117, 34), 0, 'no tile nearby: clear, no backdrop');
+// weather peak mode: highest score over the window and the hour it happens
+const pk = dangerPeakGrid(fd, () => 'Low');
+const k0 = maskIndex(-116.5, 33.3);
+assert.ok(pk.grid[k0] >= dangerGrid(fd, 0, () => 'Low')[k0] && pk.grid[k0] >= dangerGrid(fd, 6, () => 'Low')[k0], 'peak >= every hour');
+assert.equal(pk.hour[k0], 12, 'southern desert peaks at +12 h in the synthetic field');
+console.log('model heat map + peak mode self-check passed');
 
 // ---- shared server forecast first, direct Open-Meteo fallback (fetch mocked: zero live calls) ----
 (async () => {

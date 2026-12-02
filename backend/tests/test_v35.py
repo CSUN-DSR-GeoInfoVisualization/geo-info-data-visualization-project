@@ -247,3 +247,16 @@ def test_grid_build_retries_once_on_db_connection_fault(client, monkeypatch):
             break
         time.sleep(0.05)
     assert calls["n"] == 2 and v35.PROGRESS.get("stage") == "done", v35.PROGRESS
+
+
+def test_risk_tiles_public_compact(monkeypatch, client):
+    """2026-12-01: per-tile tier + percentile for the model heat map; no inputs exposed."""
+    from routes import research as R
+    grid = {'built_at': '2026-12-01T14:00:00+00:00', 'date': '2026-12-01', 'model': 'v3.7',
+            'tiles': {'32.6,-117.1': {'label': 'High', 'percentile': 85.0, 'inputs': {'secret': 1}},
+                      '40.0,-122.0': {'label': 'Low', 'percentile': 10.0}}}
+    monkeypatch.setattr(R, '_v35_grid', lambda: grid)
+    R._TILES_MEM.clear()
+    d = client.get('/api/research/risk-tiles').get_json()
+    assert d['status'] == 'ok' and d['model'] == 'v3.7' and len(d['tiles']) == 2
+    assert [32.6, -117.1, 85.0, 2] in d['tiles'] and 'inputs' not in str(d)

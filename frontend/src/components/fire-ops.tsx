@@ -2,7 +2,7 @@
 // and live status per layer, legends with numeric scales. Desktop: side panel. Mobile: bottom sheet.
 import { useEffect, useRef, useState, type ElementType, type ReactNode, type MutableRefObject } from 'react';
 import {
-  MapTrifold, Fire, Wind, Flame, NavigationArrow, Play, Pause, CaretUp, Drop, Lightning, Planet, CloudSun, Warning,
+  MapTrifold, Thermometer, Fire, Wind, Flame, NavigationArrow, Play, Pause, CaretUp, Drop, Lightning, Planet, CloudSun, Warning,
   Broadcast, Cloud, House, Siren, FireTruck, Plugs, ArrowClockwise,
 } from '@phosphor-icons/react';
 import { type OpsForecast, loadOpsForecast, hourLabel, HOURS, SOURCE_LINE } from '../lib/opsWeather';
@@ -10,6 +10,7 @@ import { DANGER, HEAT_STOPS, dangerRgb, STATION_CLASSES, type SpeedUnit } from '
 import { GUST_STOPS, gustRgb, emberRgb } from './WindParticles';
 import { KV_CLASSES, PSPS_RGB } from './ops-feeds';
 import { FRP_BANDS, AGE_STEPS } from '../lib/hotspots';
+import { TIER_NAMES, TIER_RGB, PCT_BREAKS } from '../lib/modelHeat';
 import { NEW_RGB } from './ops-hotspots';
 import { FUEL_BANDS, EVAC_STYLE, SPREAD_NOTE, type OpsKey, type OpsToggles } from './ops-layers';
 
@@ -84,6 +85,7 @@ const GROUPS: { id: string; title: string; items: Def[] }[] = [
   ] },
   { id: 'ops-sec-base', title: 'Base', items: [
     { key: 'zones', label: 'Risk zones', Icon: MapTrifold, source: 'FireScope model, daily' },
+    { key: 'modelheat', label: 'Fire danger heat map (based off our model)', Icon: Thermometer, source: 'FireScope model, daily 0.1° tiles' },
     { key: 'fuel', label: 'Fuel dryness', Icon: Drop, source: '100-hour fuel moisture, model inputs' },
   ] },
 ];
@@ -126,18 +128,19 @@ const CSS = `
 @media (prefers-reduced-motion: no-preference) { .fs-ops-legend { animation: fs-ops-legend-in .18s cubic-bezier(.25,1,.5,1); } }
 `;
 
-const HAS_LEGEND = new Set<OpsKey>(['hotspots', 'danger', 'wind', 'spread', 'wxstations', 'fuel', 'tlines', 'outages', 'evac']);
+const HAS_LEGEND = new Set<OpsKey>(['hotspots', 'modelheat', 'danger', 'wind', 'spread', 'wxstations', 'fuel', 'tlines', 'outages', 'evac']);
 
 const Swatch = ({ rgb, a = 1 }: { rgb: readonly number[]; a?: number }) => (
   <span aria-hidden="true" className="inline-block h-3 w-4 shrink-0 rounded-sm border border-gray-400" style={{ background: `rgba(${rgb.join(',')},${a})` }} />
 );
 
-export function OpsPanel({ show, setShow, t, setT, playing, setPlaying, forecast, unit, setUnit, status, open, setOpen, hifld, setHifld, hotHours, setHotHours, children }: {
+export function OpsPanel({ show, setShow, t, setT, playing, setPlaying, forecast, unit, setUnit, status, open, setOpen, hifld, setHifld, hotHours, setHotHours, dangerMode, setDangerMode, model, detail, children }: {
   show: OpsToggles; setShow: (s: OpsToggles) => void; t: number; setT: (t: number) => void;
   playing: boolean; setPlaying: (p: boolean) => void; forecast: ReturnType<typeof useOpsForecast>;
   unit: SpeedUnit; setUnit: (u: SpeedUnit) => void; status: Partial<Record<OpsKey, LayerStatus>>;
   open: boolean; setOpen: (o: boolean) => void; hifld: boolean; setHifld: (v: boolean) => void;
-  hotHours: number; setHotHours: (h: number) => void; children?: ReactNode;
+  hotHours: number; setHotHours: (h: number) => void; dangerMode: 'now' | 'peak'; setDangerMode: (m: 'now' | 'peak') => void;
+  model: { model: string; date: string } | null; detail?: ReactNode; children?: ReactNode;
 }) {
   const [desktop, setDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches);
   useEffect(() => {
@@ -164,6 +167,9 @@ export function OpsPanel({ show, setShow, t, setT, playing, setPlaying, forecast
     box.scrollTo({ top: el.offsetTop - (indexRef.current?.offsetHeight ?? 0) - 4, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     setCurrent(id);
   };
+  // a new pick shows at the top of the rail (inspector): bring it into view
+  const pickId = (detail as any)?.props?.pick;
+  useEffect(() => { if (pickId) scrollRef.current?.scrollTo({ top: 0 }); }, [pickId]);
   const onScroll = () => {
     const box = scrollRef.current;
     if (!box) return;
@@ -240,6 +246,7 @@ export function OpsPanel({ show, setShow, t, setT, playing, setPlaying, forecast
                 className={`min-h-11 flex-1 rounded-md px-2 text-xs font-medium ${current === s.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}>{s.short}</button>
             ))}
           </nav>
+          {detail && desktop && <div className="px-3 pb-4 lg:px-4" data-testid="rail-detail">{detail}</div>}
           <div className="space-y-5 px-3 pb-4 lg:px-4">
             {GROUPS.map((g) => (
               <div key={g.title} id={g.id}>
@@ -267,7 +274,7 @@ export function OpsPanel({ show, setShow, t, setT, playing, setPlaying, forecast
                         {key && on && HAS_LEGEND.has(key) && (
                           // the layer's legend lives in its own row and only while it is on (owner, 2026-12-01)
                           <div id={`ops-legend-${key}`} className="fs-ops-legend pb-3 pl-[42px] pr-3">
-                            <Legends only={[key]} show={show} unit={unit} hifld={hifld} setHifld={setHifld} hotHours={hotHours} setHotHours={setHotHours} />
+                            <Legends only={[key]} show={show} setShow={setShow} unit={unit} hifld={hifld} setHifld={setHifld} hotHours={hotHours} setHotHours={setHotHours} dangerMode={dangerMode} setDangerMode={setDangerMode} model={model} />
                           </div>
                         )}
                       </li>
@@ -286,8 +293,9 @@ export function OpsPanel({ show, setShow, t, setT, playing, setPlaying, forecast
   );
 }
 
-function Legends({ only, show, unit, hifld, setHifld, hotHours, setHotHours }: {
-  only: OpsKey[]; show: OpsToggles; unit: SpeedUnit; hifld: boolean; setHifld: (v: boolean) => void; hotHours: number; setHotHours: (h: number) => void;
+function Legends({ only, show, setShow, unit, hifld, setHifld, hotHours, setHotHours, dangerMode, setDangerMode, model }: {
+  only: OpsKey[]; show: OpsToggles; setShow: (s: OpsToggles) => void; unit: SpeedUnit; hifld: boolean; setHifld: (v: boolean) => void; hotHours: number; setHotHours: (h: number) => void;
+  dangerMode: 'now' | 'peak'; setDangerMode: (m: 'now' | 'peak') => void; model: { model: string; date: string } | null;
 }) {
   const on = (k: OpsKey) => only.includes(k) && show[k];
   const k = unit === 'kn' ? 0.868976 : 1;
@@ -316,8 +324,28 @@ function Legends({ only, show, unit, hifld, setHifld, hotHours, setHotHours }: {
           <p className="mt-1 text-muted-foreground">Clusters join detections within 2 km; zoom in to see each detection as its ground footprint (VIIRS about 375 m, MODIS about 1 km). Source: NASA FIRMS (VIIRS + MODIS), about 4 to 6 passes a day. Not confirmed fires.</p>
         </div>
       )}
+      {on('modelheat') && (
+        <div>
+          <ul className="space-y-0.5">{TIER_NAMES.map((n, i) => (
+            <li key={n} className="flex items-center gap-2"><Swatch rgb={TIER_RGB[i]} a={0.75} /><strong>{n}</strong>
+              <span className="tabular-nums text-muted-foreground">{i === 4 ? '97th percentile and up' : `${PCT_BREAKS[i]}th to ${PCT_BREAKS[i + 1]}th percentile`}</span></li>))}</ul>
+          <p className="mt-1 text-muted-foreground">The FireScope model's chance that a fire starts and grows past 1,000 acres, as a percentile of ordinary days in the same region; the same five tiers and colors as the risk zones. {model ? `Model ${model.model}, grid ${model.date}.` : ''} Shade deepens within each tier as the percentile rises.</p>
+          {show.zones && (
+            <p className="mt-1 flex flex-wrap items-center gap-2">Risk zones are on and their fill covers this map.
+              <button type="button" onClick={() => setShow({ ...show, zones: false })} className="min-h-11 rounded-md border bg-background px-3 hover:bg-muted">Turn risk zones off</button></p>
+          )}
+        </div>
+      )}
       {on('danger') && (
         <div>
+          <div role="group" aria-label="Weather heat map time" className="mb-2 inline-flex overflow-hidden rounded-md border">
+            {([['now', 'Now (timeline hour)'], ['peak', 'Peak in next 12 h']] as const).map(([m, l]) => (
+              <button key={m} type="button" aria-pressed={dangerMode === m} onClick={() => setDangerMode(m)}
+                className={`min-h-11 px-3 text-xs ${dangerMode === m ? 'bg-primary text-primary-foreground' : 'bg-background'}`}>{l}</button>
+            ))}
+          </div>
+          <p className="mb-1 font-medium" data-testid="danger-mode">{dangerMode === 'peak' ? "Showing each place's highest danger over the next 12 hours (tap for the hour it peaks)." : 'Showing the selected timeline hour; Hot-Dry-Windy usually drops after sunset.'}</p>
+          {show.modelheat && <p className="mb-1 text-muted-foreground">Drawn over the model heat map: only where weather lifts danger to Elevated or higher.</p>}
           
           <div className="h-2.5 rounded-full border" aria-hidden="true"
             style={{ background: `linear-gradient(to right, ${HEAT_STOPS.map(([v]) => `rgb(${dangerRgb(v).join(',')}) ${(v / 3.5) * 100}%`).join(', ')})` }} />
