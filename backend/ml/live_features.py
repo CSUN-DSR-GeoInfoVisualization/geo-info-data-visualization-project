@@ -220,7 +220,14 @@ def _paced_get(params, weight, state, url=FORECAST):
     from data.open_meteo import charge, note, prepare
     for attempt in range(5):
         charge(params, "grid")
-        r = requests.get(*prepare(url, params), timeout=90)
+        try:
+            r = requests.get(*prepare(url, params), timeout=90)
+        except (requests.Timeout, requests.ConnectionError):
+            # 2026-12-01: one transient 90 s stall (requests normally take 0.6 s) failed a whole grid build
+            if attempt >= 2:
+                raise
+            time.sleep(10 * (attempt + 1))
+            continue
         note(r)  # daily limit: stop now, do not back off into it
         if r.status_code == 429:
             time.sleep(65 * (attempt + 1))
