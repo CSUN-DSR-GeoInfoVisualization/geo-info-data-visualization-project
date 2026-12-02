@@ -1076,7 +1076,9 @@ def prewarm_tiles():
 def what_if_inputs():
     """Slider metadata for the live model: every input it uses, grouped by factor."""
     from ml import v35
-    return jsonify({"model": v35.load()["meta"].get("version"), "inputs": v35.what_if_meta()})
+    # the model that serves the map today (v3.9 via the live switch), not the A x B artifact's own version (v3.7)
+    live = v35.live_model(datetime.now().date()) or v35.load()["meta"].get("version")
+    return jsonify({"model": live, "inputs": v35.what_if_meta()})
 
 
 from services.rate_limit import rate_limited as _rate_limited

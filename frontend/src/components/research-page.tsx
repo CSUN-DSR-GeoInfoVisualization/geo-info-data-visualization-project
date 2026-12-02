@@ -1076,7 +1076,7 @@ function ResearchMapView() {
                         {(zoneRiskData as any)?.[selectedZone]?.model && (zoneRiskData as any)[selectedZone].model !== "v3.4" && (
                           <div className="mt-3">
                             <div className="text-muted-foreground" style={{ ...SECTION, marginBottom: 4 }}>Live forecast (without your changes)</div>
-                            <ZoneV35Details zone={(zoneRiskData as any)[selectedZone]} />
+                            <ZoneV35Details zone={(zoneRiskData as any)[selectedZone]} includeBase />
                           </div>
                         )}
                       </div>

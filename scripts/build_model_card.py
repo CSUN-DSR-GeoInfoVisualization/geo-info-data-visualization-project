@@ -7,6 +7,7 @@ no-fire rows). Output: frontend/src/Data/model_card.json (numbers only; text liv
 
   python scripts/build_model_card.py --eval train_v36_live.json --earned earned_weights_v36.json \
       --data merged_v36r.csv --artifact backend/ml/models/v36_ab.pkl --version v3.6
+  python scripts/build_model_card.py --v39 ~/firescope_backfill      # v3.9 (live 2026-12-01) from its result files
 """
 import argparse
 import json
@@ -135,9 +136,134 @@ def main(eval_path, earned_path, data, artifact, version):
     print(f"model card {version}: {len(board)} systems, {len(inputs)} inputs -> {OUT}")
 
 
+# ---- v3.9 (live 2026-12-01): built from the release's result files, no artifact needed ---------------------------------
+# Plain-language description and sources per input (sources: ml/train_ab.py build_inputs, ml/v35.py, ml/v39.py, README).
+WEATHER_BLEND = "NOAA RTMA, ERA5 and MERRA-2, skill-weighted"
+V39_INPUTS = {
+    "evi": ("Vegetation greenness (EVI)", "How much live, green vegetation there is: more green plants means more fuel that can carry a fire once it cures.", "MODIS MOD13Q1 EVI (Google Earth Engine; NASA ORNL DAAC backup)"),
+    "air_temp_encoded": ("Air temperature", "How hot it is; heat dries fuels and lowers the energy needed to ignite them.", WEATHER_BLEND),
+    "wind": ("Wind (7-day)", "Average wind over the past week; steady wind dries fuels and pushes fire.", WEATHER_BLEND),
+    "humidity": ("Humidity (7-day)", "Average humidity over the past week; moist air slows how fast dead fuels dry.", WEATHER_BLEND),
+    "elevation": ("Elevation", "Height above sea level, which shapes local climate, vegetation and how often people are nearby.", "USGS 3DEP (Open-Elevation backup)"),
+    "kbdi": ("Drought (KBDI)", "Keetch-Byram Drought Index, 0 (saturated) to 800 (severe): how deep the drought has dried the soil and duff.", "NASA POWER (MERRA-2), Open-Meteo backup"),
+    "gust_event": ("Peak gust (fire day)", "Strongest gust today and yesterday; gusts throw embers and drive the fastest fire runs.", WEATHER_BLEND + "; nearby stations before RTMA gusts existed"),
+    "offshore_event": ("Offshore wind push", "Wind blowing from land toward the ocean (Santa Ana and Diablo direction); above 0 means offshore, the setup of California's worst fires.", WEATHER_BLEND),
+    "rh_min_event": ("Lowest humidity (fire day)", "Driest hour today and yesterday; very dry air lets dead fuels lose moisture within hours.", WEATHER_BLEND),
+    "vpd_max_event": ("Peak drying power (VPD)", "Vapor pressure deficit at its daily peak: how hard the air pulls water out of plants and dead fuel.", WEATHER_BLEND),
+    "rain_7d": ("Rain, last 7 days", "Recent rain wets fuels and soil; a dry week after rain lets them dry out again.", "MERRA-2 and gridMET"),
+    "fm100": ("100-hour fuel moisture", "Water content of dead branches 1 to 3 inches thick; lower means drier and easier to burn.", "gridMET and ERA5"),
+    "fm1000": ("1000-hour fuel moisture", "Water content of logs 3 to 8 inches thick; the slow, seasonal drying that feeds long-burning fires.", "gridMET and ERA5"),
+    "temp_anom": ("Temperature vs normal", "How much warmer or cooler than the 1991-2020 normal for this place and month.", "ERA5-Land and PRISM normals"),
+    "rh_anom": ("Humidity vs normal", "How much drier or more humid than the 1991-2020 normal for this place and month.", "ERA5-Land and PRISM normals"),
+    "soil": ("Soil moisture", "Water in the top soil layer; dry soil means stressed plants and drier fuel.", "ERA5-Land, NASA SMAP and GLDAS"),
+    "slope": ("Slope", "How steep the ground is; fire runs faster uphill because flames preheat the fuel above them.", "USGS 3DEP"),
+    "southness": ("Sun exposure (aspect)", "Which way the slope faces; south-facing slopes get more sun and dry out first.", "USGS 3DEP"),
+    "built": ("Built-up area", "Share of the ground covered by buildings and pavement, where people and ignitions are.", "GHSL built-up and NLCD impervious surface"),
+    "pop_log": ("People within 1 km", "How many people live nearby; most California fires are started by people.", "WorldPop and GHSL population"),
+    "road_m": ("Nearest road", "Distance to the nearest road; roadsides are among the most common ignition points.", "U.S. Census TIGER and GRIP roads"),
+    "tline_m": ("Nearest transmission line", "Distance to the nearest high-voltage line; power lines started several of the state's most destructive fires.", "California Energy Commission and DHS HIFLD lines"),
+    "wildland": ("Wildland share", "Share of burnable land cover (forest, shrub, grass) versus developed land or farmland.", "NLCD and MODIS land cover"),
+    "veg_anom": ("Greenness vs normal (NDVI)", "Vegetation greenness compared with 2003-2020; below 0 means drier, cured fuel than usual.", "MODIS NDVI, Terra and Aqua"),
+    "years_since_fire": ("Years since last fire", "Time since a mapped fire last burned here; long-unburned places hold more fuel.", "CAL FIRE and NIFC perimeters, earlier years only"),
+    "rh_max_overnight": ("Overnight humidity recovery", "How damp the air got overnight; when it stays dry, fuels never recover before the next afternoon.", "gridMET and ERA5-Land (training); NOAA RTMA and Open-Meteo (live)"),
+    "wet_pct": ("Last winter's rain vs normal", "October to April rain compared with normal; a wet winter grows grass that becomes fuel, a dry one leaves shrubs stressed.", "gridMET and PRISM"),
+    "tree_stress": ("Stressed or dying trees", "Share of forest within 1 km hit by insects, disease or drought over the past 5 years; dead trees are dry fuel.", "USFS LCMS and USFS aerial detection survey"),
+}
+PROB_MEASURES = ("AUROC", "PR-AUC", "precision top 1%", "Brier skill", "log loss")
+CAPTURE_MEASURES = ("fire capture top 20%", "fire capture top 10%", "fire capture top 3%", "CSI top 10%", "Heidke top 10%", "lift top 10%")
+
+
+def _red_flag_own_rate(gates_json, board):
+    """Red Flag at its own alarm rate, from the release's blend gate result (the shipped model); falls back to the
+    locked scoreboard's own-rate block only if the gate lines are missing."""
+    import re
+    out = {}
+    for line in gates_json.get("V39g blend gates 1-9 failures (gate 10 listed separately)", []):
+        m = re.search(r"Red Flag Warning: (capture|CSI) at its own alarm rate \(([\d.]+)%\) ([\d.e-]+) <= reference ([\d.e-]+)", line)
+        if m:
+            out["alarm share"] = float(m.group(2)) / 100
+            out[f"FireScope {m.group(1)}"], out[f"reference {m.group(1)}"] = float(m.group(3)), float(m.group(4))
+    if not out and board.get("NWS Red Flag Warning", {}).get("own_rate"):
+        o = board["NWS Red Flag Warning"]["own_rate"]
+        out = {"alarm share": o["alarm share"], "FireScope capture": o["FireScope capture"], "reference capture": o["reference capture"],
+               "FireScope CSI": o["FireScope CSI"], "reference CSI": o["reference CSI"]}
+    return out
+
+
+def build_v39(src_dir, out_path=OUT):
+    """Model card for v3.9 from <src_dir>/v39_weights.json, v39g_systems.json and v39g_gates.json."""
+    J = lambda f: json.load(open(os.path.join(src_dir, f)))
+    weights, systems_all, gates_json = J("v39_weights.json"), J("v39g_systems.json"), J("v39g_gates.json")
+    summary = systems_all.get("summary", {})
+    systems = {k: v for k, v in systems_all.items() if k != "summary"}
+    locked = gates_json["scoreboard (v3.9, locked)"]
+    board = {}
+    for name, m in locked.items():
+        row = {k: m[k] for k in MEASURES if k in m}
+        if "_FireScope_same_rows" in m:
+            row["fs_same_rows"] = {k: m["_FireScope_same_rows"][k] for k in MEASURES if k in m["_FireScope_same_rows"]}
+        board[name] = row
+    rf = _red_flag_own_rate(gates_json, {k: {"own_rate": v.get("_own_rate")} for k, v in locked.items()})
+    beats_out = {}
+    for sys_name in [k for k in board if k != "FireScope"]:
+        verdict = {m: systems.get(sys_name, {}).get(m, {}).get("verdict", "tie") for m in PROB_MEASURES}  # 20 years out of fold
+        if sys_name == "NWS Red Flag Warning":
+            for what in ("capture", "CSI"):
+                if f"FireScope {what}" in rf:
+                    verdict[f"{what} at its alarm rate"] = "win" if rf[f"FireScope {what}"] > rf[f"reference {what}"] else "loss"
+            verdict["capture (morning time)"] = "pending"  # 2021-23 morning re-score not done (lightning trial D36 rejected)
+        else:
+            ref, same = board[sys_name], board[sys_name].get("fs_same_rows", board["FireScope"])
+            for k in CAPTURE_MEASURES:
+                if k in ref and k in same:
+                    verdict[k.replace("fire ", "")] = "win" if same[k] > ref[k] else "loss"
+            if "lift top 10%" in ref and "lift top 10%" in same:  # FAR = 1 - lift x base rate at a fixed alarm level
+                verdict["FAR top 10%"] = "win" if same["lift top 10%"] > ref["lift top 10%"] else "loss"
+        open_ = [m for m, v in verdict.items() if v != "win"]
+        beats_out[sys_name] = {"yes": not open_, "open": open_, "verdicts": verdict}
+    group_of = {c: g for g, cs in gates.INPUT_GROUPS.items() for c in cs}
+    group_of.update({"rh_max_overnight": "moisture", "wet_pct": "moisture", "tree_stress": "vegetation", "years_since_fire": "fire history"})
+    inputs = []
+    for c, e in weights["inputs"].items():
+        name, desc, src = V39_INPUTS[c]
+        inputs.append({"key": c, "name": name, "description": desc, "sources": src, "group": group_of.get(c), "parts": e.get("parts"),
+                       "verdict": e.get("verdict"), "overall": e.get("overall"), "which_day": e.get("which_day")})
+    wins = sum(v.get("verdict") == "win" for s in systems.values() for v in s.values() if isinstance(v, dict))
+    total = sum(isinstance(v, dict) for s in systems.values() for v in s.values())
+    ties = [f"{s} {m}" for s, ms in systems.items() for m, v in ms.items() if isinstance(v, dict) and v.get("verdict") != "win"]
+    if summary and (summary.get("wins"), summary.get("of")) != (wins, total):
+        raise SystemExit(f"systems summary {summary} disagrees with the per-system verdicts ({wins}/{total})")
+    rows = gates_json.get("rows", {})
+    card = {
+        "version": "v3.9", "beats": beats_out, "scoreboard": board,
+        "test": {"years": "2024–2025", "rows": rows.get("locked"), "large_starts": rows.get("large starts (locked)")},
+        "oof": {"large_fires": weights.get("large_fires"), "rows": weights.get("rows"), "wins": wins, "total": total, "open": ties,
+                "fs": {m: next(iter(systems.values()))[m]["FireScope"] for m in PROB_MEASURES},
+                "best_system_auroc": max(s["AUROC"]["system"] for s in systems.values())},
+        "red_flag": {**rf, "morning": "2021-2023 morning-time comparison not yet re-scored (lightning trial D36 was rejected)"},
+        "beats_note": ("Probability and ranking measures (AUROC, PR-AUC, precision at the riskiest 1 %, Brier skill, log loss) are judged "
+                       "on 20 years of fires the model never trained on, the release's primary evidence; capture, CSI, Heidke skill, lift and "
+                       "false-alarm ratio on the locked 2024-2025 test; Red Flag Warnings at their own alarm rate on the locked test, plus the "
+                       "morning-time comparison (still pending, so open)."),
+        "inputs": inputs,
+        "weights_evidence": {"source": "20 years of unseen fires, out-of-fold", "large_fires": weights.get("large_fires"),
+                             "rows": weights.get("rows"), "baseline_auroc": weights.get("baseline_auroc"), "model": weights.get("model")},
+    }
+    json.dump(card, open(out_path, "w"), indent=1)
+    print(f"model card v3.9: {len(board)} systems, {len(inputs)} inputs, beats " +
+          ", ".join(f"{k}={'Yes' if v['yes'] else 'No'}" for k, v in beats_out.items()) + f" -> {out_path}")
+    return card
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
+    ap.add_argument("--v39", metavar="DIR", help="build the v3.9 card from DIR/v39_weights.json, v39g_systems.json, v39g_gates.json")
     for a in ("--eval", "--earned", "--data", "--artifact", "--version"):
-        ap.add_argument(a, required=True)
+        ap.add_argument(a)
     a = ap.parse_args()
-    main(a.eval, a.earned, a.data, a.artifact, a.version)
+    if a.v39:
+        build_v39(a.v39)
+    else:
+        if not all((a.eval, a.earned, a.data, a.artifact, a.version)):
+            ap.error("--eval, --earned, --data, --artifact and --version are required without --v39")
+        main(a.eval, a.earned, a.data, a.artifact, a.version)

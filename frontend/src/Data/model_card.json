@@ -1,5 +1,5 @@
 {
- "version": "v3.7",
+ "version": "v3.9",
  "beats": {
   "USFS ERC": {
    "yes": true,
@@ -76,13 +76,11 @@
    }
   },
   "Fosberg FFWI": {
-   "yes": false,
-   "open": [
-    "PR-AUC"
-   ],
+   "yes": true,
+   "open": [],
    "verdicts": {
     "AUROC": "win",
-    "PR-AUC": "tie",
+    "PR-AUC": "win",
     "precision top 1%": "win",
     "Brier skill": "win",
     "log loss": "win",
@@ -116,1135 +114,1084 @@
   "NWS Red Flag Warning": {
    "yes": false,
    "open": [
-    "precision top 1%",
-    "capture (morning time)",
-    "CSI at its alarm rate"
+    "capture at its alarm rate",
+    "CSI at its alarm rate",
+    "capture (morning time)"
    ],
    "verdicts": {
     "AUROC": "win",
     "PR-AUC": "win",
-    "precision top 1%": "tie",
+    "precision top 1%": "win",
     "Brier skill": "win",
     "log loss": "win",
-    "capture (morning time)": "loss",
-    "CSI at its alarm rate": "loss"
+    "capture at its alarm rate": "loss",
+    "CSI at its alarm rate": "loss",
+    "capture (morning time)": "pending"
+   }
+  }
+ },
+ "scoreboard": {
+  "FireScope": {
+   "AUROC": 0.708,
+   "PR-AUC": 0.0001593,
+   "precision top 1%": 0.00033,
+   "fire capture top 20%": 0.4991,
+   "fire capture top 10%": 0.3357,
+   "fire capture top 3%": 0.158,
+   "Brier skill": -0.0004601,
+   "log loss": 0.0005503,
+   "FAR top 10%": 0.9998,
+   "CSI top 10%": 0.0001633,
+   "Heidke top 10%": 0.000229,
+   "lift top 10%": 3.347
+  },
+  "USFS ERC": {
+   "AUROC": 0.6404,
+   "PR-AUC": 7.308e-05,
+   "precision top 1%": 3.422e-05,
+   "fire capture top 20%": 0.3357,
+   "fire capture top 10%": 0.1885,
+   "fire capture top 3%": 0.03411,
+   "Brier skill": -1.684e-05,
+   "log loss": 0.000536,
+   "FAR top 10%": 0.9999,
+   "CSI top 10%": 9.186e-05,
+   "Heidke top 10%": 8.618e-05,
+   "lift top 10%": 1.884,
+   "fs_same_rows": {
+    "AUROC": 0.708,
+    "PR-AUC": 0.0001593,
+    "precision top 1%": 0.00033,
+    "fire capture top 20%": 0.4991,
+    "fire capture top 10%": 0.3357,
+    "fire capture top 3%": 0.158,
+    "Brier skill": -0.0004601,
+    "log loss": 0.0005503,
+    "FAR top 10%": 0.9998,
+    "CSI top 10%": 0.0001633,
+    "Heidke top 10%": 0.000229,
+    "lift top 10%": 3.347
+   }
+  },
+  "USFS Burning Index": {
+   "AUROC": 0.5627,
+   "PR-AUC": 5.817e-05,
+   "precision top 1%": 8.476e-05,
+   "fire capture top 20%": 0.2693,
+   "fire capture top 10%": 0.1113,
+   "fire capture top 3%": 0.04309,
+   "Brier skill": -1.709e-05,
+   "log loss": 0.0005393,
+   "FAR top 10%": 0.9999,
+   "CSI top 10%": 5.062e-05,
+   "Heidke top 10%": 3.713e-06,
+   "lift top 10%": 1.038,
+   "fs_same_rows": {
+    "AUROC": 0.708,
+    "PR-AUC": 0.0001593,
+    "precision top 1%": 0.00033,
+    "fire capture top 20%": 0.4991,
+    "fire capture top 10%": 0.3357,
+    "fire capture top 3%": 0.158,
+    "Brier skill": -0.0004601,
+    "log loss": 0.0005503,
+    "FAR top 10%": 0.9998,
+    "CSI top 10%": 0.0001633,
+    "Heidke top 10%": 0.000229,
+    "lift top 10%": 3.347
+   }
+  },
+  "100h fuel moisture": {
+   "AUROC": 0.6421,
+   "PR-AUC": 7.153e-05,
+   "precision top 1%": 3.977e-05,
+   "fire capture top 20%": 0.3285,
+   "fire capture top 10%": 0.1634,
+   "fire capture top 3%": 0.0395,
+   "Brier skill": -0.04651,
+   "log loss": 0.0008269,
+   "FAR top 10%": 0.9999,
+   "CSI top 10%": 7.964e-05,
+   "Heidke top 10%": 6.175e-05,
+   "lift top 10%": 1.633,
+   "fs_same_rows": {
+    "AUROC": 0.708,
+    "PR-AUC": 0.0001593,
+    "precision top 1%": 0.00033,
+    "fire capture top 20%": 0.4991,
+    "fire capture top 10%": 0.3357,
+    "fire capture top 3%": 0.158,
+    "Brier skill": -0.0004601,
+    "log loss": 0.0005503,
+    "FAR top 10%": 0.9998,
+    "CSI top 10%": 0.0001633,
+    "Heidke top 10%": 0.000229,
+    "lift top 10%": 3.347
+   }
+  },
+  "1000h fuel moisture": {
+   "AUROC": 0.6443,
+   "PR-AUC": 7.504e-05,
+   "precision top 1%": 4.277e-05,
+   "fire capture top 20%": 0.3196,
+   "fire capture top 10%": 0.2262,
+   "fire capture top 3%": 0.02873,
+   "Brier skill": -0.01929,
+   "log loss": 0.0007248,
+   "FAR top 10%": 0.9999,
+   "CSI top 10%": 0.000107,
+   "Heidke top 10%": 0.0001165,
+   "lift top 10%": 2.195,
+   "fs_same_rows": {
+    "AUROC": 0.708,
+    "PR-AUC": 0.0001593,
+    "precision top 1%": 0.00033,
+    "fire capture top 20%": 0.4991,
+    "fire capture top 10%": 0.3357,
+    "fire capture top 3%": 0.158,
+    "Brier skill": -0.0004601,
+    "log loss": 0.0005503,
+    "FAR top 10%": 0.9998,
+    "CSI top 10%": 0.0001633,
+    "Heidke top 10%": 0.000229,
+    "lift top 10%": 3.347
+   }
+  },
+  "Fosberg FFWI": {
+   "AUROC": 0.4539,
+   "PR-AUC": 4.515e-05,
+   "precision top 1%": 6.973e-05,
+   "fire capture top 20%": 0.1759,
+   "fire capture top 10%": 0.0772,
+   "fire capture top 3%": 0.03232,
+   "Brier skill": -7.062e-06,
+   "log loss": 0.000536,
+   "FAR top 10%": 1.0,
+   "CSI top 10%": 3.758e-05,
+   "Heidke top 10%": -2.237e-05,
+   "lift top 10%": 0.7707,
+   "fs_same_rows": {
+    "AUROC": 0.708,
+    "PR-AUC": 0.0001593,
+    "precision top 1%": 0.00033,
+    "fire capture top 20%": 0.4991,
+    "fire capture top 10%": 0.3357,
+    "fire capture top 3%": 0.158,
+    "Brier skill": -0.0004601,
+    "log loss": 0.0005503,
+    "FAR top 10%": 0.9998,
+    "CSI top 10%": 0.0001633,
+    "Heidke top 10%": 0.000229,
+    "lift top 10%": 3.347
+   }
+  },
+  "Hot-Dry-Windy": {
+   "AUROC": 0.4619,
+   "PR-AUC": 4.272e-05,
+   "precision top 1%": 1.75e-05,
+   "fire capture top 20%": 0.1346,
+   "fire capture top 10%": 0.05745,
+   "fire capture top 3%": 0.02513,
+   "Brier skill": -5.625e-05,
+   "log loss": 0.0005466,
+   "FAR top 10%": 1.0,
+   "CSI top 10%": 2.794e-05,
+   "Heidke top 10%": -4.165e-05,
+   "lift top 10%": 0.573,
+   "fs_same_rows": {
+    "AUROC": 0.708,
+    "PR-AUC": 0.0001593,
+    "precision top 1%": 0.00033,
+    "fire capture top 20%": 0.4991,
+    "fire capture top 10%": 0.3357,
+    "fire capture top 3%": 0.158,
+    "Brier skill": -0.0004601,
+    "log loss": 0.0005503,
+    "FAR top 10%": 0.9998,
+    "CSI top 10%": 0.0001633,
+    "Heidke top 10%": 0.000229,
+    "lift top 10%": 3.347
+   }
+  },
+  "NWS Red Flag Warning": {
+   "AUROC": 0.5402,
+   "PR-AUC": 6.311e-05,
+   "precision top 1%": 0.0002025,
+   "fire capture top 20%": 1.0,
+   "fire capture top 10%": 1.0,
+   "fire capture top 3%": 1.0,
+   "Brier skill": -0.0002121,
+   "log loss": 0.00056,
+   "FAR top 10%": 1.0,
+   "CSI top 10%": 4.683e-05,
+   "Heidke top 10%": -1.601e-20,
+   "lift top 10%": 1.0,
+   "fs_same_rows": {
+    "AUROC": 0.7129,
+    "PR-AUC": 0.0001589,
+    "precision top 1%": 0.0003502,
+    "fire capture top 20%": 0.5105,
+    "fire capture top 10%": 0.3431,
+    "fire capture top 3%": 0.1715,
+    "Brier skill": -0.0005317,
+    "log loss": 0.0005335,
+    "FAR top 10%": 0.9998,
+    "CSI top 10%": 0.0001602,
+    "Heidke top 10%": 0.0002267,
+    "lift top 10%": 3.421
    }
   }
  },
  "test": {
   "years": "2024\u20132025",
-  "region": "south-high",
-  "rows": {
-   "dev": 17526,
-   "locked test": 2048,
-   "large starts (locked)": 557
-  }
+  "rows": 3878,
+  "large_starts": 557
  },
- "scoreboard": {
-  "FireScope": {
-   "AUROC": 0.6425,
-   "PR-AUC": 8.955e-05,
-   "precision top 1%": 7.623e-05,
-   "fire capture top 20%": 0.3573,
-   "fire capture top 10%": 0.2118,
-   "fire capture top 3%": 0.0772,
-   "Brier skill": -1.897e-05,
-   "log loss": 0.0004791,
-   "FAR top 10%": 0.9999,
-   "CSI top 10%": 9.09e-05,
-   "Heidke top 10%": 9.509e-05,
-   "lift top 10%": 2.097
+ "oof": {
+  "large_fires": 2758,
+  "rows": 44015,
+  "wins": 34,
+  "total": 35,
+  "open": [
+   "USFS Burning Index PR-AUC"
+  ],
+  "fs": {
+   "AUROC": 0.8123,
+   "PR-AUC": 0.001563,
+   "precision top 1%": 0.0008265,
+   "Brier skill": 0.0001827,
+   "log loss": 0.0006509
   },
-  "USFS ERC": {
-   "AUROC": 0.5828,
-   "PR-AUC": 5.274e-05,
-   "precision top 1%": 1.537e-05,
-   "fire capture top 20%": 0.2747,
-   "fire capture top 10%": 0.1275,
-   "fire capture top 3%": 0.02513,
-   "Brier skill": -1.354e-05,
-   "log loss": 0.000484,
-   "FAR top 10%": 0.9999,
-   "CSI top 10%": 5.435e-05,
-   "Heidke top 10%": 2.2e-05,
-   "lift top 10%": 1.254,
-   "fs_same_rows": {
-    "AUROC": 0.6425,
-    "PR-AUC": 8.955e-05,
-    "precision top 1%": 7.623e-05,
-    "fire capture top 20%": 0.3573,
-    "fire capture top 10%": 0.2118,
-    "fire capture top 3%": 0.0772,
-    "Brier skill": -1.897e-05,
-    "log loss": 0.0004791,
-    "FAR top 10%": 0.9999,
-    "CSI top 10%": 9.09e-05,
-    "Heidke top 10%": 9.509e-05,
-    "lift top 10%": 2.097
-   }
-  },
-  "USFS Burning Index": {
-   "AUROC": 0.5537,
-   "PR-AUC": 0.001847,
-   "precision top 1%": 0.0001061,
-   "fire capture top 20%": 0.2693,
-   "fire capture top 10%": 0.09336,
-   "fire capture top 3%": 0.04847,
-   "Brier skill": -8.303e-05,
-   "log loss": 0.0004962,
-   "FAR top 10%": 1.0,
-   "CSI top 10%": 3.969e-05,
-   "Heidke top 10%": -7.33e-06,
-   "lift top 10%": 0.9155,
-   "fs_same_rows": {
-    "AUROC": 0.6425,
-    "PR-AUC": 8.955e-05,
-    "precision top 1%": 7.623e-05,
-    "fire capture top 20%": 0.3573,
-    "fire capture top 10%": 0.2118,
-    "fire capture top 3%": 0.0772,
-    "Brier skill": -1.897e-05,
-    "log loss": 0.0004791,
-    "FAR top 10%": 0.9999,
-    "CSI top 10%": 9.09e-05,
-    "Heidke top 10%": 9.509e-05,
-    "lift top 10%": 2.097
-   }
-  },
-  "100h fuel moisture": {
-   "AUROC": 0.6013,
-   "PR-AUC": 5.519e-05,
-   "precision top 1%": 1.382e-05,
-   "fire capture top 20%": 0.2873,
-   "fire capture top 10%": 0.1418,
-   "fire capture top 3%": 0.02154,
-   "Brier skill": -0.02652,
-   "log loss": 0.0006929,
-   "FAR top 10%": 0.9999,
-   "CSI top 10%": 5.851e-05,
-   "Heidke top 10%": 3.032e-05,
-   "lift top 10%": 1.35,
-   "fs_same_rows": {
-    "AUROC": 0.6425,
-    "PR-AUC": 8.955e-05,
-    "precision top 1%": 7.623e-05,
-    "fire capture top 20%": 0.3573,
-    "fire capture top 10%": 0.2118,
-    "fire capture top 3%": 0.0772,
-    "Brier skill": -1.897e-05,
-    "log loss": 0.0004791,
-    "FAR top 10%": 0.9999,
-    "CSI top 10%": 9.09e-05,
-    "Heidke top 10%": 9.509e-05,
-    "lift top 10%": 2.097
-   }
-  },
-  "1000h fuel moisture": {
-   "AUROC": 0.5691,
-   "PR-AUC": 5.141e-05,
-   "precision top 1%": 1.258e-05,
-   "fire capture top 20%": 0.2639,
-   "fire capture top 10%": 0.1598,
-   "fire capture top 3%": 0.01436,
-   "Brier skill": -0.01286,
-   "log loss": 0.0006335,
-   "FAR top 10%": 0.9999,
-   "CSI top 10%": 6.591e-05,
-   "Heidke top 10%": 4.512e-05,
-   "lift top 10%": 1.52,
-   "fs_same_rows": {
-    "AUROC": 0.6425,
-    "PR-AUC": 8.955e-05,
-    "precision top 1%": 7.623e-05,
-    "fire capture top 20%": 0.3573,
-    "fire capture top 10%": 0.2118,
-    "fire capture top 3%": 0.0772,
-    "Brier skill": -1.897e-05,
-    "log loss": 0.0004791,
-    "FAR top 10%": 0.9999,
-    "CSI top 10%": 9.09e-05,
-    "Heidke top 10%": 9.509e-05,
-    "lift top 10%": 2.097
-   }
-  },
-  "Fosberg FFWI": {
-   "AUROC": 0.5011,
-   "PR-AUC": 0.001857,
-   "precision top 1%": 0.0001051,
-   "fire capture top 20%": 0.2208,
-   "fire capture top 10%": 0.1221,
-   "fire capture top 3%": 0.05027,
-   "Brier skill": -6.383e-06,
-   "log loss": 0.0004815,
-   "FAR top 10%": 0.9999,
-   "CSI top 10%": 5.273e-05,
-   "Heidke top 10%": 1.876e-05,
-   "lift top 10%": 1.216,
-   "fs_same_rows": {
-    "AUROC": 0.6425,
-    "PR-AUC": 8.955e-05,
-    "precision top 1%": 7.623e-05,
-    "fire capture top 20%": 0.3573,
-    "fire capture top 10%": 0.2118,
-    "fire capture top 3%": 0.0772,
-    "Brier skill": -1.897e-05,
-    "log loss": 0.0004791,
-    "FAR top 10%": 0.9999,
-    "CSI top 10%": 9.09e-05,
-    "Heidke top 10%": 9.509e-05,
-    "lift top 10%": 2.097
-   }
-  },
-  "Hot-Dry-Windy": {
-   "AUROC": 0.5303,
-   "PR-AUC": 4.595e-05,
-   "precision top 1%": 3.018e-05,
-   "fire capture top 20%": 0.2011,
-   "fire capture top 10%": 0.09336,
-   "fire capture top 3%": 0.03232,
-   "Brier skill": -9.819e-05,
-   "log loss": 0.0005027,
-   "FAR top 10%": 1.0,
-   "CSI top 10%": 4.031e-05,
-   "Heidke top 10%": -6.09e-06,
-   "lift top 10%": 0.9298,
-   "fs_same_rows": {
-    "AUROC": 0.6425,
-    "PR-AUC": 8.955e-05,
-    "precision top 1%": 7.623e-05,
-    "fire capture top 20%": 0.3573,
-    "fire capture top 10%": 0.2118,
-    "fire capture top 3%": 0.0772,
-    "Brier skill": -1.897e-05,
-    "log loss": 0.0004791,
-    "FAR top 10%": 0.9999,
-    "CSI top 10%": 9.09e-05,
-    "Heidke top 10%": 9.509e-05,
-    "lift top 10%": 2.097
-   }
-  },
-  "NWS Red Flag Warning": {
-   "AUROC": 0.5396,
-   "PR-AUC": 5.757e-05,
-   "precision top 1%": 0.0001789,
-   "fire capture top 20%": 1.0,
-   "fire capture top 10%": 1.0,
-   "fire capture top 3%": 1.0,
-   "Brier skill": -0.0002039,
-   "log loss": 0.0005234,
-   "FAR top 10%": 1.0,
-   "CSI top 10%": 4.34e-05,
-   "Heidke top 10%": 7.902e-21,
-   "lift top 10%": 1.0,
-   "fs_same_rows": {
-    "AUROC": 0.641,
-    "PR-AUC": 9.194e-05,
-    "precision top 1%": 8.567e-05,
-    "fire capture top 20%": 0.3682,
-    "fire capture top 10%": 0.2113,
-    "fire capture top 3%": 0.06904,
-    "Brier skill": -1.938e-05,
-    "log loss": 0.0004794,
-    "FAR top 10%": 0.9999,
-    "CSI top 10%": 9.105e-05,
-    "Heidke top 10%": 9.534e-05,
-    "lift top 10%": 2.099
-   },
-   "own_rate": {
-    "alarm share": 0.0254,
-    "reference capture": 0.1046,
-    "reference CSI": 0.0001786,
-    "FireScope capture": 0.06067,
-    "FireScope CSI": 9.94e-05
-   }
-  }
+  "best_system_auroc": 0.7081
  },
- "failures": [
-  "NWS Red Flag Warning: capture at its own alarm rate (2.5%) 0.0607 <= reference 0.105",
-  "NWS Red Flag Warning: CSI at its own alarm rate (2.5%) 9.94e-05 <= reference 0.000179",
-  "does not reliably beat USFS ERC on Brier (gain 5th pct -0.0000)",
-  "does not reliably beat Fosberg FFWI on Brier (gain 5th pct -0.0000)"
- ],
- "group_effects_pct": {
-  "wind": 0.233,
-  "heat": 0.276,
-  "moisture": 0.516,
-  "vegetation": 0.071,
-  "terrain": 0.471,
-  "human": 0.267
+ "red_flag": {
+  "alarm share": 0.024,
+  "FireScope capture": 0.1,
+  "reference capture": 0.105,
+  "FireScope CSI": 0.000193,
+  "reference CSI": 0.000202,
+  "morning": "2021-2023 morning-time comparison not yet re-scored (lightning trial D36 was rejected)"
  },
+ "beats_note": "Probability and ranking measures (AUROC, PR-AUC, precision at the riskiest 1 %, Brier skill, log loss) are judged on 20 years of fires the model never trained on, the release's primary evidence; capture, CSI, Heidke skill, lift and false-alarm ratio on the locked 2024-2025 test; Red Flag Warnings at their own alarm rate on the locked test, plus the morning-time comparison (still pending, so open).",
  "inputs": [
   {
    "key": "evi",
+   "name": "Vegetation greenness (EVI)",
+   "description": "How much live, green vegetation there is: more green plants means more fuel that can carry a fire once it cures.",
+   "sources": "MODIS MOD13Q1 EVI (Google Earth Engine; NASA ORNL DAAC backup)",
    "group": "vegetation",
-   "shipped_pct_points": 3.6,
+   "parts": [
+    "place",
+    "day",
+    "growth"
+   ],
    "verdict": "earns its weight",
-   "decided_by": [
-    "overall"
-   ],
-   "earned_auroc": 0.0068,
-   "earned_ci90": [
-    0.004,
-    0.0096
-   ],
    "overall": {
-    "auroc_loss": 0.0068,
+    "auroc_loss": 0.0034,
     "ci90": [
-     0.004,
-     0.0096
+     0.0009,
+     0.0058
     ],
     "verdict": "earns its weight"
    },
    "which_day": {
-    "auroc_loss": 0.0011,
+    "auroc_loss": 0.0019,
     "ci90": [
-     -0.0019,
-     0.0041
+     -0.0005,
+     0.0046
     ],
     "verdict": "not yet proven"
-   },
-   "twin_group": "vegetation"
+   }
   },
   {
    "key": "air_temp_encoded",
+   "name": "Air temperature",
+   "description": "How hot it is; heat dries fuels and lowers the energy needed to ignite them.",
+   "sources": "NOAA RTMA, ERA5 and MERRA-2, skill-weighted",
    "group": "heat",
-   "shipped_pct_points": 5.2,
-   "verdict": "earns weight with its group",
-   "decided_by": [
-    "which_day"
+   "parts": [
+    "place",
+    "day",
+    "growth"
    ],
-   "earned_auroc": -0.0015,
-   "earned_ci90": [
-    -0.0039,
-    0.0008
-   ],
+   "verdict": "not yet proven",
    "overall": {
-    "auroc_loss": -0.0024,
+    "auroc_loss": 0.0005,
     "ci90": [
-     -0.0046,
-     -0.0002
+     -0.0009,
+     0.002
+    ],
+    "verdict": "not yet proven"
+   },
+   "which_day": {
+    "auroc_loss": 0.0009,
+    "ci90": [
+     -0.0006,
+     0.0023
+    ],
+    "verdict": "not yet proven"
+   }
+  },
+  {
+   "key": "wind",
+   "name": "Wind (7-day)",
+   "description": "Average wind over the past week; steady wind dries fuels and pushes fire.",
+   "sources": "NOAA RTMA, ERA5 and MERRA-2, skill-weighted",
+   "group": "wind",
+   "parts": [
+    "place",
+    "day",
+    "growth"
+   ],
+   "verdict": "not yet proven",
+   "overall": {
+    "auroc_loss": -0.0006,
+    "ci90": [
+     -0.0017,
+     0.0005
+    ],
+    "verdict": "not yet proven"
+   },
+   "which_day": {
+    "auroc_loss": -0.0002,
+    "ci90": [
+     -0.0015,
+     0.0011
+    ],
+    "verdict": "not yet proven"
+   }
+  },
+  {
+   "key": "humidity",
+   "name": "Humidity (7-day)",
+   "description": "Average humidity over the past week; moist air slows how fast dead fuels dry.",
+   "sources": "NOAA RTMA, ERA5 and MERRA-2, skill-weighted",
+   "group": "moisture",
+   "parts": [
+    "place",
+    "day",
+    "growth"
+   ],
+   "verdict": "over-fitted",
+   "overall": {
+    "auroc_loss": -0.0019,
+    "ci90": [
+     -0.003,
+     -0.0008
     ],
     "verdict": "over-fitted"
    },
    "which_day": {
-    "auroc_loss": -0.0015,
+    "auroc_loss": -0.002,
     "ci90": [
-     -0.0039,
-     0.0008
+     -0.003,
+     -0.0008
     ],
-    "verdict": "earns weight with its group"
-   },
-   "twin_group": "heat"
+    "verdict": "over-fitted"
+   }
   },
   {
-   "key": "wind",
-   "group": "wind",
-   "shipped_pct_points": 2.0,
-   "verdict": "over-fitted",
-   "decided_by": [
-    "overall",
-    "which_day"
+   "key": "elevation",
+   "name": "Elevation",
+   "description": "Height above sea level, which shapes local climate, vegetation and how often people are nearby.",
+   "sources": "USGS 3DEP (Open-Elevation backup)",
+   "group": "terrain",
+   "parts": [
+    "place",
+    "day",
+    "growth"
    ],
-   "earned_auroc": -0.0055,
-   "earned_ci90": [
-    -0.0074,
-    -0.0035
-   ],
+   "verdict": "earns its weight",
    "overall": {
-    "auroc_loss": -0.0055,
+    "auroc_loss": 0.003,
     "ci90": [
-     -0.0074,
-     -0.0035
+     0.0015,
+     0.0049
+    ],
+    "verdict": "earns its weight"
+   },
+   "which_day": {
+    "auroc_loss": 0.0025,
+    "ci90": [
+     0.0009,
+     0.0044
+    ],
+    "verdict": "earns its weight"
+   }
+  },
+  {
+   "key": "kbdi",
+   "name": "Drought (KBDI)",
+   "description": "Keetch-Byram Drought Index, 0 (saturated) to 800 (severe): how deep the drought has dried the soil and duff.",
+   "sources": "NASA POWER (MERRA-2), Open-Meteo backup",
+   "group": "moisture",
+   "parts": [
+    "place",
+    "day",
+    "growth"
+   ],
+   "verdict": "earns its weight",
+   "overall": {
+    "auroc_loss": 0.0054,
+    "ci90": [
+     0.0031,
+     0.0085
+    ],
+    "verdict": "earns its weight"
+   },
+   "which_day": {
+    "auroc_loss": 0.0059,
+    "ci90": [
+     0.0032,
+     0.0088
+    ],
+    "verdict": "earns its weight"
+   }
+  },
+  {
+   "key": "gust_event",
+   "name": "Peak gust (fire day)",
+   "description": "Strongest gust today and yesterday; gusts throw embers and drive the fastest fire runs.",
+   "sources": "NOAA RTMA, ERA5 and MERRA-2, skill-weighted; nearby stations before RTMA gusts existed",
+   "group": "wind",
+   "parts": [
+    "place",
+    "day",
+    "growth"
+   ],
+   "verdict": "over-fitted",
+   "overall": {
+    "auroc_loss": -0.0016,
+    "ci90": [
+     -0.0044,
+     0.0012
+    ],
+    "verdict": "not yet proven"
+   },
+   "which_day": {
+    "auroc_loss": -0.003,
+    "ci90": [
+     -0.0058,
+     -0.0003
+    ],
+    "verdict": "over-fitted"
+   }
+  },
+  {
+   "key": "offshore_event",
+   "name": "Offshore wind push",
+   "description": "Wind blowing from land toward the ocean (Santa Ana and Diablo direction); above 0 means offshore, the setup of California's worst fires.",
+   "sources": "NOAA RTMA, ERA5 and MERRA-2, skill-weighted",
+   "group": "wind",
+   "parts": [
+    "place",
+    "day",
+    "growth"
+   ],
+   "verdict": "not yet proven",
+   "overall": {
+    "auroc_loss": 0.0004,
+    "ci90": [
+     -0.0019,
+     0.0028
+    ],
+    "verdict": "not yet proven"
+   },
+   "which_day": {
+    "auroc_loss": 0.0014,
+    "ci90": [
+     -0.0012,
+     0.0039
+    ],
+    "verdict": "not yet proven"
+   }
+  },
+  {
+   "key": "rh_min_event",
+   "name": "Lowest humidity (fire day)",
+   "description": "Driest hour today and yesterday; very dry air lets dead fuels lose moisture within hours.",
+   "sources": "NOAA RTMA, ERA5 and MERRA-2, skill-weighted",
+   "group": "moisture",
+   "parts": [
+    "place",
+    "day",
+    "growth"
+   ],
+   "verdict": "over-fitted",
+   "overall": {
+    "auroc_loss": -0.0022,
+    "ci90": [
+     -0.0036,
+     -0.0008
     ],
     "verdict": "over-fitted"
    },
    "which_day": {
     "auroc_loss": -0.0023,
     "ci90": [
-     -0.0045,
-     -0.0002
+     -0.0035,
+     -0.0007
     ],
     "verdict": "over-fitted"
-   },
-   "twin_group": "wind"
-  },
-  {
-   "key": "humidity",
-   "group": "moisture",
-   "shipped_pct_points": 1.3,
-   "verdict": "earns weight with its group",
-   "decided_by": [
-    "overall",
-    "which_day"
-   ],
-   "earned_auroc": -0.0022,
-   "earned_ci90": [
-    -0.0039,
-    -0.0
-   ],
-   "overall": {
-    "auroc_loss": -0.0022,
-    "ci90": [
-     -0.0039,
-     -0.0
-    ],
-    "verdict": "earns weight with its group"
-   },
-   "which_day": {
-    "auroc_loss": -0.0001,
-    "ci90": [
-     -0.0019,
-     0.0022
-    ],
-    "verdict": "earns weight with its group"
-   },
-   "twin_group": "humidity"
-  },
-  {
-   "key": "elevation",
-   "group": "terrain",
-   "shipped_pct_points": 18.7,
-   "verdict": "earns its weight",
-   "decided_by": [
-    "overall",
-    "which_day"
-   ],
-   "earned_auroc": 0.0072,
-   "earned_ci90": [
-    0.0035,
-    0.0107
-   ],
-   "overall": {
-    "auroc_loss": 0.0072,
-    "ci90": [
-     0.0035,
-     0.0107
-    ],
-    "verdict": "earns its weight"
-   },
-   "which_day": {
-    "auroc_loss": 0.0144,
-    "ci90": [
-     0.0108,
-     0.0185
-    ],
-    "verdict": "earns its weight"
-   },
-   "twin_group": "terrain"
-  },
-  {
-   "key": "kbdi",
-   "group": "moisture",
-   "shipped_pct_points": 12.9,
-   "verdict": "earns weight with its group",
-   "decided_by": [
-    "which_day"
-   ],
-   "earned_auroc": 0.0023,
-   "earned_ci90": [
-    -0.0002,
-    0.0052
-   ],
-   "overall": {
-    "auroc_loss": 0.0008,
-    "ci90": [
-     -0.0015,
-     0.0032
-    ],
-    "verdict": "not yet proven"
-   },
-   "which_day": {
-    "auroc_loss": 0.0023,
-    "ci90": [
-     -0.0002,
-     0.0052
-    ],
-    "verdict": "earns weight with its group"
-   },
-   "twin_group": "moisture"
-  },
-  {
-   "key": "gust_event",
-   "group": "wind",
-   "shipped_pct_points": 16.2,
-   "verdict": "earns weight with its group",
-   "decided_by": [
-    "which_day"
-   ],
-   "earned_auroc": -0.0005,
-   "earned_ci90": [
-    -0.0038,
-    0.0026
-   ],
-   "overall": {
-    "auroc_loss": 0.0021,
-    "ci90": [
-     -0.0008,
-     0.0049
-    ],
-    "verdict": "not yet proven"
-   },
-   "which_day": {
-    "auroc_loss": -0.0005,
-    "ci90": [
-     -0.0038,
-     0.0026
-    ],
-    "verdict": "earns weight with its group"
-   },
-   "twin_group": "wind"
-  },
-  {
-   "key": "offshore_event",
-   "group": "wind",
-   "shipped_pct_points": 7.3,
-   "verdict": "earns weight with its group",
-   "decided_by": [
-    "which_day"
-   ],
-   "earned_auroc": 0.0013,
-   "earned_ci90": [
-    -0.0016,
-    0.0042
-   ],
-   "overall": {
-    "auroc_loss": -0.0024,
-    "ci90": [
-     -0.0046,
-     0.0
-    ],
-    "verdict": "not yet proven"
-   },
-   "which_day": {
-    "auroc_loss": 0.0013,
-    "ci90": [
-     -0.0016,
-     0.0042
-    ],
-    "verdict": "earns weight with its group"
-   },
-   "twin_group": "wind"
-  },
-  {
-   "key": "rh_min_event",
-   "group": "moisture",
-   "shipped_pct_points": 8.8,
-   "verdict": "earns weight with its group",
-   "decided_by": [
-    "overall",
-    "which_day"
-   ],
-   "earned_auroc": 0.001,
-   "earned_ci90": [
-    -0.0015,
-    0.0035
-   ],
-   "overall": {
-    "auroc_loss": 0.001,
-    "ci90": [
-     -0.0015,
-     0.0035
-    ],
-    "verdict": "earns weight with its group"
-   },
-   "which_day": {
-    "auroc_loss": 0.0018,
-    "ci90": [
-     -0.0008,
-     0.0045
-    ],
-    "verdict": "earns weight with its group"
-   },
-   "twin_group": "humidity"
+   }
   },
   {
    "key": "vpd_max_event",
+   "name": "Peak drying power (VPD)",
+   "description": "Vapor pressure deficit at its daily peak: how hard the air pulls water out of plants and dead fuel.",
+   "sources": "NOAA RTMA, ERA5 and MERRA-2, skill-weighted",
    "group": "heat",
-   "shipped_pct_points": 14.1,
-   "verdict": "earns weight with its group",
-   "decided_by": [
-    "which_day"
+   "parts": [
+    "place",
+    "day",
+    "growth"
    ],
-   "earned_auroc": -0.0009,
-   "earned_ci90": [
-    -0.0031,
-    0.0012
-   ],
+   "verdict": "not yet proven",
    "overall": {
-    "auroc_loss": -0.0033,
+    "auroc_loss": -0.0007,
     "ci90": [
-     -0.0053,
-     -0.0012
+     -0.002,
+     0.0008
     ],
-    "verdict": "over-fitted"
+    "verdict": "not yet proven"
    },
    "which_day": {
     "auroc_loss": -0.0009,
     "ci90": [
-     -0.0031,
-     0.0012
+     -0.0023,
+     0.0007
     ],
-    "verdict": "earns weight with its group"
-   },
-   "twin_group": "heat"
+    "verdict": "not yet proven"
+   }
   },
   {
    "key": "rain_7d",
+   "name": "Rain, last 7 days",
+   "description": "Recent rain wets fuels and soil; a dry week after rain lets them dry out again.",
+   "sources": "MERRA-2 and gridMET",
    "group": "moisture",
-   "shipped_pct_points": 0.5,
-   "verdict": "earns weight with its group",
-   "decided_by": [
-    "which_day"
+   "parts": [
+    "place",
+    "day",
+    "growth"
    ],
-   "earned_auroc": -0.0018,
-   "earned_ci90": [
-    -0.0039,
-    0.0002
-   ],
+   "verdict": "not yet proven",
    "overall": {
-    "auroc_loss": -0.002,
+    "auroc_loss": -0.0002,
     "ci90": [
-     -0.0039,
-     -0.0001
+     -0.0012,
+     0.0009
     ],
-    "verdict": "over-fitted"
+    "verdict": "not yet proven"
    },
    "which_day": {
-    "auroc_loss": -0.0018,
+    "auroc_loss": -0.0002,
     "ci90": [
-     -0.0039,
-     0.0002
+     -0.0014,
+     0.001
     ],
-    "verdict": "earns weight with its group"
-   },
-   "twin_group": "moisture"
+    "verdict": "not yet proven"
+   }
   },
   {
    "key": "fm100",
+   "name": "100-hour fuel moisture",
+   "description": "Water content of dead branches 1 to 3 inches thick; lower means drier and easier to burn.",
+   "sources": "gridMET and ERA5",
    "group": "moisture",
-   "shipped_pct_points": 1.9,
-   "verdict": "earns weight with its group",
-   "decided_by": [
-    "which_day"
+   "parts": [
+    "place",
+    "day",
+    "growth"
    ],
-   "earned_auroc": -0.0001,
-   "earned_ci90": [
-    -0.0023,
-    0.0019
-   ],
-   "overall": {
-    "auroc_loss": -0.0001,
-    "ci90": [
-     -0.0018,
-     0.0019
-    ],
-    "verdict": "not yet proven"
-   },
-   "which_day": {
-    "auroc_loss": -0.0001,
-    "ci90": [
-     -0.0023,
-     0.0019
-    ],
-    "verdict": "earns weight with its group"
-   },
-   "twin_group": "moisture"
-  },
-  {
-   "key": "fm1000",
-   "group": "moisture",
-   "shipped_pct_points": 2.9,
-   "verdict": "earns weight with its group",
-   "decided_by": [
-    "which_day"
-   ],
-   "earned_auroc": 0.0004,
-   "earned_ci90": [
-    -0.0016,
-    0.0025
-   ],
-   "overall": {
-    "auroc_loss": -0.0017,
-    "ci90": [
-     -0.0034,
-     0.0002
-    ],
-    "verdict": "not yet proven"
-   },
-   "which_day": {
-    "auroc_loss": 0.0004,
-    "ci90": [
-     -0.0016,
-     0.0025
-    ],
-    "verdict": "earns weight with its group"
-   },
-   "twin_group": "moisture"
-  },
-  {
-   "key": "temp_anom",
-   "group": "heat",
-   "shipped_pct_points": 5.9,
-   "verdict": "earns its weight",
-   "decided_by": [
-    "which_day"
-   ],
-   "earned_auroc": 0.0038,
-   "earned_ci90": [
-    0.0012,
-    0.0064
-   ],
-   "overall": {
-    "auroc_loss": 0.0008,
-    "ci90": [
-     -0.0015,
-     0.0032
-    ],
-    "verdict": "earns weight with its group"
-   },
-   "which_day": {
-    "auroc_loss": 0.0038,
-    "ci90": [
-     0.0012,
-     0.0064
-    ],
-    "verdict": "earns its weight"
-   },
-   "twin_group": "heat"
-  },
-  {
-   "key": "rh_anom",
-   "group": "moisture",
-   "shipped_pct_points": 8.0,
-   "verdict": "earns its weight",
-   "decided_by": [
-    "overall",
-    "which_day"
-   ],
-   "earned_auroc": 0.004,
-   "earned_ci90": [
-    0.0014,
-    0.0065
-   ],
-   "overall": {
-    "auroc_loss": 0.004,
-    "ci90": [
-     0.0014,
-     0.0065
-    ],
-    "verdict": "earns its weight"
-   },
-   "which_day": {
-    "auroc_loss": 0.0055,
-    "ci90": [
-     0.0031,
-     0.0084
-    ],
-    "verdict": "earns its weight"
-   },
-   "twin_group": "humidity"
-  },
-  {
-   "key": "soil",
-   "group": "moisture",
-   "shipped_pct_points": 10.0,
-   "verdict": "earns weight with its group",
-   "decided_by": [
-    "which_day"
-   ],
-   "earned_auroc": 0.0012,
-   "earned_ci90": [
-    -0.0011,
-    0.0037
-   ],
-   "overall": {
-    "auroc_loss": -0.0026,
-    "ci90": [
-     -0.0048,
-     -0.0003
-    ],
-    "verdict": "over-fitted"
-   },
-   "which_day": {
-    "auroc_loss": 0.0012,
-    "ci90": [
-     -0.0011,
-     0.0037
-    ],
-    "verdict": "earns weight with its group"
-   },
-   "twin_group": "moisture"
-  },
-  {
-   "key": "slope",
-   "group": "terrain",
-   "shipped_pct_points": 8.2,
-   "verdict": "earns its weight",
-   "decided_by": [
-    "overall"
-   ],
-   "earned_auroc": 0.0065,
-   "earned_ci90": [
-    0.0036,
-    0.0095
-   ],
-   "overall": {
-    "auroc_loss": 0.0065,
-    "ci90": [
-     0.0036,
-     0.0095
-    ],
-    "verdict": "earns its weight"
-   },
-   "which_day": {
-    "auroc_loss": 0.0018,
-    "ci90": [
-     -0.0013,
-     0.0049
-    ],
-    "verdict": "earns weight with its group"
-   },
-   "twin_group": "terrain"
-  },
-  {
-   "key": "southness",
-   "group": "terrain",
-   "shipped_pct_points": 0.9,
-   "verdict": "earns weight with its group",
-   "decided_by": [
-    "overall",
-    "which_day"
-   ],
-   "earned_auroc": -0.0021,
-   "earned_ci90": [
-    -0.0049,
-    0.0008
-   ],
-   "overall": {
-    "auroc_loss": -0.0021,
-    "ci90": [
-     -0.0049,
-     0.0008
-    ],
-    "verdict": "earns weight with its group"
-   },
-   "which_day": {
-    "auroc_loss": 0.0004,
-    "ci90": [
-     -0.0029,
-     0.0032
-    ],
-    "verdict": "earns weight with its group"
-   },
-   "twin_group": "terrain"
-  },
-  {
-   "key": "built",
-   "group": "human",
-   "shipped_pct_points": 2.4,
-   "verdict": "earns weight with its group",
-   "decided_by": [
-    "which_day"
-   ],
-   "earned_auroc": -0.0016,
-   "earned_ci90": [
-    -0.0043,
-    0.0009
-   ],
-   "overall": {
-    "auroc_loss": -0.0041,
-    "ci90": [
-     -0.0063,
-     -0.002
-    ],
-    "verdict": "over-fitted"
-   },
-   "which_day": {
-    "auroc_loss": -0.0016,
-    "ci90": [
-     -0.0043,
-     0.0009
-    ],
-    "verdict": "earns weight with its group"
-   },
-   "twin_group": "human"
-  },
-  {
-   "key": "pop_log",
-   "group": "human",
-   "shipped_pct_points": 4.2,
-   "verdict": "earns weight with its group",
-   "decided_by": [
-    "overall",
-    "which_day"
-   ],
-   "earned_auroc": -0.0006,
-   "earned_ci90": [
-    -0.0027,
-    0.002
-   ],
+   "verdict": "not yet proven",
    "overall": {
     "auroc_loss": -0.0006,
     "ci90": [
-     -0.0027,
-     0.002
+     -0.0019,
+     0.0005
     ],
-    "verdict": "earns weight with its group"
+    "verdict": "not yet proven"
+   },
+   "which_day": {
+    "auroc_loss": -0.0006,
+    "ci90": [
+     -0.0017,
+     0.0007
+    ],
+    "verdict": "not yet proven"
+   }
+  },
+  {
+   "key": "fm1000",
+   "name": "1000-hour fuel moisture",
+   "description": "Water content of logs 3 to 8 inches thick; the slow, seasonal drying that feeds long-burning fires.",
+   "sources": "gridMET and ERA5",
+   "group": "moisture",
+   "parts": [
+    "place",
+    "day",
+    "growth"
+   ],
+   "verdict": "not yet proven",
+   "overall": {
+    "auroc_loss": -0.0005,
+    "ci90": [
+     -0.0017,
+     0.001
+    ],
+    "verdict": "not yet proven"
+   },
+   "which_day": {
+    "auroc_loss": -0.0004,
+    "ci90": [
+     -0.0019,
+     0.0011
+    ],
+    "verdict": "not yet proven"
+   }
+  },
+  {
+   "key": "temp_anom",
+   "name": "Temperature vs normal",
+   "description": "How much warmer or cooler than the 1991-2020 normal for this place and month.",
+   "sources": "ERA5-Land and PRISM normals",
+   "group": "heat",
+   "parts": [
+    "place",
+    "day",
+    "growth"
+   ],
+   "verdict": "over-fitted",
+   "overall": {
+    "auroc_loss": -0.0018,
+    "ci90": [
+     -0.0039,
+     0.0006
+    ],
+    "verdict": "not yet proven"
+   },
+   "which_day": {
+    "auroc_loss": -0.0024,
+    "ci90": [
+     -0.0048,
+     -0.0002
+    ],
+    "verdict": "over-fitted"
+   }
+  },
+  {
+   "key": "rh_anom",
+   "name": "Humidity vs normal",
+   "description": "How much drier or more humid than the 1991-2020 normal for this place and month.",
+   "sources": "ERA5-Land and PRISM normals",
+   "group": "moisture",
+   "parts": [
+    "place",
+    "day",
+    "growth"
+   ],
+   "verdict": "not yet proven",
+   "overall": {
+    "auroc_loss": 0.0006,
+    "ci90": [
+     -0.0016,
+     0.003
+    ],
+    "verdict": "not yet proven"
+   },
+   "which_day": {
+    "auroc_loss": 0.0002,
+    "ci90": [
+     -0.0021,
+     0.0031
+    ],
+    "verdict": "not yet proven"
+   }
+  },
+  {
+   "key": "soil",
+   "name": "Soil moisture",
+   "description": "Water in the top soil layer; dry soil means stressed plants and drier fuel.",
+   "sources": "ERA5-Land, NASA SMAP and GLDAS",
+   "group": "moisture",
+   "parts": [
+    "place",
+    "day",
+    "growth"
+   ],
+   "verdict": "earns its weight",
+   "overall": {
+    "auroc_loss": 0.0021,
+    "ci90": [
+     0.0006,
+     0.0038
+    ],
+    "verdict": "earns its weight"
+   },
+   "which_day": {
+    "auroc_loss": 0.0026,
+    "ci90": [
+     0.0011,
+     0.0043
+    ],
+    "verdict": "earns its weight"
+   }
+  },
+  {
+   "key": "slope",
+   "name": "Slope",
+   "description": "How steep the ground is; fire runs faster uphill because flames preheat the fuel above them.",
+   "sources": "USGS 3DEP",
+   "group": "terrain",
+   "parts": [
+    "place",
+    "day",
+    "growth"
+   ],
+   "verdict": "earns its weight",
+   "overall": {
+    "auroc_loss": 0.0048,
+    "ci90": [
+     0.003,
+     0.0068
+    ],
+    "verdict": "earns its weight"
+   },
+   "which_day": {
+    "auroc_loss": 0.005,
+    "ci90": [
+     0.0029,
+     0.0074
+    ],
+    "verdict": "earns its weight"
+   }
+  },
+  {
+   "key": "southness",
+   "name": "Sun exposure (aspect)",
+   "description": "Which way the slope faces; south-facing slopes get more sun and dry out first.",
+   "sources": "USGS 3DEP",
+   "group": "terrain",
+   "parts": [
+    "place",
+    "day",
+    "growth"
+   ],
+   "verdict": "not yet proven",
+   "overall": {
+    "auroc_loss": -0.0008,
+    "ci90": [
+     -0.0021,
+     0.0007
+    ],
+    "verdict": "not yet proven"
+   },
+   "which_day": {
+    "auroc_loss": -0.0008,
+    "ci90": [
+     -0.002,
+     0.0007
+    ],
+    "verdict": "not yet proven"
+   }
+  },
+  {
+   "key": "built",
+   "name": "Built-up area",
+   "description": "Share of the ground covered by buildings and pavement, where people and ignitions are.",
+   "sources": "GHSL built-up and NLCD impervious surface",
+   "group": "human",
+   "parts": [
+    "place",
+    "day",
+    "growth"
+   ],
+   "verdict": "not yet proven",
+   "overall": {
+    "auroc_loss": -0.0002,
+    "ci90": [
+     -0.0016,
+     0.0013
+    ],
+    "verdict": "not yet proven"
+   },
+   "which_day": {
+    "auroc_loss": -0.0001,
+    "ci90": [
+     -0.0015,
+     0.0013
+    ],
+    "verdict": "not yet proven"
+   }
+  },
+  {
+   "key": "pop_log",
+   "name": "People within 1 km",
+   "description": "How many people live nearby; most California fires are started by people.",
+   "sources": "WorldPop and GHSL population",
+   "group": "human",
+   "parts": [
+    "place",
+    "day",
+    "growth"
+   ],
+   "verdict": "earns its weight",
+   "overall": {
+    "auroc_loss": 0.0017,
+    "ci90": [
+     0.0002,
+     0.0033
+    ],
+    "verdict": "earns its weight"
+   },
+   "which_day": {
+    "auroc_loss": 0.002,
+    "ci90": [
+     0.0004,
+     0.0036
+    ],
+    "verdict": "earns its weight"
+   }
+  },
+  {
+   "key": "road_m",
+   "name": "Nearest road",
+   "description": "Distance to the nearest road; roadsides are among the most common ignition points.",
+   "sources": "U.S. Census TIGER and GRIP roads",
+   "group": "human",
+   "parts": [
+    "place",
+    "day",
+    "growth"
+   ],
+   "verdict": "over-fitted",
+   "overall": {
+    "auroc_loss": -0.0048,
+    "ci90": [
+     -0.0064,
+     -0.0028
+    ],
+    "verdict": "over-fitted"
+   },
+   "which_day": {
+    "auroc_loss": -0.007,
+    "ci90": [
+     -0.0087,
+     -0.0049
+    ],
+    "verdict": "over-fitted"
+   }
+  },
+  {
+   "key": "tline_m",
+   "name": "Nearest transmission line",
+   "description": "Distance to the nearest high-voltage line; power lines started several of the state's most destructive fires.",
+   "sources": "California Energy Commission and DHS HIFLD lines",
+   "group": "human",
+   "parts": [
+    "place",
+    "day",
+    "growth"
+   ],
+   "verdict": "earns its weight",
+   "overall": {
+    "auroc_loss": 0.0021,
+    "ci90": [
+     0.0006,
+     0.0037
+    ],
+    "verdict": "earns its weight"
+   },
+   "which_day": {
+    "auroc_loss": 0.0032,
+    "ci90": [
+     0.0017,
+     0.0048
+    ],
+    "verdict": "earns its weight"
+   }
+  },
+  {
+   "key": "wildland",
+   "name": "Wildland share",
+   "description": "Share of burnable land cover (forest, shrub, grass) versus developed land or farmland.",
+   "sources": "NLCD and MODIS land cover",
+   "group": "human",
+   "parts": [
+    "place",
+    "day",
+    "growth"
+   ],
+   "verdict": "earns its weight",
+   "overall": {
+    "auroc_loss": 0.0015,
+    "ci90": [
+     0.0004,
+     0.0028
+    ],
+    "verdict": "earns its weight"
    },
    "which_day": {
     "auroc_loss": 0.0003,
     "ci90": [
-     -0.0026,
-     0.0035
+     -0.0009,
+     0.0017
     ],
-    "verdict": "earns weight with its group"
-   },
-   "twin_group": "human"
-  },
-  {
-   "key": "road_m",
-   "group": "human",
-   "shipped_pct_points": 11.1,
-   "verdict": "earns its weight",
-   "decided_by": [
-    "overall",
-    "which_day"
-   ],
-   "earned_auroc": 0.0034,
-   "earned_ci90": [
-    0.0005,
-    0.0059
-   ],
-   "overall": {
-    "auroc_loss": 0.0034,
-    "ci90": [
-     0.0005,
-     0.0059
-    ],
-    "verdict": "earns its weight"
-   },
-   "which_day": {
-    "auroc_loss": 0.0035,
-    "ci90": [
-     0.0008,
-     0.0064
-    ],
-    "verdict": "earns its weight"
-   },
-   "twin_group": "human"
-  },
-  {
-   "key": "tline_m",
-   "group": "human",
-   "shipped_pct_points": 9.8,
-   "verdict": "over-fitted",
-   "decided_by": [
-    "overall",
-    "which_day"
-   ],
-   "earned_auroc": -0.0046,
-   "earned_ci90": [
-    -0.0072,
-    -0.0019
-   ],
-   "overall": {
-    "auroc_loss": -0.0046,
-    "ci90": [
-     -0.0072,
-     -0.0019
-    ],
-    "verdict": "over-fitted"
-   },
-   "which_day": {
-    "auroc_loss": -0.0031,
-    "ci90": [
-     -0.0065,
-     -0.0004
-    ],
-    "verdict": "over-fitted"
-   },
-   "twin_group": "human"
-  },
-  {
-   "key": "wildland",
-   "group": "human",
-   "shipped_pct_points": 3.1,
-   "verdict": "earns its weight",
-   "decided_by": [
-    "overall"
-   ],
-   "earned_auroc": 0.0031,
-   "earned_ci90": [
-    0.001,
-    0.0052
-   ],
-   "overall": {
-    "auroc_loss": 0.0031,
-    "ci90": [
-     0.001,
-     0.0052
-    ],
-    "verdict": "earns its weight"
-   },
-   "which_day": {
-    "auroc_loss": -0.0003,
-    "ci90": [
-     -0.0026,
-     0.0019
-    ],
-    "verdict": "earns weight with its group"
-   },
-   "twin_group": "human"
+    "verdict": "not yet proven"
+   }
   },
   {
    "key": "veg_anom",
+   "name": "Greenness vs normal (NDVI)",
+   "description": "Vegetation greenness compared with 2003-2020; below 0 means drier, cured fuel than usual.",
+   "sources": "MODIS NDVI, Terra and Aqua",
    "group": "vegetation",
-   "shipped_pct_points": 5.9,
-   "verdict": "earns its weight",
-   "decided_by": [
-    "overall"
+   "parts": [
+    "place",
+    "day",
+    "growth"
    ],
-   "earned_auroc": 0.0063,
-   "earned_ci90": [
-    0.0034,
-    0.0098
-   ],
+   "verdict": "not yet proven",
    "overall": {
-    "auroc_loss": 0.0063,
+    "auroc_loss": 0.0013,
     "ci90": [
-     0.0034,
-     0.0098
+     -0.0012,
+     0.0037
+    ],
+    "verdict": "not yet proven"
+   },
+   "which_day": {
+    "auroc_loss": -0.0004,
+    "ci90": [
+     -0.0028,
+     0.0021
+    ],
+    "verdict": "not yet proven"
+   }
+  },
+  {
+   "key": "years_since_fire",
+   "name": "Years since last fire",
+   "description": "Time since a mapped fire last burned here; long-unburned places hold more fuel.",
+   "sources": "CAL FIRE and NIFC perimeters, earlier years only",
+   "group": "fire history",
+   "parts": [
+    "place",
+    "growth"
+   ],
+   "verdict": "earns its weight",
+   "overall": {
+    "auroc_loss": 0.0038,
+    "ci90": [
+     0.0026,
+     0.0049
     ],
     "verdict": "earns its weight"
    },
    "which_day": {
-    "auroc_loss": -0.0009,
+    "auroc_loss": 0.0043,
     "ci90": [
-     -0.0047,
-     0.0027
+     0.0031,
+     0.0057
+    ],
+    "verdict": "earns its weight"
+   }
+  },
+  {
+   "key": "rh_max_overnight",
+   "name": "Overnight humidity recovery",
+   "description": "How damp the air got overnight; when it stays dry, fuels never recover before the next afternoon.",
+   "sources": "gridMET and ERA5-Land (training); NOAA RTMA and Open-Meteo (live)",
+   "group": "moisture",
+   "parts": [
+    "place",
+    "day",
+    "growth"
+   ],
+   "verdict": "not yet proven",
+   "overall": {
+    "auroc_loss": 0.0011,
+    "ci90": [
+     -0.0009,
+     0.003
     ],
     "verdict": "not yet proven"
    },
-   "twin_group": "vegetation"
-  }
- ],
- "twin_groups": {
-  "wind": {
-   "overall": {
-    "auroc_loss": -0.0006,
-    "ci90": [
-     -0.0042,
-     0.0031
-    ]
-   },
    "which_day": {
-    "auroc_loss": 0.006,
+    "auroc_loss": 0.001,
     "ci90": [
-     0.002,
-     0.0102
-    ]
+     -0.0009,
+     0.0031
+    ],
+    "verdict": "not yet proven"
    }
   },
-  "heat": {
+  {
+   "key": "wet_pct",
+   "name": "Last winter's rain vs normal",
+   "description": "October to April rain compared with normal; a wet winter grows grass that becomes fuel, a dry one leaves shrubs stressed.",
+   "sources": "gridMET and PRISM",
+   "group": "moisture",
+   "parts": [
+    "place",
+    "growth"
+   ],
+   "verdict": "earns its weight",
    "overall": {
-    "auroc_loss": 0.0042,
+    "auroc_loss": 0.0089,
     "ci90": [
-     0.0008,
-     0.0076
-    ]
+     0.0066,
+     0.0111
+    ],
+    "verdict": "earns its weight"
    },
    "which_day": {
     "auroc_loss": 0.0086,
     "ci90": [
-     0.0041,
-     0.0123
-    ]
+     0.0067,
+     0.011
+    ],
+    "verdict": "earns its weight"
    }
   },
-  "humidity": {
+  {
+   "key": "tree_stress",
+   "name": "Stressed or dying trees",
+   "description": "Share of forest within 1 km hit by insects, disease or drought over the past 5 years; dead trees are dry fuel.",
+   "sources": "USFS LCMS and USFS aerial detection survey",
+   "group": "vegetation",
+   "parts": [
+    "place",
+    "growth"
+   ],
+   "verdict": "earns its weight",
    "overall": {
-    "auroc_loss": 0.0112,
+    "auroc_loss": 0.0124,
     "ci90": [
-     0.0081,
-     0.0145
-    ]
+     0.0103,
+     0.0147
+    ],
+    "verdict": "earns its weight"
    },
    "which_day": {
-    "auroc_loss": 0.0145,
+    "auroc_loss": 0.013,
     "ci90": [
-     0.0112,
-     0.018
-    ]
-   }
-  },
-  "moisture": {
-   "overall": {
-    "auroc_loss": -0.0008,
-    "ci90": [
-     -0.0036,
-     0.0021
-    ]
-   },
-   "which_day": {
-    "auroc_loss": 0.0037,
-    "ci90": [
-     0.0003,
-     0.0069
-    ]
-   }
-  },
-  "vegetation": {
-   "overall": {
-    "auroc_loss": 0.0123,
-    "ci90": [
-     0.0082,
-     0.016
-    ]
-   },
-   "which_day": {
-    "auroc_loss": -0.0043,
-    "ci90": [
-     -0.0085,
-     0.0002
-    ]
-   }
-  },
-  "terrain": {
-   "overall": {
-    "auroc_loss": 0.0208,
-    "ci90": [
-     0.0162,
-     0.0259
-    ]
-   },
-   "which_day": {
-    "auroc_loss": 0.0238,
-    "ci90": [
-     0.0185,
-     0.0289
-    ]
-   }
-  },
-  "human": {
-   "overall": {
-    "auroc_loss": 0.0235,
-    "ci90": [
-     0.0182,
-     0.0286
-    ]
-   },
-   "which_day": {
-    "auroc_loss": 0.0097,
-    "ci90": [
-     0.0045,
-     0.0148
-    ]
+     0.0111,
+     0.0152
+    ],
+    "verdict": "earns its weight"
    }
   }
- },
+ ],
  "weights_evidence": {
-  "source": "20 years of unseen fires (5-year groups, out-of-fold)",
+  "source": "20 years of unseen fires, out-of-fold",
   "large_fires": 2758,
-  "same_place_controls": 2556
+  "rows": 44015,
+  "baseline_auroc": {
+   "overall": 0.7956,
+   "which_day": 0.8039
+  },
+  "model": "v3.9 (case-crossover recipe, V39g inputs)"
  }
 }

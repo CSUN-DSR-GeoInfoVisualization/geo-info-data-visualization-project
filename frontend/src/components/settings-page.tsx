@@ -510,7 +510,7 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
                   />
                   <AboutItem
                     name="Weekly monitoring & gated auto-promotion"
-                    description="Every check, the autopilot reads the server failure log and fixes problems at the root. Candidate models are judged by the gates on fires they never saw (held-out years, places and a locked 2024–25 test) against every official fire-danger system. A candidate goes live automatically only when gates 1–9 pass and it beats the live model; after the first model beats every official system, all gates are required. After each release a post-deploy check verifies the live map, and the previous model stays on disk as the rollback. The live model is v3.7 (released 2026-11-29)."
+                    description="Every check, the autopilot reads the server failure log and fixes problems at the root. Candidate models are judged by the gates on fires they never saw (held-out years, places and a locked 2024–25 test) against every official fire-danger system. A candidate goes live automatically only when gates 1–9 pass and it beats the live model; after the first model beats every official system, all gates are required. After each release a post-deploy check verifies the live map, and the previous model stays on disk as the rollback. The live model is v3.9 (released 2026-12-01)."
                     badge="Auto · weekly"
                     tone="red"
                   />
