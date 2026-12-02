@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowCounterClockwise, CaretDown, Drop, Leaf, Mountains, ThermometerHot, UsersThree, Wind, type Icon } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, CaretDown, Drop, Leaf, Lightning, Mountains, ThermometerHot, UsersThree, Wind, type Icon } from "@phosphor-icons/react";
 
 /**
  * Research-page what-if sliders: every input the live model uses (served by
@@ -18,6 +18,7 @@ const GROUPS: { key: string; label: string; icon: Icon }[] = [
   { key: "wind", label: "Wind", icon: Wind },
   { key: "heat", label: "Heat", icon: ThermometerHot },
   { key: "moisture", label: "Moisture and drought", icon: Drop },
+  { key: "lightning", label: "Lightning", icon: Lightning },
   { key: "vegetation", label: "Vegetation", icon: Leaf },
   { key: "terrain", label: "Terrain", icon: Mountains },
   { key: "human", label: "People and infrastructure", icon: UsersThree },

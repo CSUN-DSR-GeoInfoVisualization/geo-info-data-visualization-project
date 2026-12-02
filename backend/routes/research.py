@@ -992,6 +992,8 @@ def v35_status():
     live_pct = [t.get("percentile") for t in g["tiles"].values() if t.get("v39") and t.get("percentile") is not None]
     shadow = {'tiles_scored': len(sh), 'tiers': {k: sum(1 for p in sh if tier(p) == k) for k in ("Low", "Moderate", "High", "Very High", "Extreme")},
               'mean_abs_pct_diff_vs_live': round(sum(abs(a - b) for a, b in zip(sh, live_pct)) / len(sh), 1) if sh and len(live_pct) == len(sh) else None}
+    shadow['artifact_version'] = (g.get('v39_shadow') or {}).get('version')  # which artifact scored this grid (gate 12)
+    shadow['lightning'] = (g.get('v39_shadow') or {}).get('lightning')
     return jsonify({'model': g.get('model', 'v3.5'), 'date': g['date'], 'built_at': g['built_at'], 'tiles': len(labels), 'v39_shadow': shadow,
                     'inputs_filled_mean': g['inputs_filled_mean'],
                     'tiers': {k: labels.count(k) for k in ("Low", "Moderate", "High", "Very High", "Extreme")},
