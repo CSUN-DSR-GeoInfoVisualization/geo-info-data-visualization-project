@@ -109,6 +109,12 @@ v3.9 model ships with them when it passes the gate ratchet.
 - 2002–2005 Red Flag Warning backfill (parser gate: 84 % precision / 90 % recall so far, needs >= 90 % both).
 - Weekly 28-input training ingest is live (Mondays); new rows reach a model only through the gate ratchet.
 
+## [3.13] — 2026-12-02 (never promoted; [research release](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.13))
+
+- Lightning part built with the case-crossover recipe (place half + day half vs same-place other days).
+- Lost to v3.10 out of fold and on the locked test, failed the Red Flag own-rate gate: the lightning part
+  came out ~8x too large (one linear recalibration cannot undo a fire-enriched day sample).
+
 ## [3.12] — 2026-12-02 (never promoted; [research release](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.12))
 
 - Lightning as its own model part: P = 1 - (1 - P_v3.10)(1 - P_lightning), the lightning part trained only
