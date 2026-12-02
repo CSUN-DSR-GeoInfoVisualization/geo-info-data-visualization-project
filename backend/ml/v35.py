@@ -134,6 +134,8 @@ WHAT_IF_INPUTS = [
     ("wet_pct", "Last winter's rain vs normal", "%", 0, 400, 5, "moisture"),
     ("tree_stress", "Stressed or dying trees nearby", "0-1", 0, 1, 0.01, "vegetation"),
     ("lightning_risk", "Lightning risk today (storm outlook + recent thunder)", "0-1", 0, 1, 0.01, "lightning"),
+    ("spc_dry_thunder", "Dry thunderstorms forecast (SPC fire weather outlook)", "0 none, 1 isolated, 2 scattered", 0, 2, 1, "lightning"),
+    ("own_dry_thunder", "Thunder on a dry day (storm outlook x low humidity)", "0-6", 0, 6, 0.1, "lightning"),
     ("years_since_fire", "Years since this place last burned", "years", 0, 100, 1, "vegetation"),
 ]
 
@@ -169,7 +171,7 @@ def what_if_meta():
         cols = set(a39["model"].cols) - set(a39["meta"].get("dropped_inputs") or [])  # v3.10: no road_m slider
         extra = dict(zip(v39.NEW, v39.NEW_CST))
         if "lightning" in a39:  # v3.15: the lightning part's inputs are sliders too (direction: lightning risk +1)
-            cols |= set(a39["lightning"]["cols"]); extra["lightning_risk"] = 1
+            cols |= set(a39["lightning"]["cols"]); extra.update({"lightning_risk": 1, "spc_dry_thunder": 1, "own_dry_thunder": 1})
     else:
         cols, extra = set(load()["model"].cols), {}
     return [{"key": k, "label": lb, "unit": u, "min": lo, "max": hi, "step": st, "group": g,
@@ -388,7 +390,7 @@ def raw_grid(date, get_feature, fuel=None, power=None):
 
 
 LIVE_SWITCH = os.path.join(_MODELS, "live_model.json")
-CASE_CROSSOVER = ("v3.9", "v3.10", "v3.15", "v3.16")  # v3.15 = v3.10 + lightning part (same code path)
+CASE_CROSSOVER = ("v3.9", "v3.10", "v3.15", "v3.16", "v3.17")  # v3.15 = v3.10 + lightning part (same code path)
 
 
 def live_model(date):
@@ -455,7 +457,7 @@ def build_grid(date, get_feature, fuel=None, power=None):
                     t["risk_score"] = round(float(display_score(t["percentile"])), 4)
                     t["label"] = risk_label(t["risk_score"])
                     t.setdefault("inputs", {}).update({c: (None if pd.isna(sh.at[i, c]) else round(float(sh.at[i, c]), 3))
-                                                       for c in v39.NEW + ["lightning_risk"] if c in sh})
+                                                       for c in v39.NEW + ["lightning_risk", "spc_dry_thunder", "own_dry_thunder"] if c in sh})
                 payload["model"] = live
                 payload["rollback"] = art["meta"].get("version", "v3.7")
     except Exception as e:

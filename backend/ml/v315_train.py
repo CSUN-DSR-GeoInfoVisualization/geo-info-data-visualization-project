@@ -36,12 +36,18 @@ def main():
     g = pd.concat([add(T.build_inputs(g, weights)), d[d["source"].eq("fpa_fod")]], ignore_index=True)
     a, _, _, _ = T.combined_rows(d, g)
     a = a.copy(); a["lightning_risk"] = lightning_risk(a)
+    if os.environ.get("V317") == "1":  # v3.17: dry-thunder inputs in the lightning part (LIGHT extended in ml.v314)
+        from ml.v314 import add_dry
+        a = add_dry(a)
     pl_of = light_model(a)
     calib = json.load(open(f"{B}/v311c_calibration.json"))
     # percentile scale from the combined probability on every non-fire row (v39.train's rule)
     from ml import v35
     a37 = joblib.load(v35.ARTIFACT); c37 = a37["model"]
     ctrl = d[d["fire"] == 0].copy(); ctrl["lightning_risk"] = lightning_risk(ctrl)
+    if os.environ.get("V317") == "1":
+        from ml.v314 import add_dry
+        ctrl = add_dry(ctrl)
     p310 = v39.blend(art, art["model"].raw(ctrl[art["model"].cols].values.astype(float)),
                      c37.predict_proba(ctrl[c37.cols].values.astype(float), pi=T._row_pi(ctrl))[:, 1])
     p = 1 - (1 - p310) * (1 - pl_of(ctrl))
