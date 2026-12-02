@@ -1,5 +1,5 @@
 {
- "version": "v3.15",
+ "version": "v3.16",
  "beats": {
   "USFS ERC": {
    "yes": true,
@@ -130,18 +130,18 @@
  },
  "scoreboard": {
   "FireScope": {
-   "AUROC": 0.6854,
-   "PR-AUC": 0.004851,
-   "precision top 1%": 0.0001383,
-   "fire capture top 20%": 0.4391,
-   "fire capture top 10%": 0.2959,
-   "fire capture top 3%": 0.1217,
-   "Brier skill": -0.0006954,
-   "log loss": 0.0004099,
+   "AUROC": 0.6933,
+   "PR-AUC": 0.01202,
+   "precision top 1%": 0.0001674,
+   "fire capture top 20%": 0.4368,
+   "fire capture top 10%": 0.3055,
+   "fire capture top 3%": 0.1337,
+   "Brier skill": -0.0007242,
+   "log loss": 0.000414,
    "FAR top 10%": 0.9999,
-   "CSI top 10%": 9.122e-05,
-   "Heidke top 10%": 0.0001205,
-   "lift top 10%": 2.944
+   "CSI top 10%": 9.416e-05,
+   "Heidke top 10%": 0.0001264,
+   "lift top 10%": 3.039
   },
   "USFS ERC": {
    "AUROC": 0.6037,
@@ -157,18 +157,18 @@
    "Heidke top 10%": 5.322e-05,
    "lift top 10%": 1.859,
    "fs_same_rows": {
-    "AUROC": 0.6854,
-    "PR-AUC": 0.004851,
-    "precision top 1%": 0.0001383,
-    "fire capture top 20%": 0.4391,
-    "fire capture top 10%": 0.2959,
-    "fire capture top 3%": 0.1217,
-    "Brier skill": -0.0006954,
-    "log loss": 0.0004099,
+    "AUROC": 0.6933,
+    "PR-AUC": 0.01202,
+    "precision top 1%": 0.0001674,
+    "fire capture top 20%": 0.4368,
+    "fire capture top 10%": 0.3055,
+    "fire capture top 3%": 0.1337,
+    "Brier skill": -0.0007242,
+    "log loss": 0.000414,
     "FAR top 10%": 0.9999,
-    "CSI top 10%": 9.122e-05,
-    "Heidke top 10%": 0.0001205,
-    "lift top 10%": 2.944
+    "CSI top 10%": 9.416e-05,
+    "Heidke top 10%": 0.0001264,
+    "lift top 10%": 3.039
    }
   },
   "USFS Burning Index": {
@@ -185,18 +185,18 @@
    "Heidke top 10%": -1.676e-06,
    "lift top 10%": 0.9729,
    "fs_same_rows": {
-    "AUROC": 0.6854,
-    "PR-AUC": 0.004851,
-    "precision top 1%": 0.0001383,
-    "fire capture top 20%": 0.4391,
-    "fire capture top 10%": 0.2959,
-    "fire capture top 3%": 0.1217,
-    "Brier skill": -0.0006954,
-    "log loss": 0.0004099,
+    "AUROC": 0.6933,
+    "PR-AUC": 0.01202,
+    "precision top 1%": 0.0001674,
+    "fire capture top 20%": 0.4368,
+    "fire capture top 10%": 0.3055,
+    "fire capture top 3%": 0.1337,
+    "Brier skill": -0.0007242,
+    "log loss": 0.000414,
     "FAR top 10%": 0.9999,
-    "CSI top 10%": 9.122e-05,
-    "Heidke top 10%": 0.0001205,
-    "lift top 10%": 2.944
+    "CSI top 10%": 9.416e-05,
+    "Heidke top 10%": 0.0001264,
+    "lift top 10%": 3.039
    }
   },
   "100h fuel moisture": {
@@ -213,18 +213,18 @@
    "Heidke top 10%": 3.306e-05,
    "lift top 10%": 1.534,
    "fs_same_rows": {
-    "AUROC": 0.6854,
-    "PR-AUC": 0.004851,
-    "precision top 1%": 0.0001383,
-    "fire capture top 20%": 0.4391,
-    "fire capture top 10%": 0.2959,
-    "fire capture top 3%": 0.1217,
-    "Brier skill": -0.0006954,
-    "log loss": 0.0004099,
+    "AUROC": 0.6933,
+    "PR-AUC": 0.01202,
+    "precision top 1%": 0.0001674,
+    "fire capture top 20%": 0.4368,
+    "fire capture top 10%": 0.3055,
+    "fire capture top 3%": 0.1337,
+    "Brier skill": -0.0007242,
+    "log loss": 0.000414,
     "FAR top 10%": 0.9999,
-    "CSI top 10%": 9.122e-05,
-    "Heidke top 10%": 0.0001205,
-    "lift top 10%": 2.944
+    "CSI top 10%": 9.416e-05,
+    "Heidke top 10%": 0.0001264,
+    "lift top 10%": 3.039
    }
   },
   "1000h fuel moisture": {
@@ -241,18 +241,18 @@
    "Heidke top 10%": 6.175e-05,
    "lift top 10%": 1.997,
    "fs_same_rows": {
-    "AUROC": 0.6854,
-    "PR-AUC": 0.004851,
-    "precision top 1%": 0.0001383,
-    "fire capture top 20%": 0.4391,
-    "fire capture top 10%": 0.2959,
-    "fire capture top 3%": 0.1217,
-    "Brier skill": -0.0006954,
-    "log loss": 0.0004099,
+    "AUROC": 0.6933,
+    "PR-AUC": 0.01202,
+    "precision top 1%": 0.0001674,
+    "fire capture top 20%": 0.4368,
+    "fire capture top 10%": 0.3055,
+    "fire capture top 3%": 0.1337,
+    "Brier skill": -0.0007242,
+    "log loss": 0.000414,
     "FAR top 10%": 0.9999,
-    "CSI top 10%": 9.122e-05,
-    "Heidke top 10%": 0.0001205,
-    "lift top 10%": 2.944
+    "CSI top 10%": 9.416e-05,
+    "Heidke top 10%": 0.0001264,
+    "lift top 10%": 3.039
    }
   },
   "Fosberg FFWI": {
@@ -269,18 +269,18 @@
    "Heidke top 10%": -3.216e-06,
    "lift top 10%": 0.9481,
    "fs_same_rows": {
-    "AUROC": 0.6854,
-    "PR-AUC": 0.004851,
-    "precision top 1%": 0.0001383,
-    "fire capture top 20%": 0.4391,
-    "fire capture top 10%": 0.2959,
-    "fire capture top 3%": 0.1217,
-    "Brier skill": -0.0006954,
-    "log loss": 0.0004099,
+    "AUROC": 0.6933,
+    "PR-AUC": 0.01202,
+    "precision top 1%": 0.0001674,
+    "fire capture top 20%": 0.4368,
+    "fire capture top 10%": 0.3055,
+    "fire capture top 3%": 0.1337,
+    "Brier skill": -0.0007242,
+    "log loss": 0.000414,
     "FAR top 10%": 0.9999,
-    "CSI top 10%": 9.122e-05,
-    "Heidke top 10%": 0.0001205,
-    "lift top 10%": 2.944
+    "CSI top 10%": 9.416e-05,
+    "Heidke top 10%": 0.0001264,
+    "lift top 10%": 3.039
    }
   },
   "Hot-Dry-Windy": {
@@ -297,18 +297,18 @@
    "Heidke top 10%": -4.617e-06,
    "lift top 10%": 0.9255,
    "fs_same_rows": {
-    "AUROC": 0.6854,
-    "PR-AUC": 0.004851,
-    "precision top 1%": 0.0001383,
-    "fire capture top 20%": 0.4391,
-    "fire capture top 10%": 0.2959,
-    "fire capture top 3%": 0.1217,
-    "Brier skill": -0.0006954,
-    "log loss": 0.0004099,
+    "AUROC": 0.6933,
+    "PR-AUC": 0.01202,
+    "precision top 1%": 0.0001674,
+    "fire capture top 20%": 0.4368,
+    "fire capture top 10%": 0.3055,
+    "fire capture top 3%": 0.1337,
+    "Brier skill": -0.0007242,
+    "log loss": 0.000414,
     "FAR top 10%": 0.9999,
-    "CSI top 10%": 9.122e-05,
-    "Heidke top 10%": 0.0001205,
-    "lift top 10%": 2.944
+    "CSI top 10%": 9.416e-05,
+    "Heidke top 10%": 0.0001264,
+    "lift top 10%": 3.039
    }
   },
   "NWS Red Flag Warning": {
@@ -325,18 +325,18 @@
    "Heidke top 10%": 0.0,
    "lift top 10%": 1.0,
    "fs_same_rows": {
-    "AUROC": 0.6802,
-    "PR-AUC": 0.005964,
-    "precision top 1%": 0.0001798,
-    "fire capture top 20%": 0.4265,
-    "fire capture top 10%": 0.2794,
-    "fire capture top 3%": 0.1294,
-    "Brier skill": -0.0006925,
-    "log loss": 0.0004234,
+    "AUROC": 0.6916,
+    "PR-AUC": 0.01479,
+    "precision top 1%": 0.0002082,
+    "fire capture top 20%": 0.4441,
+    "fire capture top 10%": 0.2912,
+    "fire capture top 3%": 0.1265,
+    "Brier skill": -0.000722,
+    "log loss": 0.0004276,
     "FAR top 10%": 0.9999,
-    "CSI top 10%": 8.942e-05,
-    "Heidke top 10%": 0.0001142,
-    "lift top 10%": 2.769
+    "CSI top 10%": 9.318e-05,
+    "Heidke top 10%": 0.0001218,
+    "lift top 10%": 2.885
    }
   }
  },
@@ -354,19 +354,19 @@
    "USFS Burning Index PR-AUC"
   ],
   "fs": {
-   "AUROC": 0.825,
-   "PR-AUC": 0.001542,
-   "precision top 1%": 0.0008309,
-   "Brier skill": -0.000273,
-   "log loss": 0.006034
+   "AUROC": 0.8292,
+   "PR-AUC": 0.001909,
+   "precision top 1%": 0.0008387,
+   "Brier skill": -0.0002714,
+   "log loss": 0.006025
   },
   "best_system_auroc": 0.7052
  },
  "red_flag": {
   "alarm share": 0.0193,
-  "FireScope capture": 0.1,
+  "FireScope capture": 0.09412,
   "reference capture": 0.06765,
-  "FireScope CSI": 0.0001604,
+  "FireScope CSI": 0.000151,
   "reference CSI": 0.0001129,
   "morning": "2021-2023 morning-time comparison not yet re-scored with v3.15's lightning part"
  },
@@ -397,35 +397,6 @@
     "ci90": [
      -0.0005,
      0.0046
-    ],
-    "verdict": "not yet proven"
-   }
-  },
-  {
-   "key": "air_temp_encoded",
-   "name": "Air temperature",
-   "description": "How hot it is; heat dries fuels and lowers the energy needed to ignite them.",
-   "sources": "NOAA RTMA, ERA5 and MERRA-2, skill-weighted",
-   "group": "heat",
-   "parts": [
-    "place",
-    "day",
-    "growth"
-   ],
-   "verdict": "not yet proven",
-   "overall": {
-    "auroc_loss": 0.0005,
-    "ci90": [
-     -0.0009,
-     0.002
-    ],
-    "verdict": "not yet proven"
-   },
-   "which_day": {
-    "auroc_loss": 0.0009,
-    "ci90": [
-     -0.0006,
-     0.0023
     ],
     "verdict": "not yet proven"
    }
@@ -634,35 +605,6 @@
    }
   },
   {
-   "key": "vpd_max_event",
-   "name": "Peak drying power (VPD)",
-   "description": "Vapor pressure deficit at its daily peak: how hard the air pulls water out of plants and dead fuel.",
-   "sources": "NOAA RTMA, ERA5 and MERRA-2, skill-weighted",
-   "group": "heat",
-   "parts": [
-    "place",
-    "day",
-    "growth"
-   ],
-   "verdict": "not yet proven",
-   "overall": {
-    "auroc_loss": -0.0007,
-    "ci90": [
-     -0.002,
-     0.0008
-    ],
-    "verdict": "not yet proven"
-   },
-   "which_day": {
-    "auroc_loss": -0.0009,
-    "ci90": [
-     -0.0023,
-     0.0007
-    ],
-    "verdict": "not yet proven"
-   }
-  },
-  {
    "key": "rain_7d",
    "name": "Rain, last 7 days",
    "description": "Recent rain wets fuels and soil; a dry week after rain lets them dry out again.",
@@ -747,35 +689,6 @@
      0.0011
     ],
     "verdict": "not yet proven"
-   }
-  },
-  {
-   "key": "temp_anom",
-   "name": "Temperature vs normal",
-   "description": "How much warmer or cooler than the 1991-2020 normal for this place and month.",
-   "sources": "ERA5-Land and PRISM normals",
-   "group": "heat",
-   "parts": [
-    "place",
-    "day",
-    "growth"
-   ],
-   "verdict": "over-fitted",
-   "overall": {
-    "auroc_loss": -0.0018,
-    "ci90": [
-     -0.0039,
-     0.0006
-    ],
-    "verdict": "not yet proven"
-   },
-   "which_day": {
-    "auroc_loss": -0.0024,
-    "ci90": [
-     -0.0048,
-     -0.0002
-    ],
-    "verdict": "over-fitted"
    }
   },
   {
@@ -1188,6 +1101,6 @@
    "overall": 0.7956,
    "which_day": 0.8039
   },
-  "model": "v3.15 (v3.10 inputs from the v3.9 study + lightning part measured on the 2026-locked split)"
+  "model": "v3.16 (v3.15 minus the heat family; per-input weights from the v3.9 study, lightning risk measured on v3.15, unchanged part)"
  }
 }

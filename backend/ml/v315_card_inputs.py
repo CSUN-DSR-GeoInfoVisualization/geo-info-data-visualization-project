@@ -21,11 +21,12 @@ from ml.v39g_check import PATHS  # noqa: E402
 from ml.v314 import ev_of  # noqa: E402
 
 B = "/home/cohedo/firescope_backfill"
+TAG = os.environ.get("TAG", "v315")  # v3.16: TAG=v316
 
 
 def main():
     dev, _ = _load(*PATHS)
-    z = np.load(f"{B}/v315_oof.npz")
+    z = np.load(f"{B}/{TAG}_oof.npz")
     assert (z["idx"] == dev.index.values).all(), "v3.15 OOF does not line up with the development rows"
     p, ph = z["p"], z["ph"]
     y, w, ct, ev, g = dev["large_start"].values, T._population_weights(dev), dev["control_type"].fillna("").values, ev_of(dev), dev["_grp"].values
@@ -47,8 +48,8 @@ def main():
         out[n] = res
         print(n, {k: v["verdict"] for k, v in res.items()}, flush=True)
     wins = sum(1 for n in names for v in out[n].values() if v["verdict"] == "win")
-    out["summary"] = {"wins vs systems": wins, "of": sum(len(out[n]) for n in names), "rule": "FWD1: Brier skill + log loss on fires + random spots"}
-    json.dump(out, open(f"{B}/v315_systems_card.json", "w"), indent=1)
+    out["summary"] = {"wins": wins, "of": sum(len(out[n]) for n in names), "rule": "FWD1: Brier skill + log loss on fires + random spots"}
+    json.dump(out, open(f"{B}/{TAG}_systems_card.json", "w"), indent=1)
     # 2026 locked scoreboard for the card (gates + Red Flag own rate)
     weights = json.load(open(f"{B}/event_weights_v0.json"))["weights"]
     add = v39.training_add_fn()
@@ -60,12 +61,12 @@ def main():
     gr = pd.concat([add(T.build_inputs(gr, weights)), d[d["source"].eq("fpa_fod")]], ignore_index=True)
     a, _, locked, _ = T.combined_rows(d, gr)
     dv, test = a[~locked], a[locked]
-    zl = np.load(f"{B}/v315_locked_pred.npz")
+    zl = np.load(f"{B}/{TAG}_locked_pred.npz")
     assert (zl["idx"] == test.index.values).all(), "v3.15 locked predictions do not line up with the locked rows"
     rep = T._report(test, pd.Series(zl["p"], index=test.index), "large_start", list(T.COLS), ref_train=(dv, "large_start"),
                     w=T._population_weights(test), w_train=T._population_weights(dv))
     json.dump({"scoreboard (v3.9, locked)": rep.get("scoreboard"), "scoreboard (blend, locked)": rep.get("scoreboard"),
-               "locked window": "2026 season + south-high region (FWD2)"}, open(f"{B}/v315_gates.json", "w"), indent=1, default=str)
+               "locked window": "2026 season + south-high region (FWD2)"}, open(f"{B}/{TAG}_gates.json", "w"), indent=1, default=str)
     print("wrote v315_systems_card.json + v315_gates.json | wins", wins, flush=True)
 
 
