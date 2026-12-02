@@ -29,8 +29,13 @@ B = "/home/cohedo/firescope_backfill"
 # fires + random spots, a fire-enriched subset, and inflated every probability ~10x (slope 0.78; 1e-4 -> 7e-4).
 # A real-population calibration needs the labelled tile log (D13c); until then, no extra calibration: v3.15 = v3.14
 # without FWD3 (the v3.12 design under FWD1 judging on the 2026 window). Second look at the 2026 window.
-NO_CAL = os.environ.get("V315") == "1"
-TAG = "v315" if NO_CAL else "v314"
+NO_CAL = os.environ.get("V315") == "1" or os.environ.get("V316") == "1"
+# v3.16 (pre-registered 2026-12-02 11:15 PST after F2: the heat family is over-fitted after Bonferroni correction):
+# v3.15 minus the heat family in the case-crossover half (the v3.7 half and the lightning part unchanged), judged
+# against the LIVE v3.15 (its saved OOF and 2026-locked predictions on the same rows). 3rd look at the 2026 window.
+V316 = os.environ.get("V316") == "1"
+EXTRA_DROP = ("air_temp_encoded", "temp_anom", "vpd_max_event") if V316 else ()
+TAG = "v316" if V316 else "v315" if NO_CAL else "v314"
 lg = lambda q: np.log(np.clip(q, 1e-12, 1 - 1e-12) / (1 - np.clip(q, 1e-12, 1 - 1e-12))).reshape(-1, 1)
 natural = lambda t: t["fpa_cause"].astype(str).str.contains("Natural").values if "fpa_cause" in t else np.zeros(len(t), bool)
 
@@ -76,7 +81,7 @@ def main():
     # ---- stage A: development years out of fold ----
     cols0, cst0 = list(T.COLS), list(T.CST)
     W._setup()
-    _, s = W._score(["road_m"])            # v3.10's case-crossover half, out of fold on the new development rows
+    _, s = W._score(["road_m", *EXTRA_DROP])  # v3.10's case-crossover half (minus EXTRA_DROP), OOF on the new dev rows
     idx = W._D["dev"].index.values
     T.COLS[:], T.CST[:] = cols0, cst0
     dev, _ = _load(*PATHS)
@@ -97,6 +102,8 @@ def main():
     if NO_CAL:
         p = raw
     res["FWD3 Platt"] = {"slope": float(cal.coef_[0][0]), "intercept": float(cal.intercept_[0])}
+    if V316:  # the incumbent is the live v3.15 (same rows, same split)
+        z15 = np.load(f"{B}/v315_oof.npz"); assert (z15["idx"] == idx).all(); ph = z15["p"]
     m = ~np.isnan(p) & ~np.isnan(ph)
     res["OOF vs v3.10"] = head_to_head(p[m], ph[m], y[m], w[m], ct[m], events=ev[m])
     print("rows", len(dev), "| large", int(y.sum()), "| lightning large", int(((y == 1) & natural(dev)).sum()),
@@ -116,8 +123,8 @@ def main():
     a, b, locked, b_locked = T.combined_rows(d, gr)
     dv, test, b_dev = a[~locked].copy(), a[locked].copy(), b[~b_locked]
     assert (dv.index.values == idx).all(), "locked-stage development rows differ from stage A"
-    cols39 = [c for c in list(T.COLS) + v39.NEW if c != "road_m"]
-    cst39 = [k for c, k in zip(list(T.COLS) + v39.NEW, list(T.CST) + v39.NEW_CST) if c != "road_m"]
+    cols39 = [c for c in list(T.COLS) + v39.NEW if c != "road_m" and c not in EXTRA_DROP]
+    cst39 = [k for c, k in zip(list(T.COLS) + v39.NEW, list(T.CST) + v39.NEW_CST) if c != "road_m" and c not in EXTRA_DROP]
     m39 = v39.CaseCrossover(dv, b_dev, cols39, cst39)
     m39.calibrate(s, dv["large_start"].values, T._population_weights(dv))
     m37 = T.fit_combined(dv, b_dev)
@@ -134,6 +141,8 @@ def main():
     if NO_CAL:
         pt = pd.Series(1 - (1 - p310) * (1 - plt), index=test.index)
     yt, wt, ctt, evt = test["large_start"].values, T._population_weights(test), test["control_type"].fillna("").values, ev_of(test)
+    if V316:  # compare against the live v3.15's 2026 predictions, not the retrained v3.10
+        z15 = np.load(f"{B}/v315_locked_pred.npz"); assert (z15["idx"] == test.index.values).all(); p310 = z15["p"]
     res["rows (locked 2026 + region)"] = {"rows": int(len(test)), "large starts": int(yt.sum())}
     rep = T._report(test, pt, "large_start", cols39 + ["lightning_risk"], ref_train=(dv, "large_start"), w=wt, w_train=w)
     fails = [f for f in rep["failures"] if not any(k in f for k in ("rows in", "tier(s) hold", "fire rate does not rise"))]
