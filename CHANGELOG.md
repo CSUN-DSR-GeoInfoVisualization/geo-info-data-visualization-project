@@ -109,6 +109,12 @@ v3.9 model ships with them when it passes the gate ratchet.
 - 2002–2005 Red Flag Warning backfill (parser gate: 84 % precision / 90 % recall so far, needs >= 90 % both).
 - Weekly 28-input training ingest is live (Mondays); new rows reach a model only through the gate ratchet.
 
+## [3.14] — 2026-12-02 (never promoted; [research release](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.14))
+
+- First candidate under the forward plan: probability judged on fires vs random spots, a fresh 2026 locked
+  window, one shared Platt calibration. Won development out of fold (34/35 vs systems, beat v3.10) but lost
+  2026 Brier and log loss: the Platt step, fitted on a fire-enriched subset, inflated probabilities ~10x.
+
 ## [3.13] — 2026-12-02 (never promoted; [research release](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.13))
 
 - Lightning part built with the case-crossover recipe (place half + day half vs same-place other days).

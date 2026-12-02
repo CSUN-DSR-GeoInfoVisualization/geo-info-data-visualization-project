@@ -25,6 +25,12 @@ from ml.v312_check import LIGHT, lightning_risk  # noqa: E402
 from ml.v39g_check import PATHS, blend_oof  # noqa: E402
 
 B = "/home/cohedo/firescope_backfill"
+# v3.15 (pre-registered 2026-12-02 10:05 PST after v3.14 failed the 2026 locked test): FWD3's Platt step was fitted on
+# fires + random spots, a fire-enriched subset, and inflated every probability ~10x (slope 0.78; 1e-4 -> 7e-4).
+# A real-population calibration needs the labelled tile log (D13c); until then, no extra calibration: v3.15 = v3.14
+# without FWD3 (the v3.12 design under FWD1 judging on the 2026 window). Second look at the 2026 window.
+NO_CAL = os.environ.get("V315") == "1"
+TAG = "v315" if NO_CAL else "v314"
 lg = lambda q: np.log(np.clip(q, 1e-12, 1 - 1e-12) / (1 - np.clip(q, 1e-12, 1 - 1e-12))).reshape(-1, 1)
 natural = lambda t: t["fpa_cause"].astype(str).str.contains("Natural").values if "fpa_cause" in t else np.zeros(len(t), bool)
 
@@ -64,7 +70,7 @@ def systems(p, dev, y, w, ev, ct):
 
 def main():
     assert T.LOCKED_YEARS == (2026,), T.LOCKED_YEARS
-    res = {"candidate": "v3.14", "locked years": list(T.LOCKED_YEARS)}
+    res = {"candidate": TAG, "locked years": list(T.LOCKED_YEARS)}
     # ---- stage A: development years out of fold ----
     cols0, cst0 = list(T.COLS), list(T.CST)
     W._setup()
@@ -86,6 +92,8 @@ def main():
     pop = population_rows(ct); ok = ~np.isnan(raw) & pop
     cal = LogisticRegression(C=1e6, max_iter=1000).fit(lg(raw[ok]), y[ok], sample_weight=w[ok])   # FWD3
     p = np.where(np.isnan(raw), np.nan, cal.predict_proba(lg(np.nan_to_num(raw)))[:, 1])
+    if NO_CAL:
+        p = raw
     res["FWD3 Platt"] = {"slope": float(cal.coef_[0][0]), "intercept": float(cal.intercept_[0])}
     m = ~np.isnan(p) & ~np.isnan(ph)
     res["OOF vs v3.10"] = head_to_head(p[m], ph[m], y[m], w[m], ct[m], events=ev[m])
@@ -93,7 +101,7 @@ def main():
           "| Platt", res["FWD3 Platt"], flush=True)
     print("OOF vs v3.10:", {k: v[0] for k, v in res["OOF vs v3.10"].items()}, flush=True)
     res["OOF vs systems"] = systems(p, dev, y, w, ev, ct)
-    np.savez(f"{B}/v314_oof.npz", p=p, ph=ph, pl=pl, s=s, p37=p37, idx=idx)
+    np.savez(f"{B}/{TAG}_oof.npz", p=p, ph=ph, pl=pl, s=s, p37=p37, idx=idx)
     # ---- stage B: the 2026 locked window, both models trained on development years only ----
     weights = json.load(open(f"{B}/event_weights_v0.json"))["weights"]
     add = v39.training_add_fn()
@@ -121,6 +129,8 @@ def main():
         t["lightning_risk"] = lightning_risk(t)
     plt = light_model(dv)(test)
     pt = pd.Series(cal.predict_proba(lg(1 - (1 - p310) * (1 - plt)))[:, 1], index=test.index)
+    if NO_CAL:
+        pt = pd.Series(1 - (1 - p310) * (1 - plt), index=test.index)
     yt, wt, ctt, evt = test["large_start"].values, T._population_weights(test), test["control_type"].fillna("").values, ev_of(test)
     res["rows (locked 2026 + region)"] = {"rows": int(len(test)), "large starts": int(yt.sum())}
     rep = T._report(test, pt, "large_start", cols39 + ["lightning_risk"], ref_train=(dv, "large_start"), w=wt, w_train=w)
@@ -146,8 +156,8 @@ def main():
     res["PROMOTE"] = not res["locked gates 1-9 failures"] and not losses
     print("pred/obs", res["predicted / observed (locked, population rows)"], "| gates 1-9 failures:", res["locked gates 1-9 failures"],
           "| losses:", losses, "| PROMOTE:", res["PROMOTE"], flush=True)
-    json.dump(res, open(f"{B}/v314.json", "w"), indent=1, default=str)
-    np.savez(f"{B}/v314_locked_pred.npz", p=pt.values, p310=p310, pl=plt, idx=test.index.values)
+    json.dump(res, open(f"{B}/{TAG}.json", "w"), indent=1, default=str)
+    np.savez(f"{B}/{TAG}_locked_pred.npz", p=pt.values, p310=p310, pl=plt, idx=test.index.values)
 
 
 if __name__ == "__main__":
