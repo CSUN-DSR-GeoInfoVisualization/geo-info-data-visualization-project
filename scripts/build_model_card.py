@@ -250,9 +250,19 @@ def build_v39(src_dir, out_path=OUT, version="v3.9", systems_file="v39g_systems.
         "red_flag": {**rf, "morning": "2021-2023 morning-time comparison not yet re-scored with v3.15's lightning part"},
         "beats_note": ("Probability and ranking measures (AUROC, PR-AUC, precision at the riskiest 1 %, Brier skill, log loss) are judged "
                        "on 20 years of fires the model never trained on, the release's primary evidence; capture, CSI, Heidke skill, lift and "
-                       "false-alarm ratio on the locked 2024-2025 test; Red Flag Warnings at their own alarm rate on the locked test, plus the "
+                       "false-alarm ratio on the locked test (the 2026 season since v3.15); Red Flag Warnings at their own alarm rate on the locked test, plus the "
                        "morning-time comparison (still pending, so open)."),
         "inputs": inputs,
+        # F2 (2026-12-02): each family removed together, Bonferroni over the families; heat removed in v3.16
+        "families": [{"name": n_, "members": [V39_INPUTS[m][0] for m in f_["members"] if m in V39_INPUTS],
+                      "overall": f_["overall"], "which_day": f_["which_day"], "verdict": f_["verdict"],
+                      "removed": not any(m in weights["inputs"] for m in f_["members"])}
+                     for n_, f_ in (weights.get("families") or {}).items()]
+                    + ([{"name": "lightning", "members": [V39_INPUTS["lightning_risk"][0]],
+                         "overall": weights["inputs"]["lightning_risk"]["overall"], "which_day": weights["inputs"]["lightning_risk"]["which_day"],
+                         "verdict": weights["inputs"]["lightning_risk"]["verdict"], "removed": False}]
+                       if weights.get("families") and "lightning_risk" in weights["inputs"] else []),
+        "family_correction": weights.get("family_correction"),
         "weights_evidence": {"source": "20 years of unseen fires, out-of-fold", "large_fires": weights.get("large_fires"),
                              "rows": weights.get("rows"), "baseline_auroc": weights.get("baseline_auroc"), "model": weights.get("model")},
     }

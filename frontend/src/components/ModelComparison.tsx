@@ -119,10 +119,10 @@ function verdict(i: any) {
   return { text: "Not yet proven", color: OPEN };
 }
 const pc = (v: number) => `${(v * 100).toFixed(1)} %`;
-const loss = (m?: { auroc_loss: number; ci90: [number, number] }) => m && (
+const loss = (m?: { auroc_loss: number; ci90: [number, number]; ci_level?: number }) => m && (
   <>
     {m.auroc_loss >= 0 ? "+" : ""}{m.auroc_loss.toFixed(4)}
-    <div className="text-muted-foreground">90 % CI {m.ci90[0].toFixed(4)} to {m.ci90[1].toFixed(4)}</div>
+    <div className="text-muted-foreground">{+((m.ci_level ?? 0.9) * 100).toFixed(2)} % CI {m.ci90[0].toFixed(4)} to {m.ci90[1].toFixed(4)}</div>
   </>
 );
 // "PR-AUC against the Burning Index (a statistical tie)" from the card's open list
@@ -227,6 +227,39 @@ export function ModelComparison() {
             </ul>
           );
         })()}
+        {card.families?.length > 0 && (
+          <div className="fs-mc-scroll" role="region" aria-label="Family weights (scrolls sideways)" tabIndex={0} style={{ marginBottom: 12 }}>
+            <table className="w-full text-xs" style={{ minWidth: "40rem" }}>
+              <caption className="text-left text-muted-foreground" style={{ captionSide: "top", paddingBottom: 6 }}>
+                By family: each family removed together, so look-alike inputs cannot cover for each other ({card.family_correction}).
+              </caption>
+              <thead>
+                <tr className="text-left text-muted-foreground border-b">
+                  <th scope="col" className="py-2 px-2 font-medium">Family</th>
+                  <th scope="col" className="py-2 px-2 font-medium text-right">Weight, overall</th>
+                  <th scope="col" className="py-2 px-2 font-medium text-right">Weight, which day</th>
+                  <th scope="col" className="py-2 px-2 font-medium">Verdict</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...card.families].sort((a: any, b: any) => b.overall.auroc_loss - a.overall.auroc_loss).map((f: any) => {
+                  const v = f.removed ? { text: "Over-fitted; removed in v3.16", color: BAD } : verdict(f);
+                  return (
+                    <tr key={f.name} className="border-b" style={{ verticalAlign: "top" }}>
+                      <td className="py-2 px-2" style={{ minWidth: "16rem" }}>
+                        <div className="font-medium" style={{ textTransform: "capitalize" }}>{f.name}</div>
+                        <div className="text-muted-foreground">{f.members.join(", ")}</div>
+                      </td>
+                      <td className="py-2 px-2 text-right" style={NUM}>{loss(f.overall)}</td>
+                      <td className="py-2 px-2 text-right" style={NUM}>{loss(f.which_day)}</td>
+                      <td className="py-2 px-2 font-medium" style={{ color: v.color }}>{v.text}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
         <div className="fs-mc-scroll" role="region" aria-label="Input weights (scrolls sideways)" tabIndex={0}>
           <table className="w-full text-xs" style={{ minWidth: "40rem" }}>
             <thead>
