@@ -71,33 +71,36 @@ admin console (the `role_requests` table tracks pending/approved/denied).
 
 ## Risk model
 
-**Live model: v3.7** (released 2026-11-29, [`v3.7-stable`](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.7-stable)).
-Risk = **Model A** (chance a wildfire starts in a 0.1° tile today) × **Model B** (chance a start grows
-past 1,000 acres). Both are monotonic gradient-boosted models (`HistGradientBoostingClassifier` with
-physical direction rules, e.g. risk can never fall as gusts rise), calibrated to real-world
-probabilities with each region's historical start rate per month, plus a final temperature-scaling
-step fitted on held-out scores. Every tile is ranked against ordinary days in its region to give the
-NFDRS-style tiers (Low < 60th percentile, Moderate 60–80, High 80–90, Very High 90–97, Extreme ≥ 97).
+**Live model: v3.9** (released 2026-12-01, [`v3.9-stable`](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.9-stable)).
+v3.9 asks three questions separately and combines them: **which places** burn (a place model), **which
+day** at a place (a day model that compares the fire day with other days at the same place), and **will
+a start grow** past 1,000 acres (a growth model). Its ranking is mapped to v3.7's probability level and
+averaged 50/50 with v3.7 (weights fixed in advance), and every tile is ranked against ordinary days in
+its region to give the NFDRS-style tiers (Low < 60th percentile, Moderate 60–80, High 80–90, Very High
+90–97, Extreme ≥ 97).
 
-The models read **24 inputs**, each blended from at least two sources:
+The model reads **28 inputs**, each blended from at least two sources for live forecasts:
 
 | Factor | Inputs |
 |---|---|
 | Wind | fire-day peak gust, offshore wind push, 7-day wind |
 | Heat | air temperature, temperature vs normal, peak drying power (VPD) |
-| Moisture and drought | lowest humidity, 7-day humidity, humidity vs normal, 100 h / 1000 h fuel moisture, KBDI, soil moisture, 7-day rain |
-| Vegetation | greenness (EVI), greenness vs normal (NDVI anomaly; v3.7's strongest single input) |
+| Moisture and drought | lowest humidity, **overnight humidity recovery** (new), 7-day humidity, humidity vs normal, 100 h / 1000 h fuel moisture, KBDI, soil moisture, 7-day rain, **last winter's rain vs normal** (new) |
+| Vegetation | greenness (EVI), greenness vs normal (NDVI anomaly), **stressed or dying trees** (new; USFS LCMS + USFS aerial survey) |
+| Fire history | **years since the place last burned** (new; CAL FIRE + NIFC perimeters) |
 | Terrain | elevation, slope, sun exposure |
 | People and infrastructure | built-up area, people within 1 km, nearest road, nearest transmission line, wildland share |
 
-**Results** (locked test: 2024–2025 plus a held-out region, never trained on): AUROC 0.643; 21.2 % of
-large-fire starts caught in the riskiest 10 % of tiles and 7.7 % in the riskiest 3 %. It beats ERC,
-Burning Index, 100 h / 1000 h fuel moisture, Fosberg and Hot-Dry-Windy on ranking and capture, and over
-20 years of unseen fires its probabilities beat every one of them on Brier and log loss. **Open
-targets:** NWS Red Flag Warnings at morning time (11.7 % vs 6.2 % in 2024–2025) and two PR-AUC ties.
-Every test, result and decision is recorded in [docs/research/v3.6-v3.7-findings.md](docs/research/v3.6-v3.7-findings.md).
+**Results** (20 years of fires the model never trained on, fires resampled by date and region):
+AUROC 0.812. Against the seven official systems it wins **34 of 35** comparisons (AUROC, Brier skill,
+log loss, PR-AUC and precision in the riskiest 1 % against ERC, Burning Index, 100 h / 1000 h fuel
+moisture, Fosberg, Hot-Dry-Windy and NWS Red Flag Warnings). **Open targets:** raw PR-AUC against the
+Burning Index is a tie (0.00156 vs 0.00119; the interval crosses zero); on the 2024–25 locked test,
+Red Flag Warnings catch slightly more at their own alarm rate (10.5 % vs 10.0 %); morning-time Red Flag
+for 2021–23 is being re-scored with lightning data. Every test, result and decision is recorded in
+[docs/research/v3.6-v3.7-findings.md](docs/research/v3.6-v3.7-findings.md).
 
-The previous single model (v3.4, six inputs) remains as the fallback if a day's v3.7 scoring is missing.
+v3.7 stays on the server as the rollback model and as half of the v3.9 blend.
 
 The model **loads once at startup** and is kept current by a **GitHub-Actions pipeline** with no
 database cost-risk (the dataset lives in-repo):
@@ -368,7 +371,7 @@ Alembic · scikit-learn · PostgreSQL · Resend / SMTP · Docker · Render · Ne
 
 ## Team
 
-Ido Cohen · Alex Hernandez-Abergo · Ivan Lopez · Tony Song · Sannia Jean
+**Ido Cohen** (project lead and lead researcher; pioneered FireScope) · Alex Hernandez-Abergo · Ivan Lopez · Tony Song · Sannia Jean
 
 ## License
 

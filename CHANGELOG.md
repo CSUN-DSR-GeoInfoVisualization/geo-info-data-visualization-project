@@ -4,22 +4,42 @@ All notable changes to FireScope are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The authoritative working notes live in
 [`docs/SESSION_HANDOFF.md`](docs/SESSION_HANDOFF.md).
 
-## [Unreleased] — v3.9 (in progress)
+## [3.9] — 2026-12-01 (promoted by the gate ratchet; live 17:51 PST, [`v3.9-stable`](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.9-stable))
 
 The interface changes below are already live on firescope.dev; they are documented under v3.9 and the
 v3.9 model ships with them when it passes the gate ratchet.
 
-### Model (v3.9 candidate, not yet live)
-- Candidate **V39d**: the case-crossover model (where × which day × will it grow) plus four inputs, each
-  from two sources: years since the place last burned (CAL FIRE + NIFC perimeters), overnight humidity
-  recovery (gridMET + ERA5-Land; live: RTMA + Open-Meteo), last winter's rain as % of normal
-  (gridMET + PRISM) and tree mortality (USFS LCMS + USFS aerial survey).
-- Against the seven official systems, 20 years out of fold, fires resampled by date and region:
-  **34 of 35 wins**; raw PR-AUC vs the Burning Index is a tie (0.00187 vs 0.00119).
-- Research fix: calibration now keeps the model's ranking (isotonic ties were flattening the top 82 rows,
-  which had made the Burning Index look ahead on PR-AUC).
+### Model
+- **Case-crossover design:** separate models for which places burn, which day at a place, and whether a
+  start grows past 1,000 acres.
+- **Four new inputs, each from two sources:** years since the place last burned (CAL FIRE + NIFC
+  perimeters), overnight humidity recovery (gridMET + ERA5-Land in training; RTMA + Open-Meteo live), last
+  winter's rain vs normal (gridMET + PRISM), stressed or dying trees (USFS LCMS + USFS aerial survey). 28 inputs.
+- **Probability level:** v3.9's ranking mapped to v3.7's probability level and averaged 50/50 with v3.7
+  (weights fixed in advance), which removed v3.9's over-prediction in low-fire years.
+- **Calibration keeps the ranking** (ties broken by the raw score), fixing a scoring artifact that had made
+  the Burning Index look ahead on PR-AUC.
+- **Results:** 20 years of fires the model never trained on, AUROC 0.812, **34 of 35 wins** against the
+  seven official systems; locked test (2024–25 + a held-out region): gates 1–9 pass, no loss to v3.7.
+- **Not yet:** raw PR-AUC vs the Burning Index (tie); Red Flag Warnings at their own alarm rate on 2024–25
+  (10.0 % vs 10.5 %); morning-time Red Flag 2021–23 (re-score with lightning in progress). v3.9 was shaped
+  after two looks at the locked test, so the 20-year out-of-fold result is the primary evidence.
+- **Promotion:** shadow-scored on the 2026-12-01 grid first (4,142/4,142 tiles); gate 12 on the first live
+  build: every county, ZIP, tract and neighborhood scored. v3.7 stays as rollback and half of the blend.
 - Rejected after testing: coastal sea temperature, April 1 snowpack, dew point, ENSO/PDO, holidays.
   Full record: [docs/research/v3.6-v3.7-findings.md](docs/research/v3.6-v3.7-findings.md).
+
+### Risk Map operations view (2026-12-01)
+- Live layers for firefighters: satellite heat detections (clustered, "new outside known fires" list),
+  GOES-18 lightning (last hour), wind and gust particle flow, spread outlook, live weather stations, NWS
+  Red Flag Warnings / Fire Weather Watches, smoke, fire stations and air bases, power outages and PSPS,
+  transmission lines; 12-hour forecast timeline (mph/knots).
+- Two fire danger heat maps: **based off our model** (the five NFDRS tiers, same colors as the zones) and
+  **based off weather only** (Hot-Dry-Windy, Now or Peak in the next 12 h, faded where there is little to
+  burn); risk zones optional.
+- Watch list of the highest heat zones by county, with "My station" distance and direction.
+- The forecast, Dashboard weather and lightning are served by the server (shared hourly forecast on the
+  paid Open-Meteo plan; lightning read in the background), so pages load in about 0.2 s.
 
 ### Interface (live)
 - **Icons:** Phosphor Duotone across the site, replacing Lucide and emoji; Tailwind now compiles at
@@ -60,7 +80,7 @@ v3.9 model ships with them when it passes the gate ratchet.
   longer loses the day's fuel cache.
 
 ### Documentation
-- The README, ML README, session handoff and About page describe the live v3.7 model.
+- The README, About page and model card describe the live v3.9 model; the About page credits Ido Cohen as project lead and lead researcher.
 
 ### Fixed
 - News: a feed that refuses access (HTTP 401/403) is paused and retried after 3 hours instead of
@@ -70,9 +90,10 @@ v3.9 model ships with them when it passes the gate ratchet.
 - Open-Meteo free-tier spend survives redeploys, warns at 70 % / 90 % of the daily cap, and is shown
   at `/api/research/admin/v35-status`.
 
-### In progress
-- v3.8 candidate: more same-zone comparisons on other days, to sharpen which days are dangerous at each zone (D12b). FireScope already scores every zone every day; this strengthens its day-to-day skill within a zone.
-- Red Flag Warning benchmark (B3) and OpenStreetMap distribution lines.
+### Next
+- Red Flag Warnings at their own alarm rate and morning time (lightning re-score), raw PR-AUC vs the Burning Index.
+- 2002–2005 Red Flag Warning backfill (parser gate: 84 % precision / 90 % recall so far, needs >= 90 % both).
+- Weekly 28-input training ingest is live (Mondays); new rows reach a model only through the gate ratchet.
 
 ## [3.8] — 2026-11-29 (held, never promoted; [research release](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.8))
 
