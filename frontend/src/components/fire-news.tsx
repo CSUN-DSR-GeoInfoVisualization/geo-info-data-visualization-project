@@ -135,6 +135,16 @@ export function FireNews() {
       const data = await fetchNews("recent", selectedCategory, { offset: 0 });
       setItems(data.items);
       setHasMoreToLoad(data.has_more);
+      if (data.has_more) {
+        // the rest of the last 30 days in ONE background request, so "Load last 30 days" is instant
+        fetchNews("recent", selectedCategory, { offset: data.items.length, limit: 500 }).then((more) => {
+          setItems((prev) => {
+            const ids = new Set(prev.map((x) => x.id));
+            return [...prev, ...more.items.filter((x) => !ids.has(x.id))];
+          });
+          setHasMoreToLoad(more.has_more);
+        }, () => { /* the button still loads it on demand */ });
+      }
     } catch {
       setUsingFallback(true);
       setItems(FALLBACK_NEWS.filter(
@@ -188,6 +198,7 @@ export function FireNews() {
     try {
       const data = await fetchNews("recent", selectedCategory, {
         offset: items.length,
+        limit: 500,
       });
       setItems((prev) => {
         const ids = new Set(prev.map((x) => x.id));
