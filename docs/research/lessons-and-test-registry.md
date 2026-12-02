@@ -41,6 +41,7 @@ measured on held-out data; nothing here is estimated.
 
 ---
 | 19 | D36 lightning (GOES GLM flashes within 25 km, 2018+ only, blank before) helped the established comparison (AUROC +0.003 to +0.011) but lost on all rows including same-place-other-day controls (AUROC −0.013 to −0.007) and on Brier skill: the blank-before-2018 pattern lets the model learn "row is 2018+", which the day comparison punishes. Its year correlation (0.079) passed the lesson-15 check. | An input filled for under half the years (23.8 % here). | Gate: an input available for only part of the years is trialled on the years it covers (train and score on that span), or enters only a part whose controls share its years; never as a blank-before column across all years. |
+| 20 | v3.10a dropped the 5 inputs that the v3.9 weight study (20-y OOF) called over-fitted; on the same OOF data it beat v3.9 (AUROC 0.819 vs 0.812), but on the locked test it lost AUROC on the established comparison (0.680 vs 0.694): the inputs were selected and then scored on the same folds, so the OOF gain was partly selection. | A candidate built from a study on the very data it is then judged on. | Gate: a feature-selection candidate is chosen on development folds and judged on folds it did not inform (nested: choose on 3 of the 4 development blocks, score on the 4th), then the locked test; one locked loss to the shipped model rejects it. |
 
 ## B. Test registry
 
