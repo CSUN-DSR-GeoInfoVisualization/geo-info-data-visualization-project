@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMap } from "@vis.gl/react-google-maps";
 import { GoogleMapsOverlay } from "@deck.gl/google-maps";
+import { SafeGoogleMapsOverlay } from '../lib/safeOverlay';
 import { GeoJsonLayer } from "@deck.gl/layers";
 import { apiFetch } from "../services/api";
 
@@ -59,7 +60,7 @@ export function ZipCodeRiskOverlay({ onZoneClick, visible = true }: Props) {
   // Create overlay once per map
   useEffect(() => {
     if (!map) return;
-    const overlay = new GoogleMapsOverlay({ layers: [], style: { zIndex: '0' } }) // zones always below fires and ops layers;
+    const overlay = new SafeGoogleMapsOverlay({ layers: [], style: { zIndex: '0' } }) // zones always below fires and ops layers;
     overlay.setMap(map);
     overlayRef.current = overlay;
     return () => { overlay.setMap(null); overlay.finalize(); overlayRef.current = null; };

@@ -5,11 +5,11 @@ import { IconLayer, PolygonLayer, SolidPolygonLayer, ScatterplotLayer, TextLayer
 import { COORDINATE_SYSTEM, type Layer } from '@deck.gl/core';
 import countyGeo from '../Data/california-counties.json';
 import { hdw, downwind, nearestCell, spreadCone, gustClass } from '../lib/opsWeather';
-import { type Field, DANGER, dangerZones, dangerGrid, dangerRgb, MASK, burnMask } from '../lib/opsField';
+import { type Field, DANGER, dangerZones, dangerGrid, dangerPeakGrid, dangerRgb, MASK, burnMask } from '../lib/opsField';
 import type { SpreadSource } from '../lib/particles';
 
 import type { FeedKey } from './ops-feeds';
-export type OpsKey = 'zones' | 'fuel' | 'fires' | 'spread' | 'wind' | 'danger' | 'evac' | 'shelters' | FeedKey;
+export type OpsKey = 'zones' | 'modelheat' | 'fuel' | 'fires' | 'spread' | 'wind' | 'danger' | 'evac' | 'shelters' | FeedKey;
 export type OpsToggles = Record<OpsKey, boolean>;
 export interface OpsPick {
   lon: number; lat: number; title?: string; cone?: boolean;
@@ -58,7 +58,8 @@ export const fireCenters = (perimeters: any) => (perimeters?.features ?? []).map
 
 // Paint the danger grid (0.05 deg, south row first) into a translucent canvas: green where risk eases, red
 // where it peaks; higher danger is also more opaque so the eye lands there first. Off-land pixels are clear.
-export function paintHeat(grid: Float64Array): HTMLCanvasElement {
+// overlay: drawn above the model heat map, so only where weather lifts danger to Elevated or higher shows
+export function paintHeat(grid: Float64Array, overlay = false): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = MASK.nx; c.height = MASK.ny;
   const ctx = c.getContext('2d')!;
@@ -69,7 +70,8 @@ export function paintHeat(grid: Float64Array): HTMLCanvasElement {
     if (Number.isNaN(v)) continue;
     const [r, g, b] = dangerRgb(v);
     // faded where there is little to burn (weather alone can't make a desert or a farm field a fire risk)
-    img.data[o] = r; img.data[o + 1] = g; img.data[o + 2] = b; img.data[o + 3] = Math.round((70 + Math.min(v, 3) * 25) * (0.15 + 0.85 * burn[j * MASK.nx + i]));
+    const lift = overlay ? Math.min(1, Math.max(0, (v - 0.5) / 0.5)) : 1;
+    img.data[o] = r; img.data[o + 1] = g; img.data[o + 2] = b; img.data[o + 3] = Math.round((70 + Math.min(v, 3) * 25) * (0.15 + 0.85 * burn[j * MASK.nx + i]) * lift);
   }
   ctx.putImageData(img, 0, 0);
   return c;
@@ -97,14 +99,16 @@ export function spreadSources(perimeters: any, fd: Field | null, hour: number): 
 export function useOpsLayers(o: {
   fd: Field | null; t: number; motion: boolean; perimeters: any; show: OpsToggles; tierOf: (c: string) => string;
   countyRisk: Record<string, any> | null; evac: any; shelters: any[] | null; station: Station | null; radiusMi: number;
-  onPick: (p: OpsPick) => void;
+  onPick: (p: OpsPick) => void; dangerMode: 'now' | 'peak'; modelLayer: Layer | null;
 }) {
-  const { fd, t, motion, perimeters, show, tierOf, countyRisk, evac, shelters, station, radiusMi, onPick } = o;
+  const { fd, t, motion, perimeters, show, tierOf, countyRisk, evac, shelters, station, radiusMi, onPick, dangerMode, modelLayer } = o;
   const hour = Math.round(t);
   const fires = useMemo(() => fireCenters(perimeters), [perimeters]);
-  const grid = useMemo(() => (fd && show.danger ? dangerGrid(fd, t, tierOf) : null), [fd, t, show.danger, tierOf]);
+  const peak = useMemo(() => (fd && show.danger && dangerMode === 'peak' ? dangerPeakGrid(fd, tierOf) : null), [fd, show.danger, dangerMode, tierOf]);
+  const grid = useMemo(() => (!fd || !show.danger ? null : peak ? peak.grid : dangerGrid(fd, t, tierOf)), [fd, t, show.danger, tierOf, peak]);
   const zones = useMemo(() => (fd && grid ? dangerZones(fd, t, tierOf, grid) : []), [fd, grid, t, tierOf]);
-  const heat = useMemo(() => (grid ? paintHeat(grid) : null), [grid]);
+  const overlay = show.modelheat && !!modelLayer; // model map underneath: weather shows only where it lifts danger
+  const heat = useMemo(() => (grid ? paintHeat(grid, overlay) : null), [grid, overlay]);
 
   const cones = useMemo(() => {
     if (!fd) return [];
@@ -126,8 +130,9 @@ export function useOpsLayers(o: {
     return { ...(countyGeo as any), features: (countyGeo as any).features.map((ft: any) => ({ ...ft, properties: { ...ft.properties, fm100: countyRisk[ft.properties.name]?.inputs?.fm100 ?? null } })) };
   }, [countyRisk]);
 
-  return useMemo(() => {
+  const layers = useMemo(() => {
     const below: Layer[] = [], above: Layer[] = [];
+    if (modelLayer) below.push(modelLayer); // model heat map: the base of the stack, weather heat map above it
     if (fuelData) {
       below.push(new GeoJsonLayer({
         id: 'ops-fuel', data: fuelData, visible: show.fuel, stroked: true, filled: true, lineWidthMinPixels: 0.5,
@@ -199,5 +204,6 @@ export function useOpsLayers(o: {
       }));
     }
     return { below, above };
-  }, [fd, show, motion, fuelData, heat, zones, evac, cones, shelters, station, radiusMi, hour, onPick]);
+  }, [fd, show, motion, fuelData, heat, zones, evac, cones, shelters, station, radiusMi, hour, onPick, modelLayer]);
+  return { ...layers, peak }; // peak: per-pixel highest danger + its hour, for the tap card
 }

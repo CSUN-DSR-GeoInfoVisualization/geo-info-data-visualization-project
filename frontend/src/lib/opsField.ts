@@ -178,6 +178,21 @@ export function dangerRgb(score: number): [number, number, number] {
   return HEAT_STOPS[HEAT_STOPS.length - 1][1];
 }
 
+// "Peak in the next 12 h": each pixel's highest danger score over the forecast window and the hour it peaks,
+// so the map does not look calm in the evening just because HDW collapses after sunset.
+export function dangerPeakGrid(fd: Field, tierOf: (county: string) => string): { grid: Float64Array; hour: Uint8Array } {
+  const grid = new Float64Array(MASK.nx * MASK.ny).fill(NaN), hour = new Uint8Array(MASK.nx * MASK.ny);
+  for (let h = 0; h < HOURS; h++) {
+    const g = dangerGrid(fd, h, tierOf);
+    for (let k = 0; k < g.length; k++) if (!Number.isNaN(g[k]) && (Number.isNaN(grid[k]) || g[k] > grid[k])) { grid[k] = g[k]; hour[k] = h; }
+  }
+  return { grid, hour };
+}
+export const maskIndex = (lon: number, lat: number) => {
+  const i = Math.round((lon - MASK.lon0) / MASK.step), j = Math.round((lat - MASK.lat0) / MASK.step);
+  return i >= 0 && j >= 0 && i < MASK.nx && j < MASK.ny ? j * MASK.nx + i : -1;
+};
+
 // Contour the danger score into smooth nested zone polygons (thin outlines + labels over the heat map).
 export function dangerZones(fd: Field, t: number, tierOf: (county: string) => string, grid?: Float64Array): DangerPoly[] {
   const burn = burnMask(); // no outline or label where there is almost nothing to burn
