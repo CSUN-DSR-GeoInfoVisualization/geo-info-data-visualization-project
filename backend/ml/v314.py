@@ -41,7 +41,9 @@ def light_model(tr):
     m = HistGradientBoostingClassifier(max_iter=200, learning_rate=0.05, max_leaf_nodes=15, monotonic_cst=cst,
                                        l2_regularization=1.0, random_state=0)
     m.fit(tr[cols].apply(pd.to_numeric, errors="coerce").values, yl, sample_weight=T._population_weights(tr))
-    return lambda t: m.predict_proba(t[cols].apply(pd.to_numeric, errors="coerce").values)[:, 1]
+    f = lambda t: m.predict_proba(t[cols].apply(pd.to_numeric, errors="coerce").values)[:, 1]
+    f.model, f.cols = m, cols  # v3.15 artifact stores the fitted part
+    return f
 
 
 def ev_of(t):

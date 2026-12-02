@@ -127,10 +127,8 @@ def blend(art, s39, p37):
 def score(raw, date, p37=None):
     """Live tiles -> (DataFrame probability / percentile, info dict). Same percentile scale as v3.5-v3.7.
     p37: the live v3.7 probability for the same rows (the grid build has it); computed here if not given."""
-    if "a" not in _loaded:
-        _loaded["a"] = joblib.load(ARTIFACT)
-    art = _loaded["a"]
-    m = art["model"]
+    art = load()  # the switch's artifact. 2026-12-02: this loaded v39_ab.pkl directly and shared load()'s cache, so a
+    m = art["model"]  # grid build that ran before any what-if scored the map with v3.9's artifact under the v3.10 label
     d = T.build_inputs(raw.copy(), art["weights"])
     d, static = live_columns(d, date)
     X = d[m.cols].values.astype(float)
@@ -141,14 +139,21 @@ def score(raw, date, p37=None):
         p = blend(art, m.raw(X), p37)
     else:
         p = m.predict_proba(X)[:, 1]
+    lt = None
+    if "lightning" in art:  # v3.15: P = 1 - (1 - P_v3.10)(1 - P_L), lightning risk from the two live sources
+        from ml.thunder_risk import live_lightning_risk
+        L = art["lightning"]
+        d["lightning_risk"], lt = live_lightning_risk(d, date, L["calib"])
+        pl = L["model"].predict_proba(d[L["cols"]].apply(pd.to_numeric, errors="coerce").values)[:, 1]
+        p = 1 - (1 - np.asarray(p, float)) * (1 - pl)
     region = gates.region_of(d["lat"].values, pd.to_numeric(d["elevation"]).values)
     pct = np.array([np.interp(pi, art["climatology"][r], np.arange(101)) if r in art["climatology"] else np.nan
                     for pi, r in zip(p, region)])
-    info = {"version": art["meta"]["version"], "static_file": static,
+    info = {"version": art["meta"]["version"], "static_file": static, "lightning": lt,
             "filled": {c: round(float(d[c].notna().mean()), 3) for c in NEW},
             "inputs_filled_mean": round(float(d[m.cols].notna().mean(axis=1).mean()), 3)}
     out = pd.DataFrame({"probability": p, "percentile": pct}, index=d.index)
-    for c in NEW:  # the live values of the v3.9 inputs (tile details + what-if sliders)
+    for c in NEW + (["lightning_risk"] if "lightning" in art else []):  # live values of the newer inputs (tile details + sliders)
         out[c] = d[c].values
     return out, info
 

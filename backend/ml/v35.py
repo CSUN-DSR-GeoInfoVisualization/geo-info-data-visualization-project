@@ -133,6 +133,7 @@ WHAT_IF_INPUTS = [
     ("rh_max_overnight", "Overnight humidity recovery", "%", 0, 100, 1, "moisture"),
     ("wet_pct", "Last winter's rain vs normal", "%", 0, 400, 5, "moisture"),
     ("tree_stress", "Stressed or dying trees nearby", "0-1", 0, 1, 0.01, "vegetation"),
+    ("lightning_risk", "Lightning risk today (storm outlook + recent thunder)", "0-1", 0, 1, 0.01, "lightning"),
     ("years_since_fire", "Years since this place last burned", "years", 0, 100, 1, "vegetation"),
 ]
 
@@ -167,6 +168,8 @@ def what_if_meta():
         a39 = v39.load()
         cols = set(a39["model"].cols) - set(a39["meta"].get("dropped_inputs") or [])  # v3.10: no road_m slider
         extra = dict(zip(v39.NEW, v39.NEW_CST))
+        if "lightning" in a39:  # v3.15: the lightning part's inputs are sliders too (direction: lightning risk +1)
+            cols |= set(a39["lightning"]["cols"]); extra["lightning_risk"] = 1
     else:
         cols, extra = set(load()["model"].cols), {}
     return [{"key": k, "label": lb, "unit": u, "min": lo, "max": hi, "step": st, "group": g,
@@ -223,6 +226,10 @@ def what_if(lat, inputs, date=None):
         row["elevation"] = pd.to_numeric(row.get("elevation"), errors="coerce").fillna(0.0)
         p37 = comb.predict_proba(row[comb.cols].values.astype(float), pi=T._row_pi(row))[:, 1]
         p = float(v39.blend(a39, m39.raw(row[m39.cols].values.astype(float)), p37)[0])
+        if "lightning" in a39:  # v3.15 lightning part on the same inputs (blank lightning risk = unknown)
+            L = a39["lightning"]
+            lr = pd.DataFrame([{c: inputs.get(c, np.nan) for c in L["cols"]}]).apply(pd.to_numeric, errors="coerce")
+            p = 1 - (1 - p) * (1 - float(L["model"].predict_proba(lr[L["cols"]].values)[:, 1][0]))
         region = gates.region_of(row["lat"].values, row["elevation"].values)[0]
         pct = float(np.interp(p, a39["climatology"][region], np.arange(101))) if region in a39["climatology"] else float("nan")
         disp = display_score(pct) if np.isfinite(pct) else 0.0
@@ -381,7 +388,7 @@ def raw_grid(date, get_feature, fuel=None, power=None):
 
 
 LIVE_SWITCH = os.path.join(_MODELS, "live_model.json")
-CASE_CROSSOVER = ("v3.9", "v3.10")
+CASE_CROSSOVER = ("v3.9", "v3.10", "v3.15")  # v3.15 = v3.10 + lightning part (same code path)
 
 
 def live_model(date):
@@ -448,7 +455,7 @@ def build_grid(date, get_feature, fuel=None, power=None):
                     t["risk_score"] = round(float(display_score(t["percentile"])), 4)
                     t["label"] = risk_label(t["risk_score"])
                     t.setdefault("inputs", {}).update({c: (None if pd.isna(sh.at[i, c]) else round(float(sh.at[i, c]), 3))
-                                                       for c in v39.NEW if c in sh})
+                                                       for c in v39.NEW + ["lightning_risk"] if c in sh})
                 payload["model"] = live
                 payload["rollback"] = art["meta"].get("version", "v3.7")
     except Exception as e:

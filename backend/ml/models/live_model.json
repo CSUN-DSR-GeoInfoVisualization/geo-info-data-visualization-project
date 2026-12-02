@@ -1,1 +1,11 @@
-{"model": "v3.10", "from": "2026-12-01", "artifact": "v310_ab.pkl", "note": "v3.10 = v3.9 minus nearest road (road_m), promoted by the gate ratchet: 20-y OOF vs v3.9 AUROC + log loss win, no loss; locked vs shipped v3.9 no loss (with day controls AUROC 0.728 vs 0.722, Brier and log loss win); gates 1-9 pass. Rollback: set model v3.9 and drop artifact (v39_ab.pkl), or delete this file for v3.7."}
+{
+ "model": "v3.15",
+ "from": "2026-12-02",
+ "artifact": "v315_ab.pkl",
+ "note": "v3.15 = v3.10 + lightning part, P = 1-(1-P_v3.10)(1-P_L); promoted by the gate ratchet 2026-12-02 (v315.json: dev OOF no loss, 34/35 vs systems, 2026 locked Brier + log loss win, ranking ties, gates 1-9 pass). Rollback: model v3.10 + artifact v310_ab.pkl (kept).",
+ "previous": {
+  "model": "v3.10",
+  "from": "2026-12-01",
+  "artifact": "v310_ab.pkl"
+ }
+}

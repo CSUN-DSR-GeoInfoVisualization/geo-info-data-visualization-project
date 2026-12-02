@@ -52,3 +52,109 @@ def prior_thunder(rows, days=3, km=50.0):
         v = thunder.station_thunder(shifted, km=km)
         best = np.where(np.isnan(best), v, np.where(np.isnan(v), best, np.maximum(best, v)))
     return best
+
+
+# ---- live (v3.15): the same IEM endpoints and rules as the training backfill, so live values match training ----
+IEM_SPC = "https://mesonet.agron.iastate.edu/cgi-bin/request/gis/spc_outlooks.py?d=1&type=C&sts={a}T00:00Z&ets={b}T00:00Z"
+IEM_ASOS = ("https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py?{st}&data=wxcodes&year1={y1}&month1={m1}&day1={d1}"
+            "&year2={y2}&month2={m2}&day2={d2}&tz=Etc/UTC&format=onlycomma&latlon=no&missing=empty&trace=empty"
+            "&report_type=3&report_type=4")
+STATIONS = __import__("os").path.join(__import__("os").path.dirname(__file__), "models", "thunder_stations.json")
+UA = {"User-Agent": "FireScope (firescope.dev) live lightning risk"}
+
+
+def _get(url, timeout):
+    """GET with backoff on HTTP 429 / 5xx (IEM rate-limits bursts; 2026-12-02 parity run got 429)."""
+    import time
+    import requests
+    for wait in (0, 30, 90, 240):
+        time.sleep(wait)
+        r = requests.get(url, headers=UA, timeout=timeout)
+        if r.status_code not in (429, 500, 502, 503, 504):
+            break
+    r.raise_for_status()
+    return r
+
+
+def live_spc_polygons(date):
+    """Day-1 categorical polygons for `date` from the latest product issued before 14:00 UTC (scripts_local/
+    spc_backfill.py rule). Returns [(level, geometry)]; [] = an outlook with no thunder area; None = fetch failed."""
+    import io, zipfile
+    import requests
+    import shapefile
+    from shapely.geometry import shape
+    d = dt.date.fromisoformat(str(date)[:10])
+    r = _get(IEM_SPC.format(a=d - dt.timedelta(days=1), b=d + dt.timedelta(days=2)), 120)
+    z = zipfile.ZipFile(io.BytesIO(r.content))
+    n = [x for x in z.namelist() if x.endswith(".shp")][0][:-4]
+    sf = shapefile.Reader(shp=io.BytesIO(z.read(n + ".shp")), dbf=io.BytesIO(z.read(n + ".dbf")))
+    names = [f[0] for f in sf.fields[1:]]
+    cutoff, best = d.strftime("%Y%m%d") + "1400", None
+    found = []
+    for s_r in sf.iterShapeRecords():
+        rec = dict(zip(names, s_r.record))
+        exp = str(rec["EXPIRE"])
+        if rec["CATEGORY"] != "CATEGORICAL" or int(rec["DAY"]) != 1:
+            continue
+        if (dt.date(int(exp[:4]), int(exp[4:6]), int(exp[6:8])) - dt.timedelta(days=1)) != d or str(rec["PRODISS"]) > cutoff:
+            continue
+        found.append((str(rec["PRODISS"]), rec["THRESHOLD"], s_r.shape))
+    if not found:
+        return None  # no Day-1 product issued yet for the day: unknown, never "no thunder"
+    best = max(p for p, _, _ in found)
+    return [(LEVEL[t], shape(g.__geo_interface__)) for p, t, g in found if p == best and t in LEVEL]
+
+
+def live_prior_thunder(rows, date, days=3, km=50.0):
+    """Share of thunder-capable stations within `km` reporting thunder on any of the `days` UTC days before `date`."""
+    import io, json
+    import requests
+    st = json.load(open(STATIONS))["stations"]
+    d = dt.date.fromisoformat(str(date)[:10]); a, b = d - dt.timedelta(days=days), d
+    url = IEM_ASOS.format(st="&".join(f"station={s}" for s in st), y1=a.year, m1=a.month, d1=a.day, y2=b.year, m2=b.month, d2=b.day)
+    r = _get(url, 300)
+    t = pd.read_csv(io.StringIO(r.text))
+    t["date"] = t["valid"].astype(str).str[:10]
+    t["ts"] = t["wxcodes"].astype(str).str.contains("TS", na=False)
+    g = t.groupby(["station", "date"]).agg(reports=("ts", "size"), thunder=("ts", "any")).reset_index()
+    g = g[g["reports"] >= 12]
+    lat, lon = rows["lat"].astype(float).values, rows["lon"].astype(float).values
+    best = np.full(len(rows), np.nan)
+    for _, day in g.groupby("date"):
+        s = np.array([[st[x][0], st[x][1], float(v)] for x, v in zip(day["station"], day["thunder"]) if x in st])
+        if not len(s):
+            continue
+        for i in range(len(rows)):
+            dy = (s[:, 0] - lat[i]) * 111.0; dx = (s[:, 1] - lon[i]) * 111.0 * np.cos(np.radians(lat[i]))
+            near = dx * dx + dy * dy <= km * km
+            if near.any():
+                v = s[near, 2].mean()
+                best[i] = v if np.isnan(best[i]) else max(best[i], v)
+    return best
+
+
+def live_lightning_risk(rows, date, calib):
+    """lightning_risk for live rows: the v3.11c calibration (coef, intercept) applied to the two live sources.
+    A source that fails is blank (unknown) and logged; both blank -> NaN, which the lightning part treats as unknown."""
+    import logging
+    log = logging.getLogger(__name__)
+    lat, lon = rows["lat"].astype(float).values, rows["lon"].astype(float).values
+    try:
+        polys = live_spc_polygons(date)
+        spc = np.full(len(rows), np.nan) if polys is None else np.zeros(len(rows))
+        for lvl, g in polys or []:
+            inside = contains_xy(g, lon, lat)
+            spc[inside] = np.maximum(spc[inside], lvl)
+        if polys is None:
+            log.warning("lightning risk: no SPC Day-1 outlook issued before 14:00 UTC for %s (blank)", date)
+    except Exception as e:
+        spc = np.full(len(rows), np.nan); log.warning("lightning risk: SPC outlook fetch failed: %s", type(e).__name__)
+    try:
+        pt = live_prior_thunder(rows, date)
+    except Exception as e:
+        pt = np.full(len(rows), np.nan); log.warning("lightning risk: station thunder fetch failed: %s", type(e).__name__)
+    w, b0 = np.asarray(calib["coef"][0], float), float(calib["intercept"][0])
+    X = np.c_[np.nan_to_num(spc), ~np.isnan(spc), np.nan_to_num(pt), ~np.isnan(pt)]
+    out = 1 / (1 + np.exp(-(b0 + X @ w)))
+    out[np.isnan(spc) & np.isnan(pt)] = np.nan
+    return out, {"spc_known": float(np.mean(~np.isnan(spc))), "station_known": float(np.mean(~np.isnan(pt)))}

@@ -136,7 +136,8 @@ def test_what_if_route_validates_and_scores(client):
     if v35.live_model(dt.date.today()) in v35.CASE_CROSSOVER:
         from ml import v39
         a39 = v39.load()
-        expect = len(set(a39["model"].cols) - set(a39["meta"].get("dropped_inputs") or []))  # v3.9: 28, v3.10: 27
+        expect = len(set(a39["model"].cols) - set(a39["meta"].get("dropped_inputs") or [])
+                     | set((a39.get("lightning") or {}).get("cols", [])))  # v3.9: 28, v3.10: 27, v3.15: 28 (+ lightning risk)
     else:
         expect = 24
     assert r.status_code == 200 and len(r.get_json()["inputs"]) == expect
@@ -322,3 +323,26 @@ def test_live_switch_names_v310_and_its_artifact(tmp_path, monkeypatch):
     seen.clear(); v39.load()
     assert seen["path"].endswith("v39_ab.pkl")
     v39._loaded.clear()
+
+
+def test_v315_lightning_risk_raises_what_if_risk():
+    """v3.15: the lightning part combines as 1 - (1 - P_v3.10)(1 - P_L); more lightning risk never lowers risk."""
+    import datetime as dt
+    from ml import v35, v39
+    if v35.live_model(dt.date.today()) != "v3.15" or "lightning" not in v39.load():
+        return
+    base = {"rh_min_event": 12, "kbdi": 500, "fm1000": 8, "elevation": 1500, "evi": 0.2}
+    lo = v35.what_if(39.5, {**base, "lightning_risk": 0.0})
+    hi = v35.what_if(39.5, {**base, "lightning_risk": 0.9})
+    assert hi["probability"] >= lo["probability"] and hi["model"] == "v3.15"
+    assert any(m["key"] == "lightning_risk" and m["direction"] == 1 for m in v35.what_if_meta())
+
+
+def test_grid_scorer_uses_the_switch_artifact(monkeypatch):
+    """2026-12-02: v39.score loaded v39_ab.pkl directly; it must score with the artifact the live switch names."""
+    import pandas as pd
+    import pytest
+    from ml import v39
+    monkeypatch.setattr(v39, "load", lambda: {"sentinel": True})
+    with pytest.raises(KeyError, match="model"):
+        v39.score(pd.DataFrame({"lat": [37.0], "lon": [-120.0]}), "2026-12-02")
