@@ -31,7 +31,9 @@ GROWTH = "ml/training_data/weather_app_plan/california_growth.csv"
 LARGE_ACRES = 1000
 GUST_PAIRS_FROM = "2015-02-01"   # a fire's year-earlier control must also be in the RTMA gust era
 SOIL_FROM = "2015-04-01"         # SMAP starts; before, one soil source -> blank (gap plan G-SM)
-LOCKED_YEARS = (2024, 2025)
+# FWD2 (2026-12-02, lesson 23): 2024-25 were looked at ~8x in one day; research runs set FS_LOCKED_YEARS=2026 to judge
+# on the never-locked 2026 season (both incumbent and candidate retrained without it). Default unchanged.
+LOCKED_YEARS = tuple(int(y) for y in __import__("os").environ.get("FS_LOCKED_YEARS", "2024,2025").split(","))
 LOCKED_REGION = "south-high"
 NEW = ["fm100", "fm1000", "temp_anom", "rh_anom", "soil", "slope", "southness"]
 HUMAN = ["built", "pop_log", "road_m", "tline_m", "wildland"]   # v3.6 (B2); free direction
