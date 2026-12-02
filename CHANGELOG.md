@@ -4,6 +4,54 @@ All notable changes to FireScope are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The authoritative working notes live in
 [`docs/SESSION_HANDOFF.md`](docs/SESSION_HANDOFF.md).
 
+## [3.15] — 2026-12-02 (promoted by the gate ratchet; [`v3.15-stable`](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.15-stable))
+
+- v3.10 plus a separate lightning part, P = 1 - (1 - P_v3.10)(1 - P_lightning); the lightning part is trained
+  only on large lightning-caused starts. New input: lightning risk today (NOAA SPC Day-1 outlook issued
+  before 14:00 UTC + airport-station thunder in the 3 prior days, calibrated to GOES GLM), 28 inputs.
+- Judged under the new rules: probability accuracy on fires vs random spots, fresh 2026 locked window.
+  20 years out of fold: beat v3.10 (AUROC 0.825 vs 0.815, PR-AUC, Brier, log loss), 34/35 vs the 7 systems.
+  2026: ranking ties v3.10, Brier and log loss win, gates 1-9 pass. Live lightning inputs match training
+  exactly (180/180 values on 5 days of 2026).
+- Fix: the grid scorer loaded the v3.9 artifact directly instead of the one the live switch names, so some
+  grid builds since 2026-12-01 may have scored with v3.9 under the v3.10 label; the status endpoint now
+  reports which artifact scored each grid.
+- About page: input verdict "Over-fitted, under review" (with the multiple-testing caveat) replaces the
+  stale "being fixed in v3.10"; what-if gains a Lightning group.
+
+## [3.14] — 2026-12-02 (never promoted; [research release](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.14))
+
+- First candidate under the forward plan: probability judged on fires vs random spots, a fresh 2026 locked
+  window, one shared Platt calibration. Won development out of fold (34/35 vs systems, beat v3.10) but lost
+  2026 Brier and log loss: the Platt step, fitted on a fire-enriched subset, inflated probabilities ~10x.
+
+## [3.13] — 2026-12-02 (never promoted; [research release](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.13))
+
+- Lightning part built with the case-crossover recipe (place half + day half vs same-place other days).
+- Lost to v3.10 out of fold and on the locked test, failed the Red Flag own-rate gate: the lightning part
+  came out ~8x too large (one linear recalibration cannot undo a fire-enriched day sample).
+
+## [3.12] — 2026-12-02 (never promoted; [research release](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.12))
+
+- Lightning as its own model part: P = 1 - (1 - P_v3.10)(1 - P_lightning), the lightning part trained only
+  on large lightning-caused starts with inputs known by 06:00.
+- Beat v3.10 over 20 years out of fold (AUROC, PR-AUC, Brier, log loss) and won locked ranking with day
+  controls, but lost locked Brier and log loss with day controls; v3.12b (dev-only recalibration) and
+  v3.12c (dev-only shrink) did not change that. Drift ruled out.
+
+## [3.11] — 2026-12-02 (never promoted; [research release](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.11))
+
+- Four attempts to add lightning as one more input, all failed: same-day lightning leaked the future at
+  06:00 scoring (lesson 21) and live radar did not match the archive (lesson 22); morning-known lightning
+  risk and dry lightning lost all-rows AUROC because lightning starts ~8 % of fires.
+- Lightning continues as its own model part (v3.12).
+
+## [3.10c] — 2026-12-02 (rejected v3.10 candidates; [research release](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.10c))
+
+- v3.10a (locked AUROC loss, selection on scoring folds), v3.10b2 (locked AUROC loss + Red Flag own-rate
+  gate) and v3.10c (10-hour fuel moisture, 95 % redundant with humidity and temperature). v3.10 itself
+  passed and is live.
+
 ## [3.10] — 2026-12-01 (promoted by the gate ratchet; live 21:28 PST, [`v3.10-stable`](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.10-stable))
 
 ### Model
@@ -108,54 +156,6 @@ v3.9 model ships with them when it passes the gate ratchet.
 - Red Flag Warnings at their own alarm rate and morning time (lightning re-score), raw PR-AUC vs the Burning Index.
 - 2002–2005 Red Flag Warning backfill (parser gate: 84 % precision / 90 % recall so far, needs >= 90 % both).
 - Weekly 28-input training ingest is live (Mondays); new rows reach a model only through the gate ratchet.
-
-## [3.15] — 2026-12-02 (promoted by the gate ratchet; [`v3.15-stable`](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.15-stable))
-
-- v3.10 plus a separate lightning part, P = 1 - (1 - P_v3.10)(1 - P_lightning); the lightning part is trained
-  only on large lightning-caused starts. New input: lightning risk today (NOAA SPC Day-1 outlook issued
-  before 14:00 UTC + airport-station thunder in the 3 prior days, calibrated to GOES GLM), 28 inputs.
-- Judged under the new rules: probability accuracy on fires vs random spots, fresh 2026 locked window.
-  20 years out of fold: beat v3.10 (AUROC 0.825 vs 0.815, PR-AUC, Brier, log loss), 34/35 vs the 7 systems.
-  2026: ranking ties v3.10, Brier and log loss win, gates 1-9 pass. Live lightning inputs match training
-  exactly (180/180 values on 5 days of 2026).
-- Fix: the grid scorer loaded the v3.9 artifact directly instead of the one the live switch names, so some
-  grid builds since 2026-12-01 may have scored with v3.9 under the v3.10 label; the status endpoint now
-  reports which artifact scored each grid.
-- About page: input verdict "Over-fitted, under review" (with the multiple-testing caveat) replaces the
-  stale "being fixed in v3.10"; what-if gains a Lightning group.
-
-## [3.14] — 2026-12-02 (never promoted; [research release](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.14))
-
-- First candidate under the forward plan: probability judged on fires vs random spots, a fresh 2026 locked
-  window, one shared Platt calibration. Won development out of fold (34/35 vs systems, beat v3.10) but lost
-  2026 Brier and log loss: the Platt step, fitted on a fire-enriched subset, inflated probabilities ~10x.
-
-## [3.13] — 2026-12-02 (never promoted; [research release](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.13))
-
-- Lightning part built with the case-crossover recipe (place half + day half vs same-place other days).
-- Lost to v3.10 out of fold and on the locked test, failed the Red Flag own-rate gate: the lightning part
-  came out ~8x too large (one linear recalibration cannot undo a fire-enriched day sample).
-
-## [3.12] — 2026-12-02 (never promoted; [research release](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.12))
-
-- Lightning as its own model part: P = 1 - (1 - P_v3.10)(1 - P_lightning), the lightning part trained only
-  on large lightning-caused starts with inputs known by 06:00.
-- Beat v3.10 over 20 years out of fold (AUROC, PR-AUC, Brier, log loss) and won locked ranking with day
-  controls, but lost locked Brier and log loss with day controls; v3.12b (dev-only recalibration) and
-  v3.12c (dev-only shrink) did not change that. Drift ruled out.
-
-## [3.11] — 2026-12-02 (never promoted; [research release](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.11))
-
-- Four attempts to add lightning as one more input, all failed: same-day lightning leaked the future at
-  06:00 scoring (lesson 21) and live radar did not match the archive (lesson 22); morning-known lightning
-  risk and dry lightning lost all-rows AUROC because lightning starts ~8 % of fires.
-- Lightning continues as its own model part (v3.12).
-
-## [3.10c] — 2026-12-02 (rejected v3.10 candidates; [research release](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.10c))
-
-- v3.10a (locked AUROC loss, selection on scoring folds), v3.10b2 (locked AUROC loss + Red Flag own-rate
-  gate) and v3.10c (10-hour fuel moisture, 95 % redundant with humidity and temperature). v3.10 itself
-  passed and is live.
 
 ## [3.8] — 2026-11-29 (held, never promoted; [research release](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.8))
 
