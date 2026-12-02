@@ -359,3 +359,12 @@ def test_news_sync_is_race_safe_on_duplicate_urls(app):
         from models import db
         db.session.commit()
         assert NewsArticle.query.filter_by(url="https://example.com/fire-1").count() == 1
+
+
+@pytest.fixture(autouse=True)
+def _fresh_news_cache():
+    """2026-12-01: /news caches the merged list for 2 min; every test starts with its own feeds."""
+    from routes import news as N
+    N._NEWS_MEM.update(t=0.0, merged=None)
+    yield
+    N._NEWS_MEM.update(t=0.0, merged=None)
