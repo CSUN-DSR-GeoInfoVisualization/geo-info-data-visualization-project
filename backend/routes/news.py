@@ -15,7 +15,7 @@ news_bp = Blueprint("news", __name__)
 
 # First page size; client may request smaller for “load more” chunks.
 DEFAULT_PAGE_SIZE = 15
-MAX_PAGE_SIZE = 50
+MAX_PAGE_SIZE = 500  # the News page loads the whole 30 days in one background request
 
 
 def _parse_pub(iso: str) -> datetime:
@@ -74,7 +74,8 @@ def _topical_tab(category: str, merged: list[dict], now: datetime) -> list[dict]
     """Research/Safety: feed items already in the category (the feeds keep 90 days) plus
     services/fire_news/topical.py items (up to 730 / 365 days), ranked by topic score then recency."""
     feed = [a for a in merged if a.get("category") == category]
-    return topical.rank(feed + topical.get_topical(category), category, now, always={a.get("id") for a in feed})
+    # feed items must meet the same relevance bar (2026-12-01: an LASD evacuation alert topped Safety)
+    return topical.rank(feed + topical.get_topical(category), category, now)
 
 
 @news_bp.route("/news", methods=["GET"])

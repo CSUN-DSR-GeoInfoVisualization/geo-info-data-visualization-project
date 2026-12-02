@@ -138,7 +138,7 @@ def test_everything_down_from_cold_returns_empty_and_retries_soon(monkeypatch):
     assert topical.CACHE_TTL_S - (topical.time.time() - topical._cache["research"]["at"]) <= 601
 
 
-def test_news_research_tab_serves_topical_plus_feed_items(monkeypatch, client):
+def test_news_research_tab_ranks_feed_items_by_the_same_bar(monkeypatch, client):
     _mock(monkeypatch)
     feed = {"id": "feed1", "title": "NOAA study of fire weather", "summary": "", "url": "https://feed.example/r",
             "published_at": (NOW - timedelta(days=60)).isoformat(), "category": "research",
@@ -147,7 +147,7 @@ def test_news_research_tab_serves_topical_plus_feed_items(monkeypatch, client):
     monkeypatch.setattr(news_routes, "sync_from_feeds", lambda *a: None)
     d = client.get("/api/news?category=research&limit=50").get_json()
     urls = [i["url"] for i in d["items"]]
-    assert "https://feed.example/r" in urls  # a feed item already in the category is kept despite a low score
+    assert "https://feed.example/r" not in urls  # 2026-12-01: feed items must meet the same relevance bar (no incident alerts topping Safety)
     assert "https://doi.org/10.1/abc" in urls and all(i["category"] == "research" for i in d["items"])
 
 
