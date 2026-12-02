@@ -4,6 +4,7 @@
 import { useEffect, useRef } from 'react';
 import { useMap } from '@vis.gl/react-google-maps';
 import { GoogleMapsOverlay } from '@deck.gl/google-maps';
+import { SafeGoogleMapsOverlay } from '../lib/safeOverlay';
 import { IconLayer, ScatterplotLayer } from '@deck.gl/layers';
 import type { Layer } from '@deck.gl/core';
 import { type HeatCluster, type Detection, frpBand, ageAlpha, footprintM, describe } from '../lib/hotspots';
@@ -58,7 +59,7 @@ export function HotspotPulse({ clusters, enabled }: { clusters: HeatCluster[]; e
   const ref = useRef<GoogleMapsOverlay | null>(null);
   useEffect(() => {
     if (!map) return;
-    const o = new GoogleMapsOverlay({ layers: [], style: { zIndex: '3' } });
+    const o = new SafeGoogleMapsOverlay({ layers: [], style: { zIndex: '3' } });
     o.setMap(map); ref.current = o;
     return () => { o.setMap(null); o.finalize(); ref.current = null; };
   }, [map]);

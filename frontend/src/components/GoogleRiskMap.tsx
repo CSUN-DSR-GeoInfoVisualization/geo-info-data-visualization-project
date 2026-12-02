@@ -2,6 +2,7 @@ import { Leaf, ThermometerHot, Wind, Drop, Mountains, Sun, X } from "@phosphor-i
 import { useEffect, useRef, useState } from 'react';
 import { Map, useMap } from '@vis.gl/react-google-maps';
 import { GoogleMapsOverlay } from '@deck.gl/google-maps';
+import { SafeGoogleMapsOverlay } from '../lib/safeOverlay';
 import { GeoJsonLayer } from '@deck.gl/layers';
 import type { Layer } from '@deck.gl/core';
 import { apiFetch } from '../services/api';
@@ -140,7 +141,7 @@ export function FirePerimetersOverlay({
   // Create the overlay ONCE per map; layers change in place via setProps below.
   useEffect(() => {
     if (!map) return;
-    const overlay = new GoogleMapsOverlay({ layers: [], pickingRadius: 8, style: { zIndex: '1' } });
+    const overlay = new SafeGoogleMapsOverlay({ layers: [], pickingRadius: 8, style: { zIndex: '1' } });
     overlay.setMap(map);
     overlayRef.current = overlay;
     return () => {

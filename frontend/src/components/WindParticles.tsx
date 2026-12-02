@@ -3,6 +3,7 @@
 import { useEffect, useRef, type MutableRefObject } from 'react';
 import { useMap } from '@vis.gl/react-google-maps';
 import { GoogleMapsOverlay } from '@deck.gl/google-maps';
+import { SafeGoogleMapsOverlay } from '../lib/safeOverlay';
 import { LineLayer } from '@deck.gl/layers';
 import type { Field } from '../lib/opsField';
 import { createParticles, frameData, type SpreadSource } from '../lib/particles';
@@ -19,7 +20,7 @@ export function WindParticles({ field, tRef, enabled, mode = 'wind', sourcesRef 
 
   useEffect(() => {
     if (!map) return;
-    const o = new GoogleMapsOverlay({ layers: [], style: { zIndex: '2' } });
+    const o = new SafeGoogleMapsOverlay({ layers: [], style: { zIndex: '2' } });
     o.setMap(map);
     overlayRef.current = o;
     return () => { o.setMap(null); o.finalize(); overlayRef.current = null; };

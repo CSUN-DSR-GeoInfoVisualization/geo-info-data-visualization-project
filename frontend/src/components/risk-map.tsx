@@ -17,7 +17,11 @@ import { useFeed, feedLayers, type FeedKey } from "./ops-feeds";
 import { WindParticles, type SpreadSource } from "./WindParticles";
 import { hotspotLayers, HotspotPulse } from "./ops-hotspots";
 import { classify, describe, frpBand, type HeatCluster } from "../lib/hotspots";
-import { buildField, countyAt, type SpeedUnit, type WatchRow } from "../lib/opsField";
+import { type RiskTiles, indexTiles, tileAt, modelPixels, describeTile } from "../lib/modelHeat";
+import { BitmapLayer } from "@deck.gl/layers";
+import { COORDINATE_SYSTEM } from "@deck.gl/core";
+import { HEAT_BOUNDS } from "./ops-layers";
+import { buildField, countyAt, MASK, maskIndex, type SpeedUnit, type WatchRow } from "../lib/opsField";
 
 type ZoneLevel = "counties" | "zip-codes" | "census-tracts" | "neighborhoods";
 
@@ -48,8 +52,9 @@ function zoneLabelColors(label: string, score: number) {
   return { bg: tier.hex, fg: tier.cutoff >= 0.6 ? "#ffffff" : "#1c1917" };
 }
 
-// Owner default set 2026-12-01: active fires, heat detections (24 h), lightning, spread, wind & gusts, fire danger.
-const DEFAULT_SHOW: OpsToggles = { zones: true, fuel: false, fires: true, spread: true, wind: true, danger: true, evac: false, shelters: false,
+// Owner defaults (2026-12-01, second set): fires, heat detections (24 h), lightning (1 h), spread, wind & gusts, both fire
+// danger heat maps (weather and model) on; risk zones off.
+const DEFAULT_SHOW: OpsToggles = { zones: false, modelheat: true, fuel: false, fires: true, spread: true, wind: true, danger: true, evac: false, shelters: false,
   hotspots: true, lightning: true, redflag: false, wxstations: false, smoke: false, psps: false, facilities: false, tlines: false, outages: false };
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const isOpenCAShelter = (f: any) => f?.properties?.state === "CA" && String(f.properties.shelter_status_code || "").toUpperCase() === "OPEN";
@@ -60,7 +65,7 @@ export function RiskMap() {
   const [mapTypeId, setMapTypeId] = useState<'roadmap' | 'satellite' | 'hybrid' | 'terrain'>('satellite');
   const [zoneLevel, setZoneLevel] = useState<ZoneLevel>("counties");
   const [calfire, setCalfire] = useState<number | null | undefined>(undefined);
-  const [storedShow, setShow] = useStored<Partial<OpsToggles>>("firescope.ops.layers.v2", {});
+  const [storedShow, setShow] = useStored<Partial<OpsToggles>>("firescope.ops.layers.v3", {}); // v3: everyone starts once from the new defaults
   const show: OpsToggles = useMemo(() => ({ ...DEFAULT_SHOW, ...storedShow }), [storedShow]); // remembered; new layers start from their default
   const [t, setTState] = useState(0);
   const tRef = useRef(0);
@@ -85,6 +90,38 @@ export function RiskMap() {
   const [status, setStatus] = useState<Partial<Record<OpsKey, LayerStatus>>>({});
   const [opsPick, setOpsPick] = useState<OpsPick | null>(null);
   const weatherOn = show.wind || show.danger || show.spread;
+  // weather heat map: Peak by default, the page is about what to prepare for (evening HDW collapse no longer reads as calm)
+  const [dangerMode, setDangerMode] = useStored<'now' | 'peak'>("firescope.ops.dangerMode", "peak");
+  const [desktop, setDesktop] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches);
+  useEffect(() => {
+    const m = window.matchMedia("(min-width: 1024px)"), on = () => setDesktop(m.matches);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  // model heat map: GET /api/research/risk-tiles, fetched only while the layer is on
+  const [tiles, setTiles] = useState<RiskTiles | null>(null);
+  useEffect(() => {
+    if (!show.modelheat || tiles) return;
+    mark("modelheat", { state: "loading" });
+    apiFetch("/research/risk-tiles").then((r) => { if (r.status === 404) throw new Error("model heat map not published yet"); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+      .then((d: RiskTiles) => {
+        if (!Array.isArray(d?.tiles) || !d.tiles.length) throw new Error(d?.status === "down" ? "source down" : "no tiles");
+        setTiles(d);
+        mark("modelheat", { state: "ok", note: `model ${d.model}, grid ${d.date} · ${d.tiles.length.toLocaleString()} tiles` });
+      })
+      .catch((e) => mark("modelheat", { state: "down", note: String(e.message) }));
+  }, [show.modelheat, tiles]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tileIdx = useMemo(() => (tiles ? indexTiles(tiles) : null), [tiles]);
+  const modelLayer = useMemo(() => {
+    if (!tiles) return null;
+    const c = document.createElement("canvas");
+    c.width = MASK.nx; c.height = MASK.ny;
+    const ctx = c.getContext("2d")!, img = ctx.createImageData(MASK.nx, MASK.ny);
+    img.data.set(modelPixels(tiles));
+    ctx.putImageData(img, 0, 0);
+    return new BitmapLayer({ id: "model-heat", image: c, bounds: HEAT_BOUNDS, visible: show.modelheat, _imageCoordinateSystem: COORDINATE_SYSTEM.LNGLAT,
+      textureParameters: { minFilter: "linear", magFilter: "linear" } } as any);
+  }, [tiles, show.modelheat]);
   const forecast = useOpsForecast(weatherOn);
   const fd = useMemo(() => (forecast.f ? buildField(forecast.f) : null), [forecast.f]);
   usePlayback(tRef, setT, playing, setPlaying, motion);
@@ -165,7 +202,7 @@ export function RiskMap() {
     const now = Date.now();
     if (tap.current.specific && now - tap.current.at < 400) return;
     tap.current.at = now; tap.current.specific = false;
-    if (weatherOn) setOpsPick({ lon, lat, zone: recentZone() });
+    if (weatherOn || show.modelheat) setOpsPick({ lon, lat, zone: recentZone() });
   };
   const pickZone = (z: Parameters<typeof setSelectedZone>[0]) => {
     const now = Date.now();
@@ -176,7 +213,7 @@ export function RiskMap() {
   };
 
   const tq = Math.round(t * 4) / 4; // danger contours follow the timeline in 15-minute steps
-  const opsLayers = useOpsLayers({ fd, t: tq, motion, perimeters, show, tierOf, countyRisk, evac, shelters, station, radiusMi, onPick: onDeckPick });
+  const opsLayers = useOpsLayers({ fd, t: tq, motion, perimeters, show, tierOf, countyRisk, evac, shelters, station, radiusMi, onPick: onDeckPick, dangerMode, modelLayer });
   const feedData = feedKeys.map((k) => feeds[k].data);
   const fLayers = useMemo(() => feedLayers(Object.fromEntries(feedKeys.map((k, i) => [k, feedData[i]])), { ...show, psps: show.outages }, onDeckPick, zoomedIn, hifld),
     [...feedData, ...feedKeys.map((k) => show[k]), onDeckPick, zoomedIn, hifld]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -188,6 +225,24 @@ export function RiskMap() {
   const hotLayers = useMemo(() => hotspotLayers(clusters, show.hotspots, detailZoom, onDeckPick, tzShort), [clusters, show.hotspots, detailZoom, onDeckPick, tzShort]);
   const below = useMemo(() => [...opsLayers.below, ...fLayers.below], [opsLayers.below, fLayers.below]);
   const above = useMemo(() => [...opsLayers.above, ...fLayers.above, ...hotLayers], [opsLayers.above, fLayers.above, hotLayers]);
+
+  // what the detail card adds for the heat maps at the picked point
+  const detailExtras = useMemo(() => {
+    if (!opsPick) return {};
+    const tile = tileIdx && show.modelheat ? tileAt(tileIdx, opsPick.lon, opsPick.lat) : null;
+    const k = opsLayers.peak ? maskIndex(opsPick.lon, opsPick.lat) : -1;
+    return {
+      model: tile && tiles ? describeTile(tile, tiles) : null,
+      peakHour: k >= 0 && opsLayers.peak && !Number.isNaN(opsLayers.peak.grid[k]) ? { score: opsLayers.peak.grid[k], hour: opsLayers.peak.hour[k] } : null,
+      dangerMode: show.danger ? dangerMode : null,
+    };
+  }, [opsPick, tileIdx, tiles, show.modelheat, show.danger, opsLayers.peak, dangerMode]);
+  const detailEl = opsPick ? <OpsDetail pick={opsPick} fd={fd} t={t} unit={unit} countyRisk={countyRisk} onClose={() => setOpsPick(null)} {...detailExtras} /> : null;
+  // after a tap outside the map (heat list, watch list): bring the map into view under the sticky header
+  const showMapAndCard = () => {
+    const el = document.querySelector('[data-testid="ops-map"]');
+    if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 80, behavior: motion ? "smooth" : "auto" });
+  };
 
   const flyTo = (r: WatchRow) => {
     setPlaying(false);
@@ -229,6 +284,7 @@ export function RiskMap() {
                         setSheetOpen(false); // on phones the sheet would cover the spot we fly to
                         if (map) { map.panTo({ lat: c.lat, lng: c.lon }); if ((map.getZoom() ?? 7) < 10) map.setZoom(10); }
                         onDeckPick({ lon: c.lon, lat: c.lat, ...(() => { const d = describe(c, tzShort); return { title: d.title, text: d.text, info: d.rows }; })() });
+                        showMapAndCard();
                       }} className="flex min-h-11 w-full items-center gap-3 px-3 py-1.5 text-left hover:bg-muted/60">
                         <span aria-hidden="true" className="inline-block h-3 w-3 shrink-0 rounded-sm" style={{ background: `rgb(${band.rgb.join(",")})` }} />
                         <span className="min-w-0 flex-1">
@@ -371,8 +427,8 @@ export function RiskMap() {
                     </div>
                   )}
           </div>
-          {opsPick && (
-            <OpsDetail pick={opsPick} fd={fd} t={t} unit={unit} countyRisk={countyRisk} onClose={() => setOpsPick(null)} />
+          {opsPick && !desktop && (
+            <OpsDetail pick={opsPick} fd={fd} t={t} unit={unit} countyRisk={countyRisk} onClose={() => setOpsPick(null)} {...detailExtras} />
           )}
                 {/* Map Legend — Risk Zones mirror the canonical NFDRS 5-tier
                     model from lib/riskTiers.ts (same scale the backend uses). */}
@@ -431,7 +487,8 @@ export function RiskMap() {
           </p>
         </div>
 
-        <OpsPanel show={show} setShow={setShow} t={t} setT={setT} playing={playing} setPlaying={setPlaying} forecast={forecast} unit={unit} setUnit={setUnit} status={allStatus} open={sheetOpen} setOpen={setSheetOpen} hifld={hifld} setHifld={setHifld} hotHours={hotHours} setHotHours={setHotHours}>
+        <OpsPanel show={show} setShow={setShow} t={t} setT={setT} playing={playing} setPlaying={setPlaying} forecast={forecast} unit={unit} setUnit={setUnit} status={allStatus} open={sheetOpen} setOpen={setSheetOpen} hifld={hifld} setHifld={setHifld} hotHours={hotHours} setHotHours={setHotHours}
+          dangerMode={dangerMode} setDangerMode={setDangerMode} model={tiles ? { model: tiles.model, date: tiles.date } : null} detail={desktop ? detailEl : null}>
           {forecast.f ? (
             <WatchList f={forecast.f} cellCounty={cellCounty} tierOf={tierOf} fires={fires} unit={unit} station={station} setStation={setStation} radiusMi={radiusMi} setRadiusMi={setRadiusMi} onSelect={flyTo} facilities={feeds.facilities.data?.features ?? null} />
           ) : (
