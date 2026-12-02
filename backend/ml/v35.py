@@ -164,7 +164,8 @@ def what_if_meta():
     from ml import train_ab as T
     if live_model(dt.date.today()) in CASE_CROSSOVER:
         from ml import v39
-        cols = set(v39.load()["model"].cols)
+        a39 = v39.load()
+        cols = set(a39["model"].cols) - set(a39["meta"].get("dropped_inputs") or [])  # v3.10: no road_m slider
         extra = dict(zip(v39.NEW, v39.NEW_CST))
     else:
         cols, extra = set(load()["model"].cols), {}

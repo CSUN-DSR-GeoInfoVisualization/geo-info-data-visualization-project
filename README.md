@@ -71,7 +71,7 @@ admin console (the `role_requests` table tracks pending/approved/denied).
 
 ## Risk model
 
-**Live model: v3.9** (released 2026-12-01, [`v3.9-stable`](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.9-stable)).
+**Live model: v3.10** (released 2026-12-01, [`v3.10-stable`](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.10-stable)): v3.9 without the nearest-road input, which over-fitted (fire records cluster near roads, where people report them). Dropping it won on 20 years of unseen fires (AUROC, log loss) and lost nothing to v3.9 on the locked test.
 v3.9 asks three questions separately and combines them: **which places** burn (a place model), **which
 day** at a place (a day model that compares the fire day with other days at the same place), and **will
 a start grow** past 1,000 acres (a growth model). Its ranking is mapped to v3.7's probability level and
@@ -79,7 +79,7 @@ averaged 50/50 with v3.7 (weights fixed in advance), and every tile is ranked ag
 its region to give the NFDRS-style tiers (Low < 60th percentile, Moderate 60–80, High 80–90, Very High
 90–97, Extreme ≥ 97).
 
-The model reads **28 inputs**, each blended from at least two sources for live forecasts:
+The model reads **27 inputs** (v3.9's 28 minus nearest road), each blended from at least two sources for live forecasts:
 
 | Factor | Inputs |
 |---|---|
@@ -89,7 +89,7 @@ The model reads **28 inputs**, each blended from at least two sources for live f
 | Vegetation | greenness (EVI), greenness vs normal (NDVI anomaly), **stressed or dying trees** (new; USFS LCMS + USFS aerial survey) |
 | Fire history | **years since the place last burned** (new; CAL FIRE + NIFC perimeters) |
 | Terrain | elevation, slope, sun exposure |
-| People and infrastructure | built-up area, people within 1 km, nearest road, nearest transmission line, wildland share |
+| People and infrastructure | built-up area, people within 1 km, nearest transmission line, wildland share |
 
 **Results** (20 years of fires the model never trained on, fires resampled by date and region):
 AUROC 0.812. Against the seven official systems it wins **34 of 35** comparisons (AUROC, Brier skill,
@@ -100,7 +100,7 @@ Red Flag Warnings catch slightly more at their own alarm rate (10.5 % vs 10.0 %)
 for 2021–23 is being re-scored with lightning data. Every test, result and decision is recorded in
 [docs/research/v3.6-v3.7-findings.md](docs/research/v3.6-v3.7-findings.md).
 
-v3.7 stays on the server as the rollback model and as half of the v3.9 blend.
+v3.9 stays on the server as the rollback; v3.7 remains half of the blend.
 
 The model **loads once at startup** and is kept current by a **GitHub-Actions pipeline** with no
 database cost-risk (the dataset lives in-repo):

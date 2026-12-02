@@ -190,10 +190,12 @@ def _red_flag_own_rate(gates_json, board):
     return out
 
 
-def build_v39(src_dir, out_path=OUT):
-    """Model card for v3.9 from <src_dir>/v39_weights.json, v39g_systems.json and v39g_gates.json."""
+def build_v39(src_dir, out_path=OUT, version="v3.9", systems_file="v39g_systems.json", gates_file="v39g_gates.json", drop=()):
+    """Case-crossover model card (v3.9, v3.10) from <src_dir>/v39_weights.json + the release's systems and gates files.
+    drop: inputs the release removed (v3.10: road_m); the other inputs keep v3.9's measured weights."""
     J = lambda f: json.load(open(os.path.join(src_dir, f)))
-    weights, systems_all, gates_json = J("v39_weights.json"), J("v39g_systems.json"), J("v39g_gates.json")
+    weights, systems_all, gates_json = J("v39_weights.json"), J(systems_file), J(gates_file)
+    weights = {**weights, "inputs": {k: v for k, v in weights["inputs"].items() if k not in drop}}
     summary = systems_all.get("summary", {})
     systems = {k: v for k, v in systems_all.items() if k != "summary"}
     locked = gates_json["scoreboard (v3.9, locked)"]
@@ -203,7 +205,9 @@ def build_v39(src_dir, out_path=OUT):
         if "_FireScope_same_rows" in m:
             row["fs_same_rows"] = {k: m["_FireScope_same_rows"][k] for k in MEASURES if k in m["_FireScope_same_rows"]}
         board[name] = row
-    rf = _red_flag_own_rate(gates_json, {k: {"own_rate": v.get("_own_rate")} for k, v in locked.items()})
+    # the shipped model is the blend: its own locked scoreboard when the release saved it, never the pre-blend block
+    blend_board = gates_json.get("scoreboard (blend, locked)") or locked
+    rf = _red_flag_own_rate(gates_json, {k: {"own_rate": v.get("_own_rate")} for k, v in blend_board.items()})
     beats_out = {}
     for sys_name in [k for k in board if k != "FireScope"]:
         verdict = {m: systems.get(sys_name, {}).get(m, {}).get("verdict", "tie") for m in PROB_MEASURES}  # 20 years out of fold
@@ -235,7 +239,7 @@ def build_v39(src_dir, out_path=OUT):
         raise SystemExit(f"systems summary {summary} disagrees with the per-system verdicts ({wins}/{total})")
     rows = gates_json.get("rows", {})
     card = {
-        "version": "v3.9", "beats": beats_out, "scoreboard": board,
+        "version": version, "beats": beats_out, "scoreboard": board,
         "test": {"years": "2024–2025", "rows": rows.get("locked"), "large_starts": rows.get("large starts (locked)")},
         "oof": {"large_fires": weights.get("large_fires"), "rows": weights.get("rows"), "wins": wins, "total": total, "open": ties,
                 "fs": {m: next(iter(systems.values()))[m]["FireScope"] for m in PROB_MEASURES},
@@ -250,7 +254,7 @@ def build_v39(src_dir, out_path=OUT):
                              "rows": weights.get("rows"), "baseline_auroc": weights.get("baseline_auroc"), "model": weights.get("model")},
     }
     json.dump(card, open(out_path, "w"), indent=1)
-    print(f"model card v3.9: {len(board)} systems, {len(inputs)} inputs, beats " +
+    print(f"model card {version}: {len(board)} systems, {len(inputs)} inputs, beats " +
           ", ".join(f"{k}={'Yes' if v['yes'] else 'No'}" for k, v in beats_out.items()) + f" -> {out_path}")
     return card
 
@@ -258,11 +262,12 @@ def build_v39(src_dir, out_path=OUT):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--v39", metavar="DIR", help="build the v3.9 card from DIR/v39_weights.json, v39g_systems.json, v39g_gates.json")
-    for a in ("--eval", "--earned", "--data", "--artifact", "--version"):
+    for a in ("--eval", "--earned", "--data", "--artifact", "--version", "--systems", "--gates", "--drop"):
         ap.add_argument(a)
     a = ap.parse_args()
     if a.v39:
-        build_v39(a.v39)
+        build_v39(a.v39, version=a.version or "v3.9", systems_file=a.systems or "v39g_systems.json",
+                  gates_file=a.gates or "v39g_gates.json", drop=tuple(x for x in (a.drop or "").split(",") if x))
     else:
         if not all((a.eval, a.earned, a.data, a.artifact, a.version)):
             ap.error("--eval, --earned, --data, --artifact and --version are required without --v39")

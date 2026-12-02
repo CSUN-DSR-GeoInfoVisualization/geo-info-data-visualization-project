@@ -4,6 +4,20 @@ All notable changes to FireScope are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The authoritative working notes live in
 [`docs/SESSION_HANDOFF.md`](docs/SESSION_HANDOFF.md).
 
+## [3.10] — 2026-12-01 (promoted by the gate ratchet; live 21:28 PST, [`v3.10-stable`](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.10-stable))
+
+### Model
+- **v3.9 without the nearest-road input (27 inputs).** v3.9's own weight study (out-of-fold AUROC lost when each input is
+  removed, 20 years) found nearest road the most over-fitted input (−0.0048 overall, −0.007 which-day); the likely cause is
+  that fire records cluster near roads, where people report them.
+- **Evidence:** 20 years out of fold vs v3.9: AUROC and log loss **win**, no loss; vs the seven systems 34 of 35. Locked test
+  vs the shipped v3.9: no loss (with day controls AUROC 0.728 vs 0.722, Brier and log loss win); gates 1–9 pass.
+- **Red Flag Warnings:** at their own alarm rate (2.4 % of tile-days) v3.10 is now narrowly ahead: capture 10.67 % vs 10.46 %,
+  CSI 0.000205 vs 0.000202 (v3.9 trailed, 10.0 % vs 10.5 %). The morning-time comparison is still open.
+- **Rejected on the way:** v3.10a (drop all five over-fitted inputs: picked and scored on the same folds, lost locked AUROC,
+  lesson 20) and v3.10b2 (drop the humidity twins: locked AUROC loss). Both candidates of the final round were fixed before
+  any result. v3.9 stays on the server as the rollback.
+
 ## [3.9] — 2026-12-01 (promoted by the gate ratchet; live 17:51 PST, [`v3.9-stable`](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.9-stable))
 
 The interface changes below are already live on firescope.dev; they are documented under v3.9 and the

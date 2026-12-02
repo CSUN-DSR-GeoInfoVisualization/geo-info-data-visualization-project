@@ -87,6 +87,7 @@ def main(out, scores=f"{B}/v39d_recipe_scores.npz"):
     pct_b = T._region_pct(pbl.values, test, clim_b, np.percentile(pbl_dev[ctrl], np.arange(101)))
     fb += [f for f in T.percentile_tier_failures(pct_b, test["fire"].values == 0, test["large_start"].values == 1) if "lift" in f]
     res["V39g blend gates 1-9 failures (gate 10 listed separately)"] = [f for f in fb if not f.startswith("does not reliably beat")]
+    res["scoreboard (blend, locked)"] = rb.get("scoreboard")  # the SHIPPED model's numbers (2026-12-01: cards showed pre-blend)
     if os.environ.get("V39_VS_PRED"):  # a v3.10 candidate must not lose to the shipped v3.9 blend on the locked test
         zp = np.load(os.environ["V39_VS_PRED"])
         assert (zp["idx"] == test.index.values).all(), "shipped-model predictions do not line up with the locked rows"
