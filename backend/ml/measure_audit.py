@@ -242,3 +242,31 @@ if __name__ == "__main__":
         ap.add_argument(k, required=True)
     a = ap.parse_args()
     main(a.data, a.growth, a.weights, a.out)
+
+
+PROBABILITY = ("Brier skill", "log loss")
+POPULATION_CONTROLS = ("spatial",)
+
+
+def population_rows(control_type):
+    """Rows that stand for the real map population: fires (no control type) and random-spot controls.
+    Lesson 23 (2026-12-02): the live v3.10 read 0.31x / 0.86x / 2.38x of the observed rate on different control
+    mixes, so probability accuracy is judged only here; same-place and same-season controls judge ranking."""
+    ct = np.asarray(control_type, dtype=object)
+    ct = np.where(pd.isna(ct), "", ct).astype(str)
+    return (ct == "") | np.isin(ct, POPULATION_CONTROLS)
+
+
+def head_to_head(p, q, y, w, control_type, events=None, n_boot=300):
+    """Candidate p vs incumbent q (FWD1 gate rule, pre-registered 2026-12-02 before any v3.14 result):
+    ranking measures on all rows; Brier skill and log loss on population_rows only.
+    Returns {measure: (verdict, candidate, incumbent, rows used)}."""
+    p, q, y, w = (np.asarray(a, float) for a in (p, q, y, w))
+    ev = None if events is None else np.asarray(events)
+    pop = population_rows(control_type)
+    out = {}
+    for rows, keep in ((np.ones(len(y), bool), lambda k: k not in PROBABILITY), (pop, lambda k: k in PROBABILITY)):
+        r = paired(p[rows], q[rows], q[rows], y[rows], w[rows], n_boot=n_boot, events=None if ev is None else ev[rows])
+        out.update({k: (v["verdict"], v["FireScope"], v["system"], int(rows.sum())) for k, v in r.items()
+                    if k in HIGHER_BETTER and keep(k)})
+    return out
