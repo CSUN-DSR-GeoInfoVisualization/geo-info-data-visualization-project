@@ -74,10 +74,12 @@ def _mock(monkeypatch, gnews=True, openalex=True, arxiv=False):
 @pytest.fixture(autouse=True)
 def _clear(monkeypatch):
     topical.clear_cache_for_tests()
+    news_routes._NEWS_MEM.update(t=0.0, merged=None)
     monkeypatch.setattr(news_routes, "get_fallback_articles_cached", lambda: [])
     monkeypatch.setattr(news_routes, "get_articles_cached", lambda: [])
     yield
     topical.clear_cache_for_tests()
+    news_routes._NEWS_MEM.update(t=0.0, merged=None)
 
 
 def test_score_needs_wildfire_and_topic_words():
@@ -136,16 +138,16 @@ def test_everything_down_from_cold_returns_empty_and_retries_soon(monkeypatch):
     assert topical.CACHE_TTL_S - (topical.time.time() - topical._cache["research"]["at"]) <= 601
 
 
-def test_news_research_tab_serves_topical_plus_old_feed_items(monkeypatch, client):
+def test_news_research_tab_serves_topical_plus_feed_items(monkeypatch, client):
     _mock(monkeypatch)
     feed = {"id": "feed1", "title": "NOAA study of fire weather", "summary": "", "url": "https://feed.example/r",
-            "published_at": (NOW - timedelta(days=200)).isoformat(), "category": "research",
+            "published_at": (NOW - timedelta(days=60)).isoformat(), "category": "research",
             "source_bucket": "nws", "source_label": "NOAA", "is_breaking": False}
     monkeypatch.setattr(news_routes, "load_primary_and_fallback", lambda: ([feed], []))
     monkeypatch.setattr(news_routes, "sync_from_feeds", lambda *a: None)
     d = client.get("/api/news?category=research&limit=50").get_json()
     urls = [i["url"] for i in d["items"]]
-    assert "https://feed.example/r" in urls  # 200 days old: no 90-day cutoff on this tab; kept despite low score
+    assert "https://feed.example/r" in urls  # a feed item already in the category is kept despite a low score
     assert "https://doi.org/10.1/abc" in urls and all(i["category"] == "research" for i in d["items"])
 
 

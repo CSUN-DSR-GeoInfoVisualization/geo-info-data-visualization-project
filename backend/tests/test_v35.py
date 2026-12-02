@@ -260,3 +260,27 @@ def test_risk_tiles_public_compact(monkeypatch, client):
     d = client.get('/api/research/risk-tiles').get_json()
     assert d['status'] == 'ok' and d['model'] == 'v3.7' and len(d['tiles']) == 2
     assert [32.6, -117.1, 85.0, 2] in d['tiles'] and 'inputs' not in str(d)
+
+
+def test_paced_get_retries_a_transient_timeout(monkeypatch):
+    """2026-12-01: a single Open-Meteo read timeout failed the whole grid build."""
+    import requests
+    from ml import live_features as L
+    calls = {"n": 0}
+
+    class R:
+        status_code = 200
+        headers = {}
+        def raise_for_status(self): pass
+        def json(self): return [{"daily": {}}]
+
+    def flaky(*a, **k):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise requests.Timeout("read timed out")
+        return R()
+    monkeypatch.setattr(L.requests, "get", flaky)
+    monkeypatch.setattr(L.time if hasattr(L, "time") else __import__("time"), "sleep", lambda s: None)
+    monkeypatch.setattr("data.open_meteo.charge", lambda p, pr: None)
+    monkeypatch.setattr("data.open_meteo.note", lambda r: None)
+    assert L._paced_get({"latitude": "1", "longitude": "2"}, 1, {}) == [{"daily": {}}] and calls["n"] == 2
