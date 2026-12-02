@@ -486,7 +486,7 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
                   />
                   <AboutItem
                     name="Researcher what-if sliders"
-                    description="On the Research page, researchers can change any of the 27 inputs the live model uses, by slider or by typing an exact value in everyday units (°F, people, %), and see the zone re-scored by the live v3.10 model. Inputs are grouped by factor (wind, heat, moisture and drought, vegetation, terrain, people and infrastructure), each with a one-line reason it matters. Values are checked against physical ranges, and a researcher's changes can be saved for 24 hours (up to 20 zones)."
+                    description="On the Research page, researchers can change any of the 27 inputs the live model uses, by slider or by typing an exact value in everyday units (°F, people, %), and see the zone re-scored by the live model. Inputs are grouped by factor (wind, moisture and drought, lightning, vegetation, terrain, people and infrastructure), each with a one-line reason it matters. Values are checked against physical ranges, and a researcher's changes can be saved for 24 hours (up to 20 zones)."
                     badge="Research"
                     tone="red"
                   />
