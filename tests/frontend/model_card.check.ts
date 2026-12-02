@@ -1,0 +1,30 @@
+// Self-check for frontend/src/Data/model_card.json (scripts/build_model_card.py --v39). Run from frontend/:
+//   npx esbuild ../tests/frontend/model_card.check.ts --bundle --platform=node --outfile=/tmp/mc.cjs --log-level=warning && node /tmp/mc.cjs
+import assert from 'node:assert/strict';
+import card from '../../frontend/src/Data/model_card.json';
+
+const c = card as any;
+assert.equal(c.version, 'v3.9');
+// Beats it? = Yes only where every measure wins (probability/ranking on 20 years out of fold, capture on the locked test)
+const yes = Object.fromEntries(Object.entries(c.beats).map(([k, v]: [string, any]) => [k, v.yes]));
+assert.deepEqual(yes, {
+  'USFS ERC': true, 'USFS Burning Index': false, '100h fuel moisture': true, '1000h fuel moisture': true,
+  'Fosberg FFWI': true, 'Hot-Dry-Windy': true, 'NWS Red Flag Warning': false,
+});
+assert.deepEqual(c.beats['USFS Burning Index'].open, ['PR-AUC']);
+assert.ok(c.beats['NWS Red Flag Warning'].open.includes('capture (morning time)'), 'Red Flag morning comparison pending -> open');
+assert.equal(c.beats['NWS Red Flag Warning'].verdicts['capture at its alarm rate'], 'loss');
+for (const [k, v] of Object.entries(c.beats) as [string, any][]) if (v.yes) assert.equal(Object.values(v.verdicts).every((x) => x === 'win'), true, k);
+assert.equal(c.oof.wins, 34); assert.equal(c.oof.total, 35);
+// all 28 inputs, each with its own weight, description, sources and verdict
+assert.equal(c.inputs.length, 28);
+for (const i of c.inputs) {
+  assert.ok(i.name && i.description && i.sources && i.verdict, `${i.key}: text and verdict`);
+  for (const q of ['overall', 'which_day']) assert.ok(typeof i[q]?.auroc_loss === 'number' && i[q].ci90?.length === 2, `${i.key}: ${q} weight`);
+}
+const by = (v: string) => c.inputs.filter((i: any) => i.verdict === v).map((i: any) => i.key).sort();
+assert.deepEqual(by('over-fitted'), ['gust_event', 'humidity', 'rh_min_event', 'road_m', 'temp_anom']);
+assert.equal(by('earns its weight').length, 11); assert.equal(by('not yet proven').length, 12);
+for (const k of ['rh_max_overnight', 'wet_pct', 'tree_stress', 'years_since_fire', 'evi', 'kbdi']) assert.ok(c.inputs.some((i: any) => i.key === k), k);
+assert.ok(!JSON.stringify(c).includes('v3.7'), 'no v3.7 leftovers in the card');
+console.log('model card self-check passed: v3.9, 28 inputs, beats', Object.entries(yes).map(([k, v]) => `${k}=${v ? 'Yes' : 'No'}`).join(', '));

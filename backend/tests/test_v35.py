@@ -129,13 +129,26 @@ def test_pair_day_maps_each_control_to_its_fire():
 
 
 def test_what_if_route_validates_and_scores(client):
+    import datetime as dt
+    from ml import v35
     r = client.get("/api/research/what-if/inputs")
-    assert r.status_code == 200 and len(r.get_json()["inputs"]) == 24
+    # every input of the model serving the map: 28 for v3.9 (live switch), 24 for the v3.7 artifact
+    assert r.status_code == 200 and len(r.get_json()["inputs"]) == (28 if v35.live_model(dt.date.today()) == "v3.9" else 24)
     ok = client.post("/api/research/what-if", json={"lat": 34.2, "inputs": {"gust_event": 20, "rh_min_event": 8}})
     assert ok.status_code == 200 and ok.get_json()["label"] in ("Low", "Moderate", "High", "Very High", "Extreme")
     assert client.post("/api/research/what-if", json={"lat": 34.2, "inputs": {"gust_event": 999}}).status_code == 400
     assert client.post("/api/research/what-if", json={"lat": 34.2, "inputs": {"password": 1}}).status_code == 400
     assert client.post("/api/research/what-if", json={"lat": 55, "inputs": {"gust_event": 5}}).status_code == 400
+
+
+def test_what_if_inputs_names_the_live_model(client):
+    # the label follows the model serving the map (live switch: v3.9), not the A x B artifact's own v3.7 meta
+    import datetime as dt
+    from ml import v35
+    expect = v35.live_model(dt.date.today()) or v35.load()["meta"].get("version")
+    assert client.get("/api/research/what-if/inputs").get_json()["model"] == expect
+    if expect == "v3.9":
+        assert v35.load()["meta"].get("version") != "v3.9"  # the old label was the artifact's, which is why it was wrong
 
 
 def test_override_saves_all_model_inputs(client):
