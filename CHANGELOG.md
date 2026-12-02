@@ -109,6 +109,21 @@ v3.9 model ships with them when it passes the gate ratchet.
 - 2002–2005 Red Flag Warning backfill (parser gate: 84 % precision / 90 % recall so far, needs >= 90 % both).
 - Weekly 28-input training ingest is live (Mondays); new rows reach a model only through the gate ratchet.
 
+## [3.15] — 2026-12-02 (promoted by the gate ratchet; [`v3.15-stable`](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.15-stable))
+
+- v3.10 plus a separate lightning part, P = 1 - (1 - P_v3.10)(1 - P_lightning); the lightning part is trained
+  only on large lightning-caused starts. New input: lightning risk today (NOAA SPC Day-1 outlook issued
+  before 14:00 UTC + airport-station thunder in the 3 prior days, calibrated to GOES GLM), 28 inputs.
+- Judged under the new rules: probability accuracy on fires vs random spots, fresh 2026 locked window.
+  20 years out of fold: beat v3.10 (AUROC 0.825 vs 0.815, PR-AUC, Brier, log loss), 34/35 vs the 7 systems.
+  2026: ranking ties v3.10, Brier and log loss win, gates 1-9 pass. Live lightning inputs match training
+  exactly (180/180 values on 5 days of 2026).
+- Fix: the grid scorer loaded the v3.9 artifact directly instead of the one the live switch names, so some
+  grid builds since 2026-12-01 may have scored with v3.9 under the v3.10 label; the status endpoint now
+  reports which artifact scored each grid.
+- About page: input verdict "Over-fitted, under review" (with the multiple-testing caveat) replaces the
+  stale "being fixed in v3.10"; what-if gains a Lightning group.
+
 ## [3.14] — 2026-12-02 (never promoted; [research release](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.14))
 
 - First candidate under the forward plan: probability judged on fires vs random spots, a fresh 2026 locked

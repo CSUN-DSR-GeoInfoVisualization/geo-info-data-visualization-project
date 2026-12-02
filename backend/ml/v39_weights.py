@@ -58,7 +58,7 @@ def _score(drop):
     return drop, s
 
 
-def _boot(s0, s1, y, w, ev, n=300, seed=0):
+def _boot(s0, s1, y, w, ev, n=300, seed=0, alpha=0.10):
     ok = ~np.isnan(s0) & ~np.isnan(s1)
     s0, s1, y, w, ev = s0[ok], s1[ok], y[ok], w[ok], ev[ok]
     fires = np.flatnonzero(y == 1)
@@ -71,8 +71,8 @@ def _boot(s0, s1, y, w, ev, n=300, seed=0):
         i = np.r_[np.concatenate([groups[j] for j in rng.integers(0, len(groups), len(groups))]), rng.choice(ctl, len(ctl))]
         loss.append(auroc_w(y[i], s0[i], w[i]) - auroc_w(y[i], s1[i], w[i]))
     point = auroc_w(y, s0, w) - auroc_w(y, s1, w)
-    lo, hi = np.percentile(loss, [5, 95])
-    return {"auroc_loss": round(float(point), 4), "ci90": [round(float(lo), 4), round(float(hi), 4)],
+    lo, hi = np.percentile(loss, [100 * alpha / 2, 100 * (1 - alpha / 2)])
+    return {"auroc_loss": round(float(point), 4), "ci90": [round(float(lo), 4), round(float(hi), 4)], "ci_level": round(1 - alpha, 4),
             "verdict": "earns its weight" if lo > 0 else "over-fitted" if hi < 0 else "not yet proven"}
 
 
@@ -83,6 +83,41 @@ GROUPS = {  # twin groups for the v3.10 tie loop (2026-12-01): 5 inputs over-fit
     "human group": ("road_m", "built", "pop_log", "tline_m"),
     "v3.10 candidate: drop the 5 over-fitted": ("humidity", "rh_min_event", "temp_anom", "gust_event", "road_m"),
 }
+
+
+FAMILIES = {  # F2 (pre-registered 2026-12-02 11:05 PST): v3.10's 27 inputs in 8 physical families, nearest road
+    # dropped everywhere (as in v3.10); CIs Bonferroni-corrected across the 8 families (98.75 %, alpha 0.10 / 8)
+    "wind": ("wind", "gust_event", "offshore_event"),
+    "heat": ("air_temp_encoded", "temp_anom", "vpd_max_event"),
+    "humidity": ("humidity", "rh_min_event", "rh_anom", "rh_max_overnight"),
+    "fuel moisture and drought": ("fm100", "fm1000", "kbdi", "rain_7d", "soil", "wet_pct"),
+    "vegetation": ("evi", "veg_anom", "tree_stress"),
+    "terrain": ("elevation", "slope", "southness"),
+    "people and infrastructure": ("built", "pop_log", "tline_m", "wildland"),
+    "fire history": ("years_since_fire",),
+}
+
+
+def main_families(out, workers=3):
+    _setup()
+    dev = _D["dev"]
+    base = ("road_m",)
+    with Pool(workers) as pool:
+        S = {k: v for k, v in pool.map(_score, [base] + [base + fam for fam in FAMILIES.values()])}
+    y, w = dev["large_start"].values, T._population_weights(dev)
+    ct = dev["control_type"].fillna("").values
+    ev = dev["acq_date"].astype(str).values + "|" + gates.region_of(dev["lat"].values, pd.to_numeric(dev["elevation"]).fillna(0).values)
+    designs = {"overall": np.ones(len(dev), bool), "which_day": (dev["fire"].values == 1) | (ct == "same_place_day")}
+    alpha = 0.10 / len(FAMILIES)
+    res = {"model": "v3.10 (v3.9 recipe minus road_m)", "correction": f"Bonferroni over {len(FAMILIES)} families, alpha {alpha:.4f}", "families": {}}
+    for name, fam in FAMILIES.items():
+        r = {k: _boot(S[base][m], S[base + fam][m], y[m], w[m], ev[m], alpha=alpha) for k, m in designs.items()}
+        vs = [r[k]["verdict"] for k in designs]
+        r["verdict"] = "over-fitted" if "over-fitted" in vs else "earns its weight" if "earns its weight" in vs else "not yet proven"
+        r["members"] = list(fam)
+        res["families"][name] = r
+        print(name, r["overall"]["auroc_loss"], r["overall"]["ci90"], r["which_day"]["auroc_loss"], r["which_day"]["ci90"], r["verdict"], flush=True)
+    json.dump(res, open(out, "w"), indent=1)
 
 
 def main(out, workers=3, groups=False):
@@ -121,5 +156,6 @@ if __name__ == "__main__":
     ap.add_argument("--out", default=f"{B}/v39_weights.json")
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--groups", action="store_true", help="twin groups + the v3.10 candidate instead of single inputs")
+    ap.add_argument("--families", action="store_true", help="F2: 8 physical families, Bonferroni-corrected CIs")
     a = ap.parse_args()
-    main(a.out, a.workers, a.groups)
+    main_families(a.out, a.workers) if a.families else main(a.out, a.workers, a.groups)

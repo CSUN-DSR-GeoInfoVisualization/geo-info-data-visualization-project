@@ -167,6 +167,7 @@ V39_INPUTS = {
     "years_since_fire": ("Years since last fire", "Time since a mapped fire last burned here; long-unburned places hold more fuel.", "CAL FIRE and NIFC perimeters, earlier years only"),
     "rh_max_overnight": ("Overnight humidity recovery", "How damp the air got overnight; when it stays dry, fuels never recover before the next afternoon.", "gridMET and ERA5-Land (training); NOAA RTMA and Open-Meteo (live)"),
     "wet_pct": ("Last winter's rain vs normal", "October to April rain compared with normal; a wet winter grows grass that becomes fuel, a dry one leaves shrubs stressed.", "gridMET and PRISM"),
+    "lightning_risk": ("Lightning risk today", "Chance of lightning near the spot today, known by 6 AM: the NOAA Storm Prediction Center's morning thunderstorm outlook plus thunder reported by nearby airport stations in the 3 days before. Drives v3.15's separate lightning part, trained only on lightning-caused large fires.", "NOAA SPC Day-1 outlook and IEM ASOS station thunder (Iowa Environmental Mesonet), calibrated to GOES GLM lightning"),
     "tree_stress": ("Stressed or dying trees", "Share of forest within 1 km hit by insects, disease or drought over the past 5 years; dead trees are dry fuel.", "USFS LCMS and USFS aerial detection survey"),
 }
 PROB_MEASURES = ("AUROC", "PR-AUC", "precision top 1%", "Brier skill", "log loss")
@@ -190,11 +191,12 @@ def _red_flag_own_rate(gates_json, board):
     return out
 
 
-def build_v39(src_dir, out_path=OUT, version="v3.9", systems_file="v39g_systems.json", gates_file="v39g_gates.json", drop=()):
+def build_v39(src_dir, out_path=OUT, version="v3.9", systems_file="v39g_systems.json", gates_file="v39g_gates.json", drop=(),
+              weights_file="v39_weights.json"):
     """Case-crossover model card (v3.9, v3.10) from <src_dir>/v39_weights.json + the release's systems and gates files.
     drop: inputs the release removed (v3.10: road_m); the other inputs keep v3.9's measured weights."""
     J = lambda f: json.load(open(os.path.join(src_dir, f)))
-    weights, systems_all, gates_json = J("v39_weights.json"), J(systems_file), J(gates_file)
+    weights, systems_all, gates_json = J(weights_file), J(systems_file), J(gates_file)
     weights = {**weights, "inputs": {k: v for k, v in weights["inputs"].items() if k not in drop}}
     summary = systems_all.get("summary", {})
     systems = {k: v for k, v in systems_all.items() if k != "summary"}
@@ -226,7 +228,8 @@ def build_v39(src_dir, out_path=OUT, version="v3.9", systems_file="v39g_systems.
         open_ = [m for m, v in verdict.items() if v != "win"]
         beats_out[sys_name] = {"yes": not open_, "open": open_, "verdicts": verdict}
     group_of = {c: g for g, cs in gates.INPUT_GROUPS.items() for c in cs}
-    group_of.update({"rh_max_overnight": "moisture", "wet_pct": "moisture", "tree_stress": "vegetation", "years_since_fire": "fire history"})
+    group_of.update({"rh_max_overnight": "moisture", "wet_pct": "moisture", "tree_stress": "vegetation", "years_since_fire": "fire history",
+                     "lightning_risk": "lightning"})
     inputs = []
     for c, e in weights["inputs"].items():
         name, desc, src = V39_INPUTS[c]
@@ -244,7 +247,7 @@ def build_v39(src_dir, out_path=OUT, version="v3.9", systems_file="v39g_systems.
         "oof": {"large_fires": weights.get("large_fires"), "rows": weights.get("rows"), "wins": wins, "total": total, "open": ties,
                 "fs": {m: next(iter(systems.values()))[m]["FireScope"] for m in PROB_MEASURES},
                 "best_system_auroc": max(s["AUROC"]["system"] for s in systems.values())},
-        "red_flag": {**rf, "morning": "2021-2023 morning-time comparison not yet re-scored (lightning trial D36 was rejected)"},
+        "red_flag": {**rf, "morning": "2021-2023 morning-time comparison not yet re-scored with v3.15's lightning part"},
         "beats_note": ("Probability and ranking measures (AUROC, PR-AUC, precision at the riskiest 1 %, Brier skill, log loss) are judged "
                        "on 20 years of fires the model never trained on, the release's primary evidence; capture, CSI, Heidke skill, lift and "
                        "false-alarm ratio on the locked 2024-2025 test; Red Flag Warnings at their own alarm rate on the locked test, plus the "
@@ -262,12 +265,13 @@ def build_v39(src_dir, out_path=OUT, version="v3.9", systems_file="v39g_systems.
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--v39", metavar="DIR", help="build the v3.9 card from DIR/v39_weights.json, v39g_systems.json, v39g_gates.json")
-    for a in ("--eval", "--earned", "--data", "--artifact", "--version", "--systems", "--gates", "--drop"):
+    for a in ("--eval", "--earned", "--data", "--artifact", "--version", "--systems", "--gates", "--drop", "--weights"):
         ap.add_argument(a)
     a = ap.parse_args()
     if a.v39:
         build_v39(a.v39, version=a.version or "v3.9", systems_file=a.systems or "v39g_systems.json",
-                  gates_file=a.gates or "v39g_gates.json", drop=tuple(x for x in (a.drop or "").split(",") if x))
+                  gates_file=a.gates or "v39g_gates.json", drop=tuple(x for x in (a.drop or "").split(",") if x),
+                  weights_file=a.weights or "v39_weights.json")
     else:
         if not all((a.eval, a.earned, a.data, a.artifact, a.version)):
             ap.error("--eval, --earned, --data, --artifact and --version are required without --v39")
