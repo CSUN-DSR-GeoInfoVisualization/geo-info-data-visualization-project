@@ -469,6 +469,8 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
                   <AboutItem
                     name="FireScope v3.16 Risk Model (active)"
                     description="v3.16 (live since 2026-12-02) is v3.15 without the heat family (air temperature, temperature vs normal and peak drying power). Measured as a family, with a correction for testing 8 families at once, heat made rankings of unseen fires worse, so the model learned noise from it; fuel moisture and drought, vegetation, terrain, fire history and lightning each clearly earn their weight. Like v3.15 it asks which places burn, which day at a place and whether a start grows past 1,000 acres (v3.10's three-part model, mapped to v3.7's probability level and averaged 50/50 with v3.7), plus a separate lightning part trained only on lightning-caused large fires, combined as the chance that either kind of fire starts. Lightning risk today is known by 6 AM: the NOAA Storm Prediction Center's morning thunderstorm outlook plus thunder at nearby airport stations in the 3 days before, calibrated to satellite lightning (GOES GLM). It reads 25 inputs, each from at least two sources. Judged against the live v3.15 on the same rows, it won ranking and log loss across 20 years of unseen fires and lost nothing on the 2026 season, the fresh locked test. Across 20 years it wins 34 of 35 comparisons against ERC, Burning Index, 100- and 1000-hour fuel moisture, Fosberg, Hot-Dry-Windy and NWS Red Flag Warnings. Still open: raw PR-AUC against the Burning Index is a tie, and the 6 AM Red Flag comparison for 2021-23 is being re-scored. v3.15 stays on the server as the rollback."
+                    badge="ML model"
+                    tone="red"
                   />
                   <AboutItem
                     name="v3.4 Risk Model (fallback)"
@@ -630,7 +632,7 @@ function AboutItem({ name, description, badge, tone }: {
   badge: string;
   tone: keyof typeof TONES;
 }) {
-  const t = TONES[tone];
+  const t = TONES[tone] ?? TONES.gray;  // 2026-12-02: a card that lost its tone crashed the whole About tab
   return (
     <div className="fs-set-pad">
       <div className="flex flex-wrap items-center gap-2 mb-1">
