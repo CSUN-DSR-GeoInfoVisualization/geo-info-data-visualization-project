@@ -223,13 +223,21 @@ def rank(items: list[dict], category: str, now: datetime | None = None, always: 
 
 def _run(src):
     key, fn = src
-    try:
-        items = fn()
-        _last_good[key] = items
-        return items, None
-    except Exception as e:
-        logger.warning("topical news source %s failed: %s (serving its last good items)", key, type(e).__name__)
-        return _last_good.get(key, []), key
+    for attempt in (1, 2):
+        try:
+            items = fn()
+            _last_good[key] = items
+            return items, None
+        except Exception as e:
+            code = getattr(getattr(e, "response", None), "status_code", None)
+            if attempt == 1 and code in (429, 500, 502, 503, 504):  # rate limit / gateway blip: one retry
+                time.sleep(3)
+                continue
+            # the status code says whether it is a rate limit (429), a block (403) or an outage (5xx): 2026-12-01
+            # OpenAlex failed from the server only and the log could not tell which
+            logger.warning("topical news source %s failed: %s%s (serving its last good items)", key, type(e).__name__,
+                           f" {code}" if code else "")
+            return _last_good.get(key, []), key
 
 
 def get_topical(category: str, force: bool = False) -> list[dict]:
