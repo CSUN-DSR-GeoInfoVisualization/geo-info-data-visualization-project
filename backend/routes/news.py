@@ -119,9 +119,9 @@ _NEWS_MEM: dict = {"t": 0.0, "merged": None}
 NEWS_MERGE_TTL_S = 120  # every request used to re-run the DB sync + merge (~0.5 s); the list changes slowly
 
 
-def _merged_news(now):
+def _merged_news(now, force=False):
     import time as _t
-    if _NEWS_MEM["merged"] is not None and _t.time() - _NEWS_MEM["t"] < NEWS_MERGE_TTL_S:
+    if not force and _NEWS_MEM["merged"] is not None and _t.time() - _NEWS_MEM["t"] < NEWS_MERGE_TTL_S:
         return _NEWS_MEM["merged"]
     primary_live = get_articles_cached()
     fallback_raw = get_fallback_articles_cached()
@@ -138,3 +138,31 @@ def _merged_news(now):
     merged = _merge_fire_news_90d(primary, fallback, now, day90)
     _NEWS_MEM.update(t=_t.time(), merged=merged)
     return merged
+
+
+_NEWS_WARMER = {"started": False}
+
+
+def start_news_warmer(app):
+    """No cold News page (owner, 2026-12-01): build the merged list and the Research/Safety lists at boot and
+    refresh them before they expire, so a visitor never waits on the DB sync or the outside sources."""
+    import os
+    import threading
+    import time as _t
+    if _NEWS_WARMER["started"] or os.environ.get("PYTEST_CURRENT_TEST"):
+        return
+    _NEWS_WARMER["started"] = True
+
+    def loop():
+        while True:
+            try:
+                with app.app_context():
+                    _merged_news(datetime.now(timezone.utc), force=True)
+                for cat in ("research", "safety"):
+                    c = topical._cache.get(cat)
+                    if not c or _t.time() - c["at"] > topical.CACHE_TTL_S - 1800:
+                        topical.get_topical(cat, force=True)
+            except Exception as e:  # never let the warmer die
+                logger.warning("news warmer pass failed: %s", e)
+            _t.sleep(90)
+    threading.Thread(target=loop, daemon=True, name="news-warmer").start()

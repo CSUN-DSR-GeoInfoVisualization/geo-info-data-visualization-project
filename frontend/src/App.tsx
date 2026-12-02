@@ -70,7 +70,8 @@ const PAGE_CHUNKS = [
 ];
 const WARM_DATA = ["/research/risk-by-county", "/fire-perimeters", "/evacuation-zones",
   "/calfire/incidents?inactive=false", "/history/perimeters/years", "/shelters?state=CA",
-  "/news?segment=recent&category=all&offset=0&limit=15"];  // the News page's first request, byte for byte
+  "/news?segment=recent&category=all&offset=0&limit=15",
+  "/news?segment=recent&category=research&offset=0&limit=15", "/news?segment=recent&category=safety&offset=0&limit=15"];  // the News page's first request, byte for byte
 (() => {
   if (typeof window === "undefined") return;
   const idle = (f: () => void) =>

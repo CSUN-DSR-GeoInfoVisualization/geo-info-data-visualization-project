@@ -168,6 +168,8 @@ def create_app(config_class=Config):
     if not app.config.get('TESTING'):
         from services.ops_layers import start_glm_warmer
         start_glm_warmer()
+        from routes.news import start_news_warmer
+        start_news_warmer(app)  # no cold News page after a deploy
 
     # Safety net: no response body may carry a secret query parameter (the paid Open-Meteo key travels as
     # ?apikey=; an error string that quotes a request URL would publish it).

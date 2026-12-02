@@ -247,16 +247,17 @@ def _run(src):
         return _last_good.get(key, []), key
 
 
-def get_topical(category: str) -> list[dict]:
-    """Ranked research/safety items, cached 6 h. Never raises."""
+def get_topical(category: str, force: bool = False) -> list[dict]:
+    """Ranked research/safety items, cached 6 h. Never raises. force: refresh now (the boot/background
+    warmer), while visitors keep getting the previous list."""
     if category not in WINDOW_DAYS:
         return []
     c = _cache.get(category)
-    if c and time.time() - c["at"] < CACHE_TTL_S:
+    if c and not force and time.time() - c["at"] < CACHE_TTL_S:
         return c["items"]
     with _lock:
         c = _cache.get(category)
-        if c and time.time() - c["at"] < CACHE_TTL_S:
+        if c and not force and time.time() - c["at"] < CACHE_TTL_S:
             return c["items"]
         try:
             with ThreadPoolExecutor(max_workers=6) as pool:

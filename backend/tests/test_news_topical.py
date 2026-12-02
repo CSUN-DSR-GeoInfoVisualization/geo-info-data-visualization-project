@@ -161,3 +161,12 @@ def test_news_safety_tab_never_500s(monkeypatch, client):
     monkeypatch.setattr(topical, "_sources", lambda c: (_ for _ in ()).throw(RuntimeError("boom")))
     r = client.get("/api/news?category=safety")
     assert r.status_code == 200 and r.get_json()["items"] == []
+
+
+def test_get_topical_force_refreshes_while_cache_is_fresh(monkeypatch):
+    """2026-12-01: the news warmer refreshes before expiry; visitors never pay the outside fetch."""
+    calls = _mock(monkeypatch)
+    topical._cache.clear()
+    topical.get_topical("research"); n = len(calls)
+    topical.get_topical("research"); assert len(calls) == n          # cached
+    topical.get_topical("research", force=True); assert len(calls) > n  # forced refresh
