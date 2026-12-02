@@ -71,11 +71,11 @@ def _merge_fire_news_90d(
 
 
 def _topical_tab(category: str, merged: list[dict], now: datetime) -> list[dict]:
-    """Research/Safety: feed items already in the category (the feeds keep 90 days) plus
-    services/fire_news/topical.py items (up to 730 / 365 days), ranked by topic score then recency."""
-    feed = [a for a in merged if a.get("category") == category]
-    # feed items must meet the same relevance bar (2026-12-01: an LASD evacuation alert topped Safety)
-    return topical.rank(feed + topical.get_topical(category), category, now)
+    """Research/Safety: services/fire_news/topical.py items only (up to 730 / 365 days), ranked by topic
+    score then recency. `merged` is unused here; the signature matches the other tabs' path."""
+    # topical sources only: incident alerts (even evacuation ones) belong in Breaking/Updates, not Safety/Research
+    # (2026-12-01: an LASD evacuation alert kept topping Safety even after the relevance bar)
+    return topical.rank(topical.get_topical(category), category, now)
 
 
 @news_bp.route("/news", methods=["GET"])
