@@ -49,6 +49,9 @@ def _arcgis_get(url: str, params: dict) -> list:
         try:
             r = http_requests.get(url, params={**params, 'f': 'geojson', 'outSR': '4326'},
                                   timeout=TIMEOUT, headers=HEADERS)
+            if r.status_code in (502, 503, 504) and attempt == 1:  # FEMA's gateway blips (3x 502 on 2026-12-01)
+                time.sleep(2)
+                continue
             break
         except (http_requests.Timeout, http_requests.ConnectionError):
             if attempt == 2:
