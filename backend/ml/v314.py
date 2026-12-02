@@ -29,13 +29,30 @@ B = "/home/cohedo/firescope_backfill"
 # fires + random spots, a fire-enriched subset, and inflated every probability ~10x (slope 0.78; 1e-4 -> 7e-4).
 # A real-population calibration needs the labelled tile log (D13c); until then, no extra calibration: v3.15 = v3.14
 # without FWD3 (the v3.12 design under FWD1 judging on the 2026 window). Second look at the 2026 window.
-NO_CAL = os.environ.get("V315") == "1" or os.environ.get("V316") == "1"
+V317 = os.environ.get("V317") == "1"
+NO_CAL = os.environ.get("V315") == "1" or os.environ.get("V316") == "1" or V317
 # v3.16 (pre-registered 2026-12-02 11:15 PST after F2: the heat family is over-fitted after Bonferroni correction):
 # v3.15 minus the heat family in the case-crossover half (the v3.7 half and the lightning part unchanged), judged
 # against the LIVE v3.15 (its saved OOF and 2026-locked predictions on the same rows). 3rd look at the 2026 window.
-V316 = os.environ.get("V316") == "1"
+V316 = os.environ.get("V316") == "1" or V317  # v3.17 keeps v3.16's heat removal
 EXTRA_DROP = ("air_temp_encoded", "temp_anom", "vpd_max_event") if V316 else ()
-TAG = "v316" if V316 else "v315" if NO_CAL else "v314"
+# v3.17 (F5, pre-registered 2026-12-02 14:00 PST): v3.16 + two dry-thunderstorm inputs in the lightning part, both +1:
+# SPC fire-weather dry-thunder level (2014+, blank before) and our own (SPC thunder level x day-minimum-RH dryness).
+# Incumbent = the live v3.16's saved predictions; development OOF judged on 2014+ rows only (lesson 19). 4th 2026 look.
+TAG = "v317" if V317 else "v316" if V316 else "v315" if NO_CAL else "v314"
+if V317:
+    LIGHT = list(LIGHT) + [("spc_dry_thunder", 1), ("own_dry_thunder", 1)]
+
+
+def add_dry(t):
+    """F5 inputs for a frame that already has lightning_risk's sources (lat, lon, acq_date, rh_min_event)."""
+    from ml import thunder_risk as R
+    t["spc_dry_thunder"] = R.spc_dry_thunder(t)
+    x = pd.read_csv(f"{B}/x_v311c_merged.csv")
+    k = lambda f_: list(zip(pd.to_numeric(f_["lat"]).round(4), pd.to_numeric(f_["lon"]).round(4), f_["acq_date"].astype(str).str[:10]))
+    cat = pd.Series(x["spc_category"].values, index=pd.MultiIndex.from_tuples(k(x))).groupby(level=[0, 1, 2]).first()
+    t["own_dry_thunder"] = R.own_dry_thunder(cat.reindex(k(t)).values, t["rh_min_event"])
+    return t
 lg = lambda q: np.log(np.clip(q, 1e-12, 1 - 1e-12) / (1 - np.clip(q, 1e-12, 1 - 1e-12))).reshape(-1, 1)
 natural = lambda t: t["fpa_cause"].astype(str).str.contains("Natural").values if "fpa_cause" in t else np.zeros(len(t), bool)
 
@@ -89,6 +106,8 @@ def main():
     _, p37 = _oof(("v3.7 recipe", [], PATHS))
     ph = blend_oof(dev, s, p37)
     dev = dev.copy(); dev["lightning_risk"] = lightning_risk(dev)
+    if V317:
+        dev = add_dry(dev)
     g, y, w = dev["_grp"].values, dev["large_start"].values, T._population_weights(dev)
     ct, ev = dev["control_type"].fillna("").values, ev_of(dev)
     pl = np.full(len(dev), np.nan)
@@ -102,9 +121,11 @@ def main():
     if NO_CAL:
         p = raw
     res["FWD3 Platt"] = {"slope": float(cal.coef_[0][0]), "intercept": float(cal.intercept_[0])}
-    if V316:  # the incumbent is the live v3.15 (same rows, same split)
-        z15 = np.load(f"{B}/v315_oof.npz"); assert (z15["idx"] == idx).all(); ph = z15["p"]
+    if V316:  # the incumbent is the live model (v3.15 for v3.16, v3.16 for v3.17), same rows, same split
+        z15 = np.load(f"{B}/{'v316' if V317 else 'v315'}_oof.npz"); assert (z15["idx"] == idx).all(); ph = z15["p"]
     m = ~np.isnan(p) & ~np.isnan(ph)
+    if V317:  # lesson 19: the dry-thunder categories exist from 2014 only
+        m &= dev["acq_date"].astype(str).str[:4].values >= "2014"
     res["OOF vs v3.10"] = head_to_head(p[m], ph[m], y[m], w[m], ct[m], events=ev[m])
     print("rows", len(dev), "| large", int(y.sum()), "| lightning large", int(((y == 1) & natural(dev)).sum()),
           "| Platt", res["FWD3 Platt"], flush=True)
@@ -136,13 +157,15 @@ def main():
     p310 = 0.5 * p39q + 0.5 * p37t                                     # the shipped v3.10 blend, retrained
     for t in (dv, test):
         t["lightning_risk"] = lightning_risk(t)
+        if V317:
+            add_dry(t)
     plt = light_model(dv)(test)
     pt = pd.Series(cal.predict_proba(lg(1 - (1 - p310) * (1 - plt)))[:, 1], index=test.index)
     if NO_CAL:
         pt = pd.Series(1 - (1 - p310) * (1 - plt), index=test.index)
     yt, wt, ctt, evt = test["large_start"].values, T._population_weights(test), test["control_type"].fillna("").values, ev_of(test)
     if V316:  # compare against the live v3.15's 2026 predictions, not the retrained v3.10
-        z15 = np.load(f"{B}/v315_locked_pred.npz"); assert (z15["idx"] == test.index.values).all(); p310 = z15["p"]
+        z15 = np.load(f"{B}/{'v316' if V317 else 'v315'}_locked_pred.npz"); assert (z15["idx"] == test.index.values).all(); p310 = z15["p"]
     res["rows (locked 2026 + region)"] = {"rows": int(len(test)), "large starts": int(yt.sum())}
     rep = T._report(test, pt, "large_start", cols39 + ["lightning_risk"], ref_train=(dv, "large_start"), w=wt, w_train=w)
     fails = [f for f in rep["failures"] if not any(k in f for k in ("rows in", "tier(s) hold", "fire rate does not rise"))]
