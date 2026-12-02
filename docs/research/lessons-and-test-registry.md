@@ -40,6 +40,7 @@ measured on held-out data; nothing here is estimated.
 | 13 | Test-harness bugs. A wrapper missed `_fit`'s fifth argument (D18). A patched `_fit` produced NaN predictions (D18b, D26). Functions were appended below `__main__` (D17). | Crashes, or empty and NaN predictions. | Switch input lists per variant (as D16 does) rather than patching `_fit`. Launch long jobs only after a one-fold smoke test. |
 
 ---
+| 19 | D36 lightning (GOES GLM flashes within 25 km, 2018+ only, blank before) helped the established comparison (AUROC +0.003 to +0.011) but lost on all rows including same-place-other-day controls (AUROC −0.013 to −0.007) and on Brier skill: the blank-before-2018 pattern lets the model learn "row is 2018+", which the day comparison punishes. Its year correlation (0.079) passed the lesson-15 check. | An input filled for under half the years (23.8 % here). | Gate: an input available for only part of the years is trialled on the years it covers (train and score on that span), or enters only a part whose controls share its years; never as a blank-before column across all years. |
 
 ## B. Test registry
 
