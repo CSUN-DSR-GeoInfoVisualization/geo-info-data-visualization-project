@@ -165,7 +165,8 @@ def test_override_saves_all_model_inputs(client):
     auth_headers = {'Authorization': f'Bearer {token}'}
     full = {m["key"]: (m["min"] + m["max"]) / 2 for m in v35.what_if_meta()}
     r = client.post("/api/overrides", headers=auth_headers,
-                    json={"scope": "county", "zone_id": "Alameda", "zone_name": "Alameda", "lat": 37.6, "inputs": full})
+                    json={"scope": "county", "zone_id": "Alameda", "zone_name": "Alameda", "lat": 37.6, "inputs": full,
+                          "features": {"evi": 0.2, "air_temp_encoded": 14300, "wind": 3, "humidity": 40, "elevation": 100, "kbdi": 300}})
     assert r.status_code == 200, r.get_json()
     body = r.get_json()
     assert body["inputs"]["gust_event"] == full["gust_event"] and body["lat"] == 37.6

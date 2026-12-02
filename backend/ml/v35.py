@@ -388,7 +388,7 @@ def raw_grid(date, get_feature, fuel=None, power=None):
 
 
 LIVE_SWITCH = os.path.join(_MODELS, "live_model.json")
-CASE_CROSSOVER = ("v3.9", "v3.10", "v3.15")  # v3.15 = v3.10 + lightning part (same code path)
+CASE_CROSSOVER = ("v3.9", "v3.10", "v3.15", "v3.16")  # v3.15 = v3.10 + lightning part (same code path)
 
 
 def live_model(date):

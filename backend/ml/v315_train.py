@@ -23,7 +23,9 @@ MODELS = os.path.join(os.path.dirname(__file__), "models")
 
 
 def main():
-    art = joblib.load(os.path.join(MODELS, "v310_ab.pkl"))
+    base = os.environ.get("BASE_ARTIFACT", os.path.join(MODELS, "v310_ab.pkl"))  # v3.16: the case-crossover half minus heat
+    version = os.environ.get("VERSION", "v3.15")
+    art = joblib.load(base)
     weights = art["weights"]
     add = v39.training_add_fn()
     d = pd.read_csv(f"{B}/merged_v38.csv", low_memory=False, dtype={"lat": str, "lon": str})
@@ -46,15 +48,15 @@ def main():
     region = gates.region_of(ctrl["lat"].values, pd.to_numeric(ctrl["elevation"]).values)
     clim = {r: np.percentile(p[region == r], np.arange(101)).tolist() for r in np.unique(region)}
     fitted, cols = pl_of.model, pl_of.cols
-    meta = {**art["meta"], "version": "v3.15", "kind": "case_crossover+lightning", "trained_at": dt.datetime.now().isoformat(timespec="seconds"),
+    meta = {**art["meta"], "version": version, "kind": "case_crossover+lightning", "trained_at": dt.datetime.now().isoformat(timespec="seconds"),
             "lightning": {"inputs": cols, "formula": "1 - (1 - P_v3.10)(1 - P_L)", "target": "large lightning-caused starts (FPA Natural)",
                           "sources": ["NOAA SPC Day-1 categorical outlook issued before 14:00 UTC (IEM archive/API)",
                                       "IEM ASOS thunder (wxcodes TS) at 118 thunder-capable stations, 3 UTC days before"],
                           "rows": int(len(a)), "lightning_starts": int(((a["large_start"] == 1) & a["fpa_cause"].astype(str).str.contains("Natural")).sum())},
-            "base_artifact": "v310_ab.pkl", "climatology_rows": {r: int((region == r).sum()) for r in clim}}
+            "base_artifact": os.path.basename(base), "climatology_rows": {r: int((region == r).sum()) for r in clim}}
     out = {**art, "climatology": clim, "meta": meta,
            "lightning": {"model": fitted, "cols": cols, "calib": {"coef": calib["coef"], "intercept": calib["intercept"]}}}
-    joblib.dump(out, os.path.join(MODELS, "v315_ab.pkl"), compress=3)
+    joblib.dump(out, os.path.join(MODELS, os.environ.get("OUT_NAME", "v315_ab.pkl")), compress=3)
     print(json.dumps({k: v for k, v in meta.items() if k not in ("cols", "parts")}, indent=1, default=str))
 
 
