@@ -12,7 +12,7 @@ def scan_cells(nst, ncr, dvl, min_dbz=45):
     """Three metpy Level3File objects of one scan -> list of (lat, lon, max_dbz, vil, id) for cells >= 45 dBZ
     (min_dbz=None keeps every cell, for parity checks)."""
     out = []
-    if not nst.sym_block:
+    if not getattr(nst, "sym_block", None):  # MetPy omits the block when a scan has no storms
         return out
     g = ncr.sym_block[0][0]; R = ncr.map_data(np.asarray(g["data"]))
     v = dvl.sym_block[0][0]; V = dvl.map_data(np.asarray(v["data"]))
