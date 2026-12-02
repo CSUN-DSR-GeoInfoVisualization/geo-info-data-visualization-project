@@ -178,6 +178,7 @@ def test_arcgis_get_retries_once_on_timeout(monkeypatch):
     calls = {"n": 0}
 
     class R:
+        status_code = 200
         def raise_for_status(self): pass
         def json(self): return {"features": [{"x": 1}]}
 
@@ -189,3 +190,18 @@ def test_arcgis_get_retries_once_on_timeout(monkeypatch):
     monkeypatch.setattr(S.http_requests, "get", flaky)
     monkeypatch.setattr(S.time, "sleep", lambda s: None)
     assert S._arcgis_get("https://example", {}) == [{"x": 1}] and calls["n"] == 2
+
+
+def test_arcgis_get_retries_once_on_a_gateway_error(monkeypatch):
+    """2026-12-01: FEMA's gateway answered 502 three times in a day; one retry now."""
+    from routes import shelters as S
+    seq = [502, 200]
+
+    class R:
+        def __init__(self, code): self.status_code = code
+        def raise_for_status(self):
+            if self.status_code >= 400: raise RuntimeError(self.status_code)
+        def json(self): return {"features": [{"ok": 1}]}
+    monkeypatch.setattr(S.http_requests, "get", lambda *a, **k: R(seq.pop(0)))
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    assert S._arcgis_get("https://example", {}) == [{"ok": 1}] and seq == []

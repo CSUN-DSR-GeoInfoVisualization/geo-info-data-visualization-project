@@ -41,7 +41,6 @@ MAX_ITEMS = 60
 
 GNEWS_RSS = "https://news.google.com/rss/search"
 OPENALEX = "https://api.openalex.org/works"
-ARXIV = "https://export.arxiv.org/api/query"
 
 # term -> weight; matched case-insensitively on word boundaries in title + summary
 FIRE_WORDS = ("wildfire", "wildfires", "wildland fire", "bushfire", "forest fire", "fire weather", "fire danger",
@@ -82,8 +81,6 @@ QUERIES = {
 }
 OPENALEX_SEARCHES = ["wildfire machine learning prediction", "wildfire risk forecasting",
                      "fire danger rating fuel moisture", "satellite active fire detection", "wildfire spread prediction"]
-ARXIV_QUERY = ('abs:wildfire AND (abs:"machine learning" OR abs:"deep learning" OR abs:prediction '
-               'OR abs:forecasting OR abs:satellite)')
 # Official guidance pages: link-checked (HTTP 200) on REVIEWED; published_at = that review date.
 REVIEWED = "2026-12-01"
 EVERGREEN = [
@@ -171,18 +168,6 @@ def _openalex(search):
     return out
 
 
-def _arxiv():
-    r = requests.get(ARXIV, params={"search_query": ARXIV_QUERY, "sortBy": "submittedDate", "sortOrder": "descending",
-                                    "max_results": 30}, headers=UA, timeout=TIMEOUT)
-    r.raise_for_status()
-    out = []
-    for e in feedparser.parse(r.content).entries:
-        pub = datetime(*e.published_parsed[:6], tzinfo=timezone.utc) if e.get("published_parsed") else None
-        if e.get("link") and e.get("title"):
-            out.append(_item("research", re.sub(r"\s+", " ", e["title"]), e["link"], pub, "arXiv", e.get("summary"), "arxiv"))
-    return out
-
-
 def _evergreen():
     pub = datetime.fromisoformat(REVIEWED).replace(tzinfo=timezone.utc)
     items = []
@@ -197,7 +182,7 @@ def _sources(category):
     srcs = [(f"gnews:{category}:{q}", (lambda q=q: _gnews(category, q))) for q in QUERIES[category]]
     if category == "research":
         srcs += [(f"openalex:{s}", (lambda s=s: _openalex(s))) for s in OPENALEX_SEARCHES]
-        srcs.append(("arxiv", _arxiv))
+        # no arXiv: it answers HTTP 403 to our server (11 failures 2026-12-01); OpenAlex already indexes arXiv preprints
     return srcs
 
 

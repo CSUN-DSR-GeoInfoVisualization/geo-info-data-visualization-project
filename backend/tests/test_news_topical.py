@@ -47,7 +47,7 @@ OPENALEX = {"results": [{"id": "https://openalex.org/W1", "doi": "https://doi.or
                          "abstract_inverted_index": {"We": [0], "predict": [1], "wildfire": [2]}}]}
 
 
-def _mock(monkeypatch, gnews=True, openalex=True, arxiv=False):
+def _mock(monkeypatch, gnews=True, openalex=True):
     calls = []
 
     def get(url, params=None, headers=None, timeout=None, **kw):
@@ -62,10 +62,6 @@ def _mock(monkeypatch, gnews=True, openalex=True, arxiv=False):
             if not openalex:
                 raise requests.ConnectionError("down")
             return _R(body=OPENALEX)
-        if url == topical.ARXIV:
-            if not arxiv:
-                return _R(status=403)
-            return _R(content=b"<feed xmlns='http://www.w3.org/2005/Atom'></feed>")
         raise AssertionError(url)
     monkeypatch.setattr(topical.requests, "get", get)
     return calls
@@ -100,7 +96,6 @@ def test_research_ranks_topical_items_and_drops_incidents(monkeypatch, caplog):
     keys = {"id", "title", "summary", "url", "published_at", "category", "source_bucket", "source_label", "is_breaking"}
     assert all(keys <= set(i) and i["category"] == "research" for i in items)
     assert items[0]["source_label"] == "Phys.org" and not items[0]["title"].endswith("Phys.org")
-    assert any("arxiv" in r.message for r in caplog.records)  # a failed source is logged, the rest served
 
 
 def test_safety_window_dedupe_california_first_and_evergreen(monkeypatch):
@@ -170,3 +165,11 @@ def test_get_topical_force_refreshes_while_cache_is_fresh(monkeypatch):
     topical.get_topical("research"); n = len(calls)
     topical.get_topical("research"); assert len(calls) == n          # cached
     topical.get_topical("research", force=True); assert len(calls) > n  # forced refresh
+
+
+def test_a_failed_source_is_logged_and_the_rest_served(monkeypatch, caplog):
+    _mock(monkeypatch, openalex=False)
+    topical._cache.clear()
+    items = topical.get_topical("research")
+    assert items and all(i["provenance"] != "openalex" for i in items)
+    assert any("openalex" in r.message for r in caplog.records)
