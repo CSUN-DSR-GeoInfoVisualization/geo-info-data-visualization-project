@@ -41,6 +41,7 @@ MAX_ITEMS = 60
 
 GNEWS_RSS = "https://news.google.com/rss/search"
 OPENALEX = "https://api.openalex.org/works"
+CROSSREF = "https://api.crossref.org/works"
 
 # term -> weight; matched case-insensitively on word boundaries in title + summary
 FIRE_WORDS = ("wildfire", "wildfires", "wildland fire", "bushfire", "forest fire", "fire weather", "fire danger",
@@ -168,6 +169,24 @@ def _openalex(search):
     return out
 
 
+def _crossref(search):
+    """Second paper source (2026-12-01: OpenAlex answers HTTP 429 to the server's shared IP). Free, no key."""
+    since = (datetime.now(timezone.utc) - timedelta(days=WINDOW_DAYS["research"])).date()
+    r = requests.get(CROSSREF, params={"query": search, "filter": f"from-pub-date:{since},type:journal-article",
+                                       "rows": 15, "sort": "relevance",
+                                       "select": "DOI,title,issued,container-title,abstract"}, headers=UA, timeout=TIMEOUT)
+    r.raise_for_status()
+    out = []
+    for w in r.json().get("message", {}).get("items", []):
+        title = (w.get("title") or [""])[0]
+        parts = ((w.get("issued") or {}).get("date-parts") or [[None]])[0]
+        pub = datetime(parts[0], (parts[1] if len(parts) > 1 else 1), (parts[2] if len(parts) > 2 else 1), tzinfo=timezone.utc) if parts and parts[0] else None
+        if w.get("DOI") and title:
+            out.append(_item("research", title, f"https://doi.org/{w['DOI']}", pub, (w.get("container-title") or ["Crossref"])[0],
+                             w.get("abstract"), "crossref"))  # _item strips the JATS tags from the abstract
+    return out
+
+
 def _evergreen():
     pub = datetime.fromisoformat(REVIEWED).replace(tzinfo=timezone.utc)
     items = []
@@ -182,6 +201,7 @@ def _sources(category):
     srcs = [(f"gnews:{category}:{q}", (lambda q=q: _gnews(category, q))) for q in QUERIES[category]]
     if category == "research":
         srcs += [(f"openalex:{s}", (lambda s=s: _openalex(s))) for s in OPENALEX_SEARCHES]
+        srcs += [(f"crossref:{s}", (lambda s=s: _crossref(s))) for s in OPENALEX_SEARCHES]
         # no arXiv: it answers HTTP 403 to our server (11 failures 2026-12-01); OpenAlex already indexes arXiv preprints
     return srcs
 
