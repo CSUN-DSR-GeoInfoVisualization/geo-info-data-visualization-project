@@ -168,6 +168,8 @@ V39_INPUTS = {
     "rh_max_overnight": ("Overnight humidity recovery", "How damp the air got overnight; when it stays dry, fuels never recover before the next afternoon.", "gridMET and ERA5-Land (training); NOAA RTMA and Open-Meteo (live)"),
     "wet_pct": ("Last winter's rain vs normal", "October to April rain compared with normal; a wet winter grows grass that becomes fuel, a dry one leaves shrubs stressed.", "gridMET and PRISM"),
     "lightning_risk": ("Lightning risk today", "Chance of lightning near the spot today, known by 6 AM: the NOAA Storm Prediction Center's morning thunderstorm outlook plus thunder reported by nearby airport stations in the 3 days before. Drives v3.15's separate lightning part, trained only on lightning-caused large fires.", "NOAA SPC Day-1 outlook and IEM ASOS station thunder (Iowa Environmental Mesonet), calibrated to GOES GLM lightning"),
+    "spc_dry_thunder": ("Dry thunderstorms forecast", "The NOAA Storm Prediction Center's morning fire-weather outlook: none, isolated or scattered dry thunderstorms at the spot (lightning with little rain, the case Red Flag Warnings flag). Exists from 2014; blank before. Weight measured together with the next input.", "NOAA SPC Day-1 fire weather outlook (Iowa Environmental Mesonet), issued before 14:00 UTC"),
+    "own_dry_thunder": ("Thunder on a dry day", "Our own dry-thunder signal: the morning thunderstorm-outlook level times how dry the day's lowest humidity is (full at 10 % or below, none at 40 % or above). Weight measured together with the previous input.", "NOAA SPC Day-1 thunderstorm outlook x lowest humidity (RTMA, ERA5, MERRA-2)"),
     "tree_stress": ("Stressed or dying trees", "Share of forest within 1 km hit by insects, disease or drought over the past 5 years; dead trees are dry fuel.", "USFS LCMS and USFS aerial detection survey"),
 }
 PROB_MEASURES = ("AUROC", "PR-AUC", "precision top 1%", "Brier skill", "log loss")
@@ -229,7 +231,7 @@ def build_v39(src_dir, out_path=OUT, version="v3.9", systems_file="v39g_systems.
         beats_out[sys_name] = {"yes": not open_, "open": open_, "verdicts": verdict}
     group_of = {c: g for g, cs in gates.INPUT_GROUPS.items() for c in cs}
     group_of.update({"rh_max_overnight": "moisture", "wet_pct": "moisture", "tree_stress": "vegetation", "years_since_fire": "fire history",
-                     "lightning_risk": "lightning"})
+                     "lightning_risk": "lightning", "spc_dry_thunder": "lightning", "own_dry_thunder": "lightning"})
     inputs = []
     for c, e in weights["inputs"].items():
         name, desc, src = V39_INPUTS[c]

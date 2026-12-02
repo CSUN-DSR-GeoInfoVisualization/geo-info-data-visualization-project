@@ -4,6 +4,21 @@ All notable changes to FireScope are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The authoritative working notes live in
 [`docs/SESSION_HANDOFF.md`](docs/SESSION_HANDOFF.md).
 
+## [3.17] — 2026-12-02 (promoted by the gate ratchet; [`v3.17-stable`](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.17-stable))
+
+- v3.16 plus two dry-thunderstorm inputs in the lightning part: the NOAA SPC Day-1 fire-weather outlook's
+  dry-thunderstorm level (isolated / scattered; categories exist from 2014, blank before) and our own
+  signal, the SPC thunderstorm-outlook level times the day's lowest-humidity dryness. 27 inputs.
+- Why: 10 of Red Flag's 19 extra 6 AM catches in 2021-23 came on one dry-lightning day (2023-08-15).
+- Judged against the live v3.16 on the same rows: 20 years (2014+) PR-AUC win, rest tie; 2026 window Brier
+  and log loss win on both tests, ranking ties; no loss; gates 1-9 pass. The pair itself is not yet proven
+  on ranking (AUROC +0.0001, CI spans 0); most of its effect comes from our own signal.
+- 6 AM Red Flag re-score (F3): 2021-23 loss -> tie (3.5 % vs 7.7 %), 2024-25 tie (14.0 % vs 11.7 %).
+- Live: the dry-thunder reader matches the backfill 180/180; a day with no qualifying outlook area counts
+  as 0, as in training.
+- Fix: the About tab crashed for every visitor from about 11:10 to 12:25 PST (a model-card rewrite dropped
+  its badge and tone); restored, and a missing tone now falls back instead of crashing.
+
 ## [3.16] — 2026-12-02 (promoted by the gate ratchet; [`v3.16-stable`](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.16-stable))
 
 - v3.15 minus the heat family (air temperature, temperature vs normal, VPD) in the case-crossover half;
