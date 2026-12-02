@@ -51,7 +51,8 @@ def _score(drop):
         _setup()
     dev, b = _D["dev"].copy(), _D["b"].copy()
     if drop:
-        dev[drop], b[drop] = np.nan, np.nan
+        cols = [drop] if isinstance(drop, str) else list(drop)
+        dev[cols], b[cols] = np.nan, np.nan
     s = _cc_scores(dev, b, _D["skip"])
     print("scored", drop or "baseline", flush=True)
     return drop, s
@@ -75,11 +76,23 @@ def _boot(s0, s1, y, w, ev, n=300, seed=0):
             "verdict": "earns its weight" if lo > 0 else "over-fitted" if hi < 0 else "not yet proven"}
 
 
-def main(out, workers=3):
+GROUPS = {  # twin groups for the v3.10 tie loop (2026-12-01): 5 inputs over-fitted alone
+    "humidity group": ("humidity", "rh_min_event", "rh_anom", "rh_max_overnight"),
+    "heat group": ("temp_anom", "air_temp_encoded", "vpd_max_event"),
+    "wind group": ("gust_event", "offshore_event", "wind"),
+    "human group": ("road_m", "built", "pop_log", "tline_m"),
+    "v3.10 candidate: drop the 5 over-fitted": ("humidity", "rh_min_event", "temp_anom", "gust_event", "road_m"),
+}
+
+
+def main(out, workers=3, groups=False):
     _setup()
     dev, cols = _D["dev"], _D["cols"]
+    variants = list(GROUPS.values()) if groups else cols
     with Pool(workers) as pool:
-        S = dict(pool.map(_score, [None] + cols))
+        S = {(k if isinstance(k, str) or k is None else tuple(k)): v for k, v in pool.map(_score, [None] + variants)}
+    if groups:
+        cols = [tuple(g) for g in GROUPS.values()]
     y, w = dev["large_start"].values, T._population_weights(dev)
     ct = dev["control_type"].fillna("").values
     ev = dev["acq_date"].astype(str).values + "|" + gates.region_of(dev["lat"].values, pd.to_numeric(dev["elevation"]).fillna(0).values)
@@ -88,11 +101,16 @@ def main(out, workers=3):
             for k, m in designs.items()}
     res = {"model": "v3.9 (case-crossover recipe, V39g inputs)", "rows": int(len(dev)),
            "large_fires": int(y.sum()), "baseline_auroc": base, "inputs": {}}
+    names = {tuple(g): n for n, g in GROUPS.items()}
     for c in cols:
         r = {k: _boot(S[None][m], S[c][m], y[m], w[m], ev[m]) for k, m in designs.items()}
+        if isinstance(c, tuple):
+            r["members"] = list(c)
+            c = names[c]
         vs = [r[k]["verdict"] for k in designs]
         r["verdict"] = "over-fitted" if "over-fitted" in vs else "earns its weight" if "earns its weight" in vs else "not yet proven"
-        r["parts"] = list(v39.PARTS.get(c, ("place", "day", "growth")))
+        if "members" not in r:
+            r["parts"] = list(v39.PARTS.get(c, ("place", "day", "growth")))
         res["inputs"][c] = r
         print(c, r["overall"]["auroc_loss"], r["which_day"]["auroc_loss"], r["verdict"], flush=True)
     json.dump(res, open(out, "w"), indent=1)
@@ -102,5 +120,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=f"{B}/v39_weights.json")
     ap.add_argument("--workers", type=int, default=3)
+    ap.add_argument("--groups", action="store_true", help="twin groups + the v3.10 candidate instead of single inputs")
     a = ap.parse_args()
-    main(a.out, a.workers)
+    main(a.out, a.workers, a.groups)
