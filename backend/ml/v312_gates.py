@@ -46,7 +46,19 @@ def main():
                                        l2_regularization=1.0, random_state=0).fit(
         dev[cols].apply(pd.to_numeric, errors="coerce").values, yl, sample_weight=T._population_weights(dev))
     pl = m.predict_proba(test[cols].apply(pd.to_numeric, errors="coerce").values)[:, 1]
-    p = pd.Series(1 - (1 - p310) * (1 - pl), index=test.index)
+    alpha = 1.0
+    if os.environ.get("V312_ALPHA") == "1":
+        # v3.12c (pre-registered 2026-12-02 08:35 PST): the locked Brier/log-loss loss sat on same-place other-day
+        # controls in the top lightning-risk fifth, so shrink the lightning part: P = 1-(1-Ph)(1-a*Pl), a in [0, 1]
+        # chosen by weighted Brier on the development years' out-of-fold scores only.
+        zo = np.load(f"{B}/v312_oof.npz"); yd = dev["large_start"].values; wd = T._population_weights(dev)
+        assert len(zo["p"]) == len(dev), "OOF rows do not match the development rows"
+        ok = ~np.isnan(zo["ph"]); pld = np.nan_to_num(zo["pl"])
+        grid = np.linspace(0, 1, 101)
+        br = [np.average((1 - (1 - zo["ph"][ok]) * (1 - a * pld[ok]) - yd[ok]) ** 2, weights=wd[ok]) for a in grid]
+        alpha = float(grid[int(np.argmin(br))])
+        print("v3.12c alpha (dev OOF Brier)", alpha, flush=True)
+    p = pd.Series(1 - (1 - p310) * (1 - alpha * pl), index=test.index)
     if os.environ.get("V312_CAL") == "1":
         # v3.12b (pre-registered 2026-12-02 08:20 PST after v3.12 lost locked Brier/log loss with day controls while
         # winning AUROC/PR-AUC): the product formula raised every probability (predicted/observed 2.11 -> 2.57).
@@ -89,7 +101,7 @@ def main():
     res["losses to v3.10"] = losses
     res["PROMOTE"] = not res["gates 1-9 failures (v3.12, locked)"] and not losses
     print("gates 1-9 failures:", res["gates 1-9 failures (v3.12, locked)"], "| losses:", losses, "| PROMOTE:", res["PROMOTE"], flush=True)
-    tag = "v312b" if os.environ.get("V312_CAL") == "1" else "v312"
+    tag = "v312c" if os.environ.get("V312_ALPHA") == "1" else "v312b" if os.environ.get("V312_CAL") == "1" else "v312"
     json.dump(res, open(f"{B}/{tag}_gates.json", "w"), indent=1, default=str)
     np.savez(f"{B}/{tag}_gates_pred.npz", p=p.values, p310=p310, pl=pl, idx=test.index.values)
 

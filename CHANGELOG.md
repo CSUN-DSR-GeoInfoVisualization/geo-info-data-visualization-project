@@ -109,6 +109,14 @@ v3.9 model ships with them when it passes the gate ratchet.
 - 2002–2005 Red Flag Warning backfill (parser gate: 84 % precision / 90 % recall so far, needs >= 90 % both).
 - Weekly 28-input training ingest is live (Mondays); new rows reach a model only through the gate ratchet.
 
+## [3.12] — 2026-12-02 (never promoted; [research release](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.12))
+
+- Lightning as its own model part: P = 1 - (1 - P_v3.10)(1 - P_lightning), the lightning part trained only
+  on large lightning-caused starts with inputs known by 06:00.
+- Beat v3.10 over 20 years out of fold (AUROC, PR-AUC, Brier, log loss) and won locked ranking with day
+  controls, but lost locked Brier and log loss with day controls; v3.12b (dev-only recalibration) and
+  v3.12c (dev-only shrink) did not change that. Drift ruled out.
+
 ## [3.11] — 2026-12-02 (never promoted; [research release](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.11))
 
 - Four attempts to add lightning as one more input, all failed: same-day lightning leaked the future at
