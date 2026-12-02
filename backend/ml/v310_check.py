@@ -17,7 +17,9 @@ from ml.measure_audit import HIGHER_BETTER, paired
 from ml.v39g_check import PATHS, blend_oof
 
 B = "/home/cohedo/firescope_backfill"
-DROP = ["humidity", "rh_min_event", "temp_anom", "gust_event", "road_m"]
+import os
+DROP = os.environ.get("V310_DROP", "humidity,rh_min_event,temp_anom,gust_event,road_m").split(",")
+TAG = os.environ.get("V310_TAG", "v310a")
 
 
 def main():
@@ -26,14 +28,14 @@ def main():
     _, s = W._score(DROP)
     idx = W._D["dev"].index.values
     T.COLS[:], T.CST[:] = cols0, cst0  # the v3.7 half must see its own 24 inputs
-    np.savez(f"{B}/v310a_recipe_scores.npz", with_=s, idx=idx)
+    np.savez(f"{B}/{TAG}_recipe_scores.npz", with_=s, idx=idx)
     dev, _ = _load(*PATHS)
     assert (dev.index.values == idx).all(), "v3.10a scores do not line up with the v3.9 check rows"
     _, p37 = _oof(("v3.7 recipe", [], PATHS))
     p = blend_oof(dev, s, p37)
     y, g, w = dev["large_start"].values, dev["_grp"].values, T._population_weights(dev)
     ev = dev["acq_date"].astype(str).values + "|" + gates.region_of(dev["lat"].values, pd.to_numeric(dev["elevation"]).fillna(0).values)
-    res = {"candidate": "v3.10a: v3.9 minus " + ", ".join(DROP)}
+    res = {"candidate": f"{TAG}: v3.9 minus " + ", ".join(DROP)}
     # head-to-head vs the live v3.9 (its own out-of-fold blend, same rows)
     z = np.load(f"{B}/v39g_oof.npz")
     assert (z["idx"] == dev.index.values).all()
@@ -59,8 +61,8 @@ def main():
     total = sum(len(res[n]) for n in names)
     res["summary"] = {"wins vs systems": wins, "of": total,
                       "losses to v3.9": [k for k, v in res["vs v3.9"].items() if v[0] == "loss"]}
-    print("v3.10a vs systems:", wins, "of", total, "| losses to v3.9:", res["summary"]["losses to v3.9"], flush=True)
-    json.dump(res, open(f"{B}/v310a_systems.json", "w"), indent=1, default=str)
+    print(TAG, "vs systems:", wins, "of", total, "| losses to v3.9:", res["summary"]["losses to v3.9"], flush=True)
+    json.dump(res, open(f"{B}/{TAG}_systems.json", "w"), indent=1, default=str)
 
 
 if __name__ == "__main__":
