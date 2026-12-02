@@ -245,6 +245,8 @@ export function FireNews() {
 
   const now = Date.now();
   const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
+  // Research and Safety are ranked by relevance to FireScope on the server, not by date (2026-12-01)
+  const ranked = selectedCategory === "research" || selectedCategory === "safety";
 
   const breakingNews = filteredArticles.filter((a) => a.is_breaking);
 
@@ -323,7 +325,7 @@ export function FireNews() {
               <span className="flex items-center gap-1">
                 <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <time dateTime={article.published_at}>
-                  {formatRelativeTime(article.published_at)} · {formatPacific(article.published_at)}
+                  {article.evergreen ? "Guide" : `${formatRelativeTime(article.published_at)} · ${formatPacific(article.published_at)}`}
                 </time>
               </span>
               <span>
@@ -520,7 +522,22 @@ export function FireNews() {
             </Card>
           )}
 
-          {showArticleList && importantRecent.length > 0 && (
+          {showArticleList && ranked && filteredArticles.length > 0 && (
+            <div className="space-y-4">
+              <div className="flex items-center gap-2">
+                <h2 className="text-lg" style={SEMIBOLD}>Most relevant to FireScope</h2>
+                <Badge variant="outline" className="text-xs">{filteredArticles.length}</Badge>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {selectedCategory === "research"
+                  ? "Studies and news on wildfire risk prediction, fire danger rating, fire weather and satellite fire detection, most relevant first."
+                  : "Evacuation readiness, defensible space, smoke and power shutoff guidance for California, most relevant first."}
+              </p>
+              {filteredArticles.map((article) => renderArticleCard(article))}
+            </div>
+          )}
+
+          {showArticleList && !ranked && importantRecent.length > 0 && (
             <div className="space-y-4">
               <div className="flex items-center gap-2">
                 <div className="rounded-lg bg-red-100" style={{ padding: 6 }}>
@@ -535,7 +552,7 @@ export function FireNews() {
             </div>
           )}
 
-          {showArticleList && last7Days.length > 0 && (
+          {showArticleList && !ranked && last7Days.length > 0 && (
             <div className="space-y-4">
               <div className="flex items-center gap-2">
                 <div className="rounded-lg bg-blue-100" style={{ padding: 6 }}>
@@ -550,7 +567,7 @@ export function FireNews() {
             </div>
           )}
 
-          {showArticleList && (olderArticles.length > 0 || hasMoreToLoad) && (
+          {showArticleList && !ranked && (olderArticles.length > 0 || hasMoreToLoad) && (
             <div className="space-y-4">
               {!showOlder ? (
                 <div className="text-center border rounded-xl bg-muted/30" style={{ padding: "24px 16px" }}>
