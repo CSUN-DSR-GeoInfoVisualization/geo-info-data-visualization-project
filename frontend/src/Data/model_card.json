@@ -1,5 +1,5 @@
 {
- "version": "v3.16",
+ "version": "v3.17",
  "beats": {
   "USFS ERC": {
    "yes": true,
@@ -132,16 +132,16 @@
   "FireScope": {
    "AUROC": 0.6933,
    "PR-AUC": 0.01202,
-   "precision top 1%": 0.0001674,
+   "precision top 1%": 0.000167,
    "fire capture top 20%": 0.4368,
-   "fire capture top 10%": 0.3055,
-   "fire capture top 3%": 0.1337,
-   "Brier skill": -0.0007242,
-   "log loss": 0.000414,
+   "fire capture top 10%": 0.3031,
+   "fire capture top 3%": 0.1289,
+   "Brier skill": -0.0007285,
+   "log loss": 0.0004144,
    "FAR top 10%": 0.9999,
-   "CSI top 10%": 9.416e-05,
-   "Heidke top 10%": 0.0001264,
-   "lift top 10%": 3.039
+   "CSI top 10%": 9.343e-05,
+   "Heidke top 10%": 0.0001249,
+   "lift top 10%": 3.016
   },
   "USFS ERC": {
    "AUROC": 0.6037,
@@ -159,16 +159,16 @@
    "fs_same_rows": {
     "AUROC": 0.6933,
     "PR-AUC": 0.01202,
-    "precision top 1%": 0.0001674,
+    "precision top 1%": 0.000167,
     "fire capture top 20%": 0.4368,
-    "fire capture top 10%": 0.3055,
-    "fire capture top 3%": 0.1337,
-    "Brier skill": -0.0007242,
-    "log loss": 0.000414,
+    "fire capture top 10%": 0.3031,
+    "fire capture top 3%": 0.1289,
+    "Brier skill": -0.0007285,
+    "log loss": 0.0004144,
     "FAR top 10%": 0.9999,
-    "CSI top 10%": 9.416e-05,
-    "Heidke top 10%": 0.0001264,
-    "lift top 10%": 3.039
+    "CSI top 10%": 9.343e-05,
+    "Heidke top 10%": 0.0001249,
+    "lift top 10%": 3.016
    }
   },
   "USFS Burning Index": {
@@ -187,16 +187,16 @@
    "fs_same_rows": {
     "AUROC": 0.6933,
     "PR-AUC": 0.01202,
-    "precision top 1%": 0.0001674,
+    "precision top 1%": 0.000167,
     "fire capture top 20%": 0.4368,
-    "fire capture top 10%": 0.3055,
-    "fire capture top 3%": 0.1337,
-    "Brier skill": -0.0007242,
-    "log loss": 0.000414,
+    "fire capture top 10%": 0.3031,
+    "fire capture top 3%": 0.1289,
+    "Brier skill": -0.0007285,
+    "log loss": 0.0004144,
     "FAR top 10%": 0.9999,
-    "CSI top 10%": 9.416e-05,
-    "Heidke top 10%": 0.0001264,
-    "lift top 10%": 3.039
+    "CSI top 10%": 9.343e-05,
+    "Heidke top 10%": 0.0001249,
+    "lift top 10%": 3.016
    }
   },
   "100h fuel moisture": {
@@ -215,16 +215,16 @@
    "fs_same_rows": {
     "AUROC": 0.6933,
     "PR-AUC": 0.01202,
-    "precision top 1%": 0.0001674,
+    "precision top 1%": 0.000167,
     "fire capture top 20%": 0.4368,
-    "fire capture top 10%": 0.3055,
-    "fire capture top 3%": 0.1337,
-    "Brier skill": -0.0007242,
-    "log loss": 0.000414,
+    "fire capture top 10%": 0.3031,
+    "fire capture top 3%": 0.1289,
+    "Brier skill": -0.0007285,
+    "log loss": 0.0004144,
     "FAR top 10%": 0.9999,
-    "CSI top 10%": 9.416e-05,
-    "Heidke top 10%": 0.0001264,
-    "lift top 10%": 3.039
+    "CSI top 10%": 9.343e-05,
+    "Heidke top 10%": 0.0001249,
+    "lift top 10%": 3.016
    }
   },
   "1000h fuel moisture": {
@@ -243,16 +243,16 @@
    "fs_same_rows": {
     "AUROC": 0.6933,
     "PR-AUC": 0.01202,
-    "precision top 1%": 0.0001674,
+    "precision top 1%": 0.000167,
     "fire capture top 20%": 0.4368,
-    "fire capture top 10%": 0.3055,
-    "fire capture top 3%": 0.1337,
-    "Brier skill": -0.0007242,
-    "log loss": 0.000414,
+    "fire capture top 10%": 0.3031,
+    "fire capture top 3%": 0.1289,
+    "Brier skill": -0.0007285,
+    "log loss": 0.0004144,
     "FAR top 10%": 0.9999,
-    "CSI top 10%": 9.416e-05,
-    "Heidke top 10%": 0.0001264,
-    "lift top 10%": 3.039
+    "CSI top 10%": 9.343e-05,
+    "Heidke top 10%": 0.0001249,
+    "lift top 10%": 3.016
    }
   },
   "Fosberg FFWI": {
@@ -271,16 +271,16 @@
    "fs_same_rows": {
     "AUROC": 0.6933,
     "PR-AUC": 0.01202,
-    "precision top 1%": 0.0001674,
+    "precision top 1%": 0.000167,
     "fire capture top 20%": 0.4368,
-    "fire capture top 10%": 0.3055,
-    "fire capture top 3%": 0.1337,
-    "Brier skill": -0.0007242,
-    "log loss": 0.000414,
+    "fire capture top 10%": 0.3031,
+    "fire capture top 3%": 0.1289,
+    "Brier skill": -0.0007285,
+    "log loss": 0.0004144,
     "FAR top 10%": 0.9999,
-    "CSI top 10%": 9.416e-05,
-    "Heidke top 10%": 0.0001264,
-    "lift top 10%": 3.039
+    "CSI top 10%": 9.343e-05,
+    "Heidke top 10%": 0.0001249,
+    "lift top 10%": 3.016
    }
   },
   "Hot-Dry-Windy": {
@@ -299,16 +299,16 @@
    "fs_same_rows": {
     "AUROC": 0.6933,
     "PR-AUC": 0.01202,
-    "precision top 1%": 0.0001674,
+    "precision top 1%": 0.000167,
     "fire capture top 20%": 0.4368,
-    "fire capture top 10%": 0.3055,
-    "fire capture top 3%": 0.1337,
-    "Brier skill": -0.0007242,
-    "log loss": 0.000414,
+    "fire capture top 10%": 0.3031,
+    "fire capture top 3%": 0.1289,
+    "Brier skill": -0.0007285,
+    "log loss": 0.0004144,
     "FAR top 10%": 0.9999,
-    "CSI top 10%": 9.416e-05,
-    "Heidke top 10%": 0.0001264,
-    "lift top 10%": 3.039
+    "CSI top 10%": 9.343e-05,
+    "Heidke top 10%": 0.0001249,
+    "lift top 10%": 3.016
    }
   },
   "NWS Red Flag Warning": {
@@ -327,12 +327,12 @@
    "fs_same_rows": {
     "AUROC": 0.6916,
     "PR-AUC": 0.01479,
-    "precision top 1%": 0.0002082,
+    "precision top 1%": 0.0002075,
     "fire capture top 20%": 0.4441,
     "fire capture top 10%": 0.2912,
     "fire capture top 3%": 0.1265,
-    "Brier skill": -0.000722,
-    "log loss": 0.0004276,
+    "Brier skill": -0.0007262,
+    "log loss": 0.000428,
     "FAR top 10%": 0.9999,
     "CSI top 10%": 9.318e-05,
     "Heidke top 10%": 0.0001218,
@@ -354,19 +354,19 @@
    "USFS Burning Index PR-AUC"
   ],
   "fs": {
-   "AUROC": 0.8292,
-   "PR-AUC": 0.001909,
-   "precision top 1%": 0.0008387,
-   "Brier skill": -0.0002714,
-   "log loss": 0.006025
+   "AUROC": 0.83,
+   "PR-AUC": 0.001911,
+   "precision top 1%": 0.0008365,
+   "Brier skill": -0.0002723,
+   "log loss": 0.006028
   },
   "best_system_auroc": 0.7052
  },
  "red_flag": {
   "alarm share": 0.0193,
-  "FireScope capture": 0.09412,
+  "FireScope capture": 0.09118,
   "reference capture": 0.06765,
-  "FireScope CSI": 0.000151,
+  "FireScope CSI": 0.0001462,
   "reference CSI": 0.0001129,
   "morning": "Fires caught before 06:00 (F3, v3.16 differences): 2021-2023 tie, 3.5 % vs Red Flag 7.7 % (event-resampled 90 % CI -10.5 to 0.0 points; was a loss at 0.7 %); 2024-2025 tie, 14.0 % vs 11.7 % (-4.2 to +7.1). Ten of Red Flag's 19 extra 2021-23 catches came on one dry-lightning day (2023-08-15)."
  },
@@ -1091,6 +1091,64 @@
     ],
     "verdict": "earns its weight"
    }
+  },
+  {
+   "key": "spc_dry_thunder",
+   "name": "Dry thunderstorms forecast",
+   "description": "The NOAA Storm Prediction Center's morning fire-weather outlook: none, isolated or scattered dry thunderstorms at the spot (lightning with little rain, the case Red Flag Warnings flag). Exists from 2014; blank before. Weight measured together with the next input.",
+   "sources": "NOAA SPC Day-1 fire weather outlook (Iowa Environmental Mesonet), issued before 14:00 UTC",
+   "group": "lightning",
+   "parts": [
+    "lightning part"
+   ],
+   "verdict": "not yet proven",
+   "overall": {
+    "auroc_loss": 0.0001,
+    "ci90": [
+     -0.0001,
+     0.0003
+    ],
+    "ci_level": 0.9,
+    "verdict": "not yet proven"
+   },
+   "which_day": {
+    "auroc_loss": 0.0,
+    "ci90": [
+     -0.0002,
+     0.0002
+    ],
+    "ci_level": 0.9,
+    "verdict": "not yet proven"
+   }
+  },
+  {
+   "key": "own_dry_thunder",
+   "name": "Thunder on a dry day",
+   "description": "Our own dry-thunder signal: the morning thunderstorm-outlook level times how dry the day's lowest humidity is (full at 10 % or below, none at 40 % or above). Weight measured together with the previous input.",
+   "sources": "NOAA SPC Day-1 thunderstorm outlook x lowest humidity (RTMA, ERA5, MERRA-2)",
+   "group": "lightning",
+   "parts": [
+    "lightning part"
+   ],
+   "verdict": "not yet proven",
+   "overall": {
+    "auroc_loss": 0.0001,
+    "ci90": [
+     -0.0001,
+     0.0003
+    ],
+    "ci_level": 0.9,
+    "verdict": "not yet proven"
+   },
+   "which_day": {
+    "auroc_loss": 0.0,
+    "ci90": [
+     -0.0002,
+     0.0002
+    ],
+    "ci_level": 0.9,
+    "verdict": "not yet proven"
+   }
   }
  ],
  "families": [
@@ -1355,6 +1413,6 @@
    "overall": 0.7956,
    "which_day": 0.8039
   },
-  "model": "v3.16 (v3.15 minus the heat family; per-input weights from the v3.9 study, lightning risk measured on v3.15, unchanged part)"
+  "model": "v3.17 (v3.16 + the dry-thunder pair, measured together on 2014+ rows)"
  }
 }

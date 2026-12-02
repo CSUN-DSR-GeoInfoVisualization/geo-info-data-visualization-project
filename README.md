@@ -71,15 +71,17 @@ admin console (the `role_requests` table tracks pending/approved/denied).
 
 ## Risk model
 
-**Live model: v3.16** (released 2026-12-02, [`v3.16-stable`](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.16-stable)): v3.15 without the **heat family**
-(air temperature, temperature vs normal, peak drying power), which over-fitted when measured as a family.
+**Live model: v3.17** (released 2026-12-02, [`v3.17-stable`](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.17-stable)): v3.16 plus two **dry-thunderstorm** inputs in its
+lightning part (the NOAA SPC morning fire-weather outlook's dry-thunderstorm areas, from 2014, and our own
+signal: a morning thunderstorm forecast on a dry day). Like v3.16 it has no heat family (air temperature,
+temperature vs normal, peak drying power), which over-fitted when measured as a family.
 It asks which places burn, which day at a place and whether a start grows past 1,000 acres (v3.10's
 three-part case-crossover model, mapped to v3.7's probability level and averaged 50/50 with v3.7), plus a
 separate **lightning part** trained only on lightning-caused large fires: P = 1 - (1 - P_main)(1 - P_lightning).
 Every tile is ranked against ordinary days in its region to give the NFDRS-style tiers (Low < 60th
 percentile, Moderate 60–80, High 80–90, Very High 90–97, Extreme ≥ 97).
 
-The model reads **25 inputs**, each from at least two sources:
+The model reads **27 inputs**, each from at least two sources:
 
 | Factor | Inputs |
 |---|---|
@@ -89,7 +91,7 @@ The model reads **25 inputs**, each from at least two sources:
 | Fire history | years since the place last burned |
 | Terrain | elevation, slope, sun exposure |
 | People and infrastructure | built-up area, people within 1 km, nearest transmission line, wildland share |
-| Lightning | lightning risk today (NOAA SPC morning thunderstorm outlook + airport-station thunder in the 3 days before, calibrated to GOES GLM; known by 6 AM) |
+| Lightning | lightning risk today (NOAA SPC thunderstorm outlook + airport-station thunder in the 3 days before, calibrated to GOES GLM), **dry thunderstorms forecast** (SPC fire-weather outlook, 2014+), **thunder on a dry day** (outlook x lowest humidity); all known by 6 AM |
 
 **What earns its weight** (each family removed together, 20 years out of fold, Bonferroni-corrected over 8
 families): fuel moisture and drought (+0.016 AUROC), vegetation (+0.014), lightning (+0.010), terrain
@@ -99,15 +101,16 @@ heat was over-fitted and is removed in v3.16.
 **How it was judged:** ranking on every comparison row; probability accuracy (Brier skill, log loss) on
 fires against random spots; and a fresh locked test, the **2026 season**.
 
-**Results:** against the live v3.15 on the same rows, v3.16 won AUROC and log loss across 20 years of
-unseen fires and lost nothing on the 2026 season. Against the seven official systems it wins **34 of 35**
-comparisons (ERC, Burning Index, 100 h / 1000 h fuel moisture, Fosberg, Hot-Dry-Windy, NWS Red Flag
-Warnings), and at Red Flag Warnings' own alarm rate in 2026 it caught 9.4 % of large fires vs 6.8 %.
-**Open targets:** raw PR-AUC against the Burning Index is a tie; the 6 AM Red Flag comparison for 2021–23 is
-being re-scored. Every test, result and decision is recorded in
+**Results:** against the live v3.16 on the same rows, v3.17 won PR-AUC across 20 years of unseen fires
+(2014 on) and Brier skill and log loss on the 2026 season, and lost nothing; the dry-thunder pair itself is
+not yet proven on ranking. Against the seven official systems it wins **34 of 35** comparisons (ERC,
+Burning Index, 100 h / 1000 h fuel moisture, Fosberg, Hot-Dry-Windy, NWS Red Flag Warnings), and at Red
+Flag Warnings' own alarm rate in 2026 it caught 9.1 % of large fires vs 6.8 %. **Open targets:** raw PR-AUC
+against the Burning Index is a tie; before 6 AM, Red Flag Warnings are a tie (2021–23: 3.5 % vs 7.7 %, was a
+loss; 2024–25: 14.0 % vs 11.7 %). Every test, result and decision is recorded in
 [docs/research/lessons-and-test-registry.md](docs/research/lessons-and-test-registry.md).
 
-v3.15 stays on the server as the rollback; v3.7 remains half of the blend.
+v3.16 stays on the server as the rollback; v3.7 remains half of the blend.
 
 The model **loads once at startup** and is kept current by a **GitHub-Actions pipeline** with no
 database cost-risk (the dataset lives in-repo):
