@@ -133,7 +133,13 @@ def test_what_if_route_validates_and_scores(client):
     from ml import v35
     r = client.get("/api/research/what-if/inputs")
     # every input of the model serving the map: 28 for v3.9 (live switch), 24 for the v3.7 artifact
-    assert r.status_code == 200 and len(r.get_json()["inputs"]) == (28 if v35.live_model(dt.date.today()) == "v3.9" else 24)
+    if v35.live_model(dt.date.today()) in v35.CASE_CROSSOVER:
+        from ml import v39
+        a39 = v39.load()
+        expect = len(set(a39["model"].cols) - set(a39["meta"].get("dropped_inputs") or []))  # v3.9: 28, v3.10: 27
+    else:
+        expect = 24
+    assert r.status_code == 200 and len(r.get_json()["inputs"]) == expect
     ok = client.post("/api/research/what-if", json={"lat": 34.2, "inputs": {"gust_event": 20, "rh_min_event": 8}})
     assert ok.status_code == 200 and ok.get_json()["label"] in ("Low", "Moderate", "High", "Very High", "Extreme")
     assert client.post("/api/research/what-if", json={"lat": 34.2, "inputs": {"gust_event": 999}}).status_code == 400

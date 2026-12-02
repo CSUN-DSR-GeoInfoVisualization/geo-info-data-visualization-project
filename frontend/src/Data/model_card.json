@@ -1,5 +1,5 @@
 {
- "version": "v3.9",
+ "version": "v3.10",
  "beats": {
   "USFS ERC": {
    "yes": true,
@@ -114,8 +114,6 @@
   "NWS Red Flag Warning": {
    "yes": false,
    "open": [
-    "capture at its alarm rate",
-    "CSI at its alarm rate",
     "capture (morning time)"
    ],
    "verdicts": {
@@ -124,26 +122,26 @@
     "precision top 1%": "win",
     "Brier skill": "win",
     "log loss": "win",
-    "capture at its alarm rate": "loss",
-    "CSI at its alarm rate": "loss",
+    "capture at its alarm rate": "win",
+    "CSI at its alarm rate": "win",
     "capture (morning time)": "pending"
    }
   }
  },
  "scoreboard": {
   "FireScope": {
-   "AUROC": 0.708,
-   "PR-AUC": 0.0001593,
-   "precision top 1%": 0.00033,
-   "fire capture top 20%": 0.4991,
-   "fire capture top 10%": 0.3357,
-   "fire capture top 3%": 0.158,
-   "Brier skill": -0.0004601,
-   "log loss": 0.0005503,
+   "AUROC": 0.7186,
+   "PR-AUC": 0.0001728,
+   "precision top 1%": 0.00035,
+   "fire capture top 20%": 0.5009,
+   "fire capture top 10%": 0.3627,
+   "fire capture top 3%": 0.1508,
+   "Brier skill": -0.0003218,
+   "log loss": 0.0005435,
    "FAR top 10%": 0.9998,
-   "CSI top 10%": 0.0001633,
-   "Heidke top 10%": 0.000229,
-   "lift top 10%": 3.347
+   "CSI top 10%": 0.0001764,
+   "Heidke top 10%": 0.0002552,
+   "lift top 10%": 3.616
   },
   "USFS ERC": {
    "AUROC": 0.6404,
@@ -159,18 +157,18 @@
    "Heidke top 10%": 8.618e-05,
    "lift top 10%": 1.884,
    "fs_same_rows": {
-    "AUROC": 0.708,
-    "PR-AUC": 0.0001593,
-    "precision top 1%": 0.00033,
-    "fire capture top 20%": 0.4991,
-    "fire capture top 10%": 0.3357,
-    "fire capture top 3%": 0.158,
-    "Brier skill": -0.0004601,
-    "log loss": 0.0005503,
+    "AUROC": 0.7186,
+    "PR-AUC": 0.0001728,
+    "precision top 1%": 0.00035,
+    "fire capture top 20%": 0.5009,
+    "fire capture top 10%": 0.3627,
+    "fire capture top 3%": 0.1508,
+    "Brier skill": -0.0003218,
+    "log loss": 0.0005435,
     "FAR top 10%": 0.9998,
-    "CSI top 10%": 0.0001633,
-    "Heidke top 10%": 0.000229,
-    "lift top 10%": 3.347
+    "CSI top 10%": 0.0001764,
+    "Heidke top 10%": 0.0002552,
+    "lift top 10%": 3.616
    }
   },
   "USFS Burning Index": {
@@ -187,18 +185,18 @@
    "Heidke top 10%": 3.713e-06,
    "lift top 10%": 1.038,
    "fs_same_rows": {
-    "AUROC": 0.708,
-    "PR-AUC": 0.0001593,
-    "precision top 1%": 0.00033,
-    "fire capture top 20%": 0.4991,
-    "fire capture top 10%": 0.3357,
-    "fire capture top 3%": 0.158,
-    "Brier skill": -0.0004601,
-    "log loss": 0.0005503,
+    "AUROC": 0.7186,
+    "PR-AUC": 0.0001728,
+    "precision top 1%": 0.00035,
+    "fire capture top 20%": 0.5009,
+    "fire capture top 10%": 0.3627,
+    "fire capture top 3%": 0.1508,
+    "Brier skill": -0.0003218,
+    "log loss": 0.0005435,
     "FAR top 10%": 0.9998,
-    "CSI top 10%": 0.0001633,
-    "Heidke top 10%": 0.000229,
-    "lift top 10%": 3.347
+    "CSI top 10%": 0.0001764,
+    "Heidke top 10%": 0.0002552,
+    "lift top 10%": 3.616
    }
   },
   "100h fuel moisture": {
@@ -215,18 +213,18 @@
    "Heidke top 10%": 6.175e-05,
    "lift top 10%": 1.633,
    "fs_same_rows": {
-    "AUROC": 0.708,
-    "PR-AUC": 0.0001593,
-    "precision top 1%": 0.00033,
-    "fire capture top 20%": 0.4991,
-    "fire capture top 10%": 0.3357,
-    "fire capture top 3%": 0.158,
-    "Brier skill": -0.0004601,
-    "log loss": 0.0005503,
+    "AUROC": 0.7186,
+    "PR-AUC": 0.0001728,
+    "precision top 1%": 0.00035,
+    "fire capture top 20%": 0.5009,
+    "fire capture top 10%": 0.3627,
+    "fire capture top 3%": 0.1508,
+    "Brier skill": -0.0003218,
+    "log loss": 0.0005435,
     "FAR top 10%": 0.9998,
-    "CSI top 10%": 0.0001633,
-    "Heidke top 10%": 0.000229,
-    "lift top 10%": 3.347
+    "CSI top 10%": 0.0001764,
+    "Heidke top 10%": 0.0002552,
+    "lift top 10%": 3.616
    }
   },
   "1000h fuel moisture": {
@@ -243,18 +241,18 @@
    "Heidke top 10%": 0.0001165,
    "lift top 10%": 2.195,
    "fs_same_rows": {
-    "AUROC": 0.708,
-    "PR-AUC": 0.0001593,
-    "precision top 1%": 0.00033,
-    "fire capture top 20%": 0.4991,
-    "fire capture top 10%": 0.3357,
-    "fire capture top 3%": 0.158,
-    "Brier skill": -0.0004601,
-    "log loss": 0.0005503,
+    "AUROC": 0.7186,
+    "PR-AUC": 0.0001728,
+    "precision top 1%": 0.00035,
+    "fire capture top 20%": 0.5009,
+    "fire capture top 10%": 0.3627,
+    "fire capture top 3%": 0.1508,
+    "Brier skill": -0.0003218,
+    "log loss": 0.0005435,
     "FAR top 10%": 0.9998,
-    "CSI top 10%": 0.0001633,
-    "Heidke top 10%": 0.000229,
-    "lift top 10%": 3.347
+    "CSI top 10%": 0.0001764,
+    "Heidke top 10%": 0.0002552,
+    "lift top 10%": 3.616
    }
   },
   "Fosberg FFWI": {
@@ -271,18 +269,18 @@
    "Heidke top 10%": -2.237e-05,
    "lift top 10%": 0.7707,
    "fs_same_rows": {
-    "AUROC": 0.708,
-    "PR-AUC": 0.0001593,
-    "precision top 1%": 0.00033,
-    "fire capture top 20%": 0.4991,
-    "fire capture top 10%": 0.3357,
-    "fire capture top 3%": 0.158,
-    "Brier skill": -0.0004601,
-    "log loss": 0.0005503,
+    "AUROC": 0.7186,
+    "PR-AUC": 0.0001728,
+    "precision top 1%": 0.00035,
+    "fire capture top 20%": 0.5009,
+    "fire capture top 10%": 0.3627,
+    "fire capture top 3%": 0.1508,
+    "Brier skill": -0.0003218,
+    "log loss": 0.0005435,
     "FAR top 10%": 0.9998,
-    "CSI top 10%": 0.0001633,
-    "Heidke top 10%": 0.000229,
-    "lift top 10%": 3.347
+    "CSI top 10%": 0.0001764,
+    "Heidke top 10%": 0.0002552,
+    "lift top 10%": 3.616
    }
   },
   "Hot-Dry-Windy": {
@@ -299,18 +297,18 @@
    "Heidke top 10%": -4.165e-05,
    "lift top 10%": 0.573,
    "fs_same_rows": {
-    "AUROC": 0.708,
-    "PR-AUC": 0.0001593,
-    "precision top 1%": 0.00033,
-    "fire capture top 20%": 0.4991,
-    "fire capture top 10%": 0.3357,
-    "fire capture top 3%": 0.158,
-    "Brier skill": -0.0004601,
-    "log loss": 0.0005503,
+    "AUROC": 0.7186,
+    "PR-AUC": 0.0001728,
+    "precision top 1%": 0.00035,
+    "fire capture top 20%": 0.5009,
+    "fire capture top 10%": 0.3627,
+    "fire capture top 3%": 0.1508,
+    "Brier skill": -0.0003218,
+    "log loss": 0.0005435,
     "FAR top 10%": 0.9998,
-    "CSI top 10%": 0.0001633,
-    "Heidke top 10%": 0.000229,
-    "lift top 10%": 3.347
+    "CSI top 10%": 0.0001764,
+    "Heidke top 10%": 0.0002552,
+    "lift top 10%": 3.616
    }
   },
   "NWS Red Flag Warning": {
@@ -327,18 +325,18 @@
    "Heidke top 10%": -1.601e-20,
    "lift top 10%": 1.0,
    "fs_same_rows": {
-    "AUROC": 0.7129,
-    "PR-AUC": 0.0001589,
-    "precision top 1%": 0.0003502,
-    "fire capture top 20%": 0.5105,
-    "fire capture top 10%": 0.3431,
-    "fire capture top 3%": 0.1715,
-    "Brier skill": -0.0005317,
-    "log loss": 0.0005335,
+    "AUROC": 0.723,
+    "PR-AUC": 0.0001732,
+    "precision top 1%": 0.0003209,
+    "fire capture top 20%": 0.5146,
+    "fire capture top 10%": 0.3724,
+    "fire capture top 3%": 0.1569,
+    "Brier skill": -0.0003763,
+    "log loss": 0.0005266,
     "FAR top 10%": 0.9998,
-    "CSI top 10%": 0.0001602,
-    "Heidke top 10%": 0.0002267,
-    "lift top 10%": 3.421
+    "CSI top 10%": 0.0001739,
+    "Heidke top 10%": 0.0002541,
+    "lift top 10%": 3.714
    }
   }
  },
@@ -356,20 +354,20 @@
    "USFS Burning Index PR-AUC"
   ],
   "fs": {
-   "AUROC": 0.8123,
-   "PR-AUC": 0.001563,
-   "precision top 1%": 0.0008265,
-   "Brier skill": 0.0001827,
-   "log loss": 0.0006509
+   "AUROC": 0.8146,
+   "PR-AUC": 0.001547,
+   "precision top 1%": 0.000822,
+   "Brier skill": 0.0001818,
+   "log loss": 0.0006505
   },
   "best_system_auroc": 0.7081
  },
  "red_flag": {
-  "alarm share": 0.024,
-  "FireScope capture": 0.1,
-  "reference capture": 0.105,
-  "FireScope CSI": 0.000193,
-  "reference CSI": 0.000202,
+  "alarm share": 0.0242,
+  "FireScope capture": 0.1067,
+  "reference capture": 0.1046,
+  "FireScope CSI": 0.0002054,
+  "reference CSI": 0.0002021,
   "morning": "2021-2023 morning-time comparison not yet re-scored (lightning trial D36 was rejected)"
  },
  "beats_note": "Probability and ranking measures (AUROC, PR-AUC, precision at the riskiest 1 %, Brier skill, log loss) are judged on 20 years of fires the model never trained on, the release's primary evidence; capture, CSI, Heidke skill, lift and false-alarm ratio on the locked 2024-2025 test; Red Flag Warnings at their own alarm rate on the locked test, plus the morning-time comparison (still pending, so open).",
@@ -952,35 +950,6 @@
      0.0036
     ],
     "verdict": "earns its weight"
-   }
-  },
-  {
-   "key": "road_m",
-   "name": "Nearest road",
-   "description": "Distance to the nearest road; roadsides are among the most common ignition points.",
-   "sources": "U.S. Census TIGER and GRIP roads",
-   "group": "human",
-   "parts": [
-    "place",
-    "day",
-    "growth"
-   ],
-   "verdict": "over-fitted",
-   "overall": {
-    "auroc_loss": -0.0048,
-    "ci90": [
-     -0.0064,
-     -0.0028
-    ],
-    "verdict": "over-fitted"
-   },
-   "which_day": {
-    "auroc_loss": -0.007,
-    "ci90": [
-     -0.0087,
-     -0.0049
-    ],
-    "verdict": "over-fitted"
    }
   },
   {
