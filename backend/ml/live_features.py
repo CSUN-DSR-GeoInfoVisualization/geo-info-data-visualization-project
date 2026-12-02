@@ -208,7 +208,7 @@ FUEL_DAILY = "temperature_2m_max,temperature_2m_min,relative_humidity_2m_max,rel
 MAX_WEIGHT_PER_MIN = 400
 
 
-def _paced_get(params, weight, state):
+def _paced_get(params, weight, state, url=FORECAST):
     """GET with a weighted-calls-per-minute budget and 429 backoff. state: {'t0','used'}."""
     import time
     now = time.time()
@@ -220,7 +220,7 @@ def _paced_get(params, weight, state):
     from data.open_meteo import charge, note, prepare
     for attempt in range(5):
         charge(params, "grid")
-        r = requests.get(*prepare(FORECAST, params), timeout=90)
+        r = requests.get(*prepare(url, params), timeout=90)
         note(r)  # daily limit: stop now, do not back off into it
         if r.status_code == 429:
             time.sleep(65 * (attempt + 1))
@@ -277,7 +277,10 @@ def cell_fuel(cells, date_str, per_request=10, state=None):
         chunk = cells[c0:c0 + per_request]
         js = _paced_get({"latitude": ",".join(str(c[0]) for c in chunk), "longitude": ",".join(str(c[1]) for c in chunk),
                          "daily": FUEL_DAILY, "start_date": str(t - dt.timedelta(days=89)), "end_date": date_str,
-                         "timezone": "America/Los_Angeles"}, weight=6.5 * len(chunk), state=state)
+                         "timezone": "America/Los_Angeles"}, weight=6.5 * len(chunk), state=state,
+                        # 2026-12-01: the customer forecast endpoint returns only ~49 past days (fuel needs 60+),
+                        # which silently emptied fm100/fm1000 on every tile; past days come from historical-forecast
+                        url=HIST_FORECAST)
         for cell, j in zip(chunk, js if isinstance(js, list) else [js]):
             x = j["daily"]
             days = [(dt.date.fromisoformat(d).timetuple().tm_yday, a, b, c, e, p) for d, a, b, c, e, p in
@@ -286,6 +289,10 @@ def cell_fuel(cells, date_str, per_request=10, state=None):
             if len(days) >= 60:
                 fm100, fm1000 = dead_fuel_moisture(days, cell[0])
                 out[cell] = {"era5_fm100": fm100, "era5_fm1000": fm1000}
+    if len(out) < len(cells):  # never again silent: a missing input family must reach the failure log
+        import logging
+        logging.getLogger(__name__).warning("fuel moisture: %d of %d cells had < 60 complete days and were dropped",
+                                            len(cells) - len(out), len(cells))
     return out
 
 
