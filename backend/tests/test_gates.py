@@ -134,3 +134,19 @@ def test_binary_reference_is_compared_at_its_own_alarm_rate():
     board = gates.scoreboard(p, y, {"Red Flag": flag}, groups=np.arange(3000) % 5)
     assert "_own_rate" in board["Red Flag"] and board["Red Flag"]["_own_rate"]["alarm share"] < 0.2
     assert not any("Red Flag" in f for f in gates.operational_failures(board))  # p is the better system here
+
+
+def test_head_to_head_judges_probability_on_population_rows_only():
+    """FWD1 / lesson 23: a candidate that over-predicts only on same-place day controls must not lose Brier."""
+    import numpy as np
+    from ml.measure_audit import head_to_head, population_rows
+    rng = np.random.default_rng(0)
+    n = 4000
+    ct = np.array([""] * 400 + ["spatial"] * 1800 + ["same_place_day"] * 1800, dtype=object)
+    y = np.r_[np.ones(400), np.zeros(3600)]
+    q = np.clip(np.r_[rng.uniform(.2, .6, 400), rng.uniform(.0, .3, 3600)], 1e-4, 1 - 1e-4)
+    p = q.copy(); p[ct == "same_place_day"] = np.minimum(q[ct == "same_place_day"] + 0.3, 0.99)  # bad only there
+    assert population_rows(ct).sum() == 2200
+    r = head_to_head(p, q, y, np.ones(n), ct, n_boot=50)
+    assert r["Brier skill"][3] == 2200 and r["Brier skill"][0] != "loss"
+    assert r["AUROC"][3] == n
