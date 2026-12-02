@@ -227,12 +227,12 @@ export function ModelComparison() {
             </ul>
           );
         })()}
-        {card.families?.length > 0 && (
+        {card.families?.length > 0 && (<>
+          <p className="text-xs text-muted-foreground" style={{ marginBottom: 6 }}>
+            By family: each family removed together, so look-alike inputs cannot cover for each other ({card.family_correction}).
+          </p>
           <div className="fs-mc-scroll" role="region" aria-label="Family weights (scrolls sideways)" tabIndex={0} style={{ marginBottom: 12 }}>
             <table className="w-full text-xs" style={{ minWidth: "40rem" }}>
-              <caption className="text-left text-muted-foreground" style={{ captionSide: "top", paddingBottom: 6 }}>
-                By family: each family removed together, so look-alike inputs cannot cover for each other ({card.family_correction}).
-              </caption>
               <thead>
                 <tr className="text-left text-muted-foreground border-b">
                   <th scope="col" className="py-2 px-2 font-medium">Family</th>
@@ -247,7 +247,7 @@ export function ModelComparison() {
                   return (
                     <tr key={f.name} className="border-b" style={{ verticalAlign: "top" }}>
                       <td className="py-2 px-2" style={{ minWidth: "16rem" }}>
-                        <div className="font-medium" style={{ textTransform: "capitalize" }}>{f.name}</div>
+                        <div className="font-medium">{f.name.charAt(0).toUpperCase() + f.name.slice(1)}</div>
                         <div className="text-muted-foreground">{f.members.join(", ")}</div>
                       </td>
                       <td className="py-2 px-2 text-right" style={NUM}>{loss(f.overall)}</td>
@@ -259,7 +259,7 @@ export function ModelComparison() {
               </tbody>
             </table>
           </div>
-        )}
+        </>)}
         <div className="fs-mc-scroll" role="region" aria-label="Input weights (scrolls sideways)" tabIndex={0}>
           <table className="w-full text-xs" style={{ minWidth: "40rem" }}>
             <thead>
