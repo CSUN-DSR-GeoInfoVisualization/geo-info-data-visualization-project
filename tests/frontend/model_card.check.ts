@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import card from '../../frontend/src/Data/model_card.json';
 
 const c = card as any;
-assert.equal(c.version, 'v3.17');
+assert.equal(c.version, 'v3.18');
 // Beats it? = Yes only where every measure wins (probability/ranking on 20 years out of fold, capture on the locked test)
 const yes = Object.fromEntries(Object.entries(c.beats).map(([k, v]: [string, any]) => [k, v.yes]));
 assert.deepEqual(yes, {
@@ -13,7 +13,7 @@ assert.deepEqual(yes, {
 });
 assert.deepEqual(c.beats['USFS Burning Index'].open, ['PR-AUC']);
 assert.ok(c.beats['NWS Red Flag Warning'].open.includes('capture (morning time)'), 'Red Flag morning comparison pending -> open');
-assert.equal(c.beats['NWS Red Flag Warning'].verdicts['capture at its alarm rate'], 'win');  // v3.17 on the 2026 window: 9.1 % vs 6.8 %
+assert.equal(c.beats['NWS Red Flag Warning'].verdicts['capture at its alarm rate'], 'win');  // v3.18 on the 2026 window (alarm-rate capture)
 assert.ok(c.red_flag['FireScope capture'] < 0.12, 'card shows the shipped blend, not the pre-blend 14.6 %');
 for (const [k, v] of Object.entries(c.beats) as [string, any][]) if (v.yes) assert.equal(Object.values(v.verdicts).every((x) => x === 'win'), true, k);
 assert.equal(c.oof.wins, 34); assert.equal(c.oof.total, 35);
@@ -30,4 +30,4 @@ assert.equal(by('earns its weight').length, 12); assert.equal(by('not yet proven
 for (const k of ['air_temp_encoded', 'temp_anom', 'vpd_max_event']) assert.ok(!c.inputs.some((i: any) => i.key === k), `v3.16 has no ${k}`);
 for (const k of ['rh_max_overnight', 'wet_pct', 'tree_stress', 'years_since_fire', 'evi', 'kbdi', 'lightning_risk']) assert.ok(c.inputs.some((i: any) => i.key === k), k);
 assert.ok(!JSON.stringify(c).includes('v3.7'), 'no v3.7 leftovers in the card');
-console.log('model card self-check passed: v3.17, 27 inputs, beats', Object.entries(yes).map(([k, v]) => `${k}=${v ? 'Yes' : 'No'}`).join(', '));
+console.log('model card self-check passed: v3.18, 27 inputs, beats', Object.entries(yes).map(([k, v]) => `${k}=${v ? 'Yes' : 'No'}`).join(', '));
