@@ -1,11 +1,11 @@
 {
- "model": "v3.17",
+ "model": "v3.18",
  "from": "2026-12-02",
- "artifact": "v317_ab.pkl",
- "note": "v3.17 = v3.16 + dry-thunderstorm inputs in the lightning part (SPC fire-weather outlook level 2014+, our own SPC thunder x dryness). Promoted by the gate ratchet 2026-12-02 vs the live v3.16: OOF (2014+) PR-AUC win, rest tie; 2026 locked Brier + log loss win, ranking ties; no loss; gates 1-9 pass. Rollback: model v3.16 + artifact v316_ab.pkl (kept).",
+ "artifact": "v318_ab.pkl",
+ "note": "v3.18 = v3.17 x 0.882 (one constant fitted on development years so predictions match the observed rate; ranking and percentile tiers unchanged). Independent audit (Codex) + AUDIT-1: under probability judged at the real tile-day rate, v3.17 lost 2026 Brier/log loss vs v3.10; v3.18 loses nothing vs v3.10 (dev OOF AUROC + Brier + log loss win; 2026 ties, ranking win with day controls). Rollback: v3.17 / v317_ab.pkl or v3.10 / v310_ab.pkl (kept).",
  "previous": {
-  "model": "v3.16",
+  "model": "v3.17",
   "from": "2026-12-02",
-  "artifact": "v316_ab.pkl"
+  "artifact": "v317_ab.pkl"
  }
 }

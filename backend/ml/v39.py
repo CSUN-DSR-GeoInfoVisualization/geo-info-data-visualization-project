@@ -146,6 +146,7 @@ def score(raw, date, p37=None):
         d["lightning_risk"], lt = live_lightning_risk(d, date, L["calib"], dry="spc_dry_thunder" in L["cols"])  # v3.17
         pl = L["model"].predict_proba(d[L["cols"]].apply(pd.to_numeric, errors="coerce").values)[:, 1]
         p = 1 - (1 - np.asarray(p, float)) * (1 - pl)
+    p = np.asarray(p, float) * art.get("scale", 1.0)  # v3.18: level fitted on development years (climatology scaled alike)
     region = gates.region_of(d["lat"].values, pd.to_numeric(d["elevation"]).values)
     pct = np.array([np.interp(pi, art["climatology"][r], np.arange(101)) if r in art["climatology"] else np.nan
                     for pi, r in zip(p, region)])

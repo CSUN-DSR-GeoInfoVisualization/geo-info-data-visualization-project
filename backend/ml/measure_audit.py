@@ -257,16 +257,34 @@ def population_rows(control_type):
     return (ct == "") | np.isin(ct, POPULATION_CONTROLS)
 
 
-def head_to_head(p, q, y, w, control_type, events=None, n_boot=300):
+REAL_TILE_DAY_RATE = 7.37e-05  # lesson 26 (2026-12-02): 2,896 large starts / 26 development years / 4,142 tiles / 365 days
+
+
+def real_rate_weights(y, w, control_type, rate=REAL_TILE_DAY_RATE):
+    """AUDIT-1: fires + random spots carry a weighted large-start rate 9.2x the real tile-day rate (6.8e-4 vs 7.4e-5),
+    so Brier and log loss there rewarded over-prediction (v3.14). Rescale the control weights so the weighted rate
+    equals the real tile-day rate; fire weights unchanged."""
+    y, w = np.asarray(y, float), np.asarray(w, float).copy()
+    ctl = y == 0
+    fw, cw = w[~ctl].sum(), w[ctl].sum()
+    if cw > 0 and fw > 0:
+        w[ctl] *= (fw * (1 - rate) / rate) / cw
+    return w
+
+
+def head_to_head(p, q, y, w, control_type, events=None, n_boot=300, real_rate=True):
     """Candidate p vs incumbent q (FWD1 gate rule, pre-registered 2026-12-02 before any v3.14 result):
     ranking measures on all rows; Brier skill and log loss on population_rows only.
     Returns {measure: (verdict, candidate, incumbent, rows used)}."""
     p, q, y, w = (np.asarray(a, float) for a in (p, q, y, w))
     ev = None if events is None else np.asarray(events)
     pop = population_rows(control_type)
+    wp = w.copy()
+    if real_rate:  # probability measures on population rows reweighted to the real tile-day rate (AUDIT-1)
+        wp[pop] = real_rate_weights(y[pop], w[pop], None)
     out = {}
-    for rows, keep in ((np.ones(len(y), bool), lambda k: k not in PROBABILITY), (pop, lambda k: k in PROBABILITY)):
-        r = paired(p[rows], q[rows], q[rows], y[rows], w[rows], n_boot=n_boot, events=None if ev is None else ev[rows])
+    for rows, keep, ww in ((np.ones(len(y), bool), lambda k: k not in PROBABILITY, w), (pop, lambda k: k in PROBABILITY, wp)):
+        r = paired(p[rows], q[rows], q[rows], y[rows], ww[rows], n_boot=n_boot, events=None if ev is None else ev[rows])
         out.update({k: (v["verdict"], v["FireScope"], v["system"], int(rows.sum())) for k, v in r.items()
                     if k in HIGHER_BETTER and keep(k)})
     return out
