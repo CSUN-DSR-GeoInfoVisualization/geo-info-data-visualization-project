@@ -41,7 +41,8 @@ def summary(p, dev):
     y, w, ct = dev["large_start"].values, T._population_weights(dev), dev["control_type"].fillna("").values
     ok = ~np.isnan(p)
     pop = population_rows(ct) & ok
-    wr = real_rate_weights(y[pop], w[pop], None)
+    yrs = dev["acq_date"].astype(str).str[:4].astype(int).values
+    wr = real_rate_weights(y[pop], w[pop], None, years=yrs[pop])  # lesson 27: per-year real rate
     q = np.clip(p, 1e-9, 1 - 1e-9)
     ll = -np.average(y[pop] * np.log(q[pop]) + (1 - y[pop]) * np.log(1 - q[pop]), weights=wr)
     return {"auroc": round(float(roc_auc_score(y[ok], p[ok], sample_weight=w[ok])), 5),
@@ -73,7 +74,8 @@ def main(tag, desc, module, audit=False):
     if os.path.exists(best_f):
         bp = np.load(best_f)["p"]
         r = head_to_head(p[rows], bp[rows], sub["large_start"].values, T._population_weights(sub),
-                         sub["control_type"].fillna("").values, events=_ev(sub))
+                         sub["control_type"].fillna("").values, events=_ev(sub),
+                         years=sub["acq_date"].astype(str).str[:4].astype(int).values)
         verdict = {k: v[0] for k, v in r.items()}
         losses, wins = [k for k, v in verdict.items() if v == "loss"], [k for k, v in verdict.items() if v == "win"]
         status = "discard" if losses else "keep" if wins else "tie"

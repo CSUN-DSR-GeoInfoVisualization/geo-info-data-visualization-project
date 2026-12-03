@@ -159,3 +159,15 @@ def test_real_rate_weights_set_the_population_rate():
     y = np.r_[np.ones(100), np.zeros(900)]; w = np.ones(1000)
     w2 = real_rate_weights(y, w, None)
     assert abs(np.average(y, weights=w2) - REAL_TILE_DAY_RATE) < 1e-9 and (w2[:100] == 1).all()
+
+
+def test_real_rate_weights_per_year():
+    """Lesson 27: each year is weighted to its own real large-start rate."""
+    import numpy as np
+    from ml.measure_audit import real_rate_weights, year_rates
+    t = year_rates()
+    y = np.r_[np.ones(10), np.zeros(90), np.ones(10), np.zeros(90)]; yrs = np.r_[[2010] * 100, [2020] * 100]
+    w2 = real_rate_weights(y, np.ones(200), None, years=yrs)
+    for yr in (2010, 2020):
+        m = yrs == yr
+        assert abs(np.average(y[m], weights=w2[m]) - t[yr]) < 1e-12

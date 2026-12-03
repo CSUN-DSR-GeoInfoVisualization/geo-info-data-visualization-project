@@ -18,6 +18,7 @@ import numpy as np  # noqa: E402
 
 from ml import train_ab as T, v39  # noqa: E402
 from ml.v314 import light_model, LIGHT  # noqa: E402
+from ml.measure_audit import population_rows, real_rate_weights  # noqa: E402
 
 DROP = ("road_m", "air_temp_encoded", "temp_anom", "vpd_max_event")  # v3.10 road + v3.16 heat family
 EXTRA = [("years_since_fire", 0), ("rh_max_overnight", -1), ("wet_pct", 0), ("tree_stress", 0),
@@ -38,9 +39,14 @@ class Model:
         self.ref_s = np.sort(self.cc.raw(dev[cols].values))
         self.ref_p37 = np.sort(self._p37(dev))
         self.light = light_model(dev)
+        # dev.2 (best under lesson 27): level constant fitted the way probability is judged: training fires + random
+        # spots, each year at its own real large-start rate
         p = self._combine(dev)
         w, y = T._population_weights(dev), dev["large_start"].values
-        self.k = float(np.average(y, weights=w) / np.average(p, weights=w))
+        pop = population_rows(dev["control_type"].fillna("").values)
+        yrs = dev["acq_date"].astype(str).str[:4].astype(int).values
+        wr = real_rate_weights(y[pop], w[pop], None, years=yrs[pop])
+        self.k = float(np.average(y[pop], weights=wr) / np.average(p[pop], weights=wr))
         self.cols = cols
 
     def _p37(self, rows):
