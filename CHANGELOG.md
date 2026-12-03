@@ -16,6 +16,10 @@ All notable changes to FireScope are documented here. The format is based on
 - 6 AM Red Flag re-score (F3): 2021-23 loss -> tie (3.5 % vs 7.7 %), 2024-25 tie (14.0 % vs 11.7 %).
 - Live: the dry-thunder reader matches the backfill 180/180; a day with no qualifying outlook area counts
   as 0, as in training.
+- Independent audit (Codex): no leakage, comparisons aligned, ranking gains hold. Caveats: the
+  probability rule (fires vs random spots) rewards over-prediction, so the probability wins of v3.15-v3.17
+  are tentative; the 2026 window was used for four candidates, so it is exploratory. Promotions paused
+  until probability is checked against real daily fire rates (lesson 26).
 - Fix: the About tab crashed for every visitor from about 11:10 to 12:25 PST (a model-card rewrite dropped
   its badge and tone); restored, and a missing tone now falls back instead of crashing.
 

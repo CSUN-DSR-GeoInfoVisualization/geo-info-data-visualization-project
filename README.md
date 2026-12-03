@@ -110,6 +110,12 @@ against the Burning Index is a tie; before 6 AM, Red Flag Warnings are a tie (20
 loss; 2024–25: 14.0 % vs 11.7 %). Every test, result and decision is recorded in
 [docs/research/lessons-and-test-registry.md](docs/research/lessons-and-test-registry.md).
 
+**Independent audit (2026-12-02, Codex):** no leakage found, comparisons line up row for row, and the
+ranking gains hold. Two caveats: the probability rule used for v3.15–v3.17 (Brier and log loss on fires
+vs random spots) rewards over-prediction, so their probability "wins" are tentative; and the 2026 window
+judged four candidates in one day, so its results are exploratory. Further promotions are paused until
+probability accuracy is checked against real daily fire rates.
+
 v3.16 stays on the server as the rollback; v3.7 remains half of the blend.
 
 The model **loads once at startup** and is kept current by a **GitHub-Actions pipeline** with no
