@@ -159,3 +159,28 @@ south-high region). "Live recipe" means v3.7's recipe trained the same way. Ties
 4. One locked-test look for the final candidate.
 5. Gates 1–9 and the ratchet.
 6. Owner's call on PR-AUC as a benchmark (mistake 3).
+
+## D. v4.0 development record (one final version; every attempt since v3.7, pass or fail)
+
+v4.0 is the single final release (owner, 2026-12-02): it ships once, when it beats all seven official systems on
+every measure under the corrected rules and is confirmed on fresh data. Until then v3.18 stays live and every
+candidate is an internal iteration. Earlier attempts, kept here as one record:
+
+| Attempt | What it tried | Outcome | Why (lesson) |
+|---|---|---|---|
+| v3.8 | v3.7 minus wind-7d + power lines, day controls | held | locked Brier loss; day-control mix over-predicted (D16) |
+| v3.9 | case-crossover (place, day, growth) + 4 inputs | promoted | gate ratchet vs v3.7 |
+| v3.10 | v3.9 minus nearest road | promoted | road_m over-fitted (reporting bias) |
+| v3.10a | minus the 5 over-fitted inputs | rejected | selection on the scoring folds (lesson 20) |
+| v3.10b2 | minus humidity twins | rejected | locked AUROC loss; humidity earns as a family |
+| v3.10c | + 10-hour fuel moisture | rejected | 95 % redundant with humidity + temperature (R2 0.949) |
+| v3.11 / b | same-day lightning (radar + stations) | void | leaked the future at 06:00 (lesson 21); live radar not the archive's measurement (lesson 22) |
+| v3.11c / d | morning lightning risk; dry lightning as one input | rejected | lightning ~8 % of fires; a shared input disturbs human-fire ranking |
+| v3.12 / b / c | separate lightning part | rejected | locked probability loss on day controls |
+| v3.13 | case-crossover lightning part | rejected | part ~8x too large (fire-enriched day sample) |
+| v3.14 | v3.12 design + Platt on fires vs random spots | rejected | calibration fitted on a subset with 9.2x the real fire rate (lesson 24) |
+| v3.15 | v3.10 + lightning part | promoted, later found it would have FAILED | probability judged on fires vs random spots rewarded over-prediction (lesson 26) |
+| v3.16 | minus the heat family | promoted, later found it would have FAILED | same rule flaw; 2026 log loss loss under the real rate |
+| v3.17 | + dry-thunder inputs | promoted; passes vs v3.16 | dry pair not yet proven on ranking |
+| v3.18 (LIVE) | v3.17 x 0.882 (dev-only level constant) | promoted under the corrected rule | beats v3.10: AUROC, Brier, log loss; no 2026 loss |
+| F1 (v4.0-dev.1) | + fuel type (NLCD + LANDFIRE EVC) | passes vs v3.18 out of fold; shadow-scored | awaiting fresh confirmation (2026 window spent) |
