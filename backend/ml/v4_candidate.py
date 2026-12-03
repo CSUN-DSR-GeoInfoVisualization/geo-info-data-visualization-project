@@ -26,7 +26,7 @@ EXTRA = [("years_since_fire", 0), ("rh_max_overnight", -1), ("wet_pct", 0), ("tr
 PARTS = {"years_since_fire": ("place", "growth"), "rh_max_overnight": ("place", "day", "growth"),
          "wet_pct": ("place", "growth"), "tree_stress": ("place", "growth"),
          "grass_share": ("place", "day", "growth"), "shrub_share": ("place", "day", "growth")}  # dev.8 (= dev.6 re-run clean)
-BLEND_W = 0.5
+BLEND_W = 0.75  # dev.9 (= dev.4 re-run clean on dev.8)
 
 
 class Model:
