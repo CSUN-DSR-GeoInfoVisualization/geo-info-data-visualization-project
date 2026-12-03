@@ -330,7 +330,7 @@ def test_v315_lightning_risk_raises_what_if_risk():
     """v3.15: the lightning part combines as 1 - (1 - P_v3.10)(1 - P_L); more lightning risk never lowers risk."""
     import datetime as dt
     from ml import v35, v39
-    if v35.live_model(dt.date.today()) not in ("v3.15", "v3.16", "v3.17") or "lightning" not in v39.load():
+    if v35.live_model(dt.date.today()) not in ("v3.15", "v3.16", "v3.17", "v3.18") or "lightning" not in v39.load():
         return
     base = {"rh_min_event": 12, "kbdi": 500, "fm1000": 8, "elevation": 1500, "evi": 0.2}
     lo = v35.what_if(39.5, {**base, "lightning_risk": 0.0})

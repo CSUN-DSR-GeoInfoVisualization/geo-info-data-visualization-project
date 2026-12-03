@@ -232,6 +232,7 @@ def what_if(lat, inputs, date=None):
             L = a39["lightning"]
             lr = pd.DataFrame([{c: inputs.get(c, np.nan) for c in L["cols"]}]).apply(pd.to_numeric, errors="coerce")
             p = 1 - (1 - p) * (1 - float(L["model"].predict_proba(lr[L["cols"]].values)[:, 1][0]))
+        p = p * a39.get("scale", 1.0)  # v3.18 level calibration (climatology in the artifact is scaled alike)
         region = gates.region_of(row["lat"].values, row["elevation"].values)[0]
         pct = float(np.interp(p, a39["climatology"][region], np.arange(101))) if region in a39["climatology"] else float("nan")
         disp = display_score(pct) if np.isfinite(pct) else 0.0
@@ -390,7 +391,7 @@ def raw_grid(date, get_feature, fuel=None, power=None):
 
 
 LIVE_SWITCH = os.path.join(_MODELS, "live_model.json")
-CASE_CROSSOVER = ("v3.9", "v3.10", "v3.15", "v3.16", "v3.17")  # v3.15 = v3.10 + lightning part (same code path)
+CASE_CROSSOVER = ("v3.9", "v3.10", "v3.15", "v3.16", "v3.17", "v3.18")  # v3.15 = v3.10 + lightning part (same code path)
 
 
 def live_model(date):

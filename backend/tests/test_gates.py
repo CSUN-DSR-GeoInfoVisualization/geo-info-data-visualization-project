@@ -150,3 +150,12 @@ def test_head_to_head_judges_probability_on_population_rows_only():
     r = head_to_head(p, q, y, np.ones(n), ct, n_boot=50)
     assert r["Brier skill"][3] == 2200 and r["Brier skill"][0] != "loss"
     assert r["AUROC"][3] == n
+
+
+def test_real_rate_weights_set_the_population_rate():
+    """AUDIT-1: probability judging on fires + random spots must carry the real tile-day large-start rate."""
+    import numpy as np
+    from ml.measure_audit import real_rate_weights, REAL_TILE_DAY_RATE
+    y = np.r_[np.ones(100), np.zeros(900)]; w = np.ones(1000)
+    w2 = real_rate_weights(y, w, None)
+    assert abs(np.average(y, weights=w2) - REAL_TILE_DAY_RATE) < 1e-9 and (w2[:100] == 1).all()
