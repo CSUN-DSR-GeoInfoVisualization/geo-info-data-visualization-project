@@ -1,0 +1,52 @@
+"""v4.0 finish-line check vs the 7 official systems on the SEARCH folds (audit block 402 excluded), for a saved run.
+Same rules as ml/v4_eval: ranking on all rows; Brier and log loss on fires + random spots at the real rate. Each
+system's score is calibrated on the other folds (gates.fit_reference_probs), as in every scoreboard since v3.9.
+  PYTHONPATH=. python -m ml.v4_systems --tag dev.9
+"""
+import argparse
+import os
+
+os.environ.setdefault("FS_LOCKED_YEARS", "2026")
+
+import json  # noqa: E402
+
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+
+from ml import gates, train_ab as T  # noqa: E402
+from ml.measure_audit import HIGHER_BETTER, PROBABILITY, paired, population_rows, real_rate_weights  # noqa: E402
+from ml.v4_eval import AUDIT, D, _ev  # noqa: E402
+
+
+def main(tag):
+    dev = pd.read_pickle(f"{D}/cache_dev.pkl")
+    s = (dev["_grp"] != AUDIT).values
+    dev = dev[s].copy(); p = np.load(f"{D}/runs_{tag}.npz")["p"][s]
+    y, w, ct, ev, g = dev["large_start"].values, T._population_weights(dev), dev["control_type"].fillna("").values, _ev(dev), dev["_grp"].values
+    pop = population_rows(ct)
+    names = list(T._refs(dev)); cal = {n: np.full(len(dev), np.nan) for n in names}
+    for grp in sorted(np.unique(g)):
+        te = g == grp; tr = dev[~te]
+        if tr["large_start"].sum() < 20 or dev.loc[te, "large_start"].sum() == 0:
+            continue
+        for n, v in gates.fit_reference_probs(T._refs(tr), tr["large_start"].values, T._refs(dev[te]), T._population_weights(tr)).items():
+            cal[n][te] = v
+    refs, out, open_ = T._refs(dev), {}, []
+    for n in names:
+        sc = np.asarray(refs[n], float); ok = ~np.isnan(p) & ~np.isnan(sc) & ~np.isnan(cal[n]); res = {}
+        wr = w.copy(); wr[ok & pop] = real_rate_weights(y[ok & pop], w[ok & pop], None)
+        for rows, keep, ww in ((ok, lambda k: k not in PROBABILITY, w), (ok & pop, lambda k: k in PROBABILITY, wr)):
+            r = paired(p[rows], sc[rows], cal[n][rows], y[rows], ww[rows], n_boot=300, events=ev[rows])
+            res.update({k: (v["verdict"], v["FireScope"], v["system"]) for k, v in r.items() if k in HIGHER_BETTER and keep(k)})
+        out[n] = res
+        open_ += [f"{n}: {k} {v[0]}" for k, v in res.items() if v[0] != "win"]
+        print(n, {k: v[0] for k, v in res.items()}, flush=True)
+    wins = sum(1 for n in names for v in out[n].values() if v[0] == "win")
+    out["summary"] = {"wins": wins, "of": sum(len(out[n]) for n in names), "not won": open_}
+    json.dump(out, open(f"{D}/systems_{tag}.json", "w"), indent=1, default=str)
+    print("SYSTEMS", tag, wins, "of", out["summary"]["of"], "| not won:", open_, flush=True)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(); ap.add_argument("--tag", required=True)
+    main(ap.parse_args().tag)
