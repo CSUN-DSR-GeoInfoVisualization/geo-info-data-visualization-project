@@ -39,13 +39,11 @@ class Model:
         self.ref_s = np.sort(self.cc.raw(dev[cols].values))
         self.ref_p37 = np.sort(self._p37(dev))
         self.light = light_model(dev)
-        # dev.2 (best under lesson 27): level constant fitted the way probability is judged: training fires + random
-        # spots, each year at its own real large-start rate
+        # dev.2 (best): level constant fitted on training fires + random spots at the real tile-day rate
         p = self._combine(dev)
         w, y = T._population_weights(dev), dev["large_start"].values
         pop = population_rows(dev["control_type"].fillna("").values)
-        yrs = dev["acq_date"].astype(str).str[:4].astype(int).values
-        wr = real_rate_weights(y[pop], w[pop], None, years=yrs[pop])
+        wr = real_rate_weights(y[pop], w[pop], None)  # dev.2 exactly: one real rate (per-year here lost ranking: dev.7)
         self.k = float(np.average(y[pop], weights=wr) / np.average(p[pop], weights=wr))
         self.cols = cols
 
