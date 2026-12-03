@@ -29,7 +29,35 @@ B = "/home/cohedo/firescope_backfill"
 # fires + random spots, a fire-enriched subset, and inflated every probability ~10x (slope 0.78; 1e-4 -> 7e-4).
 # A real-population calibration needs the labelled tile log (D13c); until then, no extra calibration: v3.15 = v3.14
 # without FWD3 (the v3.12 design under FWD1 judging on the 2026 window). Second look at the 2026 window.
-V317 = os.environ.get("V317") == "1"
+V318F = os.environ.get("V318F") == "1"
+V317 = os.environ.get("V317") == "1" or V318F  # F1 builds on v3.17's lightning part (+ v3.18's level constant)
+if V318F:
+    # F1 (pre-registered 2026-12-02 17:45 PST): v3.18 + fuel type (grass_share, shrub_share within 1 km; mean of
+    # NLCD epoch <= row year and LANDFIRE EVC 2014, x_fuel_type_v2.csv) in the case-crossover PLACE and GROWTH parts,
+    # direction free; the candidate gets its own level constant fitted on development years (as v3.18). Incumbent =
+    # live v3.18 (v318 saved preds). Judged under the real-rate rule; 2026 = 6th look, EXPLORATORY ONLY: promotion
+    # additionally needs prospective shadow confirmation.
+    from ml import v39 as _v39
+    _FUEL = pd.read_csv("/home/cohedo/firescope_backfill/x_fuel_type_v2.csv")
+    _FK = {(round(a, 4), round(b, 4), int(c)): (g_, s_) for a, b, c, g_, s_ in
+           zip(_FUEL.lat, _FUEL.lon, _FUEL.year, _FUEL.grass_share, _FUEL.shrub_share)}
+    _orig_add = _v39.training_add_fn
+
+    def _fuel_add_fn():
+        base = _orig_add()
+
+        def add(df):
+            df = base(df)
+            k = zip(pd.to_numeric(df["lat"]).round(4), pd.to_numeric(df["lon"]).round(4),
+                    pd.to_numeric(df["acq_date"].astype(str).str[:4], errors="coerce").fillna(0).astype(int))
+            v = [_FK.get(x, (np.nan, np.nan)) for x in k]
+            df["grass_share"] = [a for a, _ in v]; df["shrub_share"] = [b for _, b in v]
+            return df
+        return add
+    _v39.training_add_fn = _fuel_add_fn
+    _v39.NEW = list(_v39.NEW) + ["grass_share", "shrub_share"]
+    _v39.NEW_CST = list(_v39.NEW_CST) + [0, 0]
+    _v39.PARTS = {**_v39.PARTS, "grass_share": ("place", "growth"), "shrub_share": ("place", "growth")}
 NO_CAL = os.environ.get("V315") == "1" or os.environ.get("V316") == "1" or V317
 # v3.16 (pre-registered 2026-12-02 11:15 PST after F2: the heat family is over-fitted after Bonferroni correction):
 # v3.15 minus the heat family in the case-crossover half (the v3.7 half and the lightning part unchanged), judged
@@ -39,7 +67,7 @@ EXTRA_DROP = ("air_temp_encoded", "temp_anom", "vpd_max_event") if V316 else ()
 # v3.17 (F5, pre-registered 2026-12-02 14:00 PST): v3.16 + two dry-thunderstorm inputs in the lightning part, both +1:
 # SPC fire-weather dry-thunder level (2014+, blank before) and our own (SPC thunder level x day-minimum-RH dryness).
 # Incumbent = the live v3.16's saved predictions; development OOF judged on 2014+ rows only (lesson 19). 4th 2026 look.
-TAG = "v317" if V317 else "v316" if V316 else "v315" if NO_CAL else "v314"
+TAG = "v318f" if V318F else "v317" if V317 else "v316" if V316 else "v315" if NO_CAL else "v314"
 if V317:
     LIGHT = list(LIGHT) + [("spc_dry_thunder", 1), ("own_dry_thunder", 1)]
 
@@ -122,9 +150,13 @@ def main():
         p = raw
     res["FWD3 Platt"] = {"slope": float(cal.coef_[0][0]), "intercept": float(cal.intercept_[0])}
     if V316:  # the incumbent is the live model (v3.15 for v3.16, v3.16 for v3.17), same rows, same split
-        z15 = np.load(f"{B}/{'v316' if V317 else 'v315'}_oof.npz"); assert (z15["idx"] == idx).all(); ph = z15["p"]
+        z15 = np.load(f"{B}/{'v318' if V318F else 'v316' if V317 else 'v315'}_oof.npz"); assert (z15["idx"] == idx).all(); ph = z15["p"]
     m = ~np.isnan(p) & ~np.isnan(ph)
-    if V317:  # lesson 19: the dry-thunder categories exist from 2014 only
+    if V318F:  # own level constant, development years only (as v3.18)
+        okk = ~np.isnan(p)
+        KF = float(np.average(y[okk], weights=w[okk]) / np.average(p[okk], weights=w[okk])); p = p * KF
+        res["level constant"] = KF
+    if V317 and not V318F:  # lesson 19: the dry-thunder categories exist from 2014 only
         m &= dev["acq_date"].astype(str).str[:4].values >= "2014"
     res["OOF vs v3.10"] = head_to_head(p[m], ph[m], y[m], w[m], ct[m], events=ev[m])
     print("rows", len(dev), "| large", int(y.sum()), "| lightning large", int(((y == 1) & natural(dev)).sum()),
@@ -165,7 +197,9 @@ def main():
         pt = pd.Series(1 - (1 - p310) * (1 - plt), index=test.index)
     yt, wt, ctt, evt = test["large_start"].values, T._population_weights(test), test["control_type"].fillna("").values, ev_of(test)
     if V316:  # compare against the live v3.15's 2026 predictions, not the retrained v3.10
-        z15 = np.load(f"{B}/{'v316' if V317 else 'v315'}_locked_pred.npz"); assert (z15["idx"] == test.index.values).all(); p310 = z15["p"]
+        if V318F:
+            pt = pd.Series(pt.values * KF, index=test.index)
+        z15 = np.load(f"{B}/{'v318' if V318F else 'v316' if V317 else 'v315'}_locked_pred.npz"); assert (z15["idx"] == test.index.values).all(); p310 = z15["p"]
     res["rows (locked 2026 + region)"] = {"rows": int(len(test)), "large starts": int(yt.sum())}
     rep = T._report(test, pt, "large_start", cols39 + ["lightning_risk"], ref_train=(dv, "large_start"), w=wt, w_train=w)
     fails = [f for f in rep["failures"] if not any(k in f for k in ("rows in", "tier(s) hold", "fire rate does not rise"))]

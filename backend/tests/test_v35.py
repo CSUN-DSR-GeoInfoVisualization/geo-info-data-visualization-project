@@ -347,3 +347,15 @@ def test_grid_scorer_uses_the_switch_artifact(monkeypatch):
     monkeypatch.setattr(v39, "load", lambda: {"sentinel": True})
     with pytest.raises(KeyError, match="model"):
         v39.score(pd.DataFrame({"lat": [37.0], "lon": [-120.0]}), "2026-12-02")
+
+
+def test_tile_log_carries_the_shadow_candidate():
+    """F1: the daily tile log must record the shadow candidate's probability for the prospective comparison."""
+    from ml import v35
+    g = {"date": "2026-12-03", "built_at": "x", "model": "v3.18", "candidate": {"version": "v3.18f"},
+         "tiles": {"37.0,-120.0": {"label": "Low", "probability": 1e-4, "percentile": 40, "cand": [2e-4, 55.0]},
+                   "37.1,-120.0": {"label": "Low", "probability": 1e-4, "percentile": 40}}}
+    lines = v35.grid_to_csv(g).strip().splitlines()
+    head = lines[0].split(",")
+    assert head[-3:] == ["cand_model", "cand_probability", "cand_percentile"]
+    assert lines[1].split(",")[-3:] == ["v3.18f", "0.0002", "55.0"] and lines[2].split(",")[-3:] == ["", "", ""]

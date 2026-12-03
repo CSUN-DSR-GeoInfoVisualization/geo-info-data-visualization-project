@@ -994,6 +994,7 @@ def v35_status():
               'mean_abs_pct_diff_vs_live': round(sum(abs(a - b) for a, b in zip(sh, live_pct)) / len(sh), 1) if sh and len(live_pct) == len(sh) else None}
     shadow['artifact_version'] = (g.get('v39_shadow') or {}).get('version')  # which artifact scored this grid (gate 12)
     shadow['lightning'] = (g.get('v39_shadow') or {}).get('lightning')
+    shadow['candidate'] = g.get('candidate')  # F1 shadow candidate coverage (never shown)
     return jsonify({'model': g.get('model', 'v3.5'), 'date': g['date'], 'built_at': g['built_at'], 'tiles': len(labels), 'v39_shadow': shadow,
                     'inputs_filled_mean': g['inputs_filled_mean'],
                     'tiers': {k: labels.count(k) for k in ("Low", "Moderate", "High", "Very High", "Extreme")},
