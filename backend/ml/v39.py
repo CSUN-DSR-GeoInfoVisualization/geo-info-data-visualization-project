@@ -124,13 +124,19 @@ def blend(art, s39, p37):
     return b["w"] * p39q + (1 - b["w"]) * np.asarray(p37, float)
 
 
-def score(raw, date, p37=None):
+def score(raw, date, p37=None, art=None):
     """Live tiles -> (DataFrame probability / percentile, info dict). Same percentile scale as v3.5-v3.7.
     p37: the live v3.7 probability for the same rows (the grid build has it); computed here if not given."""
-    art = load()  # the switch's artifact. 2026-12-02: this loaded v39_ab.pkl directly and shared load()'s cache, so a
+    art = art or load()  # the switch's artifact (or a shadow candidate's, F1). 2026-12-02: this loaded v39_ab.pkl directly and shared load()'s cache, so a
     m = art["model"]  # grid build that ran before any what-if scored the map with v3.9's artifact under the v3.10 label
     d = T.build_inputs(raw.copy(), art["weights"])
     d, static = live_columns(d, date)
+    if "grass_share" in m.cols:  # F1 shadow candidate: fuel type per tile (models/tile_fuel_v1.json, same definition as training)
+        tf = json.load(open(os.path.join(os.path.dirname(ARTIFACT), "tile_fuel_v1.json")))["tiles"]
+        key = [f"{la:.1f},{lo:.1f}" for la, lo in zip(d["lat"].astype(float), d["lon"].astype(float))]
+        d["grass_share"] = [(tf.get(k_) or [None, None])[0] for k_ in key]
+        d["shrub_share"] = [(tf.get(k_) or [None, None])[1] for k_ in key]
+        d[["grass_share", "shrub_share"]] = d[["grass_share", "shrub_share"]].apply(pd.to_numeric, errors="coerce")
     X = d[m.cols].values.astype(float)
     if "blend" in art:
         if p37 is None:

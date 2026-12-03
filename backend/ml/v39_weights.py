@@ -41,7 +41,7 @@ def _setup():
     add_c = [(c, k) for c, k in zip(v39.NEW, v39.NEW_CST) if c not in T.COLS]  # the 24 live inputs + v3.9's 4
     T.COLS[:] = list(T.COLS) + [c for c, _ in add_c]
     T.CST[:] = list(T.CST) + [k for _, k in add_c]
-    assert len(T.COLS) == len(T.CST) == 28, (len(T.COLS), len(T.CST))
+    assert len(T.COLS) == len(T.CST) == 24 + len(add_c), (len(T.COLS), len(T.CST))  # 24 live + the v3.9-family extras
     _D.update(dev=dev, b=b, cols=list(T.COLS),
               skip={p: [c for c, parts in v39.PARTS.items() if p not in parts] for p in ("place", "day", "growth")})
 

@@ -150,14 +150,15 @@ def grid_to_csv(grid):
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["date", "built_at", "model", "lat", "lon", "label", "probability", "percentile", "risk_score",
-                "inputs_filled"] + keys + [f"official_{k}" for k in official])
+                "inputs_filled"] + keys + [f"official_{k}" for k in official] + ["cand_model", "cand_probability", "cand_percentile"])
     for tile, t in sorted(grid.get("tiles", {}).items()):
         la, lo = tile.split(",")
         vals = {**(t.get("features") or {}), **(t.get("inputs") or {})}
         w.writerow([grid.get("date"), grid.get("built_at"), grid.get("model"), la, lo, t.get("label"),
                     t.get("probability"), t.get("percentile"), t.get("risk_score"), t.get("inputs_filled")]
                    + ["" if vals.get(k) is None else vals[k] for k in keys]
-                   + ["" if (t.get("official") or {}).get(k) is None else t["official"][k] for k in official])
+                   + ["" if (t.get("official") or {}).get(k) is None else t["official"][k] for k in official]
+                   + ([(grid.get("candidate") or {}).get("version", ""), *t["cand"]] if t.get("cand") else ["", "", ""]))
     return buf.getvalue()
 
 
@@ -464,6 +465,25 @@ def build_grid(date, get_feature, fuel=None, power=None):
     except Exception as e:
         logger.warning("v35 grid: v3.9 shadow scoring failed: %s", e)
         payload["v39_shadow"] = {"error": str(e)[:200]}
+    # F1 shadow candidate (2026-12-03): scored beside the live model, never shown; prospective confirmation on
+    # labelled tile-days decides promotion. Never fails the build.
+    try:
+        cj = os.path.join(_MODELS, "candidate.json")
+        if os.path.exists(cj):
+            from ml import v39
+            import joblib
+            c = json.load(open(cj))
+            _progress("candidate-shadow")
+            sc, cinfo = v39.score(raw, date, p37=s.probability.values, art=joblib.load(os.path.join(_MODELS, c["artifact"])))
+            n_ok = 0
+            for i, r in raw.iterrows():
+                t = tiles.get(f"{r.lat:.1f},{r.lon:.1f}")
+                if t is not None and np.isfinite(sc.probability[i]):
+                    t["cand"] = [float(f"{sc.probability[i]:.4g}"), round(float(sc.percentile[i]), 1)]; n_ok += 1
+            payload["candidate"] = {"version": c["version"], "tiles_scored": n_ok, "artifact_version": cinfo.get("version")}
+    except Exception as e:
+        logger.warning("v35 grid: candidate shadow scoring failed: %s", e)
+        payload["candidate"] = {"error": str(e)[:200]}
     return payload, fuel
 
 

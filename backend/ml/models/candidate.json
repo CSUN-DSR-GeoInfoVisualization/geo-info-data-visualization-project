@@ -1,0 +1,6 @@
+{
+ "version": "v3.18f",
+ "artifact": "v318f_shadow.pkl",
+ "since": "2026-12-03",
+ "note": "F1 shadow: scored beside the live model on every grid build, never shown; promotion needs a prospective win on labelled tile-days (>= 14 days old) with no loss, judged under the real-rate rule."
+}
