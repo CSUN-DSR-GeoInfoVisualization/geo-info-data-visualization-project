@@ -25,7 +25,7 @@ EXTRA = [("years_since_fire", 0), ("rh_max_overnight", -1), ("wet_pct", 0), ("tr
          ("grass_share", 0), ("shrub_share", 0)]  # v3.9 four + F1 fuel type
 PARTS = {"years_since_fire": ("place", "growth"), "rh_max_overnight": ("place", "day", "growth"),
          "wet_pct": ("place", "growth"), "tree_stress": ("place", "growth"),
-         "grass_share": ("place", "growth"), "shrub_share": ("place", "growth")}
+         "grass_share": ("place", "day", "growth"), "shrub_share": ("place", "day", "growth")}  # dev.8 (= dev.6 re-run clean)
 BLEND_W = 0.5
 
 
