@@ -16,7 +16,7 @@ import pandas as pd  # noqa: E402
 
 from ml import gates, train_ab as T, v39  # noqa: E402
 from ml.input_weights_oof import _load  # noqa: E402
-from ml.measure_audit import HIGHER_BETTER, PROBABILITY, paired, population_rows  # noqa: E402
+from ml.measure_audit import HIGHER_BETTER, PROBABILITY, paired, population_rows, real_rate_weights  # noqa: E402
 from ml.v39g_check import PATHS  # noqa: E402
 from ml.v314 import ev_of  # noqa: E402
 
@@ -41,14 +41,15 @@ def main():
     refs, out = T._refs(dev), {}
     for n in names:
         sc = np.asarray(refs[n], float); ok = ~np.isnan(p) & ~np.isnan(sc) & ~np.isnan(cal[n]); res = {}
-        for rows, keep in ((ok, lambda k: k not in PROBABILITY), (ok & pop, lambda k: k in PROBABILITY)):
-            r = paired(p[rows], sc[rows], cal[n][rows], y[rows], w[rows], n_boot=300, events=ev[rows])
+        wr = w.copy(); wr[ok & pop] = real_rate_weights(y[ok & pop], w[ok & pop], None)  # AUDIT-1: real tile-day rate
+        for rows, keep, ww in ((ok, lambda k: k not in PROBABILITY, w), (ok & pop, lambda k: k in PROBABILITY, wr)):
+            r = paired(p[rows], sc[rows], cal[n][rows], y[rows], ww[rows], n_boot=300, events=ev[rows])
             res.update({k: {"FireScope": v["FireScope"], "system": v["system"], "verdict": v["verdict"]} for k, v in r.items()
                         if k in HIGHER_BETTER and keep(k)})
         out[n] = res
         print(n, {k: v["verdict"] for k, v in res.items()}, flush=True)
     wins = sum(1 for n in names for v in out[n].values() if v["verdict"] == "win")
-    out["summary"] = {"wins": wins, "of": sum(len(out[n]) for n in names), "rule": "FWD1: Brier skill + log loss on fires + random spots"}
+    out["summary"] = {"wins": wins, "of": sum(len(out[n]) for n in names), "rule": "AUDIT-1: Brier skill + log loss on fires + random spots reweighted to the real tile-day rate"}
     json.dump(out, open(f"{B}/{TAG}_systems_card.json", "w"), indent=1)
     # 2026 locked scoreboard for the card (gates + Red Flag own rate)
     weights = json.load(open(f"{B}/event_weights_v0.json"))["weights"]
@@ -67,7 +68,7 @@ def main():
                     w=T._population_weights(test), w_train=T._population_weights(dv))
     json.dump({"scoreboard (v3.9, locked)": rep.get("scoreboard"), "scoreboard (blend, locked)": rep.get("scoreboard"),
                "locked window": "2026 season + south-high region (FWD2)"}, open(f"{B}/{TAG}_gates.json", "w"), indent=1, default=str)
-    print("wrote v315_systems_card.json + v315_gates.json | wins", wins, flush=True)
+    print(f"wrote {TAG}_systems_card.json + {TAG}_gates.json | wins", wins, flush=True)
 
 
 if __name__ == "__main__":

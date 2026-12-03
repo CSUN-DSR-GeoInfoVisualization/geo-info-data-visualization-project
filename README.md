@@ -71,7 +71,7 @@ admin console (the `role_requests` table tracks pending/approved/denied).
 
 ## Risk model
 
-**Live model: v3.17** (released 2026-12-02, [`v3.17-stable`](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.17-stable)): v3.16 plus two **dry-thunderstorm** inputs in its
+**Live model: v3.18** (released 2026-12-02, [`v3.18-stable`](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.18-stable)): v3.17 with every probability multiplied by 0.882 (one constant fitted on development years so predictions match the observed fire rate; rankings and map tiers unchanged). v3.17 is v3.16 plus two **dry-thunderstorm** inputs in its
 lightning part (the NOAA SPC morning fire-weather outlook's dry-thunderstorm areas, from 2014, and our own
 signal: a morning thunderstorm forecast on a dry day). Like v3.16 it has no heat family (air temperature,
 temperature vs normal, peak drying power), which over-fitted when measured as a family.
@@ -113,10 +113,13 @@ loss; 2024–25: 14.0 % vs 11.7 %). Every test, result and decision is recorded 
 **Independent audit (2026-12-02, Codex):** no leakage found, comparisons line up row for row, and the
 ranking gains hold. Two caveats: the probability rule used for v3.15–v3.17 (Brier and log loss on fires
 vs random spots) rewards over-prediction, so their probability "wins" are tentative; and the 2026 window
-judged four candidates in one day, so its results are exploratory. Further promotions are paused until
-probability accuracy is checked against real daily fire rates.
+judged four candidates in one day, so its results are exploratory. That check was then built (AUDIT-1): the fires-vs-random-spots rows carried
+a fire rate 9.2x the real one. Judged at the real tile-day rate, v3.15 and v3.16 would not have passed
+(the lightning part predicts too high) and v3.17 lost to v3.10 on 2026 probability; v3.18 (v3.17 x 0.882)
+beats v3.10 on 20-year AUROC, Brier and log loss and loses nothing on 2026. Against the seven systems
+under the corrected rule it still wins 34 of 35.
 
-v3.16 stays on the server as the rollback; v3.7 remains half of the blend.
+v3.17 and v3.10 stay on the server as rollbacks; v3.7 remains half of the blend.
 
 The model **loads once at startup** and is kept current by a **GitHub-Actions pipeline** with no
 database cost-risk (the dataset lives in-repo):

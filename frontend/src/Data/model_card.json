@@ -1,5 +1,5 @@
 {
- "version": "v3.17",
+ "version": "v3.18",
  "beats": {
   "USFS ERC": {
    "yes": true,
@@ -136,8 +136,8 @@
    "fire capture top 20%": 0.4368,
    "fire capture top 10%": 0.3031,
    "fire capture top 3%": 0.1289,
-   "Brier skill": -0.0007285,
-   "log loss": 0.0004144,
+   "Brier skill": -0.0005205,
+   "log loss": 0.0004006,
    "FAR top 10%": 0.9999,
    "CSI top 10%": 9.343e-05,
    "Heidke top 10%": 0.0001249,
@@ -163,8 +163,8 @@
     "fire capture top 20%": 0.4368,
     "fire capture top 10%": 0.3031,
     "fire capture top 3%": 0.1289,
-    "Brier skill": -0.0007285,
-    "log loss": 0.0004144,
+    "Brier skill": -0.0005205,
+    "log loss": 0.0004006,
     "FAR top 10%": 0.9999,
     "CSI top 10%": 9.343e-05,
     "Heidke top 10%": 0.0001249,
@@ -191,8 +191,8 @@
     "fire capture top 20%": 0.4368,
     "fire capture top 10%": 0.3031,
     "fire capture top 3%": 0.1289,
-    "Brier skill": -0.0007285,
-    "log loss": 0.0004144,
+    "Brier skill": -0.0005205,
+    "log loss": 0.0004006,
     "FAR top 10%": 0.9999,
     "CSI top 10%": 9.343e-05,
     "Heidke top 10%": 0.0001249,
@@ -219,8 +219,8 @@
     "fire capture top 20%": 0.4368,
     "fire capture top 10%": 0.3031,
     "fire capture top 3%": 0.1289,
-    "Brier skill": -0.0007285,
-    "log loss": 0.0004144,
+    "Brier skill": -0.0005205,
+    "log loss": 0.0004006,
     "FAR top 10%": 0.9999,
     "CSI top 10%": 9.343e-05,
     "Heidke top 10%": 0.0001249,
@@ -247,8 +247,8 @@
     "fire capture top 20%": 0.4368,
     "fire capture top 10%": 0.3031,
     "fire capture top 3%": 0.1289,
-    "Brier skill": -0.0007285,
-    "log loss": 0.0004144,
+    "Brier skill": -0.0005205,
+    "log loss": 0.0004006,
     "FAR top 10%": 0.9999,
     "CSI top 10%": 9.343e-05,
     "Heidke top 10%": 0.0001249,
@@ -275,8 +275,8 @@
     "fire capture top 20%": 0.4368,
     "fire capture top 10%": 0.3031,
     "fire capture top 3%": 0.1289,
-    "Brier skill": -0.0007285,
-    "log loss": 0.0004144,
+    "Brier skill": -0.0005205,
+    "log loss": 0.0004006,
     "FAR top 10%": 0.9999,
     "CSI top 10%": 9.343e-05,
     "Heidke top 10%": 0.0001249,
@@ -303,8 +303,8 @@
     "fire capture top 20%": 0.4368,
     "fire capture top 10%": 0.3031,
     "fire capture top 3%": 0.1289,
-    "Brier skill": -0.0007285,
-    "log loss": 0.0004144,
+    "Brier skill": -0.0005205,
+    "log loss": 0.0004006,
     "FAR top 10%": 0.9999,
     "CSI top 10%": 9.343e-05,
     "Heidke top 10%": 0.0001249,
@@ -331,8 +331,8 @@
     "fire capture top 20%": 0.4441,
     "fire capture top 10%": 0.2912,
     "fire capture top 3%": 0.1265,
-    "Brier skill": -0.0007262,
-    "log loss": 0.000428,
+    "Brier skill": -0.0005172,
+    "log loss": 0.000414,
     "FAR top 10%": 0.9999,
     "CSI top 10%": 9.318e-05,
     "Heidke top 10%": 0.0001218,
@@ -357,8 +357,8 @@
    "AUROC": 0.83,
    "PR-AUC": 0.001911,
    "precision top 1%": 0.0008365,
-   "Brier skill": -0.0002723,
-   "log loss": 0.006028
+   "Brier skill": 0.0001165,
+   "log loss": 0.0007399
   },
   "best_system_auroc": 0.7052
  },
@@ -1413,6 +1413,6 @@
    "overall": 0.7956,
    "which_day": 0.8039
   },
-  "model": "v3.17 (v3.16 + the dry-thunder pair, measured together on 2014+ rows)"
+  "model": "v3.18 (= v3.17 x 0.882; ranking weights identical)"
  }
 }

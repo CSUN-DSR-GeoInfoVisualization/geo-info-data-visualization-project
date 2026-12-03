@@ -4,6 +4,18 @@ All notable changes to FireScope are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The authoritative working notes live in
 [`docs/SESSION_HANDOFF.md`](docs/SESSION_HANDOFF.md).
 
+## [3.18] — 2026-12-02 (promoted by the gate ratchet after an independent audit; [`v3.18-stable`](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.18-stable))
+
+- v3.17 x 0.882: one constant fitted on development years so predictions match the observed fire rate.
+  Rankings and map tiers are identical to v3.17 (same percentile; only the "1 in N" figure changes).
+- Why (AUDIT-1, after the Codex audit): the probability rule introduced earlier today judged Brier and log
+  loss on fires + random spots, rows carrying a weighted fire rate 9.2x the real tile-day rate, so it
+  rewarded over-prediction. Probability is now judged with those rows reweighted to the real rate.
+- Re-judged under the corrected rule: v3.15 vs v3.10 and v3.16 vs v3.15 would have failed (2026 probability
+  losses; the lightning part predicts too high, v3.15 at 1.35x the real rate); v3.17 vs v3.16 passes; the
+  live v3.17 lost 2026 Brier/log loss to v3.10. v3.18 vs v3.10: 20-year AUROC, Brier and log loss win,
+  2026 no loss (the window's fifth look). 34/35 vs the seven systems under the corrected rule.
+
 ## [3.17] — 2026-12-02 (promoted by the gate ratchet; [`v3.17-stable`](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.17-stable))
 
 - v3.16 plus two dry-thunderstorm inputs in the lightning part: the NOAA SPC Day-1 fire-weather outlook's
