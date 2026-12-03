@@ -260,11 +260,31 @@ def population_rows(control_type):
 REAL_TILE_DAY_RATE = 7.37e-05  # lesson 26 (2026-12-02): 2,896 large starts / 26 development years / 4,142 tiles / 365 days
 
 
-def real_rate_weights(y, w, control_type, rate=REAL_TILE_DAY_RATE):
+_YEAR_RATE = None
+
+
+def year_rates():
+    """Lesson 27 (2026-12-02): real large-start rate per tile-day for each labelled year (2001-2024); fire activity
+    varies 23x (2010 1.7e-5, 2020 3.9e-4), so one average rate mis-judges busy and quiet years."""
+    global _YEAR_RATE
+    if _YEAR_RATE is None:
+        import json, os
+        f = os.path.join(os.path.dirname(__file__), "models", "large_start_rate_by_year.json")
+        _YEAR_RATE = {int(k): v for k, v in json.load(open(f))["rates"].items()}
+    return _YEAR_RATE
+
+
+def real_rate_weights(y, w, control_type, rate=REAL_TILE_DAY_RATE, years=None):
     """AUDIT-1: fires + random spots carry a weighted large-start rate 9.2x the real tile-day rate (6.8e-4 vs 7.4e-5),
     so Brier and log loss there rewarded over-prediction (v3.14). Rescale the control weights so the weighted rate
     equals the real tile-day rate; fire weights unchanged."""
     y, w = np.asarray(y, float), np.asarray(w, float).copy()
+    if years is not None:  # lesson 27: each year at its own real rate (unlabelled years fall back to the average)
+        yrs = np.asarray(years).astype(int); table = year_rates()
+        for yr in np.unique(yrs):
+            m = yrs == yr
+            w[m] = real_rate_weights(y[m], w[m], None, rate=table.get(int(yr), REAL_TILE_DAY_RATE))
+        return w
     ctl = y == 0
     fw, cw = w[~ctl].sum(), w[ctl].sum()
     if cw > 0 and fw > 0:
@@ -272,7 +292,7 @@ def real_rate_weights(y, w, control_type, rate=REAL_TILE_DAY_RATE):
     return w
 
 
-def head_to_head(p, q, y, w, control_type, events=None, n_boot=300, real_rate=True):
+def head_to_head(p, q, y, w, control_type, events=None, n_boot=300, real_rate=True, years=None):
     """Candidate p vs incumbent q (FWD1 gate rule, pre-registered 2026-12-02 before any v3.14 result):
     ranking measures on all rows; Brier skill and log loss on population_rows only.
     Returns {measure: (verdict, candidate, incumbent, rows used)}."""
@@ -281,7 +301,7 @@ def head_to_head(p, q, y, w, control_type, events=None, n_boot=300, real_rate=Tr
     pop = population_rows(control_type)
     wp = w.copy()
     if real_rate:  # probability measures on population rows reweighted to the real tile-day rate (AUDIT-1)
-        wp[pop] = real_rate_weights(y[pop], w[pop], None)
+        wp[pop] = real_rate_weights(y[pop], w[pop], None, years=None if years is None else np.asarray(years)[pop])
     out = {}
     for rows, keep, ww in ((np.ones(len(y), bool), lambda k: k not in PROBABILITY, w), (pop, lambda k: k in PROBABILITY, wp)):
         r = paired(p[rows], q[rows], q[rows], y[rows], ww[rows], n_boot=n_boot, events=None if ev is None else ev[rows])
