@@ -347,6 +347,14 @@ def _ts(dt) -> float:
     return (dt.replace(tzinfo=_dt.timezone.utc) if dt.tzinfo is None else dt).timestamp()
 
 
+def _status_meta(body: bytes) -> dict | None:
+    try:
+        d = json.loads(body)
+        return {'status': d.get('status'), 'fetched_at': d.get('fetched_at')} if isinstance(d, dict) else None
+    except Exception:
+        return None
+
+
 def warm_from_db_on_boot() -> int:
     """Hydrate in-memory cache from Postgres at app startup. Returns row count."""
     try:
@@ -369,6 +377,7 @@ def warm_from_db_on_boot() -> int:
                 # restart an old row (old response shape, e.g. shelters) was served for an hour no
                 # matter its age. Rows older than 10 min now go through tier 1's per-route freshness.
                 'expires': min(now + 3600, _ts(row.computed_at) + 600),
+                **({'meta': _status_meta(body)} if row.cache_key.startswith('ops_') else {}),  # /api/ops/sources after a restart
             })
         logger.info('endpoint_cache: %d rows warmed into memory at boot', len(rows))
         return len(rows)

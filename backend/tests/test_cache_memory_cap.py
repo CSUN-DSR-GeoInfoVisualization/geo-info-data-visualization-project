@@ -27,3 +27,16 @@ def test_get_cached_data_keeps_data(app, monkeypatch):
     with app.app_context():
         assert cache.get_cached_data("cap_data_test", 60, lambda: {"a": 1}) == {"a": 1}
         assert cache._mem["cap_data_test"]["data"] == {"a": 1}
+
+
+def test_ops_sources_status_survives_a_restart(app, monkeypatch):
+    """After boot the cache holds bytes only; /api/ops/sources must still read each layer's last status."""
+    import json
+    from services import cache
+    body = json.dumps({"status": "ok", "fetched_at": "2026-12-04T06:00:00Z", "features": []}).encode()
+    cache._mem.pop("ops_fire_weather_alerts", None)
+    cache._remember("ops_fire_weather_alerts", {"body": body, "body_br": None, "etag": '"x"', "content_type": "application/json",
+                                                 "expires": 9e12, "meta": cache._status_meta(body)})
+    with app.test_client() as c:
+        by = {x["layer"]: x["status"] for x in c.get("/api/ops/sources").get_json()["features"]}
+    assert by["fire-weather-alerts"] == "ok"
