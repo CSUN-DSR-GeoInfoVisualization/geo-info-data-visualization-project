@@ -204,3 +204,11 @@ Per-part decomposition (ml/v4_parts_diag.py, dev.11, search folds): for the 45 B
 ranks low, median part percentiles are place 0.40, day 0.67, growth 0.67, v3.7 part 0.63 (vs 0.79 / 0.99 / 0.98 / 0.97
 for the 116 fires both rank top). Every part is lukewarm and the place part is lowest: lower, populated foothill spots
 on ordinary summer days. Decision: the backfilled curing signal (F5) is tried first in the day and growth parts.
+F5 curing (2026-12-03): backfilled MODIS Terra + Aqua EVI 2000-2026 for all 40,215 training locations; curing = position of
+current EVI in its past-365-day range (composites count only from period end + 14 d). Gates: Terra-Aqua agreement 0.657,
+redundancy R^2 0.31 linear / 0.62 trees (both pass). Screen: alone it does not separate fire days (AUROC vs same-place
+days 0.42; Jul-Aug large fires read LOW curing because forest and shrub are near their green peak in summer); curing x
+grass share no better than grass share. Trial dev.14 (day + growth parts) is the deciding test.
+Fine dead fuel moisture (NFDRS 1-h, Simard EMC from RTMA and ERA5 afternoon temperature + minimum humidity; sources agree
+0.884): FAILS redundancy, R^2 0.979 linear / 0.991 trees vs existing inputs; ranks fire days like rh_min_event (0.685 vs
+0.691). FireScope already carries this information. Not trialled.
