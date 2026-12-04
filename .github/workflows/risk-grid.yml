@@ -50,7 +50,11 @@ jobs:
           [ "${{ github.event.inputs.archive_only }}" = "true" ] && skip=true
           if [ "${{ github.event_name }}" = "schedule" ]; then
             built=$(curl -s --max-time 60 "$API_BASE/admin/v35-status" | python3 -c "import sys,json; print(json.load(sys.stdin).get('built_at') or '')" || true)
-            if [ -n "$built" ] && [ $(( $(date -u +%s) - $(date -u -d "$built" +%s) )) -lt 21600 ]; then skip=true; fi
+            # Skip only when THIS half-day slot (14:00 or 22:00 UTC) already has a build. The old "built in the last 6 h"
+            # rule let a late morning build (16:26Z) skip the 22:00Z slot; GitHub then dropped the backups (2026-12-03).
+            h=$(date -u +%-H); d=$(date -u +%F)
+            if [ "$h" -ge 22 ]; then slot="$d 22:00"; elif [ "$h" -ge 14 ]; then slot="$d 14:00"; else slot="$(date -u -d yesterday +%F) 22:00"; fi
+            if [ -n "$built" ] && [ "$(date -u -d "$built" +%s)" -ge "$(date -u -d "$slot UTC" +%s)" ]; then skip=true; fi
           fi
           echo "built_at=${built:-none} skip=$skip"
           echo "skip=$skip" >> "$GITHUB_OUTPUT"
