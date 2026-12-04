@@ -219,3 +219,10 @@ Burning Index (0.001364 vs 0.001297, diff CI90 [-0.00165, 0.00263]) and Fosberg 
 size would need about 31,300 (BI, 19x) and 19,100 (Fosberg, 12x) events. Top 20 ranked rows: FireScope 16 fires, BI 10,
 Fosberg 8, ERC 0. Conclusion: these two ties cannot be resolved by more data or by model tuning on this record; the
 open finish-line items that tuning can still move are Red Flag at 06:00 and the final audit-block and prospective checks.
+
+### Lesson 29 (2026-12-03): browser tests must not drive the live API at scale
+A local History render test forwarded its data calls to the live API and opened ~16 History years in an hour; the API
+was OOM-killed at 2 GiB (Render event 2026-12-04 05:48:30Z, back in 10 s). Root cause in code: services/cache._mem never
+evicted and served entries kept parsed JSON. Fixes: capped cache (512 MB, bytes only for served entries), at most two
+uncached perimeter computes at a time. Rule: browser tests that load many records use recorded fixtures, never the
+live API (same principle as mocking Open-Meteo).
