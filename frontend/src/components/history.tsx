@@ -29,44 +29,9 @@ const bboxOfFeatures = (features: any[]): [number, number, number, number] | nul
 const History3D = lazy(() => import('./history3d'));
 // Year vs year view, downloaded only when opened.
 const HistoryCompare = lazy(() => import('./history-compare'));
+import { usePlayer, useYearFollow, PlayerOverlay, PlayerStatus, PlayerBar, PlayerLayers, PlayerDate } from './history-player';
 
-// Seconds each year stays on screen during playback, counted from when that year's data has arrived.
-const HOLD_MS = 1800;
-const DINS_START = 2013;
 
-// What each layer has for the year on screen. Years and layers with nothing still play; they say so, with the reason.
-function YearStatus({ year, fireData, perimError, dinsSummary }: { year: number; fireData: any; perimError: boolean; dinsSummary: Record<string, any> }) {
-  let fires: string, firesNone = false;
-  if (perimError) fires = `Couldn't load the fire outlines for ${year}. Playback moves on; pick ${year} again later.`;
-  // fireData can still hold the previous year for a moment while this year loads: never pair it with this year's label
-  else if (fireData == null || (fireData.features[0]?.properties?.YEAR_ != null && Number(fireData.features[0].properties.YEAR_) !== year)) fires = 'Loading\u2026';
-  else if (!fireData.features.length) { fires = `No data found for ${year}: neither CAL FIRE nor NIFC mapped a fire that year.`; firesNone = true; }
-  else {
-    const acres = fireData.features.reduce((s: number, f: any) => s + (Number(f?.properties?.GIS_ACRES) || 0), 0);
-    fires = `${fireData.features.length.toLocaleString()} fires, ${Math.round(acres).toLocaleString()} acres burned`;
-  }
-  let dmg: string, dmgNone = false;
-  if (year < DINS_START) { dmg = `No data found for ${year}: CAL FIRE building inspections start in ${DINS_START}.`; dmgNone = true; }
-  else if (!DINS_SUMMARY.has(year)) dmg = 'Loading\u2026';
-  else {
-    let total = 0, destroyed = 0;
-    for (const v of damageIndex(dinsSummary).values()) { total += v.total; destroyed += v.destroyed; }
-    if (!total) { dmg = `No data found for ${year}: no building inspections recorded.`; dmgNone = true; }
-    else dmg = `${destroyed.toLocaleString()} destroyed of ${total.toLocaleString()} inspected`;
-  }
-  const row = (Icon: any, label: string, text: string, none: boolean) => (
-    <li className="flex items-start gap-2">
-      <Icon className="h-4 w-4 shrink-0 text-muted-foreground" style={{ marginTop: 2 }} aria-hidden="true" />
-      <span><span className="font-medium">{label}:</span> <span className={none ? 'text-muted-foreground' : ''}>{text}</span></span>
-    </li>
-  );
-  return (
-    <ul className="space-y-1.5 text-sm" aria-live="polite" aria-label={`Data for ${year}`}>
-      {row(Fire, 'Burned areas', fires, firesNone)}
-      {row(House, 'Damaged buildings', dmg, dmgNone)}
-    </ul>
-  );
-}
 
 // Year caches shared by the 2D map and the 3D view. Simplified perimeters (/perimeters?simplify=1, ~0.13 MB gzip
 // vs ~1.4 MB) are what 3D shows; full ones are what 2D draws. Requests in flight are shared.
@@ -323,7 +288,7 @@ function FireDetails({ fire, damage, pre, onBack }: { fire: any; damage: DamageT
   );
 }
 
-const HistoricalFirePerimetersOverlay = memo(function HistoricalFirePerimetersOverlay({ fireData, selectedFire, onSelect, dinsSummary, loadError, enabled = true, preCounts = null }: { fireData: any; selectedFire: any; onSelect: (props: any | null) => void; dinsSummary: Record<string, { name: string; counts: Record<string, number> }>; loadError: boolean; enabled?: boolean; preCounts?: PreCounts | null }) {
+const HistoricalFirePerimetersOverlay = memo(function HistoricalFirePerimetersOverlay({ fireData, selectedFire, onSelect, dinsSummary, loadError, enabled = true, preCounts = null, card = true }: { card?: boolean; fireData: any; selectedFire: any; onSelect: (props: any | null) => void; dinsSummary: Record<string, { name: string; counts: Record<string, number> }>; loadError: boolean; enabled?: boolean; preCounts?: PreCounts | null }) {
   // Build incident-name → damage breakdown map (for the selected-fire card and
   // the year aggregate). Built from CAL FIRE's per-incident inspection tally,
   // which still counts undamaged/inaccessible inspections that the map omits.
@@ -429,7 +394,7 @@ const HistoricalFirePerimetersOverlay = memo(function HistoricalFirePerimetersOv
       {/* Always-on left in-map info card (matches the Research map pattern).
           Aggregate stats when no fire is picked; specific fire info once a
           user clicks one or selects from the dropdown. */}
-      <div className="history-map-card bg-white/95 backdrop-blur-sm rounded-xl shadow-lg border overflow-y-auto">
+      <div className="history-map-card bg-white/95 backdrop-blur-sm rounded-xl shadow-lg border overflow-y-auto" style={card ? undefined : { display: 'none' }}>
         <div className="p-4 text-sm space-y-3">
           {selectedFire ? (
             <>
@@ -703,10 +668,8 @@ export function History() {
   const [show3d, setShow3d] = useState(false);
   // View: one year (default), play a range of years, or compare two years side by side.
   const [mode, setMode] = useState<'year' | 'range' | 'compare'>('year');
-  const [rangeFrom, setRangeFrom] = useState<number>(() => new Date().getFullYear() - 11);
-  const [rangeTo, setRangeTo] = useState<number>(() => new Date().getFullYear() - 1);
-  const [playing, setPlaying] = useState(false);
-  const lo = Math.min(rangeFrom, rangeTo), hi = Math.max(rangeFrom, rangeTo); // either order: plays from the earlier year
+  const player = usePlayer(); // Play years: day by day (history-player.tsx)
+  const { setPlaying } = player;
   // DINS structures for the selected year — fetched ONCE here and shared with
   // both overlays plus the fire info card (so the per-fire damage breakdown
   // doesn't trigger a duplicate fetch).
@@ -1009,25 +972,16 @@ export function History() {
     return () => { cancelled = true; };
   }, [selectedYear, show3d, applyPerims]);
 
-  // Playback: each year stays until its data has arrived (or failed), then HOLD_MS more; stops after the last year.
+  // Play years: the page's year follows the day on screen, so that year's perimeters and damage records load.
+  useYearFollow(player, mode === 'range', setSelectedYear);
+  // The player draws simplified outlines (~10x fewer points than the full map's): one year's shapes stay light enough to filter by day.
+  const [playerPerims, setPlayerPerims] = useState<any[]>([]);
   useEffect(() => {
-    if (!playing) return;
-    const y = selectedYear;
-    if (y < lo || y > hi) { setSelectedYear(lo); return; }
-    let off = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    if (y < hi) loadPerims(y + 1, false).catch(() => {}); // warm the next year so the step is quick
-    Promise.allSettled([loadPerims(y, false), y >= DINS_START ? loadDinsSummary(y) : null]).then(() => {
-      if (!off) timer = setTimeout(() => (y >= hi ? setPlaying(false) : setSelectedYear(y + 1)), HOLD_MS);
-    });
-    return () => { off = true; clearTimeout(timer); };
-  }, [playing, selectedYear, lo, hi]);
-  const togglePlay = () => {
-    if (playing) { setPlaying(false); return; }
-    if (show3d) close3d();
-    if (selectedYear < lo || selectedYear >= hi) setSelectedYear(lo); // start over from the earlier year
-    setPlaying(true);
-  };
+    if (mode !== 'range') return;
+    let off = false; setPlayerPerims([]);
+    loadPerims(selectedYear, true).then((p) => { if (!off) setPlayerPerims(p.feats); }).catch(() => {});
+    return () => { off = true; };
+  }, [mode, selectedYear]);
   const pickMode = (m: 'year' | 'range' | 'compare') => { setPlaying(false); if (show3d) close3d(); setMode(m); };
 
   // Legacy filter pass kept for code paths that still expect allFeatures to be present.
@@ -1251,8 +1205,7 @@ export function History() {
               <div className="w-full h-96 rounded-lg overflow-hidden border relative" style={show3d || mode === 'compare' ? { display: 'none' } : undefined}>
                 {mode === 'range' && (
                   // The year on screen, large enough to read while the map changes; the status list below carries it for screen readers.
-                  <span className="absolute rounded-md border bg-background/95 font-semibold tabular-nums shadow-sm"
-                    style={{ top: 12, right: 12, zIndex: 2, padding: '2px 12px', fontSize: '2rem', lineHeight: 1.25 }} aria-hidden="true">{selectedYear}</span>
+                  <PlayerDate p={player} style={{ top: 12, right: 12, zIndex: 2, padding: '2px 12px', fontSize: '1.5rem', lineHeight: 1.3 }} />
                 )}
                 <GoogleMap
                   style={{ width: '100%', height: '100%' }}
@@ -1271,7 +1224,8 @@ export function History() {
                       re-attached it last, drawing burn areas over the buildings (2026-11-30). */}
                   {(
                     <HistoricalFirePerimetersOverlay
-                      enabled={showPerimeters}
+                      enabled={showPerimeters && mode !== 'range'}
+                      card={mode !== 'range'}
                       fireData={fireData}
                       selectedFire={selectedFire}
                       onSelect={handleOverlaySelect}
@@ -1283,8 +1237,9 @@ export function History() {
                   {/* Structure Damage (DINS) — sits on top of the perimeter
                       polygons so destroyed/damaged structure dots are visible
                       against the burn area. */}
+                  {mode === 'range' && <PlayerOverlay p={player} perims={playerPerims} dins={dinsData} />}
                   <DINSDamageOverlay
-                    enabled={showDins}
+                    enabled={showDins && mode !== 'range'}
                     dinsData={dinsData}
                     fireCauseByName={fireCauseByName}
                   />
@@ -1293,32 +1248,8 @@ export function History() {
 
               {mode === 'range' && !show3d && (
                 <div className="mt-4 rounded-lg border p-4 space-y-3">
-                  <div className="flex flex-wrap items-center gap-3">
-                    {([['history-from', 'From', rangeFrom, setRangeFrom], ['history-to', 'To', rangeTo, setRangeTo]] as const).map(([id, label, v, set]) => (
-                      <div key={id} className="flex items-center gap-2">
-                        <span id={id} className="text-sm text-muted-foreground">{label}</span>
-                        <Select value={String(v)} onValueChange={(x) => { setPlaying(false); set(Number(x)); }}>
-                          <SelectTrigger className="w-24" aria-labelledby={id} style={{ minHeight: 44 }}><SelectValue /></SelectTrigger>
-                          <SelectContent style={{ maxHeight: '14rem' }}>
-                            {availableYears.map((y) => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    ))}
-                    <Button type="button" onClick={togglePlay} style={{ minHeight: 44 }} aria-label={playing ? 'Pause' : `Play ${lo} to ${hi}`}>
-                      {playing ? <Pause className="h-4 w-4 mr-2" aria-hidden="true" /> : <Play className="h-4 w-4 mr-2" aria-hidden="true" />}
-                      {playing ? 'Pause' : 'Play'}
-                    </Button>
-                    <span className="text-sm text-muted-foreground">{hi - lo + 1} years, about 2 seconds each</span>
-                  </div>
-                  <div>
-                    <input type="range" min={lo} max={hi} step={1} value={Math.min(hi, Math.max(lo, selectedYear))}
-                      onChange={(e) => { setPlaying(false); setSelectedYear(Number(e.target.value)); }}
-                      aria-label="Year" aria-valuetext={String(selectedYear)} className="w-full cursor-pointer"
-                      style={{ minHeight: 44, accentColor: 'rgb(220, 38, 38)' }} />
-                    <div className="flex justify-between text-xs text-muted-foreground tabular-nums"><span>{lo}</span><span>{hi}</span></div>
-                  </div>
-                  <YearStatus year={selectedYear} fireData={fireData} perimError={perimError} dinsSummary={dinsSummary} />
+                  <PlayerBar p={player} years={[...availableYears].sort((a, b) => a - b)} />
+                  <PlayerStatus p={player} perims={playerPerims} />
                 </div>
               )}
 
@@ -1330,7 +1261,7 @@ export function History() {
               )}
 
               {/* Layer Controls */}
-              <div className="mt-4 bg-gray-50 rounded-lg p-4 space-y-4" style={show3d || mode === 'compare' ? { display: 'none' } : undefined}>
+              <div className="mt-4 bg-gray-50 rounded-lg p-4 space-y-4" style={show3d || mode !== 'year' ? { display: 'none' } : undefined}>
                 <div className="flex flex-wrap items-center gap-4">
                   <div className="flex items-center gap-2" style={{ minHeight: 44 }}>
                     <Switch id="layer-perim" checked={showPerimeters} onCheckedChange={setShowPerimeters} />
@@ -1390,6 +1321,7 @@ export function History() {
 
         {/* Sidebar */}
         <div className="space-y-4">
+          {mode === 'range' && <PlayerLayers p={player} />}
           {/* Quick Stats */}
           <Card>
             <CardHeader>
