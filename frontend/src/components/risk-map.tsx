@@ -55,7 +55,7 @@ function zoneLabelColors(label: string, score: number) {
 // Owner defaults (2026-12-01, second set): fires, heat detections (24 h), lightning (1 h), spread, wind & gusts, both fire
 // danger heat maps (weather and model) on; risk zones off.
 const DEFAULT_SHOW: OpsToggles = { zones: false, modelheat: true, fuel: false, fires: true, spread: true, wind: true, danger: true, evac: false, shelters: false,
-  hotspots: true, lightning: true, redflag: false, wxstations: false, smoke: false, psps: false, facilities: false, tlines: false, outages: false };
+  hotspots: true, lightning: true, redflag: true, wxstations: false, smoke: false, psps: false, facilities: false, tlines: false, outages: false };
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const isOpenCAShelter = (f: any) => f?.properties?.state === "CA" && String(f.properties.shelter_status_code || "").toUpperCase() === "OPEN";
 
@@ -67,6 +67,9 @@ export function RiskMap() {
   const [calfire, setCalfire] = useState<number | null | undefined>(undefined);
   const [storedShow, setShow] = useStored<Partial<OpsToggles>>("firescope.ops.layers.v3", {}); // v3: everyone starts once from the new defaults
   const show: OpsToggles = useMemo(() => ({ ...DEFAULT_SHOW, ...storedShow }), [storedShow]); // remembered; new layers start from their default
+  // Red Flag on by default (Ido 2026-12-03); saved layer sets from before this kept it off, so switch it on once.
+  const [rfMigrated, setRfMigrated] = useStored<boolean>("firescope.ops.redflagOn.v1", false);
+  useEffect(() => { if (!rfMigrated) { setRfMigrated(true); if (storedShow.redflag === false) setShow({ ...storedShow, redflag: true }); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [t, setTState] = useState(0);
   const tRef = useRef(0);
   const setT = useCallback((v: number) => { tRef.current = v; setTState(v); }, []);

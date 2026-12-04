@@ -15,6 +15,7 @@ import os
 os.environ.setdefault("V317", "1")  # lightning part includes the dry-thunder inputs (set before ml.v314 is imported)
 
 import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
 
 from ml import train_ab as T, v39  # noqa: E402
 from ml.v314 import light_model, LIGHT  # noqa: E402
@@ -25,8 +26,9 @@ EXTRA = [("years_since_fire", 0), ("rh_max_overnight", -1), ("wet_pct", 0), ("tr
          ("grass_share", 0), ("shrub_share", 0)]  # v3.9 four + F1 fuel type
 PARTS = {"years_since_fire": ("place", "growth"), "rh_max_overnight": ("place", "day", "growth"),
          "wet_pct": ("place", "growth"), "tree_stress": ("place", "growth"),
-         "grass_share": ("place", "growth"), "shrub_share": ("place", "growth")}
-BLEND_W = 0.5
+         "grass_share": ("place", "day", "growth"), "shrub_share": ("place", "day", "growth")}  # dev.8 (= dev.6 re-run clean)
+GROWTH_W = 1.5  # dev.11: weight of log(growth) in the case-crossover score (v3.9 used 1): top-rank precision (PR-AUC ties vs BI, Fosberg)
+BLEND_W = 0.75  # dev.9 (= dev.4 re-run clean on dev.8)
 
 
 class Model:
@@ -35,17 +37,23 @@ class Model:
         cst = [k for c, k in zip(T.COLS, T.CST) if c not in DROP] + [k for _, k in EXTRA]
         v39.PARTS = PARTS
         self.cc = v39.CaseCrossover(dev, b, cols, cst)
+        cc, X_ = self.cc, None
+
+        def raw(X, cc=cc):  # same as v39.CaseCrossover.raw, with GROWTH_W on the growth part
+            Xd = pd.DataFrame(np.asarray(X, float), columns=cc.cols)
+            clip = lambda q: np.clip(q, 1e-9, 1 - 1e-9)
+            part = lambda f: clip(f[0].predict_proba(f[1].transform(Xd[f[2]].values))[:, 1])
+            return v39._logit(part(cc.p)) + v39.BETA * v39._logit(part(cc.d)) + GROWTH_W * np.log(part(cc.b))
+        self.cc.raw = raw
         self.m37 = T.fit_combined(dev, b)
         self.ref_s = np.sort(self.cc.raw(dev[cols].values))
         self.ref_p37 = np.sort(self._p37(dev))
         self.light = light_model(dev)
-        # dev.2 (best under lesson 27): level constant fitted the way probability is judged: training fires + random
-        # spots, each year at its own real large-start rate
+        # dev.2 (best): level constant fitted on training fires + random spots at the real tile-day rate
         p = self._combine(dev)
         w, y = T._population_weights(dev), dev["large_start"].values
         pop = population_rows(dev["control_type"].fillna("").values)
-        yrs = dev["acq_date"].astype(str).str[:4].astype(int).values
-        wr = real_rate_weights(y[pop], w[pop], None, years=yrs[pop])
+        wr = real_rate_weights(y[pop], w[pop], None)  # dev.2 exactly: one real rate (per-year here lost ranking: dev.7)
         self.k = float(np.average(y[pop], weights=wr) / np.average(p[pop], weights=wr))
         self.cols = cols
 

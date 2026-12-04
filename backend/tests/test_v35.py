@@ -359,3 +359,23 @@ def test_tile_log_carries_the_shadow_candidate():
     head = lines[0].split(",")
     assert head[-3:] == ["cand_model", "cand_probability", "cand_percentile"]
     assert lines[1].split(",")[-3:] == ["v3.18f", "0.0002", "55.0"] and lines[2].split(",")[-3:] == ["", "", ""]
+
+
+def test_tile_log_records_red_flag_coverage():
+    """Ido 2026-12-03: the tile log records which NWS alert covered each tile at build time; unknown stays blank."""
+    from ml import v35
+    sq = {"type": "Polygon", "coordinates": [[[-120.05, 36.95], [-119.95, 36.95], [-119.95, 37.05], [-120.05, 37.05], [-120.05, 36.95]]]}
+    alert = {"event": "Red Flag Warning", "onset": "2026-12-03T10:00:00-08:00", "ends": "2026-12-04T18:00:00-08:00", "geometry": sq}
+    tiles = {"37.0,-120.0": {}, "38.0,-121.0": {}}
+    rec = v35.red_flag_record(tiles, {"status": "ok", "features": [alert]})
+    assert rec["status"] == "ok" and rec["tiles_covered"] == 1
+    assert tiles["37.0,-120.0"]["rfw"] == ["Red Flag Warning", alert["onset"], alert["ends"]]
+    assert tiles["38.0,-121.0"]["rfw"] == ["none", "", ""]
+    g = {"date": "d", "built_at": "x", "model": "v3.18", "tiles": tiles}
+    head, row = (l.split(",") for l in v35.grid_to_csv(g).strip().splitlines()[:2])
+    assert head[-6:-3] == ["rfw_event", "rfw_onset", "rfw_ends"] and row[-6] == "Red Flag Warning"
+    t2 = {"37.0,-120.0": {}}  # an alert without a resolved polygon: uncovered tiles are unknown, not "none"
+    assert v35.red_flag_record(t2, {"status": "degraded", "features": [dict(alert, geometry=None)]})["status"] == "partial"
+    assert "rfw" not in t2["37.0,-120.0"]
+    t3 = {"37.0,-120.0": {}}
+    assert v35.red_flag_record(t3, {"status": "down", "features": []})["status"] == "down" and "rfw" not in t3["37.0,-120.0"]
