@@ -189,3 +189,14 @@ candidate is an internal iteration. Earlier attempts, kept here as one record:
 | v4.0-dev.1 | baseline: v3.18 + fuel type in the autoresearch harness | baseline | search folds AUROC 0.8297 |
 | v4.0-dev.2 | level constant at the real rate on training rows | keep (after lesson 27) | PR-AUC, top-1 %, Brier, log loss win vs dev.1 |
 | v4.0-dev.3 | level constant from a held-out training block | discard | the constant swung by fold (one block per estimate), ranking fell to 0.784 |
+
+### D.x Diagnosis 2026-12-03: what Burning Index and Fosberg catch that v4.0 (dev.11) misses
+Search folds (audit block excluded), 2,508 large-start fires. Of Burning Index's top-5 % fires (233), 45 are ranked below
+FireScope's 80th percentile; Fosberg 49 of 217; ERC 26 of 257 (results: v4/miss_diag_dev11.json).
+The missed fires are ordinary summer days, not extreme-weather days: July to September (vs September to October for
+fires both rank top), humidity anomaly +1.3 (vs -11.9), offshore-wind event 1.1 (vs 4.5), gusts 10.8 (vs 16.4),
+overnight humidity recovery 59 % (vs 35 %), lower elevation, more people nearby.
+Reading: the official indices score absolute fuel readiness (cured fine fuels, seasonal dryness), which is high every
+California summer afternoon; FireScope's case-crossover day part scores what is unusual for a place, so a normal hot
+summer day with a human ignition ranks low. Missing signal: seasonal fuel readiness (herbaceous curing, absolute
+fine-dead-fuel dryness). Next: per-part decomposition (ml/v4_parts_diag.py) to confirm which part ranks these low.
