@@ -326,6 +326,9 @@ def build_smoke(hms_dir):
             out = os.path.join(DIR, "weather", f"smoke_{y}.png")
             Image.fromarray(img[: last + 1], mode="L").save(out + ".tmp.png", optimize=True); os.replace(out + ".tmp.png", out)
             print("smoke", y, "days", len(files), flush=True)
+    meta_f = os.path.join(DIR, "weather", "meta.json"); meta = json.load(open(meta_f)) if os.path.exists(meta_f) else {"levels": LEVELS, "vars": {}}
+    meta["vars"]["smoke"] = {"label": "Smoke", "unit": "light / medium / heavy", "range": [1, 3], "levels": 3}  # 3 levels, not LEVELS
+    _write("weather/meta", meta)
 
 
 if __name__ == "__main__":

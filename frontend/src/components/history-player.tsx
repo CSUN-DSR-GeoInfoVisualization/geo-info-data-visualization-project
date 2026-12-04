@@ -48,7 +48,7 @@ const loadLayer = (name: string, y: number) => {
       const g = c.getContext("2d", { willReadFrequently: true })!; g.drawImage(bmp, 0, 0);
       const rgba = g.getImageData(0, 0, bmp.width, bmp.height).data, px = new Uint8ClampedArray(bmp.width * bmp.height);
       for (let i = 0; i < px.length; i++) px[i] = rgba[i * 4]; // grayscale: the red channel is the level
-      return { state: "ok", data: { tiles, px, width: bmp.width, height: bmp.height, levels: meta.levels } };
+      return { state: "ok", data: { tiles, px, width: bmp.width, height: bmp.height, levels: meta.vars?.[name]?.levels ?? meta.levels } }; // smoke: 3 levels
     } catch { return none(`no file for ${y} yet (being added)`); }
   })());
   return LAYERS.get(k)!;
