@@ -95,7 +95,7 @@ export const TABS: { tab: string; rows: Def[] }[] = [
     G("offshore", "Offshore wind push", Compass, "gridMET wind from the north-east", "wind"),
     G("pr", "Rain", CloudRain, "gridMET daily", "rain"), G("rain7", "Rain, last 7 days", CloudRain, "gridMET daily", "rain"),
     G("vpd", "Drying power (VPD)", Sun, "gridMET daily", "heat"),
-    { key: "gust", label: "Peak gust", Icon: Wind, source: "hourly gust archive", kind: "none", reason: "gust history is not on this map yet" },
+    G("gust", "Peak gust", Wind, "NOAA RTMA hourly, Feb 2014 on", "wind", 2014),
   ] },
   { tab: "Fuel & land", rows: [
     G("fm100", "100-hour fuel moisture", Drop, "gridMET daily", "fuel"), G("fm1000", "1000-hour fuel moisture", Drop, "gridMET daily", "fuel"),
@@ -385,6 +385,15 @@ function useDayCounts(p: Player, day: string, year: number) {
   } as Record<string, string | null>;
 }
 
+// True when a daily layer has no value for any tile on the day shown (a gap in the source record).
+function emptyDay(L: Layer | undefined, day: string, year: number) {
+  if (!L?.px) return false;
+  const row = dnum(day) - dnum(`${year}-01-01`);
+  if (row < 0 || row >= (L.height ?? 0)) return true;
+  for (let i = row * L.width!, e = i + L.width!; i < e; i++) if (L.px[i]) return false;
+  return true;
+}
+
 export function PlayerLayers({ p }: { p: Player }) {
   const [tab, setTab] = useState(0);
   const day = useDay(p);
@@ -426,6 +435,7 @@ export function PlayerLayers({ p }: { p: Player }) {
                 <p className="text-xs text-muted-foreground">{d.source}</p>
                 {none ? <p className="text-xs text-muted-foreground mt-1">No data found for {prettyDay(day)}: {none}.</p>
                   : p.on[d.key] && heat?.key === d.key && heatState.state === "none" ? <p className="text-xs text-muted-foreground mt-1">No data found for {prettyDay(day)}: {heatState.reason}.</p>
+                  : p.on[d.key] && heat?.key === d.key && emptyDay(heatState.data, day, year) ? <p className="text-xs text-muted-foreground mt-1">No data found for {prettyDay(day)}: this record has a gap on this day.</p>
                   : p.on[d.key] && d.kind === "lightning" && ltgState.state === "none" ? <p className="text-xs text-muted-foreground mt-1">No data found for {prettyDay(day)}: {ltgState.reason}.</p>
                   : p.on[d.key] && counts[d.key] ? <p className="text-xs text-muted-foreground mt-1 tabular-nums">{counts[d.key]}{d.kind === "lightning" && ltgState.data?.source ? ` · ${ltgState.data.source}` : ""}</p>
                   : p.on[d.key] && HEAT.has(d.kind) ? (

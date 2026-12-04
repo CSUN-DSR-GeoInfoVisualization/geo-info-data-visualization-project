@@ -228,7 +228,8 @@ def build_static(tile_log_csv, perim_dir):
 
 
 TILE_DAILY = {"rmax": ("Overnight humidity recovery (max humidity)", "%", 0, 100, 1.0), "soil": ("Soil moisture (top 7 cm)", "m³/m³", 0, 0.5, 1.0),
-              "evi": ("Vegetation greenness (EVI)", "", 0, 0.8, 1e-4)}
+              "evi": ("Vegetation greenness (EVI)", "", 0, 0.8, 1e-4),
+              "gust": ("Peak gust (NOAA RTMA)", "mph", 0, 80, 2.23694)}  # RTMA gusts: Feb 2014 on, gap Dec 2014-Mar 2015
 
 
 def build_tile_daily(td_dir):
