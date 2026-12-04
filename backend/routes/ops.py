@@ -150,7 +150,7 @@ def sources():
     from services.cache import _mem
     out = []
     for layer, path, keys, ttl, source, lic, cadence in LAYERS:
-        seen = [(_mem[k].get('data') or {}) for k in keys if k in _mem]
+        seen = [(_mem[k].get('data') or _mem[k].get('meta') or {}) for k in keys if k in _mem]  # served entries keep only meta (cache memory cap)
         seen = [d for d in seen if isinstance(d, dict) and d.get('status')]
         last = max(seen, key=lambda d: d.get('fetched_at') or '', default=None)
         out.append({'layer': layer, 'endpoint': path, 'source': source, 'license': lic, 'cadence': cadence,

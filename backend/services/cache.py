@@ -53,6 +53,40 @@ logger = logging.getLogger(__name__)
 
 # Per-key in-memory cache. Each entry: {body, etag, expires}
 _mem: dict[str, dict] = {}
+# Memory bound (2026-12-03: the API was OOM-killed at 2 GiB). Entries were never evicted, and served entries kept the
+# parsed JSON too (several times the size of its text): every History year ever requested stayed in RAM. Now every write
+# goes through _remember(): served entries keep bytes only, and past the cap expired entries go first, then the oldest.
+# shortcut: recency = last write, not last read; switch to a read-time LRU if hot keys ever get evicted under load.
+_MEM_CAP_BYTES = 512 * 1024 * 1024
+_mem_size: dict[str, int] = {}
+_mem_guard = threading.Lock()
+
+
+def _entry_size(entry: dict) -> int:
+    n = len(entry.get('body') or b'') + len(entry.get('body_br') or b'')
+    return n + (4 * len(entry.get('body') or b'') if entry.get('data') is not None else 0)  # parsed JSON: rough upper share
+
+
+def _remember(cache_key: str, entry: dict, keep_data: bool = True) -> None:
+    if not keep_data:
+        data = entry.pop('data', None)  # serve_cached only sends bytes; get_cached_data reloads data from the DB tier when it needs it
+        if isinstance(data, dict) and 'status' in data:  # the few fields /api/ops/sources reads
+            entry['meta'] = {'status': data.get('status'), 'fetched_at': data.get('fetched_at')}
+    with _mem_guard:
+        _mem.pop(cache_key, None)
+        _mem[cache_key] = entry  # re-insert: newest last
+        _mem_size[cache_key] = _entry_size(entry)
+        total = sum(_mem_size.get(k, 0) for k in _mem)
+        if total <= _MEM_CAP_BYTES:
+            return
+        now = _time.time()
+        for k in [k for k, e in _mem.items() if k != cache_key and e.get('expires', 0) <= now] + [k for k in _mem if k != cache_key]:
+            if total <= _MEM_CAP_BYTES:
+                break
+            if k in _mem:
+                _mem.pop(k)
+                total -= _mem_size.pop(k, 0)
+        logger.info('endpoint_cache memory cap: %d entries, ~%d MB kept', len(_mem), total // (1024 * 1024))
 # Per-key locks for single-flight compute
 _locks: dict[str, threading.Lock] = {}
 _locks_guard = threading.Lock()
@@ -234,7 +268,7 @@ def serve_cached(
                            cache_key, age, db_freshness)
         elif age <= db_freshness:
             db_entry['expires'] = now + ttl_seconds
-            _mem[cache_key] = db_entry
+            _remember(cache_key, db_entry, keep_data=False)
             return _respond(db_entry)
 
     # Tier 2: single-flight compute
@@ -246,7 +280,7 @@ def serve_cached(
             return _respond(cached, cache_control)
         data = compute_fn()
         entry = _make_entry(data, ttl_seconds, content_type)
-        _mem[cache_key] = entry
+        _remember(cache_key, entry, keep_data=False)
         _save_to_db(cache_key, entry)
     return _respond(entry, cache_control)
 
@@ -274,7 +308,7 @@ def get_cached_data(
         age = now - (db_entry.get('computed_at') or 0)
         if age <= db_freshness:
             db_entry['expires'] = now + ttl_seconds
-            _mem[cache_key] = db_entry
+            _remember(cache_key, db_entry)
             return db_entry['data']
 
     lock = _get_lock(cache_key)
@@ -284,7 +318,7 @@ def get_cached_data(
             return cached['data']
         data = compute_fn()
         entry = _make_entry(data, ttl_seconds)
-        _mem[cache_key] = entry
+        _remember(cache_key, entry)
         _save_to_db(cache_key, entry)
     return data
 
@@ -326,7 +360,7 @@ def warm_from_db_on_boot() -> int:
         for row in rows:
             body = bytes(row.body)
             body_br = bytes(row.body_br) if getattr(row, 'body_br', None) else None
-            _mem[row.cache_key] = {
+            _remember(row.cache_key, {
                 'body': body,
                 'body_br': body_br,
                 'etag': '"' + hashlib.md5(body).hexdigest() + '"',
@@ -335,7 +369,7 @@ def warm_from_db_on_boot() -> int:
                 # restart an old row (old response shape, e.g. shelters) was served for an hour no
                 # matter its age. Rows older than 10 min now go through tier 1's per-route freshness.
                 'expires': min(now + 3600, _ts(row.computed_at) + 600),
-            }
+            })
         logger.info('endpoint_cache: %d rows warmed into memory at boot', len(rows))
         return len(rows)
     except Exception as e:
