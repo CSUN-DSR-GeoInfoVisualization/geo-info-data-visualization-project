@@ -49,3 +49,10 @@
   for = "/Data/*"
   [headers.values]
     Cache-Control = "public, max-age=86400, stale-while-revalidate=604800"
+
+# History day-by-day data (frontend/public/history-data). Past years never change; the current year gains a day daily,
+# so browsers keep a copy for an hour and may use it up to a day while refreshing in the background.
+[[headers]]
+  for = "/history-data/*"
+  [headers.values]
+    Cache-Control = "public, max-age=3600, stale-while-revalidate=86400"
