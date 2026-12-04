@@ -45,7 +45,9 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "schedule" ]; then
             y="$(TZ=America/Los_Angeles date -d yesterday +%F)"
-            up=$(gh release view "stations-${y:0:7}" --json assets -q ".assets[] | select(.name==\"stations_$y.csv.gz\") | .updatedAt" 2>/dev/null)
+            # || true: on a new month the release does not exist yet; under bash -e the failed lookup ended the step
+            # silently (exit 1, no output) on every run from 2026-12-02 until this fix (2026-12-04)
+            up=$(gh release view "stations-${y:0:7}" --json assets -q ".assets[] | select(.name==\"stations_$y.csv.gz\") | .updatedAt" 2>/dev/null || true)
             if [ -n "$up" ] && [ $(( $(date -u +%s) - $(date -u -d "$up" +%s) )) -lt 72000 ]; then echo "stations_$y already archived at $up; skip"; exit 0; fi
           fi
           dates="${{ github.event.inputs.dates }}"
