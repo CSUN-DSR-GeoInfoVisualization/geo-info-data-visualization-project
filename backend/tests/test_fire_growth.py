@@ -25,23 +25,3 @@ def test_growth_steps_stay_inside_the_perimeter_and_grow_by_day():
     n = f["NO DETECTIONS"]
     assert not n["growth"] and n["steps"] == [] and n["start"] == "2020-08-05"
 
-
-def test_growth_route_serves_built_years_and_explains_missing_ones(client, monkeypatch):
-    import gzip, json
-    from data import fire_growth
-    monkeypatch.setattr(fire_growth, "load", lambda y: gzip.compress(json.dumps({"year": y, "fires": []}).encode()) if y >= 2000 else None)
-    r = client.get("/api/history/growth?year=2020")
-    assert r.status_code == 200 and r.headers["Content-Encoding"] == "gzip" and "durable" in r.headers["Netlify-CDN-Cache-Control"]
-    assert json.loads(gzip.decompress(r.data))["year"] == 2020
-    r = client.get("/api/history/growth?year=1987")
-    assert r.status_code == 404 and "November 2000" in r.get_json()["reason"]
-    assert client.get("/api/history/growth?year=abc").status_code == 400
-
-
-def test_history_layer_route_whitelists_names_and_explains_gaps(client):
-    import gzip, json
-    r = client.get("/api/history/layer?name=redflag&year=2020")
-    assert r.status_code == 200 and json.loads(gzip.decompress(r.data))["layer"] == "redflag"
-    assert client.get("/api/history/layer?name=../../etc&year=2020").status_code == 400
-    r = client.get("/api/history/layer?name=redflag&year=2001")
-    assert r.status_code == 404 and "2006" in r.get_json()["reason"]

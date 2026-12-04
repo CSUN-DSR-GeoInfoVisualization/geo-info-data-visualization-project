@@ -8,18 +8,17 @@ perimeter between the start date - 3 d and the containment date + 3 d (no contai
 the training labels. Start = reported start (or first detection); end = containment date (or last detection + 1 d).
 Fires with no detections keep start/end only ("growth": false): the page draws their final outline for that span.
 
-Build (needs the local archives; output ships in the repo like data/footprints):
+Build (needs the local archives; output ships in the website as static files):
   python -m data.fire_growth --firms ~/firescope_backfill/firms_archive --perims ~/firescope_backfill/perimeter_cache --years 2000-2025
-Output: data/fire_growth/<year>.json.gz = {"year", "fires": [{"id", "name", "acres", "start", "end", "growth",
+Output: frontend/public/history-data/growth/<year>.json = {"year", "fires": [{"id", "name", "acres", "start", "end", "growth",
   "steps": [{"d": "YYYY-MM-DD", "area": <GeoJSON geometry>, "active": [[lon, lat], ...]}]}]}
 """
 import argparse
 import datetime as dt
-import gzip
 import json
 import os
 
-DIR = os.path.join(os.path.dirname(__file__), "fire_growth")
+DIR = os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "public", "history-data", "growth")  # static, served by Netlify
 FOOT_DEG = {"viirs": 0.0034, "modis": 0.009}  # half-footprint in degrees (375 m / 1 km pixels)
 SIMPLIFY_DEG = 0.0015
 
@@ -90,12 +89,6 @@ def _load_detections(firms_dir, year):
     return pd.concat(parts) if parts else pd.DataFrame(columns=["lat", "lon", "acq_date", "sensor"])
 
 
-def load(year):
-    """The year's growth file, or None when it was never built (pre-2000 years: no satellite record)."""
-    f = os.path.join(DIR, f"{int(year)}.json.gz")
-    return open(f, "rb").read() if os.path.exists(f) else None
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--firms", required=True); ap.add_argument("--perims", required=True); ap.add_argument("--years", default="2000-2025")
@@ -109,11 +102,10 @@ def main():
         d = json.load(open(pf)); perims = d["features"] if isinstance(d, dict) else d
         out = build_year(y, perims, _load_detections(a.firms, y))
         body = json.dumps(out, separators=(",", ":")).encode()
-        with gzip.open(os.path.join(DIR, f"{y}.json.gz"), "wb", compresslevel=9) as g:
-            g.write(body)
+        path = os.path.join(DIR, f"{y}.json")
+        open(path + ".tmp", "wb").write(body); os.replace(path + ".tmp", path)
         grown = sum(1 for f in out["fires"] if f["growth"])
-        print(y, "fires", len(out["fires"]), "| with daily growth", grown, f"| {len(body) / 1e6:.1f} MB raw, "
-              f"{os.path.getsize(os.path.join(DIR, f'{y}.json.gz')) / 1e6:.2f} MB gz", flush=True)
+        print(y, "fires", len(out["fires"]), "| with daily growth", grown, f"| {len(body) / 1e6:.1f} MB", flush=True)
 
 
 if __name__ == "__main__":
