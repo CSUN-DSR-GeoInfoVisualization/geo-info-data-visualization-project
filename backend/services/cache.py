@@ -131,7 +131,7 @@ def _edge(resp: Response, cc: str) -> Response:
     """2026-12-03 edge cache: firescope.dev proxies GET /api/* through Netlify; public cached data opts in to Netlify's
     CDN with the same lifetime the browser gets (proxied responses are never edge-cached without this header)."""
     if cc.startswith('public'):
-        resp.headers['Netlify-CDN-Cache-Control'] = cc
+        resp.headers['Netlify-CDN-Cache-Control'] = cc.replace('public', 'public, durable', 1)  # durable: one cache shared by every edge node
     resp.headers['Vary'] = 'Accept-Encoding'
     return resp
 

@@ -48,7 +48,7 @@ def test_public_cached_responses_opt_in_to_the_edge_cache(app, monkeypatch):
     monkeypatch.setattr(cache, "_load_from_db", lambda *a, **k: None)
     with app.test_request_context("/", headers={"Accept-Encoding": "br"}):
         r = cache.serve_cached("edge_test_pub", 60, lambda: {"a": 1}, cache_control="public, max-age=300")
-        assert r.headers["Netlify-CDN-Cache-Control"] == "public, max-age=300" and r.headers["Vary"] == "Accept-Encoding"
+        assert r.headers["Netlify-CDN-Cache-Control"] == "public, durable, max-age=300" and r.headers["Vary"] == "Accept-Encoding"
     with app.test_request_context("/"):
         r = cache.serve_cached("edge_test_priv", 60, lambda: {"a": 1}, cache_control="private, no-store")
         assert "Netlify-CDN-Cache-Control" not in r.headers  # private data never goes to the CDN
