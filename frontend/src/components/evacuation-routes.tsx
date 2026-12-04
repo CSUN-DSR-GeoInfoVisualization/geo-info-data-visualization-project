@@ -8,6 +8,8 @@ import { Alert, AlertDescription } from "./ui/alert";
 import { Map, Marker, useMap } from '@vis.gl/react-google-maps';
 import { GoogleMapsOverlay } from '@deck.gl/google-maps';
 import { IconLayer, GeoJsonLayer, ScatterplotLayer } from '@deck.gl/layers';
+import { useFeed, redFlagLayer, type Feed } from './ops-feeds';
+import { RedFlagStatus } from './red-flag-status';
 import { CenteredInfoCard } from './centered-info-card';
 import { ShelterEvacLegend, SHELTER_EVAC_COLORS } from './shelter-evac-legend';
 import { MapLegend } from './map-legend';
@@ -197,6 +199,7 @@ function FireFacilitiesOverlay({
   onSheltersLoaded,
   fitSheltersRef,
   onFiresLoaded,
+  redFlag,
 }: {
   smallDots?: boolean;
   onRouteTo?: (target: { lat: number; lng: number; label: string }) => void;
@@ -208,6 +211,7 @@ function FireFacilitiesOverlay({
   onSheltersLoaded?: (r: ShelterFeed) => void;
   fitSheltersRef?: React.MutableRefObject<(() => void) | null>;
   onFiresLoaded?: (count: number | null) => void;
+  redFlag?: Feed | null;
 }) {
   const map = useMap();
   const narrow = useMedia('(max-width: 767px)');
@@ -627,6 +631,7 @@ function FireFacilitiesOverlay({
     // Build the layer list — order matters: bottom-up
     // (zone polygons → fire perimeters → shelters → zone pins on top so they're never hidden)
     const layers = [
+        ...(redFlag?.features.length ? [redFlagLayer(redFlag)] : []), // NWS Red Flag areas under everything else
         ...(evacZonePolygonLayer ? [evacZonePolygonLayer] : []),
         ...(fireLayer ? [fireLayer] : []),
         new IconLayer({
@@ -748,7 +753,7 @@ function FireFacilitiesOverlay({
     // Recreating it on every zoom/drag (clusteredData changes) tore down the WebGL canvas, so every layer
     // vanished and reloaded. Clicks keep working via the callback refs above (verified live after zooming).
     overlayRef.current?.setProps({ layers });
-  }, [map, clusteredData, firePerimeters, evacZones, showFires, showEvacZones]);
+  }, [map, clusteredData, firePerimeters, evacZones, showFires, showEvacZones, redFlag]);
 
   return (
     <>
@@ -1285,6 +1290,7 @@ const SourceLine = ({ children }: { children: React.ReactNode }) => (
 );
 
 export function EvacuationRoutes() {
+  const redFlag = useFeed('redflag', true); // NWS Red Flag Warnings: strip above the map + pink areas on it
   const [selectedZone, setSelectedZone] = useState<string | null>(null);
   const [checklistLevel, setChecklistLevel] = useState<'prepare' | 'fireWatch' | 'evacuationWarning' | 'evacuateNow'>('prepare');
   const [checkedItems, setCheckedItems] = useState<{[key: string]: boolean}>({});
@@ -1518,6 +1524,9 @@ export function EvacuationRoutes() {
           </fieldset>
         </CardHeader>
         <CardContent>
+          <div className="mb-3">
+            <RedFlagStatus feed={redFlag.data} error={redFlag.st?.state === 'down' ? redFlag.st.note : undefined} />
+          </div>
           {/* Google Map with Deck.gl Overlay */}
           <div className="w-full h-96 rounded-lg overflow-hidden border">
             <Map
@@ -1539,6 +1548,7 @@ export function EvacuationRoutes() {
                 onSheltersLoaded={setShelterFeed}
                 fitSheltersRef={fitSheltersRef}
                 onFiresLoaded={setActiveFireCount}
+                redFlag={redFlag.data}
               />
               <SavedLocationsOverlay clickable={false} />
             </Map>

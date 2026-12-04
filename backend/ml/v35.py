@@ -150,7 +150,8 @@ def grid_to_csv(grid):
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["date", "built_at", "model", "lat", "lon", "label", "probability", "percentile", "risk_score",
-                "inputs_filled"] + keys + [f"official_{k}" for k in official] + ["cand_model", "cand_probability", "cand_percentile"])
+                "inputs_filled"] + keys + [f"official_{k}" for k in official] + ["rfw_event", "rfw_onset", "rfw_ends"]
+               + ["cand_model", "cand_probability", "cand_percentile"])
     for tile, t in sorted(grid.get("tiles", {}).items()):
         la, lo = tile.split(",")
         vals = {**(t.get("features") or {}), **(t.get("inputs") or {})}
@@ -158,6 +159,7 @@ def grid_to_csv(grid):
                     t.get("probability"), t.get("percentile"), t.get("risk_score"), t.get("inputs_filled")]
                    + ["" if vals.get(k) is None else vals[k] for k in keys]
                    + ["" if (t.get("official") or {}).get(k) is None else t["official"][k] for k in official]
+                   + (t.get("rfw") or ["", "", ""])
                    + ([(grid.get("candidate") or {}).get("version", ""), *t["cand"]] if t.get("cand") else ["", "", ""]))
     return buf.getvalue()
 
@@ -484,7 +486,42 @@ def build_grid(date, get_feature, fuel=None, power=None):
     except Exception as e:
         logger.warning("v35 grid: candidate shadow scoring failed: %s", e)
         payload["candidate"] = {"error": str(e)[:200]}
+    payload["red_flag"] = red_flag_record(tiles)
     return payload, fuel
+
+
+def red_flag_record(tiles, alerts=None):
+    """Ido 2026-12-03: record which NWS fire-weather alert covered each tile when this build ran, so the tile log holds a
+    same-moment FireScope vs Red Flag comparison (what was public at build time, not reconstructed later).
+    t["rfw"] = [event(s) or "none", earliest onset, latest end]. Blank = unknown: feed down, or an alert whose zone
+    polygon did not resolve (an uncovered tile could still be inside it). Never fails the build.
+    shortcut: tile centre point only, so a warning edge that clips a tile corner reads as "none"; upgrade to polygon
+    overlap if the comparison ever needs partial-tile coverage."""
+    try:
+        from shapely.geometry import Point, shape
+        if alerts is None:
+            from services.ops_layers import compute_fire_weather_alerts
+            alerts = compute_fire_weather_alerts()
+        if alerts.get("status") == "down":
+            return {"status": "down", "error": "NWS alerts feed down"}
+        feats = alerts.get("features") or []
+        complete = alerts.get("status") == "ok" and all(a.get("geometry") for a in feats)
+        polys = [(shape(a["geometry"]), a) for a in feats if a.get("geometry")]
+        covered = 0
+        for key, t in tiles.items():
+            la, lo = (float(v) for v in key.split(","))
+            hit = [a for g, a in polys if g.covers(Point(lo, la))]
+            if hit:
+                covered += 1
+                t["rfw"] = ["; ".join(sorted({a["event"] for a in hit})), min(a.get("onset") or "" for a in hit),
+                            max((a.get("ends") or a.get("expires") or "") for a in hit)]
+            elif complete:
+                t["rfw"] = ["none", "", ""]
+        return {"status": "ok" if complete else "partial", "alerts": len(feats), "tiles_covered": covered,
+                "events": sorted({a["event"] for a in feats})}
+    except Exception as e:
+        logger.warning("v35 grid: Red Flag record failed: %s", e)
+        return {"status": "error", "error": str(e)[:200]}
 
 
 def lookup(grid, lat, lon):

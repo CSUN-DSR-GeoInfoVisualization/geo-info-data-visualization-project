@@ -995,6 +995,7 @@ def v35_status():
     shadow['artifact_version'] = (g.get('v39_shadow') or {}).get('version')  # which artifact scored this grid (gate 12)
     shadow['lightning'] = (g.get('v39_shadow') or {}).get('lightning')
     shadow['candidate'] = g.get('candidate')  # F1 shadow candidate coverage (never shown)
+    shadow['red_flag'] = g.get('red_flag')  # per-tile NWS alert record in the tile log (Ido 2026-12-03)
     return jsonify({'model': g.get('model', 'v3.5'), 'date': g['date'], 'built_at': g['built_at'], 'tiles': len(labels), 'v39_shadow': shadow,
                     'inputs_filled_mean': g['inputs_filled_mean'],
                     'tiers': {k: labels.count(k) for k in ("Low", "Moderate", "High", "Very High", "Extreme")},

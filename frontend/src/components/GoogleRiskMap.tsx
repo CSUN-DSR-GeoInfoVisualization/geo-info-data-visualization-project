@@ -1,11 +1,13 @@
 import { Leaf, ThermometerHot, Wind, Drop, Mountains, Sun, X } from "@phosphor-icons/react";
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Map, useMap } from '@vis.gl/react-google-maps';
 import { GoogleMapsOverlay } from '@deck.gl/google-maps';
 import { SafeGoogleMapsOverlay } from '../lib/safeOverlay';
 import { GeoJsonLayer } from '@deck.gl/layers';
 import type { Layer } from '@deck.gl/core';
 import { apiFetch } from '../services/api';
+import { useFeed, redFlagLayer } from './ops-feeds';
+import { RedFlagStatus } from './red-flag-status';
 import { CountyRiskOverlay } from './CountyRiskOverlay';
 import { ZipCodeRiskOverlay } from './ZipCodeRiskOverlay';
 import { CensusTractRiskOverlay } from './CensusTractRiskOverlay';
@@ -445,6 +447,8 @@ export function ActiveFiresMap({
   // Self-contained count (in-scope) — /fire-perimeters is cached, so this is cheap
   // and avoids reaching into the child overlay's state.
   const [fireCount, setFireCount] = useState<number | null>(null);
+  const redFlag = useFeed('redflag', true);
+  const rfLayers = useMemo(() => (redFlag.data?.features.length ? [redFlagLayer(redFlag.data)] : NO_LAYERS), [redFlag.data]);
   useEffect(() => {
     apiFetch('/fire-perimeters')
       .then((r) => (r.ok ? r.json() : null))
@@ -457,7 +461,7 @@ export function ActiveFiresMap({
         <h3 className="text-sm font-semibold tracking-tight">
           Active Fires{fireCount != null ? ` — ${fireCount} active in California` : ''}
         </h3>
-        <p className="text-xs text-muted-foreground">Live NIFC perimeter polygons for active California wildfires (fully contained fires hidden)</p>
+        <p className="text-xs text-muted-foreground">Live NIFC perimeter polygons for active California wildfires (fully contained fires hidden), with NWS Red Flag Warnings shaded pink</p>
       </div>
       <div style={{ height: 420, position: 'relative' }} className="w-full rounded-lg overflow-hidden border shadow-sm">
         <Map
@@ -468,10 +472,11 @@ export function ActiveFiresMap({
           disableDefaultUI
           mapTypeId="roadmap"
         >
-          <FirePerimetersOverlay />
+          <FirePerimetersOverlay layersBelow={rfLayers} />
           <SavedLocationsOverlay />
         </Map>
       </div>
+      <RedFlagStatus feed={redFlag.data} error={redFlag.st?.state === 'down' ? redFlag.st.note : undefined} />
     </div>
   );
 }

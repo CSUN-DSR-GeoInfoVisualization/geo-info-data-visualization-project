@@ -62,6 +62,16 @@ const stationLabel = (s: any) => [s.temp_f != null ? `${Math.round(s.temp_f)}°`
 
 const pick = (onPick: (p: OpsPick) => void, toPick: (o: any) => OpsPick) => (info: any) => { if (!info.object) return false; onPick(toPick(info.object)); return true; };
 
+// NWS fire-weather alerts (Red Flag Warning, Fire Weather Watch) as polygons; shared by the Risk map, Dashboard and
+// Shelter & Evac. Without onPick the polygons are not clickable (those pages list the alerts in <RedFlagStatus>).
+export function redFlagLayer(f: Feed, visible = true, onPick?: (p: OpsPick) => void) {
+  return new GeoJsonLayer({
+    id: 'feed-redflag', data: asGeo(f.features) as any, visible, pickable: !!onPick, filled: true, stroked: true, lineWidthMinPixels: 2,
+    getFillColor: (x: any) => [...ALERT_RGB(x.properties.event), 60], getLineColor: (x: any) => [...ALERT_RGB(x.properties.event), 255],
+    onClick: onPick && pick(onPick, (o) => ({ lon: 0, lat: 0, ...centerOf(o), title: o.properties.event, info: [['Headline', o.properties.headline], ['Areas', o.properties.areas], ['From', o.properties.onset], ['Until', o.properties.ends || o.properties.expires], ['Issued by', o.properties.sender]] })),
+  });
+}
+
 // below = under the fire outlines (areas), above = over them (points)
 // Transmission voltage classes (kV): blues, never danger colors; heavier lines carry more power.
 export const KV_CLASSES = [
@@ -108,11 +118,7 @@ export function feedLayers(d: Partial<Record<FeedKey, Feed | null>>, show: Recor
     getFillColor: [30, 41, 59, 70], getLineColor: [30, 41, 59, 230],
     onClick: pick(onPick, (o) => ({ lon: 0, lat: 0, ...centerOf(o), title: 'Power shutoff (SCE)', info: [['County', o.properties.county], ['Customers off', o.properties.customers_psps], ['Estimated restore', o.properties.est_restore ?? 'not given']] })),
   }));
-  if (d.redflag?.features.length) below.push(new GeoJsonLayer({
-    id: 'feed-redflag', data: asGeo(d.redflag.features) as any, visible: show.redflag, pickable: true, filled: true, stroked: true, lineWidthMinPixels: 2,
-    getFillColor: (f: any) => [...ALERT_RGB(f.properties.event), 60], getLineColor: (f: any) => [...ALERT_RGB(f.properties.event), 255],
-    onClick: pick(onPick, (o) => ({ lon: 0, lat: 0, ...centerOf(o), title: o.properties.event, info: [['Headline', o.properties.headline], ['Areas', o.properties.areas], ['From', o.properties.onset], ['Until', o.properties.ends || o.properties.expires], ['Issued by', o.properties.sender]] })),
-  }));
+  if (d.redflag?.features.length) below.push(redFlagLayer(d.redflag, show.redflag, onPick));
   if (d.facilities?.features.length) above.push(new ScatterplotLayer<any>({
     // sized in meters with pixel limits: 3,207 dots stay unobtrusive statewide and grow when zoomed in
     id: 'feed-facilities', data: d.facilities.features, visible: show.facilities, pickable: true, radiusUnits: 'meters',
