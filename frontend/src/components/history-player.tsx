@@ -182,7 +182,8 @@ export function PlayerOverlay({ p, perims, dins }: { p: Player; perims: any[]; d
   const red = useGot(() => (p.on.redflag ? loadLayer("redflag", year) : Promise.resolve({ state: "none" as const })), [p.on.redflag, year]);
   useEffect(() => {
     if (!map) return;
-    const o = new GoogleMapsOverlay({ layers: [] }); o.setMap(map); ref.current = o;
+    // Own canvas above the map (not interleaved): a daily update redraws only these layers, not Google's whole basemap.
+    const o = new GoogleMapsOverlay({ interleaved: false, layers: [] }); o.setMap(map); ref.current = o;
     return () => { o.setMap(null); o.finalize(); ref.current = null; };
   }, [map]);
   const shapes = useMemo(() => yearShapes(growth.data, perims), [growth.data, perims]);
