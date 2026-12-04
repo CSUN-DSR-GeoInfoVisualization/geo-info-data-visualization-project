@@ -24,6 +24,7 @@ import json
 import os
 import time
 import logging
+import threading
 import requests as http_requests
 from flask import Blueprint, Response, current_app, request, jsonify
 
@@ -159,6 +160,10 @@ def history_perimeters():
         cache_key += ':s002'
 
     def _compute():
+        with PERIM_COMPUTE_SLOTS:  # 2026-12-03: ~10 uncached years at once (Compare, Add a year) ran the API out of 2 GiB
+            return _compute_one()
+
+    def _compute_one():
         try:
             r = http_requests.get(PERIMETERS_URL, params=params, timeout=30)
             r.raise_for_status()
@@ -202,6 +207,8 @@ def history_perimeters():
 
 
 PERIM_SIMPLIFY_DEG = 0.002
+# Each uncached year parses a 12 MB-class GeoJSON in memory; at most two at a time, the rest wait (cache hits never wait).
+PERIM_COMPUTE_SLOTS = threading.BoundedSemaphore(2)
 
 
 def _dp(points, tol):
