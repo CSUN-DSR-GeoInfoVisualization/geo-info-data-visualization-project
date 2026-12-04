@@ -879,9 +879,16 @@ def build_v35_grid():
     import hmac
     if not hmac.compare_digest(request.headers.get('X-Internal-Token', ''), os.getenv('INTERNAL_CRON_TOKEN') or '\0'):
         return jsonify({'error': 'invalid X-Internal-Token'}), 401
-    if not _V35_BUILD_LOCK.acquire(blocking=False):
+    if not start_v35_build(current_app._get_current_object()):
         return jsonify({'status': 'already running'}), 409
-    app_obj = current_app._get_current_object()
+    return jsonify({'status': 'started'}), 202
+
+
+def start_v35_build(app_obj) -> bool:
+    """Start the grid build in a background thread; False when one is already running. Used by the route above
+    (GitHub workflow) and by the in-app backstop (start_grid_backstop)."""
+    if not _V35_BUILD_LOCK.acquire(blocking=False):
+        return False
 
     def _build_once():
         with app_obj.app_context():
@@ -938,7 +945,42 @@ def build_v35_grid():
             _V35_BUILD_LOCK.release()
 
     threading.Thread(target=_run, name="v35-grid", daemon=True).start()
-    return jsonify({'status': 'started'}), 202
+    return True
+
+
+def grid_slot_start(now_utc):
+    """Start of the current half-day build slot (14:00 or 22:00 UTC = 06:00 / 14:00 PST), same rule as risk-grid.yml."""
+    from datetime import timedelta
+    day = now_utc.replace(minute=0, second=0, microsecond=0)
+    if now_utc.hour >= 22:
+        return day.replace(hour=22)
+    if now_utc.hour >= 14:
+        return day.replace(hour=14)
+    return (day - timedelta(days=1)).replace(hour=22)
+
+
+def start_grid_backstop(app, grace_min=45, every_s=300):
+    """2026-12-04: GitHub's scheduler ran the 06:00 PST build 2-2.5 h late on consecutive days. 45 min into each slot,
+    if the slot still has no grid, the app starts the same build itself; the workflow stays the primary trigger (it
+    skips a built slot) and archives whichever build exists."""
+    from datetime import datetime, timedelta, timezone
+
+    def loop():
+        time.sleep(every_s)
+        while True:
+            try:
+                now = datetime.now(timezone.utc); slot = grid_slot_start(now)
+                if now - slot >= timedelta(minutes=grace_min):
+                    with app.app_context():
+                        g = _v35_grid()
+                    built = datetime.fromisoformat(g["built_at"]) if g and g.get("built_at") else None
+                    if (built is None or built < slot) and start_v35_build(app):
+                        logger.warning("grid backstop: slot %s had no build at %s; started one", slot.isoformat(), now.isoformat(timespec="minutes"))
+            except Exception as e:
+                logger.warning("grid backstop check failed: %s", e)
+            time.sleep(every_s)
+
+    threading.Thread(target=loop, name="grid-backstop", daemon=True).start()
 
 
 _POWER_TILE_RE = __import__("re").compile(r"^-?\d{1,3}\.\d,-?\d{1,3}\.\d$")
