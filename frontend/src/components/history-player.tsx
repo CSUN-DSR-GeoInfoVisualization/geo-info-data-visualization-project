@@ -8,21 +8,48 @@ import { GeoJsonLayer, PolygonLayer, ScatterplotLayer } from "@deck.gl/layers";
 import { Fire, Planet, House, Warning, Lightning, Thermometer, Drop, Wind, CloudRain, Sun, Flame, Siren, Plugs, Cloud, Broadcast, Play, Pause } from "@phosphor-icons/react";
 import { Button } from "./ui/button";
 import { Switch } from "./ui/switch";
-import { apiFetch } from "../services/api";
 
 export type Growth = { year: number; fires: { id: string; name: string; acres: number; start: string; end: string; growth: boolean; steps: { d: string; area?: any; active: [number, number][] }[] }[] };
-type Layer = { layer: string; label?: string; unit?: string; scale?: [number, number]; tiles: string[]; days: Record<string, any> };
+// Static History data (frontend/public/history-data, Netlify CDN): tiles.json, growth/<y>.json, redflag/<y>.json,
+// weather/<var>_<y>.png (row = day of year, column = tile, 0 = no data, 1..levels) + weather/meta.json.
+type Layer = { tiles: string[]; days?: Record<string, number[]>; px?: Uint8ClampedArray; width?: number; height?: number; levels?: number };
 type Got<T> = { state: "loading" | "ok" | "none"; data?: T; reason?: string };
 
 const GROWTH = new Map<number, Promise<Got<Growth>>>();
 const LAYERS = new Map<string, Promise<Got<Layer>>>();
-const fetchGot = <T,>(path: string): Promise<Got<T>> => apiFetch(path).then(async (r) => {
-  if (r.ok) return { state: "ok" as const, data: (await r.json()) as T };
-  const j = await r.json().catch(() => ({}));
-  return { state: "none" as const, reason: j?.reason || (r.status === 404 ? "no record for this year" : `couldn't load (HTTP ${r.status})`) };
-}, () => ({ state: "none" as const, reason: "couldn't load (connection)" }));
-export const loadGrowth = (y: number) => { if (!GROWTH.has(y)) GROWTH.set(y, fetchGot<Growth>(`/history/growth?year=${y}`)); return GROWTH.get(y)!; };
-const loadLayer = (name: string, y: number) => { const k = `${name}:${y}`; if (!LAYERS.has(k)) LAYERS.set(k, fetchGot<Layer>(`/history/layer?name=${name}&year=${y}`)); return LAYERS.get(k)!; };
+// A missing static file comes back as the site's index.html (SPA fallback), so anything that is not JSON/PNG means "none".
+const getStatic = (path: string) => fetch(`/history-data/${path}`).then((r) => {
+  const ct = r.headers.get("content-type") || "";
+  if (!r.ok || ct.includes("text/html")) throw new Error("missing");
+  return r;
+});
+const none = (reason: string) => ({ state: "none" as const, reason });
+let TILES: Promise<string[]> | null = null;
+const tilesList = () => (TILES ??= getStatic("tiles.json").then((r) => r.json()));
+export const loadGrowth = (y: number) => {
+  if (!GROWTH.has(y)) GROWTH.set(y, y < 2000 ? Promise.resolve(none("satellite fire detections start in November 2000"))
+    : getStatic(`growth/${y}.json`).then(async (r) => ({ state: "ok" as const, data: (await r.json()) as Growth }), () => none("no daily growth record for this year")));
+  return GROWTH.get(y)!;
+};
+const loadLayer = (name: string, y: number) => {
+  const k = `${name}:${y}`;
+  if (!LAYERS.has(k)) LAYERS.set(k, (async (): Promise<Got<Layer>> => {
+    const from = name === "redflag" ? 2006 : 2000;
+    if (y < from) return none(`this record starts in ${from}`);
+    try {
+      const tiles = await tilesList();
+      if (name === "redflag") return { state: "ok", data: { tiles, days: (await (await getStatic(`redflag/${y}.json`)).json()).days } };
+      const [meta, blob] = await Promise.all([getStatic("weather/meta.json").then((r) => r.json()), getStatic(`weather/${name}_${y}.png`).then((r) => r.blob())]);
+      const bmp = await createImageBitmap(blob, { colorSpaceConversion: "none", premultiplyAlpha: "none" });
+      const c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height;
+      const g = c.getContext("2d", { willReadFrequently: true })!; g.drawImage(bmp, 0, 0);
+      const rgba = g.getImageData(0, 0, bmp.width, bmp.height).data, px = new Uint8ClampedArray(bmp.width * bmp.height);
+      for (let i = 0; i < px.length; i++) px[i] = rgba[i * 4]; // grayscale: the red channel is the level
+      return { state: "ok", data: { tiles, px, width: bmp.width, height: bmp.height, levels: meta.levels } };
+    } catch { return none(`no record for ${y}`); }
+  })());
+  return LAYERS.get(k)!;
+};
 
 function useGot<T>(fn: () => Promise<Got<T>>, deps: any[]): Got<T> {
   const [g, setG] = useState<Got<T>>({ state: "loading" });
@@ -205,28 +232,25 @@ export function PlayerOverlay({ p, perims, dins }: { p: Player; perims: any[]; d
   const active = shapes.pointsByDay.get(today) ?? NO_POINTS;
   let nDins = 0; while (nDins < dinsSorted.length && dinsSorted[nDins].d <= today) nDins++;
   const dinsNow = useStable(`${year}|${nDins}`, () => dinsSorted.slice(0, nDins));
+  const tileList = gridLayer.data?.tiles ?? red.data?.tiles;
+  const cells = useMemo(() => (tileList ?? []).map((t, i) => {
+    const [la, lo] = t.split(",").map(Number);
+    return { i, poly: [[lo - 0.05, la - 0.05], [lo + 0.05, la - 0.05], [lo + 0.05, la + 0.05], [lo - 0.05, la + 0.05]] };
+  }), [tileList]);
   useEffect(() => {
     const layers: any[] = [];
-    const tileCells = (L: Layer | undefined, pick: (code: any, i: number) => number[] | null) => {
-      const row = L?.days[day]; if (!row) return [];
-      const out: { poly: number[][]; c: number[] }[] = [];
-      L!.tiles.forEach((t, i) => {
-        const c = pick(row, i); if (!c) return;
-        const [la, lo] = t.split(",").map(Number);
-        out.push({ poly: [[lo - 0.05, la - 0.05], [lo + 0.05, la - 0.05], [lo + 0.05, la + 0.05], [lo - 0.05, la + 0.05]], c });
-      });
-      return out;
-    };
-    if (grid && gridLayer.data) {
-      const [a, b] = GRID_COLORS[grid];
-      layers.push(new PolygonLayer({ id: "hp-grid", data: tileCells(gridLayer.data, (row: string, i) => {
-        const code = parseInt(row.slice(i * 2, i * 2 + 2), 16); return code ? [...mix(a, b, (code - 1) / 254), 150] : null;
-      }), getPolygon: (d: any) => d.poly, getFillColor: (d: any) => d.c, stroked: false, pickable: false }));
+    // Squares are built once (cells); a new day only recolours them via updateTriggers, so nothing is re-triangulated.
+    if (grid && gridLayer.data?.px) {
+      const [a, b] = GRID_COLORS[grid]; const L = gridLayer.data; const row = dnum(day) - dnum(`${year}-01-01`);
+      const ok = row >= 0 && row < (L.height ?? 0);
+      layers.push(new PolygonLayer({ id: "hp-grid", data: cells, getPolygon: (d: any) => d.poly, stroked: false, pickable: false,
+        getFillColor: (d: any) => { const code = ok ? L.px![row * L.width! + d.i] : 0; return code ? [...mix(a, b, (code - 1) / ((L.levels ?? 32) - 1)), 150] as any : [0, 0, 0, 0]; },
+        updateTriggers: { getFillColor: [grid, day] } }));
     }
-    if (p.on.redflag && red.data) {
+    if (p.on.redflag && red.data?.days) {
       const set = new Set<number>(red.data.days[day] ?? []);
-      layers.push(new PolygonLayer({ id: "hp-redflag", data: tileCells(red.data, (_r, i) => (set.has(i) ? [255, 20, 147, 70] : null)),
-        getPolygon: (d: any) => d.poly, getFillColor: (d: any) => d.c, stroked: false, pickable: false }));
+      layers.push(new PolygonLayer({ id: "hp-redflag", data: cells, getPolygon: (d: any) => d.poly, stroked: false, pickable: false,
+        getFillColor: (d: any) => (set.has(d.i) ? [255, 20, 147, 70] : [0, 0, 0, 0]), updateTriggers: { getFillColor: day } }));
     }
     if (p.on.growth) {
       layers.push(new GeoJsonLayer({ id: "hp-scars", data: scars as any, filled: true, stroked: true, pickable: false, lineWidthMinPixels: 1,
@@ -244,7 +268,7 @@ export function PlayerOverlay({ p, perims, dins }: { p: Player; perims: any[]; d
         getPosition: (b: any) => b.p, getFillColor: (b: any) => [...col(b.dmg), 220] as [number, number, number, number] }));
     }
     ref.current?.setProps({ layers });
-  }, [burning, scars, active, dinsNow, p.on, day, grid, gridLayer.data, red.data, year, map]);
+  }, [burning, scars, active, dinsNow, cells, p.on, day, grid, gridLayer.data, red.data, year, map]);
   return null;
 }
 

@@ -351,44 +351,6 @@ def history_footprints():
                              'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800'})
 
 
-@history_bp.route('/growth', methods=['GET'])
-def history_growth():
-    """Day-by-day fire growth for one year (data/fire_growth/, built from NASA FIRMS detections, 2000 onward).
-    404 with a reason for years without a satellite record; the page then plays each fire from start to containment."""
-    from data import fire_growth
-    try:
-        year = int(request.args.get('year') or '')
-    except ValueError:
-        return jsonify({'error': 'year must be an integer'}), 400
-    body = fire_growth.load(year)
-    if body is None:
-        return jsonify({'error': 'no daily growth for this year', 'reason': 'satellite fire detections start in November 2000'}), 404
-    cc = 'public, max-age=86400, stale-while-revalidate=604800'
-    return Response(body, mimetype='application/json',
-                    headers={'Content-Encoding': 'gzip', 'Vary': 'Accept-Encoding', 'Cache-Control': cc,
-                             'Netlify-CDN-Cache-Control': 'public, durable, max-age=86400, stale-while-revalidate=604800'})
-
-
-@history_bp.route('/layer', methods=['GET'])
-def history_layer():
-    """One per-day History layer for one year (data/history_layers/): name = redflag or a gridMET variable."""
-    from data import history_layers
-    name = request.args.get('name') or ''
-    if name != 'redflag' and name not in history_layers.GRIDMET:  # whitelist: the request never names a path
-        return jsonify({'error': 'unknown layer'}), 400
-    try:
-        year = int(request.args.get('year') or '')
-    except ValueError:
-        return jsonify({'error': 'year must be an integer'}), 400
-    body = history_layers.load(f'{name}_{year}')
-    if body is None:
-        start = 2006 if name == 'redflag' else 2000
-        return jsonify({'error': 'no data for this year', 'reason': f'this record starts in {start}' if year < start else 'not built yet'}), 404
-    return Response(body, mimetype='application/json',
-                    headers={'Content-Encoding': 'gzip', 'Vary': 'Accept-Encoding', 'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800',
-                             'Netlify-CDN-Cache-Control': 'public, durable, max-age=86400, stale-while-revalidate=604800'})
-
-
 @history_bp.route('/footprints/year', methods=['GET'])
 def history_footprints_year():
     """Every 3D damage file of one year merged into one gzip body ("All fires" in the 3D view).
