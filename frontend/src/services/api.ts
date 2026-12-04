@@ -1,4 +1,8 @@
 const API_URL = import.meta.env.VITE_API_URL as string;
+// Edge cache (2026-12-03): on firescope.dev, GET requests go through Netlify's /api proxy (netlify.toml) so public data
+// is served from Netlify's CDN; writes stay direct. A proxy error or its 26 s timeout falls back to Render directly.
+const VIA_EDGE = typeof window !== "undefined" && window.location.hostname === "firescope.dev";
+const EDGE_RETRY = new Set([502, 503, 504]);
 
 function authHeaders(): Record<string, string> {
   const token = localStorage.getItem("token");
@@ -38,14 +42,19 @@ export async function apiFetch(path: string, options: RequestInit = {}): Promise
   // guests (no token) get reloaded on every auth-gated 401 = refresh loop.
   const hadToken = !!localStorage.getItem("token");
 
-  const exec = fetch(`${API_URL}${path}`, {
+  const init: RequestInit = {
     ...options,
     headers: {
       "Content-Type": "application/json",
       ...authHeaders(),
       ...(options.headers as Record<string, string> || {}),
     },
-  }).then((res) => {
+  };
+  const direct = () => fetch(`${API_URL}${path}`, init);
+  const exec = (dedupable && VIA_EDGE
+    ? fetch(`/api${path}`, init).then((res) => (EDGE_RETRY.has(res.status) ? direct() : res), () => direct())
+    : direct()
+  ).then((res) => {
     if (res.status === 401 && hadToken) {
       localStorage.removeItem("token");
       clearPersonalStorage();

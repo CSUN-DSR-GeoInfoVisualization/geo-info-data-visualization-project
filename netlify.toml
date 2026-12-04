@@ -19,6 +19,15 @@
   status = 301
   force = true
 
+# Edge cache (2026-12-03): firescope.dev/api/* is proxied to the Render API so public data the API marks
+# cacheable (Netlify-CDN-Cache-Control) is served from Netlify's CDN. Proxied requests time out after 26 s;
+# the client (services/api.ts) retries straight to Render on a proxy error, so nothing is slower than direct.
+[[redirects]]
+  from = "/api/*"
+  to = "https://firescope-api.onrender.com/api/:splat"
+  status = 200
+  force = true
+
 # SPA fallback — every other path serves index.html so the client-side
 # router can take over.
 [[redirects]]

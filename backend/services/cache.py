@@ -127,6 +127,15 @@ def _make_entry(data, ttl_seconds: int, content_type: str = 'application/json') 
     }
 
 
+def _edge(resp: Response, cc: str) -> Response:
+    """2026-12-03 edge cache: firescope.dev proxies GET /api/* through Netlify; public cached data opts in to Netlify's
+    CDN with the same lifetime the browser gets (proxied responses are never edge-cached without this header)."""
+    if cc.startswith('public'):
+        resp.headers['Netlify-CDN-Cache-Control'] = cc
+    resp.headers['Vary'] = 'Accept-Encoding'
+    return resp
+
+
 def _respond(entry: dict, cache_control: str | None = None) -> Response:
     cc = cache_control or 'public, max-age=60, stale-while-revalidate=600'
     inm_raw = request.headers.get('If-None-Match', '')
@@ -134,7 +143,7 @@ def _respond(entry: dict, cache_control: str | None = None) -> Response:
         resp = Response(status=304)
         resp.headers['ETag'] = entry['etag']
         resp.headers['Cache-Control'] = cc
-        return resp
+        return _edge(resp, cc)
 
     # Pre-compressed body fast path: if client accepts br AND we have a cached
     # br body, ship it directly with Content-Encoding: br. Eliminates the per-
@@ -146,13 +155,12 @@ def _respond(entry: dict, cache_control: str | None = None) -> Response:
         resp.headers['ETag'] = entry['etag']
         resp.headers['Cache-Control'] = cc
         resp.headers['Content-Encoding'] = 'br'
-        resp.headers['Vary'] = 'Accept-Encoding'
-        return resp
+        return _edge(resp, cc)
 
     resp = Response(entry['body'], mimetype=entry.get('content_type', 'application/json'))
     resp.headers['ETag'] = entry['etag']
     resp.headers['Cache-Control'] = cc
-    return resp
+    return _edge(resp, cc)
 
 
 def _load_from_db(cache_key: str) -> dict | None:
