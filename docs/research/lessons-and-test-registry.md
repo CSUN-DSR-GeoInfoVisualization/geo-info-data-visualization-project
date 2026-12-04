@@ -212,3 +212,10 @@ grass share no better than grass share. Trial dev.14 (day + growth parts) is the
 Fine dead fuel moisture (NFDRS 1-h, Simard EMC from RTMA and ERA5 afternoon temperature + minimum humidity; sources agree
 0.884): FAILS redundancy, R^2 0.979 linear / 0.991 trees vs existing inputs; ranks fire days like rh_min_event (0.685 vs
 0.691). FireScope already carries this information. Not trialled.
+Power analysis (2026-12-03, dev.11, search folds, event-clustered paired bootstrap, 400 draws): PR-AUC differences vs
+Burning Index (0.001364 vs 0.001297, diff CI90 [-0.00165, 0.00263]) and Fosberg (0.001364 vs 0.000188, CI90 [-0.00187,
+0.00342]) are ties because the PR-AUC estimate is dominated by a few top-ranked rows at the real tile-day rate. With
+1,641 independent large-fire events (every confirmed California large start in the record), resolving the gap at this
+size would need about 31,300 (BI, 19x) and 19,100 (Fosberg, 12x) events. Top 20 ranked rows: FireScope 16 fires, BI 10,
+Fosberg 8, ERC 0. Conclusion: these two ties cannot be resolved by more data or by model tuning on this record; the
+open finish-line items that tuning can still move are Red Flag at 06:00 and the final audit-block and prospective checks.
