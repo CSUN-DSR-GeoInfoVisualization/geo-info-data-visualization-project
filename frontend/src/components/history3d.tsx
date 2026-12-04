@@ -7,7 +7,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { MapboxOverlay } from '@deck.gl/mapbox';
-import { ColumnLayer, GeoJsonLayer, PolygonLayer, ScatterplotLayer } from '@deck.gl/layers';
+import { GeoJsonLayer, PolygonLayer, ScatterplotLayer } from '@deck.gl/layers';
+import { SimpleMeshLayer } from '@deck.gl/mesh-layers';
+import { ROOF_MESH, fitRoof, defaultHouse, buildingLook } from './building3d';
 import { ArrowClockwise, ArrowCounterClockwise, Angle, ArrowsOut, MagnifyingGlassPlus, X } from '@phosphor-icons/react';
 import { apiFetch } from '../services/api';
 // California outline dissolved from the risk maps' county file (scripts/build_california_outline.py).
@@ -219,19 +221,29 @@ export default function History3D({ year, hasBuildings, perimeters = [], focus, 
   loadInViewRef.current = loadInView;
 
   // Footprints of the loaded fires (MultiPolygons become several rows) and their DINS points with no footprint.
-  const { polygons, columns } = useMemo(() => {
-    const polygons: { polygon: any; damage: string; height: number; s: number }[] = [];
-    const columns: { position: [number, number]; damage: string; s: number }[] = [];
+  const { polygons, columns, roofs } = useMemo(() => {
+    // Every building: its real footprint (or a typical 12 x 9 m house where DINS had no matched outline), its look
+    // by type and damage, and a gable roof fitted to its long axis (2026-12-04: replaces boxes and cylinders).
+    const polygons: { polygon: any; damage: string; s: number; wall: number[]; wallHeight: number }[] = [];
+    const roofs: { pos: [number, number, number]; scale: [number, number, number]; yaw: number; color: number[]; s: number }[] = [];
+    let unmatched = 0;
     for (const [k, file] of detailRef.current) {
       const off = offsets[k] ?? 0;
       for (const f of file.features) {
         const { damage, height = 4 } = f.properties; const s = off + f.properties.s;
-        if (f.geometry.type === 'Point') columns.push({ position: f.geometry.coordinates, damage, s });
-        else if (f.geometry.type === 'Polygon') polygons.push({ polygon: f.geometry.coordinates, damage, height, s });
-        else if (f.geometry.type === 'MultiPolygon') for (const p of f.geometry.coordinates) polygons.push({ polygon: p, damage, height, s });
+        const category = file.structures?.[f.properties.s]?.category;
+        const rings = f.geometry.type === 'Point' ? [[defaultHouse(f.geometry.coordinates[0], f.geometry.coordinates[1])]]
+          : f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : [];
+        if (f.geometry.type === 'Point') unmatched++;
+        for (const poly of rings) {
+          const fit = fitRoof(poly[0]);
+          const look = buildingLook(damage, category, fit?.area ?? 100, fit?.width ?? 9, height, s);
+          polygons.push({ polygon: poly, damage, s, wall: look.wall, wallHeight: look.wallHeight });
+          if (fit && look.roof) roofs.push({ pos: [fit.center[0], fit.center[1], look.wallHeight], scale: [fit.length + 0.6, fit.width + 0.6, look.roofHeight], yaw: fit.yaw, color: look.roof, s });
+        }
       }
     }
-    return { polygons, columns };
+    return { polygons, columns: { length: unmatched }, roofs };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detailTick, offsets]);
   const mainRgb = useMemo(() => {
@@ -375,20 +387,20 @@ export default function History3D({ year, hasBuildings, perimeters = [], focus, 
         }),
         new PolygonLayer({
           id: 'damage-footprints', data: polygons, extruded: true, wireframe: false, pickable: true,
-          getPolygon: (d: any) => d.polygon, getElevation: (d: any) => d.height,
-          getFillColor: (d: any) => colorOf(d.damage), getLineColor: [255, 255, 255, 120],
+          getPolygon: (d: any) => d.polygon, getElevation: (d: any) => d.wallHeight,
+          getFillColor: (d: any) => [...d.wall, 255] as [number, number, number, number], getLineColor: [255, 255, 255, 120],
           autoHighlight: HOVER, highlightColor: [0, 0, 0, 90],
-          material: { ambient: 0.5, diffuse: 0.6, shininess: 16 },
+          material: { ambient: 0.45, diffuse: 0.65, shininess: 8 },
         }),
-        new ColumnLayer({
-          id: 'damage-unmatched', data: columns, extruded: true, pickable: true, diskResolution: 12,
-          radius: 5, getPosition: (d: any) => d.position, getElevation: 8,
-          getFillColor: (d: any) => colorOf(d.damage),
+        new SimpleMeshLayer({
+          id: 'damage-roofs', data: roofs, mesh: ROOF_MESH as any, pickable: true,
+          getPosition: (d: any) => d.pos, getScale: (d: any) => d.scale, getOrientation: (d: any) => [0, d.yaw, 0],
+          getColor: (d: any) => [...d.color, 255] as [number, number, number, number], material: { ambient: 0.4, diffuse: 0.7, shininess: 4 },
           autoHighlight: HOVER, highlightColor: [0, 0, 0, 90],
         }),
       ],
     });
-  }, [polygons, columns, perimeters, data, dotOrder]);
+  }, [polygons, roofs, perimeters, data, dotOrder]);
 
   const rotate = (deg: number) => mapRef.current?.easeTo({ bearing: (mapRef.current.getBearing() + deg) % 360, duration: ms(300) });
   const tilt = () => { const m = mapRef.current; if (m) m.easeTo({ pitch: m.getPitch() > 20 ? 0 : PITCH, duration: ms(300) }); };

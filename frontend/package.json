@@ -8,6 +8,7 @@
     "@deck.gl/google-maps": "^9.2.11",
     "@deck.gl/layers": "^9.2.11",
     "@deck.gl/mapbox": "9.2.11",
+    "@deck.gl/mesh-layers": "9.2.11",
     "@phosphor-icons/react": "2.1.10",
     "@radix-ui/react-accordion": "^1.2.3",
     "@radix-ui/react-alert-dialog": "^1.1.6",
