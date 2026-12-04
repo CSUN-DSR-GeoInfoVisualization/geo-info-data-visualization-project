@@ -40,3 +40,15 @@ def test_ops_sources_status_survives_a_restart(app, monkeypatch):
     with app.test_client() as c:
         by = {x["layer"]: x["status"] for x in c.get("/api/ops/sources").get_json()["features"]}
     assert by["fire-weather-alerts"] == "ok"
+
+
+def test_public_cached_responses_opt_in_to_the_edge_cache(app, monkeypatch):
+    from services import cache
+    monkeypatch.setattr(cache, "_save_to_db", lambda *a, **k: None)
+    monkeypatch.setattr(cache, "_load_from_db", lambda *a, **k: None)
+    with app.test_request_context("/", headers={"Accept-Encoding": "br"}):
+        r = cache.serve_cached("edge_test_pub", 60, lambda: {"a": 1}, cache_control="public, max-age=300")
+        assert r.headers["Netlify-CDN-Cache-Control"] == "public, max-age=300" and r.headers["Vary"] == "Accept-Encoding"
+    with app.test_request_context("/"):
+        r = cache.serve_cached("edge_test_priv", 60, lambda: {"a": 1}, cache_control="private, no-store")
+        assert "Netlify-CDN-Cache-Control" not in r.headers  # private data never goes to the CDN
