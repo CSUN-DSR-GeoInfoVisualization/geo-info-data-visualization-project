@@ -25,3 +25,15 @@ def test_growth_steps_stay_inside_the_perimeter_and_grow_by_day():
     n = f["NO DETECTIONS"]
     assert not n["growth"] and n["steps"] == [] and n["start"] == "2020-08-05"
 
+
+
+def test_kbdi_rises_in_heat_and_drops_after_real_rain():
+    import numpy as np
+    from data.history_layers import kbdi_series
+    days = 60
+    t = np.full((days, 1), 95.0); r = np.zeros((days, 1)); r[40, 0] = 1.0  # 1 inch of rain on day 40
+    k = kbdi_series(t, r, np.array([15.0]))[:, 0]
+    assert all(np.diff(k[:40]) > 0) and 0 < k[39] <= 800       # dry hot days build drought
+    assert k[40] < k[39] - 70                                  # 1 in of rain (0.8 in after the first 0.2) removes ~80 points
+    r2 = np.zeros((days, 1)); r2[40, 0] = 0.15
+    assert kbdi_series(t, r2, np.array([15.0]))[40, 0] >= k[39]  # under 0.2 in: no reduction
