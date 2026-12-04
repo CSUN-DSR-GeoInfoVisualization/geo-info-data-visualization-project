@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { MapPin, Phone, Warning, Car, Clock, CheckCircle, Fire, HouseLine, Path, ClipboardText, Siren, type Icon } from "@phosphor-icons/react";
+import { MapPin, Phone, Warning, Car, Clock, CheckCircle, Fire, HouseLine, Path, ClipboardText, Siren, Flag, type Icon } from "@phosphor-icons/react";
 import { shelterPinSvg } from "../lib/shelter-pin-icons";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Button } from "./ui/button";
@@ -9,7 +9,6 @@ import { Map, Marker, useMap } from '@vis.gl/react-google-maps';
 import { GoogleMapsOverlay } from '@deck.gl/google-maps';
 import { IconLayer, GeoJsonLayer, ScatterplotLayer } from '@deck.gl/layers';
 import { useFeed, redFlagLayer, type Feed } from './ops-feeds';
-import { RedFlagStatus } from './red-flag-status';
 import { CenteredInfoCard } from './centered-info-card';
 import { ShelterEvacLegend, SHELTER_EVAC_COLORS } from './shelter-evac-legend';
 import { MapLegend } from './map-legend';
@@ -50,6 +49,7 @@ const TONE = {
   amber:   { bg: '#fffbeb', border: '#fcd34d', text: '#92400e' },
   yellow:  { bg: '#fefce8', border: '#fde047', text: '#854d0e' },
   zinc:    { bg: '#f8fafc', border: '#cbd5e1', text: '#334155' },
+  pink:    { bg: '#fdf2f8', border: '#f9a8d4', text: '#9d174d' }, // NWS Red Flag Warning hue; text 7.3:1
 } as const;
 type Tone = keyof typeof TONE;
 const toneBox = (t: Tone): React.CSSProperties => ({ background: TONE[t].bg, borderColor: TONE[t].border });
@@ -1290,7 +1290,10 @@ const SourceLine = ({ children }: { children: React.ReactNode }) => (
 );
 
 export function EvacuationRoutes() {
-  const redFlag = useFeed('redflag', true); // NWS Red Flag Warnings: strip above the map + pink areas on it
+  const redFlag = useFeed('redflag', true); // NWS Red Flag Warnings: banner at the top + pink areas on the map
+  const rfWarnings = (redFlag.data?.features ?? []).filter((a: any) => /red flag/i.test(a.event)).length;
+  const rfWatches = (redFlag.data?.features ?? []).length - rfWarnings;
+  const rfTime = (iso: string) => new Date(iso).toLocaleString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) + ' PST';
   const [selectedZone, setSelectedZone] = useState<string | null>(null);
   const [checklistLevel, setChecklistLevel] = useState<'prepare' | 'fireWatch' | 'evacuationWarning' | 'evacuateNow'>('prepare');
   const [checkedItems, setCheckedItems] = useState<{[key: string]: boolean}>({});
@@ -1414,6 +1417,47 @@ export function EvacuationRoutes() {
           )}
         </StatusBanner>
 
+        {/* NWS Red Flag Warnings / Fire Weather Watches (owner 2026-12-03: with the other live counts at the top). */}
+        <StatusBanner
+          tone={!redFlag.st || redFlag.st.state === 'loading' ? 'zinc' : redFlag.st.state === 'down' ? 'amber'
+            : rfWarnings > 0 ? 'pink' : rfWatches > 0 ? 'orange' : 'zinc'}
+          icon={<Flag className="h-4 w-4" />}
+          action={rfWarnings + rfWatches > 0 ? (
+            <Button size="sm" style={{ ...TOUCH, background: '#9d174d', color: 'white' }} onClick={scrollToMap}>Show areas on map</Button>
+          ) : undefined}
+        >
+          {!redFlag.st || redFlag.st.state === 'loading' ? (
+            <strong>Checking for Red Flag Warnings…</strong>
+          ) : redFlag.st.state === 'down' ? (
+            <>
+              <strong style={{ color: TONE.amber.text }}>Red Flag Warnings unavailable.</strong>{' '}
+              We couldn't reach the National Weather Service, so we can't confirm whether any are in effect (unknown, not none).
+            </>
+          ) : rfWarnings + rfWatches > 0 ? (
+            <>
+              <strong>
+                {[
+                  rfWarnings > 0 && <span key="w" style={{ color: TONE.pink.text }}>{rfWarnings} Red Flag Warning{rfWarnings === 1 ? '' : 's'}</span>,
+                  rfWatches > 0 && <span key="f" style={{ color: TONE.orange.text }}>{rfWatches} Fire Weather Watch{rfWatches === 1 ? '' : 'es'}</span>,
+                ].filter(Boolean).flatMap((el, i) => (i ? [' · ', el] : [el]))}
+              </strong>{' '}
+              in effect in California: critical fire weather, so avoid anything that could spark a fire. Shaded pink on the map.
+              {redFlag.data!.features.map((a: any) => (
+                <span key={a.id ?? a.headline} className="block mt-1">
+                  <strong className="font-medium">{a.event}</strong>{(a.ends || a.expires) && ` until ${rfTime(a.ends || a.expires)}`}{a.areas && `: ${a.areas}`}
+                </span>
+              ))}
+              <SourceLine>National Weather Service, checked every 5 minutes.{redFlag.data!.status === 'degraded' && ' Some zone outlines are missing from the map.'}</SourceLine>
+            </>
+          ) : (
+            <>
+              <strong>No Red Flag Warnings or Fire Weather Watches in California now.</strong>{' '}
+              New warnings appear here automatically.
+              <SourceLine>National Weather Service, checked every 5 minutes.</SourceLine>
+            </>
+          )}
+        </StatusBanner>
+
         <StatusBanner
           tone={shelterFeed === undefined ? 'zinc' : shelterFeed === 'error' ? 'amber' : shelterFeed.count > 0 ? 'emerald' : 'zinc'}
           icon={<HouseLine className="h-4 w-4" />}
@@ -1524,9 +1568,6 @@ export function EvacuationRoutes() {
           </fieldset>
         </CardHeader>
         <CardContent>
-          <div className="mb-3">
-            <RedFlagStatus feed={redFlag.data} error={redFlag.st?.state === 'down' ? redFlag.st.note : undefined} />
-          </div>
           {/* Google Map with Deck.gl Overlay */}
           <div className="w-full h-96 rounded-lg overflow-hidden border">
             <Map
