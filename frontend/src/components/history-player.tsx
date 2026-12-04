@@ -5,14 +5,14 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { useMap } from "@vis.gl/react-google-maps";
 import { GoogleMapsOverlay } from "@deck.gl/google-maps";
 import { GeoJsonLayer, PolygonLayer, ScatterplotLayer } from "@deck.gl/layers";
-import { Fire, Planet, House, Warning, Lightning, Thermometer, Drop, Wind, CloudRain, Sun, Flame, Siren, Plugs, Cloud, Broadcast, Play, Pause } from "@phosphor-icons/react";
+import { Fire, Planet, House, Warning, Lightning, Thermometer, Drop, Wind, CloudRain, Sun, Flame, Siren, Plugs, Cloud, Broadcast, Play, Pause, Mountains, Tree, Leaf, Plant, Users, Buildings, RoadHorizon, Path, Compass, Clock } from "@phosphor-icons/react";
 import { Button } from "./ui/button";
 import { Switch } from "./ui/switch";
 
 export type Growth = { year: number; fires: { id: string; name: string; acres: number; start: string; end: string; growth: boolean; steps: { d: string; area?: any; active: [number, number][] }[] }[] };
 // Static History data (frontend/public/history-data, Netlify CDN): tiles.json, growth/<y>.json, redflag/<y>.json,
 // weather/<var>_<y>.png (row = day of year, column = tile, 0 = no data, 1..levels) + weather/meta.json.
-type Layer = { tiles: string[]; days?: Record<string, number[]>; px?: Uint8ClampedArray; width?: number; height?: number; levels?: number };
+type Layer = { tiles: string[]; days?: Record<string, any>; px?: Uint8ClampedArray; width?: number; height?: number; levels?: number; values?: (number | null)[]; range?: [number, number]; unit?: string; source?: string };
 type Got<T> = { state: "loading" | "ok" | "none"; data?: T; reason?: string };
 
 const GROWTH = new Map<number, Promise<Got<Growth>>>();
@@ -34,11 +34,14 @@ export const loadGrowth = (y: number) => {
 const loadLayer = (name: string, y: number) => {
   const k = `${name}:${y}`;
   if (!LAYERS.has(k)) LAYERS.set(k, (async (): Promise<Got<Layer>> => {
-    const from = name === "redflag" ? 2006 : 2000;
+    const from = name === "redflag" ? 2006 : name.startsWith("static:") ? 0 : 2000;
     if (y < from) return none(`this record starts in ${from}`);
     try {
       const tiles = await tilesList();
       if (name === "redflag") return { state: "ok", data: { tiles, days: (await (await getStatic(`redflag/${y}.json`)).json()).days } };
+      if (name.startsWith("static:")) { const v = (await (await getStatic("static.json")).json()).vars[name.slice(7)]; return v ? { state: "ok", data: { tiles, values: v.values, range: v.range, unit: v.unit } } : none("not built yet"); }
+      if (name === "ysf") { const j = await (await getStatic("years_since_fire.json")).json(); return j.years[y] ? { state: "ok", data: { tiles, values: j.years[y], range: j.range, unit: j.unit } } : none(`no record for ${y}`); }
+      if (name === "lightning") { const j = await (await getStatic(`lightning/${y}.json`)).json(); return { state: "ok", data: { tiles, days: j.days, source: j.source } }; }
       const [meta, blob] = await Promise.all([getStatic("weather/meta.json").then((r) => r.json()), getStatic(`weather/${name}_${y}.png`).then((r) => r.blob())]);
       const bmp = await createImageBitmap(blob, { colorSpaceConversion: "none", premultiplyAlpha: "none" });
       const c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height;
@@ -46,7 +49,7 @@ const loadLayer = (name: string, y: number) => {
       const rgba = g.getImageData(0, 0, bmp.width, bmp.height).data, px = new Uint8ClampedArray(bmp.width * bmp.height);
       for (let i = 0; i < px.length; i++) px[i] = rgba[i * 4]; // grayscale: the red channel is the level
       return { state: "ok", data: { tiles, px, width: bmp.width, height: bmp.height, levels: meta.levels } };
-    } catch { return none(`no record for ${y}`); }
+    } catch { return none(`no file for ${y} yet (being added)`); }
   })());
   return LAYERS.get(k)!;
 };
@@ -57,41 +60,62 @@ function useGot<T>(fn: () => Promise<Got<T>>, deps: any[]): Got<T> {
   return g;
 }
 
-// Layers, grouped like the Risk Map's tabs. kind: what draws it; from: first year with data; live: no archive exists.
-type Def = { key: string; label: string; Icon: any; source: string; from?: number; kind: "growth" | "active" | "dins" | "redflag" | "grid" | "none"; reason?: string };
-export const TABS: { tab: string; rows: Def[]; one?: boolean }[] = [
+// Layers, grouped like the Risk Map's tabs (owner 2026-12-04: every model input drawn when switched on).
+// kind: grid = daily per-tile PNG (file = its name), static = one value per tile, ysf = per tile per year,
+// lightning = daily points; none = no archive exists. One heat layer (grid / static / ysf) shows at a time.
+type Def = { key: string; label: string; Icon: any; source: string; from?: number; kind: "growth" | "active" | "dins" | "redflag" | "lightning" | "grid" | "static" | "ysf" | "none"; reason?: string; ramp?: string };
+const G = (key: string, label: string, Icon: any, source: string, ramp: string, from = 2000): Def => ({ key, label, Icon, source, from, kind: "grid", ramp });
+const S = (key: string, label: string, Icon: any, source: string, ramp: string): Def => ({ key, label, Icon, source, kind: "static", ramp });
+export const TABS: { tab: string; rows: Def[] }[] = [
   { tab: "Fire", rows: [
     { key: "growth", label: "Fire growth & burn scars", Icon: Fire, source: "NASA FIRMS + CAL FIRE perimeters", kind: "growth" },
     { key: "active", label: "Active fire detections (that day)", Icon: Planet, source: "NASA FIRMS, Nov 2000 on", from: 2000, kind: "active" },
     { key: "dins", label: "Damaged buildings", Icon: House, source: "CAL FIRE damage inspections, 2013 on", from: 2013, kind: "dins" },
     { key: "redflag", label: "Red Flag Warnings", Icon: Warning, source: "NWS via Iowa Mesonet archive, 2006 on", from: 2006, kind: "redflag" },
-    { key: "lightning", label: "Lightning", Icon: Lightning, source: "NOAA GLM / NEXRAD", kind: "none", reason: "lightning history is not on this map yet" },
+    { key: "lightning", label: "Lightning", Icon: Lightning, source: "NOAA GLM flashes 2018 on; radar thunderstorms 2000-2017", from: 2000, kind: "lightning" },
+    G("smoke", "Smoke", Cloud, "NOAA HMS analysts, 2005 on", "smoke", 2005),
+    { key: "ysf", label: "Years since last fire", Icon: Clock, source: "CAL FIRE perimeters, 1950 on", from: 2000, kind: "ysf", ramp: "ysf" },
   ] },
-  { tab: "Weather", one: true, rows: [
-    { key: "tmmx", label: "Max temperature", Icon: Thermometer, source: "gridMET daily, 2000 on", from: 2000, kind: "grid" },
-    { key: "rmin", label: "Min humidity", Icon: Drop, source: "gridMET daily, 2000 on", from: 2000, kind: "grid" },
-    { key: "vs", label: "Wind speed", Icon: Wind, source: "gridMET daily, 2000 on", from: 2000, kind: "grid" },
-    { key: "pr", label: "Rain", Icon: CloudRain, source: "gridMET daily, 2000 on", from: 2000, kind: "grid" },
-    { key: "vpd", label: "Drying power (VPD)", Icon: Sun, source: "gridMET daily, 2000 on", from: 2000, kind: "grid" },
+  { tab: "Weather", rows: [
+    G("tmmx", "Max temperature", Thermometer, "gridMET daily", "heat"), G("tanom", "Temperature vs normal", Thermometer, "gridMET vs 2000-2025", "diverge"),
+    G("rmin", "Lowest humidity", Drop, "gridMET daily", "dryWet"), G("rhanom", "Humidity vs normal", Drop, "gridMET vs 2000-2025", "divergeWet"),
+    G("rmax", "Overnight humidity recovery", Drop, "gridMET daily max humidity", "dryWet"),
+    G("vs", "Wind speed", Wind, "gridMET daily", "wind"), G("wind7", "Wind, 7-day mean", Wind, "gridMET daily", "wind"),
+    G("offshore", "Offshore wind push", Compass, "gridMET wind from the north-east", "wind"),
+    G("pr", "Rain", CloudRain, "gridMET daily", "rain"), G("rain7", "Rain, last 7 days", CloudRain, "gridMET daily", "rain"),
+    G("vpd", "Drying power (VPD)", Sun, "gridMET daily", "heat"),
+    { key: "gust", label: "Peak gust", Icon: Wind, source: "hourly gust archive", kind: "none", reason: "gust history is not on this map yet" },
   ] },
-  { tab: "Fuel & danger", one: true, rows: [
-    { key: "fm100", label: "100-hour fuel moisture", Icon: Drop, source: "gridMET daily, 2000 on", from: 2000, kind: "grid" },
-    { key: "fm1000", label: "1000-hour fuel moisture", Icon: Drop, source: "gridMET daily, 2000 on", from: 2000, kind: "grid" },
-    { key: "erc", label: "Energy Release Component", Icon: Flame, source: "USFS NFDRS via gridMET, 2000 on", from: 2000, kind: "grid" },
-    { key: "bi", label: "Burning Index", Icon: Flame, source: "USFS NFDRS via gridMET, 2000 on", from: 2000, kind: "grid" },
+  { tab: "Fuel & land", rows: [
+    G("fm100", "100-hour fuel moisture", Drop, "gridMET daily", "fuel"), G("fm1000", "1000-hour fuel moisture", Drop, "gridMET daily", "fuel"),
+    G("kbdi", "Drought (KBDI)", Sun, "computed from gridMET", "heat"), G("wetpct", "Last winter's rain vs normal", CloudRain, "gridMET, 2000-2025 normal", "rain"),
+    G("soil", "Soil moisture", Drop, "ERA5-Land daily", "dryWet"), G("evi", "Vegetation greenness (EVI)", Leaf, "NASA MODIS 16-day", "green"),
+    G("erc", "Energy Release Component", Flame, "USFS NFDRS via gridMET", "heat"), G("bi", "Burning Index", Flame, "USFS NFDRS via gridMET", "heat"),
+    S("grass_share", "Grass share", Plant, "NLCD + LANDFIRE", "green"), S("shrub_share", "Shrub share", Plant, "NLCD + LANDFIRE", "green"),
+    S("tree_stress", "Stressed or dying trees", Tree, "USFS, current", "heat"),
+    S("elevation", "Elevation", Mountains, "USGS", "terrain"), S("slope", "Slope", Mountains, "USGS", "terrain"),
+    S("southness", "Sun exposure (aspect)", Sun, "USGS", "diverge"), S("wildland", "Wildland share", Tree, "NLCD", "green"),
   ] },
-  { tab: "People & base", rows: [
+  { tab: "People & places", rows: [
+    S("pop_log", "People within 1 km", Users, "census, current", "people"), S("built", "Built-up area", Buildings, "NLCD, current", "people"),
+    S("road_m", "Nearest road", RoadHorizon, "OSM / TIGER, current", "distance"), S("tline_m", "Nearest transmission line", Path, "CEC / HIFLD, current", "distance"),
     { key: "evac", label: "Evacuation zones", Icon: Siren, source: "Cal OES / Genasys", kind: "none", reason: "live feed only; past orders are not archived" },
     { key: "outages", label: "Power outages & shutoffs", Icon: Plugs, source: "Cal OES, PG&E, SCE", kind: "none", reason: "live feed only; no public archive" },
-    { key: "smoke", label: "Smoke", Icon: Cloud, source: "NOAA HMS", kind: "none", reason: "not on this map yet" },
     { key: "stations", label: "Weather stations", Icon: Broadcast, source: "RAWS / ASOS", kind: "none", reason: "station history is not on this map yet" },
   ] },
 ];
-const GRID_COLORS: Record<string, [[number, number, number], [number, number, number]]> = {
-  tmmx: [[254, 240, 138], [185, 28, 28]], rmin: [[180, 83, 9], [191, 219, 254]], vs: [[224, 231, 255], [76, 29, 149]], pr: [[239, 246, 255], [30, 64, 175]],
-  vpd: [[254, 249, 195], [194, 65, 12]], fm100: [[185, 28, 28], [187, 247, 208]], fm1000: [[185, 28, 28], [187, 247, 208]], erc: [[254, 249, 195], [127, 29, 29]], bi: [[254, 249, 195], [127, 29, 29]],
+const HEAT = new Set(["grid", "static", "ysf"]);
+const DEFS = new Map(TABS.flatMap((t) => t.rows).map((d) => [d.key, d]));
+type RGB = [number, number, number];
+const RAMPS: Record<string, RGB[]> = {
+  heat: [[254, 249, 195], [249, 115, 22], [127, 29, 29]], diverge: [[37, 99, 235], [248, 250, 252], [220, 38, 38]], divergeWet: [[180, 83, 9], [248, 250, 252], [37, 99, 235]],
+  dryWet: [[180, 83, 9], [254, 243, 199], [37, 99, 235]], wind: [[238, 242, 255], [129, 140, 248], [76, 29, 149]], rain: [[239, 246, 255], [96, 165, 250], [30, 64, 175]],
+  fuel: [[185, 28, 28], [253, 224, 71], [22, 163, 74]], green: [[254, 252, 232], [134, 239, 172], [21, 128, 61]], terrain: [[240, 253, 244], [180, 150, 110], [87, 83, 78]],
+  people: [[248, 250, 252], [167, 139, 250], [91, 33, 182]], distance: [[219, 39, 119], [251, 207, 232], [248, 250, 252]], smoke: [[214, 211, 209], [120, 113, 108], [41, 37, 36]],
+  ysf: [[220, 38, 38], [253, 224, 71], [22, 163, 74]],
 };
-const mix = (a: number[], b: number[], t: number) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+const rampAt = (r: RGB[], t: number): number[] => { const x = Math.max(0, Math.min(1, t)) * (r.length - 1); const i = Math.min(r.length - 2, Math.floor(x)); return mix(r[i], r[i + 1], x - i); };
+function mix(a: number[], b: number[], t: number) { return a.map((v, i) => Math.round(v + (b[i] - v) * t)); }
 export const DEFAULT_ON: Record<string, boolean> = { growth: true, active: true };
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -204,8 +228,10 @@ export function PlayerOverlay({ p, perims, dins }: { p: Player; perims: any[]; d
   const day = useDay(p);
   const year = Number(day.slice(0, 4));
   const growth = useGot(() => (year >= 2000 ? loadGrowth(year) : Promise.resolve({ state: "none" as const, reason: "satellite fire detections start in November 2000" })), [year]);
-  const grid = Object.keys(GRID_COLORS).find((k) => p.on[k]);
-  const gridLayer = useGot(() => (grid ? loadLayer(grid, year) : Promise.resolve({ state: "none" as const })), [grid, year]);
+  const grid = [...DEFS.values()].find((d) => HEAT.has(d.kind) && p.on[d.key]); // the one heat layer on
+  const heatName = grid ? (grid.kind === "static" ? `static:${grid.key}` : grid.kind === "ysf" ? "ysf" : grid.key) : "";
+  const gridLayer = useGot(() => (grid ? loadLayer(heatName, year) : Promise.resolve({ state: "none" as const })), [heatName, year]);
+  const ltg = useGot(() => (p.on.lightning ? loadLayer("lightning", year) : Promise.resolve({ state: "none" as const })), [p.on.lightning, year]);
   const red = useGot(() => (p.on.redflag ? loadLayer("redflag", year) : Promise.resolve({ state: "none" as const })), [p.on.redflag, year]);
   useEffect(() => {
     if (!map) return;
@@ -232,7 +258,7 @@ export function PlayerOverlay({ p, perims, dins }: { p: Player; perims: any[]; d
   const active = shapes.pointsByDay.get(today) ?? NO_POINTS;
   let nDins = 0; while (nDins < dinsSorted.length && dinsSorted[nDins].d <= today) nDins++;
   const dinsNow = useStable(`${year}|${nDins}`, () => dinsSorted.slice(0, nDins));
-  const tileList = gridLayer.data?.tiles ?? red.data?.tiles;
+  const tileList = gridLayer.data?.tiles ?? red.data?.tiles ?? ltg.data?.tiles;
   const cells = useMemo(() => (tileList ?? []).map((t, i) => {
     const [la, lo] = t.split(",").map(Number);
     return { i, poly: [[lo - 0.05, la - 0.05], [lo + 0.05, la - 0.05], [lo + 0.05, la + 0.05], [lo - 0.05, la + 0.05]] };
@@ -240,12 +266,24 @@ export function PlayerOverlay({ p, perims, dins }: { p: Player; perims: any[]; d
   useEffect(() => {
     const layers: any[] = [];
     // Squares are built once (cells); a new day only recolours them via updateTriggers, so nothing is re-triangulated.
-    if (grid && gridLayer.data?.px) {
-      const [a, b] = GRID_COLORS[grid]; const L = gridLayer.data; const row = dnum(day) - dnum(`${year}-01-01`);
-      const ok = row >= 0 && row < (L.height ?? 0);
-      layers.push(new PolygonLayer({ id: "hp-grid", data: cells, getPolygon: (d: any) => d.poly, stroked: false, pickable: false,
-        getFillColor: (d: any) => { const code = ok ? L.px![row * L.width! + d.i] : 0; return code ? [...mix(a, b, (code - 1) / ((L.levels ?? 32) - 1)), 150] as any : [0, 0, 0, 0]; },
-        updateTriggers: { getFillColor: [grid, day] } }));
+    if (grid && gridLayer.data) {
+      const ramp = RAMPS[grid.ramp ?? "heat"]; const L = gridLayer.data;
+      if (L.px) { // daily: row = day of year
+        const row = dnum(day) - dnum(`${year}-01-01`); const ok = row >= 0 && row < (L.height ?? 0);
+        layers.push(new PolygonLayer({ id: "hp-grid", data: cells, getPolygon: (d: any) => d.poly, stroked: false, pickable: false,
+          getFillColor: (d: any) => { const code = ok ? L.px![row * L.width! + d.i] : 0; return code ? [...rampAt(ramp, (code - 1) / ((L.levels ?? 32) - 1)), 150] as any : [0, 0, 0, 0]; },
+          updateTriggers: { getFillColor: [heatName, day] } }));
+      } else if (L.values) { // one value per tile (static, or per year)
+        const [lo, hi] = L.range ?? [0, 1];
+        layers.push(new PolygonLayer({ id: "hp-grid", data: cells, getPolygon: (d: any) => d.poly, stroked: false, pickable: false,
+          getFillColor: (d: any) => { const v = L.values![d.i]; return v == null ? [0, 0, 0, 0] : [...rampAt(ramp, (v - lo) / (hi - lo)), 150] as any; },
+          updateTriggers: { getFillColor: [heatName, year] } }));
+      }
+    }
+    if (p.on.lightning && ltg.data?.days) {
+      const pts = ltg.data.days[day] ?? NO_POINTS;
+      layers.push(new ScatterplotLayer({ id: "hp-lightning", data: pts, getPosition: (d: any) => d, radiusUnits: "pixels", getRadius: 3,
+        getFillColor: [168, 85, 247, 230], getLineColor: [255, 255, 255, 230], stroked: true, lineWidthMinPixels: 1, pickable: false }));
     }
     if (p.on.redflag && red.data?.days) {
       const set = new Set<number>(red.data.days[day] ?? []);
@@ -268,7 +306,7 @@ export function PlayerOverlay({ p, perims, dins }: { p: Player; perims: any[]; d
         getPosition: (b: any) => b.p, getFillColor: (b: any) => [...col(b.dmg), 220] as [number, number, number, number] }));
     }
     ref.current?.setProps({ layers });
-  }, [burning, scars, active, dinsNow, cells, p.on, day, grid, gridLayer.data, red.data, year, map]);
+  }, [burning, scars, active, dinsNow, cells, p.on, day, grid, heatName, gridLayer.data, ltg.data, red.data, year, map]);
   return null;
 }
 
@@ -330,10 +368,20 @@ export function PlayerLayers({ p }: { p: Player }) {
   const T = TABS[tab];
   const toggle = (d: Def, v: boolean) => p.setOn((o) => {
     const n = { ...o, [d.key]: v };
-    if (v && T.one) for (const r of T.rows) if (r.key !== d.key) n[r.key] = false; // one heat layer at a time
-    if (v && d.kind === "grid") for (const t of TABS) if (t.one && t !== T) for (const r of t.rows) n[r.key] = false;
+    if (v && HEAT.has(d.kind)) for (const r of DEFS.values()) if (r.key !== d.key && HEAT.has(r.kind)) n[r.key] = false; // one heat layer at a time
     return n;
   });
+  const heat = [...DEFS.values()].find((d) => HEAT.has(d.kind) && p.on[d.key]);
+  const heatName = heat ? (heat.kind === "static" ? `static:${heat.key}` : heat.kind === "ysf" ? "ysf" : heat.key) : "";
+  const heatState = useGot(() => (heat ? loadLayer(heatName, year) : Promise.resolve({ state: "none" as const })), [heatName, year]);
+  const ltgState = useGot(() => (p.on.lightning ? loadLayer("lightning", year) : Promise.resolve({ state: "none" as const })), [p.on.lightning, year]);
+  const meta = useGot(() => getStatic("weather/meta.json").then(async (r) => ({ state: "ok" as const, data: await r.json() }), () => none("")), []);
+  const rangeOf = (d: Def): string | null => {
+    const m = d.kind === "grid" ? meta.data?.vars?.[d.key] : null;
+    const r = m?.range ?? (heatState.data?.range && heat?.key === d.key ? heatState.data.range : null);
+    const unit = m?.unit ?? (heat?.key === d.key ? heatState.data?.unit : "");
+    return r ? `${r[0]} to ${r[1]}${unit ? " " + unit : ""}` : null;
+  };
   return (
     <div className="rounded-lg border">
       <div role="tablist" aria-label="History layers" className="grid grid-cols-2 gap-1 border-b p-1">
@@ -352,8 +400,14 @@ export function PlayerLayers({ p }: { p: Player }) {
                 <label htmlFor={`hl-${d.key}`} className="text-sm font-medium">{d.label}</label>
                 <p className="text-xs text-muted-foreground">{d.source}</p>
                 {none ? <p className="text-xs text-muted-foreground mt-1">No data found for {prettyDay(day)}: {none}.</p>
-                  : p.on[d.key] && d.kind === "grid" ? (
-                    <div className="mt-1 h-2 rounded" style={{ background: `linear-gradient(90deg, rgb(${GRID_COLORS[d.key][0]}), rgb(${GRID_COLORS[d.key][1]}))` }} aria-hidden="true" />
+                  : p.on[d.key] && heat?.key === d.key && heatState.state === "none" ? <p className="text-xs text-muted-foreground mt-1">No data found for {prettyDay(day)}: {heatState.reason}.</p>
+                  : p.on[d.key] && d.kind === "lightning" && ltgState.state === "none" ? <p className="text-xs text-muted-foreground mt-1">No data found for {prettyDay(day)}: {ltgState.reason}.</p>
+                  : p.on[d.key] && d.kind === "lightning" && ltgState.data?.source ? <p className="text-xs text-muted-foreground mt-1">Showing: {ltgState.data.source}</p>
+                  : p.on[d.key] && HEAT.has(d.kind) ? (
+                    <div className="mt-1">
+                      <div className="h-2 rounded" style={{ background: `linear-gradient(90deg, ${RAMPS[d.ramp ?? "heat"].map((c) => `rgb(${c})`).join(", ")})` }} aria-hidden="true" />
+                      {rangeOf(d) && <p className="text-xs text-muted-foreground mt-0.5 tabular-nums">{rangeOf(d)}</p>}
+                    </div>
                   ) : null}
               </div>
               <Switch id={`hl-${d.key}`} checked={!!p.on[d.key] && !none} disabled={!!none} onCheckedChange={(v) => toggle(d, v)} aria-label={d.label} />
