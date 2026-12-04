@@ -26,6 +26,17 @@ const getStatic = (path: string) => fetch(`/history-data/${path}`).then((r) => {
 const none = (reason: string) => ({ state: "none" as const, reason });
 let TILES: Promise<string[]> | null = null;
 const tilesList = () => (TILES ??= getStatic("tiles.json").then((r) => r.json()));
+// Grayscale PNG -> drawable. createImageBitmap with options first; browsers that reject those options (older Safari)
+// fall back to a plain <img>, so a layer never silently draws nothing (owner report 2026-12-04).
+async function decodePng(blob: Blob): Promise<ImageBitmap | HTMLImageElement> {
+  try { return await createImageBitmap(blob, { colorSpaceConversion: "none", premultiplyAlpha: "none" }); } catch { /* fall back */ }
+  try { return await createImageBitmap(blob); } catch { /* fall back */ }
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = new Image(); img.decoding = "async"; img.src = url; await img.decode(); return img;
+  } finally { URL.revokeObjectURL(url); }
+}
+
 export const loadGrowth = (y: number) => {
   if (!GROWTH.has(y)) GROWTH.set(y, y < 2000 ? Promise.resolve(none("satellite fire detections start in November 2000"))
     : getStatic(`growth/${y}.json`).then(async (r) => ({ state: "ok" as const, data: (await r.json()) as Growth }), () => none("no daily growth record for this year")));
@@ -43,7 +54,7 @@ const loadLayer = (name: string, y: number) => {
       if (name === "ysf") { const j = await (await getStatic("years_since_fire.json")).json(); return j.years[y] ? { state: "ok", data: { tiles, values: j.years[y], range: j.range, unit: j.unit } } : none(`no record for ${y}`); }
       if (name === "lightning") { const j = await (await getStatic(`lightning/${y}.json`)).json(); return { state: "ok", data: { tiles, days: j.days, source: j.source } }; }
       const [meta, blob] = await Promise.all([getStatic("weather/meta.json").then((r) => r.json()), getStatic(`weather/${name}_${y}.png`).then((r) => r.blob())]);
-      const bmp = await createImageBitmap(blob, { colorSpaceConversion: "none", premultiplyAlpha: "none" });
+      const bmp = await decodePng(blob);
       const c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height;
       const g = c.getContext("2d", { willReadFrequently: true })!; g.drawImage(bmp, 0, 0);
       const rgba = g.getImageData(0, 0, bmp.width, bmp.height).data, px = new Uint8ClampedArray(bmp.width * bmp.height);
@@ -361,6 +372,19 @@ export function PlayerBar({ p, years }: { p: Player; years: number[] }) {
 }
 
 // Same tabs as the Risk Map's layer panel. Each row: switch, source, and either its legend or why there is no data for the day.
+// What an event layer has on the day shown, so a quiet day reads "None on <date>" instead of a switch that seems broken.
+function useDayCounts(p: Player, day: string, year: number) {
+  const growth = useGot(() => (p.on.active ? loadGrowth(year) : Promise.resolve({ state: "none" as const })), [p.on.active, year]);
+  const red = useGot(() => (p.on.redflag ? loadLayer("redflag", year) : Promise.resolve({ state: "none" as const })), [p.on.redflag, year]);
+  const ltg = useGot(() => (p.on.lightning ? loadLayer("lightning", year) : Promise.resolve({ state: "none" as const })), [p.on.lightning, year]);
+  const active = growth.data ? growth.data.fires.reduce((n, f) => n + (f.steps.find((x) => x.d === day)?.active.length ?? 0), 0) : null;
+  return {
+    active: active == null ? null : active ? `${active.toLocaleString()} detections on ${prettyDay(day)}` : `None on ${prettyDay(day)}`,
+    redflag: red.data?.days ? ((red.data.days[day] ?? []).length ? `${(red.data.days[day] as number[]).length.toLocaleString()} map tiles under a warning on ${prettyDay(day)}` : `No Red Flag Warnings on ${prettyDay(day)}`) : null,
+    lightning: ltg.data?.days ? ((ltg.data.days[day] ?? []).length ? `${(ltg.data.days[day] as any[]).length.toLocaleString()} strike areas on ${prettyDay(day)}` : `No lightning on ${prettyDay(day)}`) : null,
+  } as Record<string, string | null>;
+}
+
 export function PlayerLayers({ p }: { p: Player }) {
   const [tab, setTab] = useState(0);
   const day = useDay(p);
@@ -371,6 +395,7 @@ export function PlayerLayers({ p }: { p: Player }) {
     if (v && HEAT.has(d.kind)) for (const r of DEFS.values()) if (r.key !== d.key && HEAT.has(r.kind)) n[r.key] = false; // one heat layer at a time
     return n;
   });
+  const counts = useDayCounts(p, day, year);
   const heat = [...DEFS.values()].find((d) => HEAT.has(d.kind) && p.on[d.key]);
   const heatName = heat ? (heat.kind === "static" ? `static:${heat.key}` : heat.kind === "ysf" ? "ysf" : heat.key) : "";
   const heatState = useGot(() => (heat ? loadLayer(heatName, year) : Promise.resolve({ state: "none" as const })), [heatName, year]);
@@ -402,7 +427,7 @@ export function PlayerLayers({ p }: { p: Player }) {
                 {none ? <p className="text-xs text-muted-foreground mt-1">No data found for {prettyDay(day)}: {none}.</p>
                   : p.on[d.key] && heat?.key === d.key && heatState.state === "none" ? <p className="text-xs text-muted-foreground mt-1">No data found for {prettyDay(day)}: {heatState.reason}.</p>
                   : p.on[d.key] && d.kind === "lightning" && ltgState.state === "none" ? <p className="text-xs text-muted-foreground mt-1">No data found for {prettyDay(day)}: {ltgState.reason}.</p>
-                  : p.on[d.key] && d.kind === "lightning" && ltgState.data?.source ? <p className="text-xs text-muted-foreground mt-1">Showing: {ltgState.data.source}</p>
+                  : p.on[d.key] && counts[d.key] ? <p className="text-xs text-muted-foreground mt-1 tabular-nums">{counts[d.key]}{d.kind === "lightning" && ltgState.data?.source ? ` · ${ltgState.data.source}` : ""}</p>
                   : p.on[d.key] && HEAT.has(d.kind) ? (
                     <div className="mt-1">
                       <div className="h-2 rounded" style={{ background: `linear-gradient(90deg, ${RAMPS[d.ramp ?? "heat"].map((c) => `rgb(${c})`).join(", ")})` }} aria-hidden="true" />
