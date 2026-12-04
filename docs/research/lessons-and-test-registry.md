@@ -200,3 +200,7 @@ Reading: the official indices score absolute fuel readiness (cured fine fuels, s
 California summer afternoon; FireScope's case-crossover day part scores what is unusual for a place, so a normal hot
 summer day with a human ignition ranks low. Missing signal: seasonal fuel readiness (herbaceous curing, absolute
 fine-dead-fuel dryness). Next: per-part decomposition (ml/v4_parts_diag.py) to confirm which part ranks these low.
+Per-part decomposition (ml/v4_parts_diag.py, dev.11, search folds): for the 45 Burning Index top-5 % fires FireScope
+ranks low, median part percentiles are place 0.40, day 0.67, growth 0.67, v3.7 part 0.63 (vs 0.79 / 0.99 / 0.98 / 0.97
+for the 116 fires both rank top). Every part is lukewarm and the place part is lowest: lower, populated foothill spots
+on ordinary summer days. Decision: the backfilled curing signal (F5) is tried first in the day and growth parts.
