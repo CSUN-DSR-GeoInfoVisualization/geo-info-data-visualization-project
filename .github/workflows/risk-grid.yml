@@ -91,7 +91,8 @@ jobs:
       - name: Archive this build's tile log (every input, every tile)
         # D13a (Ido 2026-11-29: keep daily data for every input): one gzipped CSV per build, attached
         # to a monthly pre-release `tiles-YYYY-MM`. Never fails the build; a missed archive is logged.
-        if: (steps.gate.outputs.skip != 'true' && success()) || github.event.inputs.archive_only == 'true'
+        # also on skipped runs: a slot built by the in-app backstop (2026-12-04) still gets its tile log archived
+        if: success() || github.event.inputs.archive_only == 'true'
         continue-on-error: true   # an archive problem must never fail a successful build
         env:
           GH_TOKEN: ${{ github.token }}

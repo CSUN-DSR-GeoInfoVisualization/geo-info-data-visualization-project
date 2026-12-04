@@ -170,6 +170,8 @@ def create_app(config_class=Config):
         start_glm_warmer()
         from routes.news import start_news_warmer
         start_news_warmer(app)  # no cold News page after a deploy
+        from routes.research import start_grid_backstop
+        start_grid_backstop(app)  # 06:00 / 14:00 PST map even when GitHub's scheduler runs late
 
     # Safety net: no response body may carry a secret query parameter (the paid Open-Meteo key travels as
     # ?apikey=; an error string that quotes a request URL would publish it).
