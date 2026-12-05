@@ -99,7 +99,7 @@ def _wfigs_year(perim_dir, year):
     import glob
     lo, hi = dt.datetime(year, 1, 1, tzinfo=dt.timezone.utc).timestamp() * 1000, dt.datetime(year + 1, 1, 1, tzinfo=dt.timezone.utc).timestamp() * 1000
     out, seen = [], set()
-    for f in sorted(glob.glob(os.path.join(perim_dir, "wfigs_ca_*.json"))):
+    for f in sorted(glob.glob(os.path.join(perim_dir, "wfigs_ca_*.json")), reverse=True):  # wfigs_ca_live.json (daily job) first: newest wins
         d = json.load(open(f))
         for ft in d["features"] if isinstance(d, dict) else d:
             p, t = ft.get("properties") or {}, (ft.get("properties") or {}).get("attr_FireDiscoveryDateTime")

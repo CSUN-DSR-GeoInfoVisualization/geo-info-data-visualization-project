@@ -1,0 +1,166 @@
+"""Daily History update (owner 2026-12-04: the History data grows every day). Run by ~/firescope_backfill/run_history_daily.sh
+on the PC (Earth Engine credentials live there, not on GitHub); these are the pieces that need new logic:
+
+  rfw     NWS Red Flag Warnings issued this year (IEM, a few requests a day instead of re-querying all 4,142 tiles):
+          each warning's zones (UGC) are mapped to tiles through the zones already recorded in the per-tile archive,
+          then added to those tile files (same warning + zone = updated in place). Zones never seen before are reported.
+  wfigs   this year's and last year's California fire perimeters from NIFC WFIGS -> perimeter_cache/wfigs_ca_live.json
+          (used by data.fire_growth until CAL FIRE publishes the year).
+  glm     the lightning days still missing, as a dates file for `python -m ml.glm backfill`.
+  gate    before committing: no History data file may shrink by more than 10 % (a failed fetch must never erase data).
+"""
+import argparse
+import datetime as dt
+import glob
+import json
+import os
+import subprocess
+import time
+
+import requests
+
+UA = {"User-Agent": "FireScope-research/1.0"}
+IEM = "https://mesonet.agron.iastate.edu/json"
+WFIGS = "https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Interagency_Perimeters/FeatureServer/0/query"
+HISTORY = os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "public", "history-data")
+
+
+def _get(url, params, tries=4):
+    for a in range(tries):
+        try:
+            r = requests.get(url, params=params, headers=UA, timeout=120)
+            r.raise_for_status()
+            return r.json()
+        except requests.RequestException:
+            if a == tries - 1:
+                raise
+            time.sleep(15 * (a + 1))
+
+
+def zone_tiles(rfw_dir):
+    """UGC zone -> tile names, from every warning already recorded per tile."""
+    out = {}
+    for f in glob.glob(os.path.join(rfw_dir, "*,*.json")):
+        t = os.path.basename(f)[:-5]
+        for e in json.load(open(f)) or []:
+            if e.get("ugc"):
+                out.setdefault(e["ugc"], set()).add(t)
+    return out
+
+
+def merge_events(rfw_dir, new, zt):
+    """new: [{"issue", "expire", "ugc"}]. Adds or updates them in each mapped tile file. Returns (tiles changed, unmapped zones)."""
+    by_tile, unmapped = {}, set()
+    for e in new:
+        tiles = zt.get(e["ugc"])
+        if not tiles:
+            unmapped.add(e["ugc"])
+            continue
+        for t in tiles:
+            by_tile.setdefault(t, []).append(e)
+    changed = 0
+    for t, evs in by_tile.items():
+        p = os.path.join(rfw_dir, f"{t}.json")
+        cur = json.load(open(p)) if os.path.exists(p) else []
+        key = lambda e: (e.get("ugc"), str(e["issue"])[:16])
+        idx = {key(e): i for i, e in enumerate(cur)}
+        before = json.dumps(cur)
+        for e in evs:
+            if key(e) in idx:
+                cur[idx[key(e)]]["expire"] = e["expire"]  # warnings get extended or cut short
+            else:
+                idx[key(e)] = len(cur); cur.append({"issue": e["issue"], "expire": e["expire"], "ugc": e["ugc"]})
+        if json.dumps(cur) != before:
+            json.dump(cur, open(p + ".tmp", "w")); os.replace(p + ".tmp", p)
+            changed += 1
+    return changed, sorted(unmapped)
+
+
+def update_rfw(rfw_dir, year=None, days_back=21):
+    """Fetch this year's California Red Flag Warnings and merge the ones issued in the last `days_back` days, or not yet
+    merged, into the per-tile archive."""
+    year = year or dt.date.today().year
+    state_f = os.path.join(rfw_dir, "_daily_state.json")  # not a tile name: data.history_layers skips it
+    seen = json.load(open(state_f)) if os.path.exists(state_f) else {}
+    evs = _get(f"{IEM}/vtec_events_bystate.py", {"state": "CA", "year": year, "phenomena": "FW", "significance": "W"}).get("events", [])
+    since = (dt.datetime.utcnow() - dt.timedelta(days=days_back)).strftime("%Y-%m-%dT%H:%M")
+    new = []
+    for e in evs:
+        wfo = (e.get("uri") or "").split("wfo=")[-1].split("&")[0]
+        k = f"{wfo}-{e['eventid']}"
+        if k in seen and str(e.get("issue")) < since:
+            continue
+        d = _get(f"{IEM}/vtec_event.py", {"wfo": wfo, "year": year, "phenomena": "FW", "significance": "W", "etn": e["eventid"]})
+        new += [{"issue": u["utc_issue"], "expire": u["utc_expire"], "ugc": u["ugc"]} for u in d.get("ugcs", []) if u.get("utc_issue")]
+        seen[k] = e.get("expire")
+        time.sleep(1.0)  # polite to a free academic service
+    changed, unmapped = merge_events(rfw_dir, new, zone_tiles(rfw_dir))
+    json.dump(seen, open(state_f, "w"))
+    print(f"rfw {year}: {len(evs)} warnings this year, {len(new)} zone records merged, {changed} tile files changed, "
+          f"unmapped zones: {unmapped or 'none'}", flush=True)
+    return unmapped
+
+
+def fetch_wfigs(out):
+    """This year's and last year's California WFIGS perimeters (whole set or nothing)."""
+    since = f"{dt.date.today().year - 1}-01-01"
+    feats, off = [], 0
+    while True:
+        js = _get(WFIGS, {"where": f"attr_POOState='US-CA' AND attr_FireDiscoveryDateTime >= date '{since}'",
+                          "outFields": "poly_IncidentName,poly_GISAcres,attr_FireDiscoveryDateTime,attr_ContainmentDateTime,attr_IncidentSize,attr_UniqueFireIdentifier",
+                          "outSR": 4326, "f": "geojson", "resultOffset": off, "resultRecordCount": 500})
+        fs = js.get("features", []); feats += fs; off += len(fs)
+        if len(fs) < 500:
+            break
+        time.sleep(2)
+    if not feats:
+        raise SystemExit("wfigs: 0 perimeters returned; keeping the previous file")
+    json.dump({"type": "FeatureCollection", "features": feats}, open(out + ".tmp", "w")); os.replace(out + ".tmp", out)
+    print(f"wfigs: {len(feats)} California perimeters since {since}", flush=True)
+
+
+def glm_dates(glm_dir, out):
+    """Days (UTC) after the newest saved lightning day up to yesterday, as a one-column acq_date CSV for ml.glm backfill."""
+    have = sorted(os.path.basename(f)[4:14] for f in glob.glob(os.path.join(glm_dir, "glm_????-??-??.npz")))
+    d = dt.date.fromisoformat(have[-1]) + dt.timedelta(days=1) if have else dt.date.today() - dt.timedelta(days=7)
+    days = []
+    while d < dt.datetime.utcnow().date():
+        days.append(str(d)); d += dt.timedelta(days=1)
+    open(out, "w").write("acq_date\n" + "".join(x + "\n" for x in days))
+    print(f"glm: {len(days)} days to fetch", flush=True)
+
+
+def shrink_gate(repo, path="frontend/public/history-data", tol=0.10):
+    """Changed or deleted files under `path` that are more than `tol` smaller than in HEAD. Empty list = safe to commit."""
+    run = lambda *a: subprocess.run(["git", "-C", repo, *a], capture_output=True, text=True, check=True).stdout
+    bad = []
+    for line in run("status", "--porcelain", "--", path).splitlines():
+        f = line[3:].strip()
+        if line[:2].strip() == "??":
+            continue  # new file
+        old = run("ls-tree", "-l", "HEAD", "--", f).split()
+        if len(old) < 4:
+            continue
+        new_size = os.path.getsize(os.path.join(repo, f)) if os.path.exists(os.path.join(repo, f)) else 0
+        if new_size < int(old[3]) * (1 - tol):
+            bad.append(f"{f}: {old[3]} -> {new_size} bytes")
+    return bad
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(); sub = ap.add_subparsers(dest="cmd", required=True)
+    a = sub.add_parser("rfw"); a.add_argument("--dir", required=True)
+    w = sub.add_parser("wfigs"); w.add_argument("--out", required=True)
+    g = sub.add_parser("glm-dates"); g.add_argument("--dir", required=True); g.add_argument("--out", required=True)
+    s = sub.add_parser("gate"); s.add_argument("--repo", required=True)
+    x = ap.parse_args()
+    if x.cmd == "rfw":
+        update_rfw(x.dir)
+    elif x.cmd == "wfigs":
+        fetch_wfigs(x.out)
+    elif x.cmd == "glm-dates":
+        glm_dates(x.dir, x.out)
+    else:
+        bad = shrink_gate(x.repo)
+        print("gate:", "PASS" if not bad else "FAIL " + "; ".join(bad[:10]), flush=True)
+        raise SystemExit(1 if bad else 0)
