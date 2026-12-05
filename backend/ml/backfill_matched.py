@@ -939,4 +939,9 @@ if __name__ == "__main__":
     fp.add_argument("--day-controls", action="store_true",
                     help="D12b: only same-place controls on other days (-7 d, -14 d, same date 2 years earlier)")
     args = ap.parse_args()
+    # 2026-12-05: the West pilot's 3 shards each hung for hours in an Earth Engine call (no deadline by default).
+    # Research CLI only (the live server's shared init is untouched): a stuck call now fails after 5 min, the row is
+    # counted as failed and the run continues.
+    import ee
+    ee.data._deadline_ms = 300_000  # setDeadline() asserts before Initialize; Initialize reads this value
     {"fpa-set": fpa_set, "label-class": label_class, "batch": batch_columns, "fire-danger": fire_danger, "growth-set": growth_set, "spatial": spatial, "label-size": label_size, "fill": fill, "regrade": regrade, "static-mask": static_mask, "raw": raw_readings, "merge": merge}[args.cmd](args)
