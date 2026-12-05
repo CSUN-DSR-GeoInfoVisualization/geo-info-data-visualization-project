@@ -43,8 +43,15 @@ def main(tag):
         print(n, {k: v[0] for k, v in res.items()}, flush=True)
     wins = sum(1 for n in names for v in out[n].values() if v[0] == "win")
     out["summary"] = {"wins": wins, "of": sum(len(out[n]) for n in names), "not won": open_}
+    # Owner rule 2026-12-04 (pre-registered): a PR-AUC tie counts as won only when precision top 1% is a win against
+    # that system AND FireScope's PR-AUC point estimate is higher; it is reported as statistically unresolvable.
+    top_rank = {n: out[n]["PR-AUC"][0] == "tie" and out[n].get("precision top 1%", ("",))[0] == "win" and float(out[n]["PR-AUC"][1]) > float(out[n]["PR-AUC"][2])
+                for n in names if "PR-AUC" in out[n]}
+    still = [x for x in open_ if not (x.endswith("PR-AUC tie") and top_rank.get(x.split(": PR-AUC")[0]))]
+    out["finish_line"] = {"rule": "PR-AUC tie counts as won when top-1% precision wins and the point estimate is higher (owner 2026-12-04)",
+                          "PR-AUC ties won by the top-rank rule": [n for n, v in top_rank.items() if v], "still not won": still}
     json.dump(out, open(f"{D}/systems_{tag}.json", "w"), indent=1, default=str)
-    print("SYSTEMS", tag, wins, "of", out["summary"]["of"], "| not won:", open_, flush=True)
+    print("SYSTEMS", tag, wins, "of", out["summary"]["of"], "| not won:", open_, "| finish line, still not won:", still, flush=True)
 
 
 if __name__ == "__main__":
