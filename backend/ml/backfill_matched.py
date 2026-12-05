@@ -804,9 +804,14 @@ def fpa_set(args):
     import sqlite3
     import pandas as pd
     from routes import ml_ingest as mi
-    from ml.geo_checks import on_ca_land
+    from ml.geo_checks import on_ca_land, on_state_land
+    states = [x.strip().upper() for x in (args.states or "CA").split(",") if x.strip()]
+    assert all(len(x) == 2 and x.isalpha() for x in states), states  # validated: the list goes into SQL below
     q = pd.read_sql("select FOD_ID, DISCOVERY_DATE, LATITUDE, LONGITUDE, FIRE_SIZE, NWCG_GENERAL_CAUSE from Fires "
-                    "where STATE='CA' and FIRE_YEAR between 2001 and 2024", sqlite3.connect(args.fpa))
+                    f"where STATE in ({','.join('?' * len(states))}) and FIRE_YEAR between 2001 and 2024", sqlite3.connect(args.fpa), params=states)
+    # random-spot box and land check: California as before; other states from their Census boundaries (West pilot 2026-12-04)
+    box = (32.5, 42.0, -124.45, -114.13) if states == ["CA"] else (float(q.LATITUDE.min()), float(q.LATITUDE.max()), float(q.LONGITUDE.min()), float(q.LONGITUDE.max()))
+    on_land = on_ca_land if states == ["CA"] else (lambda a, b: on_state_land(a, b, states))
     q["date"] = pd.to_datetime(q.DISCOVERY_DATE - 2440587.5, unit="D").dt.strftime("%Y-%m-%d")
     big = q[q.FIRE_SIZE >= 100]
     mid = q[(q.FIRE_SIZE >= 10) & (q.FIRE_SIZE < 100)].sample(min(args.n_mid, int((q.FIRE_SIZE >= 10).sum())), random_state=7)
@@ -832,8 +837,8 @@ def fpa_set(args):
             rng = random.Random(key)
             rows = []
             for _ in range(500):  # random spot on the same date, away from that day's fires
-                sla, slo = rng.uniform(32.5, 42.0), rng.uniform(-124.45, -114.13)
-                if on_ca_land(sla, slo) and all(abs(sla - a) > SPATIAL_MIN_DEG or abs(slo - b) > SPATIAL_MIN_DEG
+                sla, slo = rng.uniform(box[0], box[1]), rng.uniform(box[2], box[3])
+                if on_land(sla, slo) and all(abs(sla - a) > SPATIAL_MIN_DEG or abs(slo - b) > SPATIAL_MIN_DEG
                                                 for a, b in by_date.get(date, [])):
                     break
             # fire first: no fire row, no group
@@ -930,6 +935,7 @@ if __name__ == "__main__":
     fp.add_argument("--part", default="0/1")
     fp.add_argument("--n-mid", type=int, default=3000)
     fp.add_argument("--n-small", type=int, default=3000)
+    fp.add_argument("--states", default="CA", help="West pilot (2026-12-04): comma list of state codes, e.g. OR,NV (default CA)")
     fp.add_argument("--day-controls", action="store_true",
                     help="D12b: only same-place controls on other days (-7 d, -14 d, same date 2 years earlier)")
     args = ap.parse_args()
