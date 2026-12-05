@@ -37,3 +37,27 @@ def test_kbdi_rises_in_heat_and_drops_after_real_rain():
     assert k[40] < k[39] - 70                                  # 1 in of rain (0.8 in after the first 0.2) removes ~80 points
     r2 = np.zeros((days, 1)); r2[40, 0] = 0.15
     assert kbdi_series(t, r2, np.array([15.0]))[40, 0] >= k[39]  # under 0.2 in: no reduction
+
+
+def test_wfigs_fallback_maps_current_year(tmp_path):
+    """FRAP has no current-year file yet: WFIGS perimeters for that year are used, mapped to FRAP fields, deduplicated."""
+    import json
+    from data.fire_growth import _wfigs_year
+    sq = {"type": "Polygon", "coordinates": [[[-120, 38], [-119.9, 38], [-119.9, 38.1], [-120, 38.1], [-120, 38]]]}
+    ft = lambda uid, ms: {"type": "Feature", "geometry": sq, "properties": {"attr_UniqueFireIdentifier": uid, "poly_IncidentName": "OAK",
+                                                                          "poly_GISAcres": 1500, "attr_FireDiscoveryDateTime": ms, "attr_ContainmentDateTime": None}}
+    json.dump({"features": [ft("a", 1780000000000), ft("a", 1780000000000), ft("b", 1740000000000)]}, open(tmp_path / "wfigs_ca_x.json", "w"))
+    out = _wfigs_year(str(tmp_path), 2026)
+    assert [f["properties"]["OBJECTID"] for f in out] == ["a"]  # 2026 only, duplicate dropped, 2025 fire excluded
+    assert out[0]["properties"]["FIRE_NAME"] == "Oak" and out[0]["properties"]["GIS_ACRES"] == 1500
+
+
+def test_outlines_only_when_asked():
+    """WFIGS fallback years carry final outlines for fires without detections (the site has no perimeter API for them)."""
+    import pandas as pd
+    from data.fire_growth import build_year
+    sq = {"type": "Polygon", "coordinates": [[[-120, 38], [-119.9, 38], [-119.9, 38.1], [-120, 38.1], [-120, 38]]]}
+    perims = [{"type": "Feature", "geometry": sq, "properties": {"OBJECTID": "x", "FIRE_NAME": "Oak", "GIS_ACRES": 10, "ALARM_DATE": 1780000000000, "CONT_DATE": None}}]
+    none = pd.DataFrame(columns=["lat", "lon", "acq_date", "sensor"])
+    assert "outline" not in build_year(2026, perims, none)["fires"][0]
+    assert build_year(2026, perims, none, outlines=True)["fires"][0]["outline"]["type"] == "Polygon"

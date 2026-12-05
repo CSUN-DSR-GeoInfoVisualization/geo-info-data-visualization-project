@@ -1248,7 +1248,7 @@ export function History() {
 
               {mode === 'range' && !show3d && (
                 <div className="mt-4 rounded-lg border p-4 space-y-3">
-                  <PlayerBar p={player} years={[...availableYears].sort((a, b) => a - b)} />
+                  <PlayerBar p={player} years={[...new Set([...availableYears, new Date().getFullYear()])].sort((a, b) => a - b)} /* current year: federal perimeters until CAL FIRE publishes */ />
                   <PlayerStatus p={player} perims={playerPerims} />
                 </div>
               )}

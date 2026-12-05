@@ -27,8 +27,10 @@ def _day(ms):
     return dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc).date() if ms else None
 
 
-def build_year(year, perims, detections):
-    """perims: GeoJSON features (FRAP); detections: DataFrame lat, lon, acq_date (date), sensor. Returns the year dict."""
+def build_year(year, perims, detections, outlines=False):
+    """perims: GeoJSON features (FRAP); detections: DataFrame lat, lon, acq_date (date), sensor. Returns the year dict.
+    outlines=True (WFIGS fallback years, which the site has no perimeter API for): fires without detections carry their
+    simplified final outline, so the page can still draw them."""
     from shapely.geometry import shape, mapping, Point, box
     from shapely.ops import unary_union
     from shapely import STRtree
@@ -71,6 +73,8 @@ def build_year(year, perims, detections):
                     step["area"] = json.loads(json.dumps(mapping(area)), parse_float=lambda v: round(float(v), 4))
                     last_area = area.area
                 out["steps"].append(step)
+        if outlines and not det:
+            out["outline"] = json.loads(json.dumps(mapping(geoms[j].simplify(SIMPLIFY_DEG))), parse_float=lambda v: round(float(v), 4))
         fires.append(out)
     return {"year": year, "fires": fires}
 
@@ -89,6 +93,27 @@ def _load_detections(firms_dir, year):
     return pd.concat(parts) if parts else pd.DataFrame(columns=["lat", "lon", "acq_date", "sensor"])
 
 
+def _wfigs_year(perim_dir, year):
+    """FRAP publishes a year's perimeters only after it ends (2026-12-04: perimeters_2026.json is empty), so the current
+    year falls back to the federal WFIGS California perimeters (wfigs_ca_*.json), mapped to FRAP's field names."""
+    import glob
+    lo, hi = dt.datetime(year, 1, 1, tzinfo=dt.timezone.utc).timestamp() * 1000, dt.datetime(year + 1, 1, 1, tzinfo=dt.timezone.utc).timestamp() * 1000
+    out, seen = [], set()
+    for f in sorted(glob.glob(os.path.join(perim_dir, "wfigs_ca_*.json"))):
+        d = json.load(open(f))
+        for ft in d["features"] if isinstance(d, dict) else d:
+            p, t = ft.get("properties") or {}, (ft.get("properties") or {}).get("attr_FireDiscoveryDateTime")
+            uid = p.get("attr_UniqueFireIdentifier")
+            if not ft.get("geometry") or not t or not lo <= t < hi or uid in seen:
+                continue
+            seen.add(uid)
+            out.append({"type": "Feature", "geometry": ft["geometry"], "properties": {
+                "OBJECTID": uid, "FIRE_NAME": (p.get("poly_IncidentName") or "Unnamed").title(),
+                "GIS_ACRES": p.get("poly_GISAcres") or p.get("attr_IncidentSize") or 0,
+                "ALARM_DATE": t, "CONT_DATE": p.get("attr_ContainmentDateTime")}})
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--firms", required=True); ap.add_argument("--perims", required=True); ap.add_argument("--years", default="2000-2025")
@@ -97,10 +122,15 @@ def main():
     os.makedirs(DIR, exist_ok=True)
     for y in range(y0, y1 + 1):
         pf = os.path.join(a.perims, f"perimeters_{y}.json")
-        if not os.path.exists(pf):
-            print(y, "no perimeter file"); continue
-        d = json.load(open(pf)); perims = d["features"] if isinstance(d, dict) else d
-        out = build_year(y, perims, _load_detections(a.firms, y))
+        perims = []
+        if os.path.exists(pf):
+            d = json.load(open(pf)); perims = d["features"] if isinstance(d, dict) else d
+        wfigs = not perims
+        if wfigs:
+            perims = _wfigs_year(a.perims, y)
+        if not perims:
+            print(y, "no perimeters"); continue
+        out = build_year(y, perims, _load_detections(a.firms, y), outlines=wfigs)
         body = json.dumps(out, separators=(",", ":")).encode()
         path = os.path.join(DIR, f"{y}.json")
         open(path + ".tmp", "wb").write(body); os.replace(path + ".tmp", path)

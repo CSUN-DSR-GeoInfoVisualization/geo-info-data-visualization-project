@@ -5,12 +5,12 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { useMap } from "@vis.gl/react-google-maps";
 import { GoogleMapsOverlay } from "@deck.gl/google-maps";
 import { GeoJsonLayer, PolygonLayer, ScatterplotLayer } from "@deck.gl/layers";
-import { Fire, Planet, House, Warning, Lightning, Thermometer, Drop, Wind, CloudRain, Sun, Flame, Siren, Plugs, Cloud, Broadcast, Play, Pause, Mountains, Tree, Leaf, Plant, Users, Buildings, RoadHorizon, Path, Compass, Clock } from "@phosphor-icons/react";
+import { Fire, Planet, House, Warning, Lightning, Thermometer, Drop, Wind, CloudRain, Sun, Flame, Cloud, Broadcast, Play, Pause, Mountains, Tree, Leaf, Plant, Users, Buildings, RoadHorizon, Path, Compass, Clock } from "@phosphor-icons/react";
 import { Button } from "./ui/button";
 import { stationClass } from "../lib/opsField";
 import { Switch } from "./ui/switch";
 
-export type Growth = { year: number; fires: { id: string; name: string; acres: number; start: string; end: string; growth: boolean; steps: { d: string; area?: any; active: [number, number][] }[] }[] };
+export type Growth = { year: number; fires: { id: string; name: string; acres: number; start: string; end: string; growth: boolean; outline?: any; steps: { d: string; area?: any; active: [number, number][] }[] }[] };
 // Static History data (frontend/public/history-data, Netlify CDN): tiles.json, growth/<y>.json, redflag/<y>.json,
 // weather/<var>_<y>.png (row = day of year, column = tile, 0 = no data, 1..levels) + weather/meta.json.
 type Layer = { tiles: string[]; days?: Record<string, any>; px?: Uint8ClampedArray; width?: number; height?: number; levels?: number; values?: (number | null)[]; range?: [number, number]; unit?: string; source?: string };
@@ -76,18 +76,18 @@ function useGot<T>(fn: () => Promise<Got<T>>, deps: any[]): Got<T> {
 // Layers, grouped like the Risk Map's tabs (owner 2026-12-04: every model input drawn when switched on).
 // kind: grid = daily per-tile PNG (file = its name), static = one value per tile, ysf = per tile per year,
 // lightning = daily points; none = no archive exists. One heat layer (grid / static / ysf) shows at a time.
-type Def = { key: string; label: string; Icon: any; source: string; from?: number; kind: "growth" | "active" | "dins" | "redflag" | "lightning" | "stations" | "grid" | "static" | "ysf" | "none"; reason?: string; ramp?: string };
-const G = (key: string, label: string, Icon: any, source: string, ramp: string, from = 2000): Def => ({ key, label, Icon, source, from, kind: "grid", ramp });
+type Def = { key: string; label: string; Icon: any; source: string; from?: number; kind: "growth" | "active" | "dins" | "redflag" | "lightning" | "stations" | "grid" | "static" | "ysf"; since?: string; ramp?: string };
+const G = (key: string, label: string, Icon: any, source: string, ramp: string, from = 2000, since = String(from)): Def => ({ key, label, Icon, source, from, since, kind: "grid", ramp });
 const S = (key: string, label: string, Icon: any, source: string, ramp: string): Def => ({ key, label, Icon, source, kind: "static", ramp });
 export const TABS: { tab: string; rows: Def[] }[] = [
   { tab: "Fire", rows: [
-    { key: "growth", label: "Fire growth & burn scars", Icon: Fire, source: "NASA FIRMS + CAL FIRE perimeters", kind: "growth" },
-    { key: "active", label: "Active fire detections (that day)", Icon: Planet, source: "NASA FIRMS, Nov 2000 on", from: 2000, kind: "active" },
-    { key: "dins", label: "Damaged buildings", Icon: House, source: "CAL FIRE damage inspections, 2013 on", from: 2013, kind: "dins" },
-    { key: "redflag", label: "Red Flag Warnings", Icon: Warning, source: "NWS via Iowa Mesonet archive, 2006 on", from: 2006, kind: "redflag" },
-    { key: "lightning", label: "Lightning", Icon: Lightning, source: "NOAA GLM flashes 2018 on; radar thunderstorms 2000-2017", from: 2000, kind: "lightning" },
-    G("smoke", "Smoke", Cloud, "NOAA HMS analysts, 2005 on", "smoke", 2005),
-    { key: "ysf", label: "Years since last fire", Icon: Clock, source: "CAL FIRE perimeters, 1950 on", from: 2000, kind: "ysf", ramp: "ysf" },
+    { key: "growth", label: "Fire growth & burn scars", Icon: Fire, source: "NASA FIRMS + CAL FIRE / federal perimeters", from: 2000, since: "Nov 2000", kind: "growth" },
+    { key: "active", label: "Active fire detections (that day)", Icon: Planet, source: "NASA FIRMS satellites", from: 2000, since: "Nov 2000", kind: "active" },
+    { key: "dins", label: "Damaged buildings", Icon: House, source: "CAL FIRE damage inspections", from: 2013, since: "2013", kind: "dins" },
+    { key: "redflag", label: "Red Flag Warnings", Icon: Warning, source: "NWS via Iowa Mesonet archive", from: 2006, since: "Apr 2006", kind: "redflag" },
+    { key: "lightning", label: "Lightning", Icon: Lightning, source: "NOAA radar thunderstorms to 2017, GLM flashes from 2018", from: 2000, since: "2000", kind: "lightning" },
+    G("smoke", "Smoke", Cloud, "NOAA HMS analysts", "smoke", 2005, "Aug 2005"),
+    { key: "ysf", label: "Years since last fire", Icon: Clock, source: "CAL FIRE perimeters (fire history back to 1950)", from: 2000, since: "2000", kind: "ysf", ramp: "ysf" },
   ] },
   { tab: "Weather", rows: [
     G("tmmx", "Max temperature", Thermometer, "gridMET daily", "heat"), G("tanom", "Temperature vs normal", Thermometer, "gridMET vs 2000-2025", "diverge"),
@@ -97,24 +97,22 @@ export const TABS: { tab: string; rows: Def[] }[] = [
     G("offshore", "Offshore wind push", Compass, "gridMET wind from the north-east", "wind"),
     G("pr", "Rain", CloudRain, "gridMET daily", "rain"), G("rain7", "Rain, last 7 days", CloudRain, "gridMET daily", "rain"),
     G("vpd", "Drying power (VPD)", Sun, "gridMET daily", "heat"),
-    G("gust", "Peak gust", Wind, "NOAA RTMA hourly, Feb 2014 on", "wind", 2014),
+    G("gust", "Peak gust", Wind, "NOAA RTMA hourly", "wind", 2014, "Feb 2014"),
   ] },
   { tab: "Fuel & land", rows: [
     G("fm100", "100-hour fuel moisture", Drop, "gridMET daily", "fuel"), G("fm1000", "1000-hour fuel moisture", Drop, "gridMET daily", "fuel"),
     G("kbdi", "Drought (KBDI)", Sun, "computed from gridMET", "heat"), G("wetpct", "Last winter's rain vs normal", CloudRain, "gridMET, 2000-2025 normal", "rain"),
-    G("soil", "Soil moisture", Drop, "ERA5-Land daily", "dryWet"), G("evi", "Vegetation greenness (EVI)", Leaf, "NASA MODIS 16-day", "green"),
+    G("soil", "Soil moisture", Drop, "ERA5-Land daily", "dryWet"), G("evi", "Vegetation greenness (EVI)", Leaf, "NASA MODIS 16-day", "green", 2000, "Feb 2000"),
     G("erc", "Energy Release Component", Flame, "USFS NFDRS via gridMET", "heat"), G("bi", "Burning Index", Flame, "USFS NFDRS via gridMET", "heat"),
     S("grass_share", "Grass share", Plant, "NLCD + LANDFIRE", "green"), S("shrub_share", "Shrub share", Plant, "NLCD + LANDFIRE", "green"),
-    S("tree_stress", "Stressed or dying trees", Tree, "USFS, current", "heat"),
+    S("tree_stress", "Stressed or dying trees", Tree, "USFS", "heat"),
     S("elevation", "Elevation", Mountains, "USGS", "terrain"), S("slope", "Slope", Mountains, "USGS", "terrain"),
     S("southness", "Sun exposure (aspect)", Sun, "USGS", "diverge"), S("wildland", "Wildland share", Tree, "NLCD", "green"),
   ] },
   { tab: "People & places", rows: [
-    S("pop_log", "People within 1 km", Users, "census, current", "people"), S("built", "Built-up area", Buildings, "NLCD, current", "people"),
-    S("road_m", "Nearest road", RoadHorizon, "OSM / TIGER, current", "distance"), S("tline_m", "Nearest transmission line", Path, "CEC / HIFLD, current", "distance"),
-    { key: "evac", label: "Evacuation zones", Icon: Siren, source: "Cal OES / Genasys", kind: "none", reason: "live feed only; past orders are not archived" },
-    { key: "outages", label: "Power outages & shutoffs", Icon: Plugs, source: "Cal OES, PG&E, SCE", kind: "none", reason: "live feed only; no public archive" },
-    { key: "stations", label: "Weather stations", Icon: Broadcast, source: "California ASOS daily summaries (IEM), 2000 on", from: 2000, kind: "stations" },
+    S("pop_log", "People within 1 km", Users, "US Census", "people"), S("built", "Built-up area", Buildings, "NLCD", "people"),
+    S("road_m", "Nearest road", RoadHorizon, "OSM / TIGER", "distance"), S("tline_m", "Nearest transmission line", Path, "CEC / HIFLD", "distance"),
+    { key: "stations", label: "Weather stations", Icon: Broadcast, source: "California ASOS daily summaries (IEM)", from: 2000, since: "2000", kind: "stations" },
   ] },
 ];
 const HEAT = new Set(["grid", "static", "ysf"]);
@@ -150,7 +148,7 @@ function yearShapes(growth: Growth | undefined, perims: any[]) {
     for (const fi of growth.fires) {
       const steps = fi.steps.filter((x) => x.area).map((x) => [dnum(x.d), x.area] as [number, any]);
       for (const x of fi.steps) { const k = dnum(x.d); const a = pointsByDay.get(k) ?? []; a.push(...x.active); pointsByDay.set(k, a); }
-      const final = steps.length ? steps[steps.length - 1][1] : byId.get(fi.id);
+      const final = steps.length ? steps[steps.length - 1][1] : byId.get(fi.id) ?? fi.outline; // outline: current year, before CAL FIRE publishes
       if (final) fires.push({ id: fi.id, start: dnum(fi.start), end: dnum(fi.end), steps, final, grown: steps.length > 0 });
     }
   } else {
@@ -179,7 +177,7 @@ function fireState(day: string, growth: Growth | undefined, perims: any[]) {
     if (day < f.start) continue;
     let area: any = null;
     for (const s of f.steps) { if (s.d > day) break; if (s.area) area = s.area; if (s.d === day) active.push(...s.active); }
-    const perim = !area ? perims.find((p) => String(p.properties?.OBJECTID) === f.id)?.geometry : null;
+    const perim = !area ? perims.find((p) => String(p.properties?.OBJECTID) === f.id)?.geometry ?? f.outline : null;
     const geom = area || perim;
     if (f.start === day) newToday++;
     if (day > f.end) { acres += f.acres; contained++; }
@@ -437,16 +435,16 @@ export function PlayerLayers({ p }: { p: Player }) {
       </div>
       <ul className="divide-y">
         {T.rows.map((d) => {
-          const none = d.kind === "none" ? d.reason : d.from && year < d.from ? `this record starts in ${d.from}` : null;
+          const none = d.from && year < d.from ? `this record starts in ${d.since ?? d.from}` : null;
           return (
             <li key={d.key} className="flex items-start gap-3 p-3">
               <d.Icon className="h-5 w-5 shrink-0 text-muted-foreground" style={{ marginTop: 2 }} aria-hidden="true" />
               <div className="min-w-0 flex-1">
                 <label htmlFor={`hl-${d.key}`} className="text-sm font-medium">{d.label}</label>
-                <p className="text-xs text-muted-foreground">{d.source}</p>
+                <p className="text-xs text-muted-foreground">{d.source} · {d.since ? `data from ${d.since}` : "current snapshot, same every year"}</p>
                 {none ? <p className="text-xs text-muted-foreground mt-1">No data found for {prettyDay(day)}: {none}.</p>
                   : p.on[d.key] && heat?.key === d.key && heatState.state === "none" ? <p className="text-xs text-muted-foreground mt-1">No data found for {prettyDay(day)}: {heatState.reason}.</p>
-                  : p.on[d.key] && heat?.key === d.key && emptyDay(heatState.data, day, year) ? <p className="text-xs text-muted-foreground mt-1">No data found for {prettyDay(day)}: this record has a gap on this day.</p>
+                  : p.on[d.key] && heat?.key === d.key && emptyDay(heatState.data, day, year) ? <p className="text-xs text-muted-foreground mt-1">{d.key === "smoke" ? `No smoke mapped on ${prettyDay(day)}.` /* smoke level 0 = clear sky, not a gap */ : `No data found for ${prettyDay(day)}: this record has a gap on this day.`}</p>
                   : p.on[d.key] && d.kind === "lightning" && ltgState.state === "none" ? <p className="text-xs text-muted-foreground mt-1">No data found for {prettyDay(day)}: {ltgState.reason}.</p>
                   : p.on[d.key] && counts[d.key] ? <p className="text-xs text-muted-foreground mt-1 tabular-nums">{counts[d.key]}{d.kind === "lightning" && ltgState.data?.source ? ` · ${ltgState.data.source}` : ""}</p>
                   : p.on[d.key] && HEAT.has(d.kind) ? (
