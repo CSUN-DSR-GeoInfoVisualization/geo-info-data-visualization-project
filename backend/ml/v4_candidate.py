@@ -33,7 +33,10 @@ BLEND_W = 0.75  # dev.9 (= dev.4 re-run clean on dev.8)
 # ASOS stations within 50 km reporting thunder in the 24 h ending 12:00 UTC, 2001+). Lesson 21 had moved every lightning
 # input to earlier UTC days; the night itself was never used. Enters the lightning part only, rising (+1).
 import ml.v314 as _V314  # noqa: E402
-_V314.LIGHT = list(_V314.LIGHT) + [("night_thunder", 1)]
+_V314.LIGHT = list(_V314.LIGHT) + [("night_thunder", 1), ("night_thunder_150", 1)]
+# dev.24 (2026-12-05): + night_thunder_150 = the same share within 150 km (outbreak EXTENT). 29 % of lightning-caused large
+# starts (186 of 637) fall on 16 outbreak days; among dry-thunder days (2014-2022, 2023 excluded so the 2023-08-15 miss
+# did not shape it) the 150 km share separates outbreak days at AUROC 0.776 vs 0.575 for 50 km.
 _NIGHT = {}
 
 
@@ -43,9 +46,9 @@ def with_night(rows):
     k = list(zip(rows["lat"].astype(float).round(4), rows["lon"].astype(float).round(4), rows["acq_date"].astype(str).str[:10]))
     new = [i for i, x in enumerate(k) if x not in _NIGHT]
     if new:
-        v = station_night(rows.iloc[new])
-        _NIGHT.update({k[i]: v[j] for j, i in enumerate(new)})
-    return rows.assign(night_thunder=[_NIGHT[x] for x in k])
+        v, v150 = station_night(rows.iloc[new]), station_night(rows.iloc[new], km=150.0)
+        _NIGHT.update({k[i]: (v[j], v150[j]) for j, i in enumerate(new)})
+    return rows.assign(night_thunder=[_NIGHT[x][0] for x in k], night_thunder_150=[_NIGHT[x][1] for x in k])
 
 
 class Model:
