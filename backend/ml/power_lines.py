@@ -77,12 +77,13 @@ def _overpass(tags, cache_dir):
                     if r.status_code == 429 or r.status_code >= 500:
                         raise requests.HTTPError(str(r.status_code))
                     r.raise_for_status()
+                    els = r.json()["elements"]  # a mirror can answer 200 with an HTML page: retried like a 5xx (2026-12-05)
                     break
                 except requests.RequestException:
                     if attempt == 8:
                         raise
                     time.sleep(20 * (attempt // len(OVERPASS) + 1))
-            got = [[[p["lon"], p["lat"]] for p in w["geometry"]] for w in r.json()["elements"] if w.get("geometry")]
+            got = [[[p["lon"], p["lat"]] for p in w["geometry"]] for w in els if w.get("geometry")]
             json.dump(got, open(cell_file, "w"))
             lines += got
             time.sleep(2)
@@ -188,6 +189,7 @@ if __name__ == "__main__":
     sub = ap.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("fetch")
     f.add_argument("--dir", required=True)
+    f.add_argument("--bbox", help="lon_min,lat_min,lon_max,lat_max (default California; West pilot: -124.7,35.0,-114.0,46.3)")
     b = sub.add_parser("batch")
     b.add_argument("--dir", required=True)
     b.add_argument("--inp", required=True)
@@ -197,6 +199,9 @@ if __name__ == "__main__":
     r.add_argument("--state", required=True)
     r.add_argument("--out", required=True)
     a = ap.parse_args()
+    if getattr(a, "bbox", None):
+        CA_BBOX = tuple(float(x) for x in a.bbox.split(","))  # module global read by _arcgis and _overpass
+        assert len(CA_BBOX) == 4 and CA_BBOX[0] < CA_BBOX[2] and CA_BBOX[1] < CA_BBOX[3], "bad --bbox"
     if a.cmd == "refresh":
         print("CHANGED" if refresh(a.dir, a.state, a.out) else "UNCHANGED")
     else:
