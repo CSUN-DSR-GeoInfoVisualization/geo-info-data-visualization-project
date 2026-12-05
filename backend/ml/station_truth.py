@@ -135,7 +135,10 @@ def main():
     ap.add_argument("--start", type=int, default=2001)
     ap.add_argument("--end", type=int, default=dt.date.today().year)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--network", default="CA_ASOS", help="IEM network, e.g. OR_ASOS (West pilot)")
     a = ap.parse_args()
+    global NETWORK
+    NETWORK = NETWORK.replace("CA_ASOS", a.network)
     done = set()
     if os.path.exists(a.out):
         with open(a.out, newline="") as f:
