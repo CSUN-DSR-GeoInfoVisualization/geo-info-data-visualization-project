@@ -81,14 +81,15 @@ FEATURE_BOUNDS = {
 }
 
 
-def _row_quality_issue(row):
+def _row_quality_issue(row, bbox=None):
     """Return a human-readable reason string if the row fails the data-quality
-    gate, or None if the row is clean and safe to append to the training set."""
+    gate, or None if the row is clean and safe to append to the training set.
+    bbox (lon0, lat0, lon1, lat1): the region rows may come from; default California (West pilot 2026-12-04 passes its states')."""
     import math
     lat, lon = row.get("lat"), row.get("lon")
-    lon0, lat0, lon1, lat1 = CA_BBOX
+    lon0, lat0, lon1, lat1 = bbox or CA_BBOX
     if lat is None or lon is None or not (lat0 <= lat <= lat1 and lon0 <= lon <= lon1):
-        return f"coords {lat},{lon} outside CA bbox"
+        return f"coords {lat},{lon} outside {'CA' if bbox is None else 'the region'} bbox"
     for key, (lo, hi) in FEATURE_BOUNDS.items():
         v = row.get(key)
         if v is None or (isinstance(v, float) and math.isnan(v)):

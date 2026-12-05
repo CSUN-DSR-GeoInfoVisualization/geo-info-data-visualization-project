@@ -864,7 +864,7 @@ def fpa_set(args):
                 if fire:
                     row.update(label_class="wildfire_confirmed", fpa_cause=r.NWCG_GENERAL_CAUSE,
                                fpa_size_acres=r.FIRE_SIZE, fire_acres=r.FIRE_SIZE, fire_start=date, fire_id=key)
-                if not mi._row_quality_issue(row):
+                if not mi._row_quality_issue(row, None if states == ["CA"] else (box[2] - 0.5, box[0] - 0.5, box[3] + 0.5, box[1] + 0.5)):
                     rows.append(row)
             if (args.day_controls and rows) or (any(x["fire"] == 1 for x in rows) and len(rows) >= 2):
                 for x in rows:
