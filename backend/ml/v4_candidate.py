@@ -23,10 +23,12 @@ from ml.measure_audit import population_rows, real_rate_weights  # noqa: E402
 
 DROP = ("road_m", "air_temp_encoded", "temp_anom", "vpd_max_event")  # v3.10 road + v3.16 heat family
 EXTRA = [("years_since_fire", 0), ("rh_max_overnight", -1), ("wet_pct", 0), ("tree_stress", 0),
-         ("grass_share", 0), ("shrub_share", 0)]  # v3.9 four + F1 fuel type
+         ("grass_share", 0), ("shrub_share", 0),  # v3.9 four + F1 fuel type
+         ("night_thunder_150", 1)]  # dev.25: regional overnight thunder also in the main model's day + growth parts
 PARTS = {"years_since_fire": ("place", "growth"), "rh_max_overnight": ("place", "day", "growth"),
          "wet_pct": ("place", "growth"), "tree_stress": ("place", "growth"),
-         "grass_share": ("place", "day", "growth"), "shrub_share": ("place", "day", "growth")}  # dev.8 (= dev.6 re-run clean)
+         "grass_share": ("place", "day", "growth"), "shrub_share": ("place", "day", "growth"),  # dev.8 (= dev.6 re-run clean)
+         "night_thunder_150": ("day", "growth")}  # dev.25: a day-level signal (outbreak extent), not a place trait
 GROWTH_W = 1.5  # dev.11: weight of log(growth) in the case-crossover score (v3.9 used 1): top-rank precision (PR-AUC ties vs BI, Fosberg)
 BLEND_W = 0.75  # dev.9 (= dev.4 re-run clean on dev.8)
 # dev.22 (2026-12-05): overnight thunder, known before 06:00 (ml/night_lightning.station_night: share of thunder-capable
@@ -53,6 +55,7 @@ def with_night(rows):
 
 class Model:
     def __init__(self, dev, b):
+        dev, b = with_night(dev), with_night(b)  # dev.25: the main model needs night_thunder_150 too
         cols = [c for c in T.COLS if c not in DROP] + [c for c, _ in EXTRA]
         cst = [k for c, k in zip(T.COLS, T.CST) if c not in DROP] + [k for _, k in EXTRA]
         v39.PARTS = PARTS
@@ -81,10 +84,11 @@ class Model:
         return self.m37.predict_proba(rows[self.m37.cols].values, pi=T._row_pi(rows))[:, 1]
 
     def _combine(self, rows):
+        rows = with_night(rows)
         s = self.cc.raw(rows[[c for c in self.cc.cols]].values)
         q = np.clip(np.searchsorted(self.ref_s, s) / len(self.ref_s), 0, 1)
         pm = BLEND_W * np.quantile(self.ref_p37, q) + (1 - BLEND_W) * self._p37(rows)
-        return 1 - (1 - pm) * (1 - self.light(with_night(rows)))
+        return 1 - (1 - pm) * (1 - self.light(rows))
 
     def predict(self, rows):
         return self._combine(rows) * self.k
