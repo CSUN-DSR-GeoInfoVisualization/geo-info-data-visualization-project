@@ -7,6 +7,7 @@ import { GoogleMapsOverlay } from "@deck.gl/google-maps";
 import { GeoJsonLayer, PolygonLayer, ScatterplotLayer } from "@deck.gl/layers";
 import { Fire, Planet, House, Warning, Lightning, Thermometer, Drop, Wind, CloudRain, Sun, Flame, Siren, Plugs, Cloud, Broadcast, Play, Pause, Mountains, Tree, Leaf, Plant, Users, Buildings, RoadHorizon, Path, Compass, Clock } from "@phosphor-icons/react";
 import { Button } from "./ui/button";
+import { stationClass } from "../lib/opsField";
 import { Switch } from "./ui/switch";
 
 export type Growth = { year: number; fires: { id: string; name: string; acres: number; start: string; end: string; growth: boolean; steps: { d: string; area?: any; active: [number, number][] }[] }[] };
@@ -52,6 +53,7 @@ const loadLayer = (name: string, y: number) => {
       if (name === "redflag") return { state: "ok", data: { tiles, days: (await (await getStatic(`redflag/${y}.json`)).json()).days } };
       if (name.startsWith("static:")) { const v = (await (await getStatic("static.json")).json()).vars[name.slice(7)]; return v ? { state: "ok", data: { tiles, values: v.values, range: v.range, unit: v.unit } } : none("not built yet"); }
       if (name === "ysf") { const j = await (await getStatic("years_since_fire.json")).json(); return j.years[y] ? { state: "ok", data: { tiles, values: j.years[y], range: j.range, unit: j.unit } } : none(`no record for ${y}`); }
+      if (name === "stations") { const j = await (await getStatic(`stations/${y}.json`)).json(); return { state: "ok", data: { tiles, days: j.days, source: j.source, stations: j.stations } as any }; }
       if (name === "lightning") { const j = await (await getStatic(`lightning/${y}.json`)).json(); return { state: "ok", data: { tiles, days: j.days, source: j.source } }; }
       const [meta, blob] = await Promise.all([getStatic("weather/meta.json").then((r) => r.json()), getStatic(`weather/${name}_${y}.png`).then((r) => r.blob())]);
       const bmp = await decodePng(blob);
@@ -74,7 +76,7 @@ function useGot<T>(fn: () => Promise<Got<T>>, deps: any[]): Got<T> {
 // Layers, grouped like the Risk Map's tabs (owner 2026-12-04: every model input drawn when switched on).
 // kind: grid = daily per-tile PNG (file = its name), static = one value per tile, ysf = per tile per year,
 // lightning = daily points; none = no archive exists. One heat layer (grid / static / ysf) shows at a time.
-type Def = { key: string; label: string; Icon: any; source: string; from?: number; kind: "growth" | "active" | "dins" | "redflag" | "lightning" | "grid" | "static" | "ysf" | "none"; reason?: string; ramp?: string };
+type Def = { key: string; label: string; Icon: any; source: string; from?: number; kind: "growth" | "active" | "dins" | "redflag" | "lightning" | "stations" | "grid" | "static" | "ysf" | "none"; reason?: string; ramp?: string };
 const G = (key: string, label: string, Icon: any, source: string, ramp: string, from = 2000): Def => ({ key, label, Icon, source, from, kind: "grid", ramp });
 const S = (key: string, label: string, Icon: any, source: string, ramp: string): Def => ({ key, label, Icon, source, kind: "static", ramp });
 export const TABS: { tab: string; rows: Def[] }[] = [
@@ -112,7 +114,7 @@ export const TABS: { tab: string; rows: Def[] }[] = [
     S("road_m", "Nearest road", RoadHorizon, "OSM / TIGER, current", "distance"), S("tline_m", "Nearest transmission line", Path, "CEC / HIFLD, current", "distance"),
     { key: "evac", label: "Evacuation zones", Icon: Siren, source: "Cal OES / Genasys", kind: "none", reason: "live feed only; past orders are not archived" },
     { key: "outages", label: "Power outages & shutoffs", Icon: Plugs, source: "Cal OES, PG&E, SCE", kind: "none", reason: "live feed only; no public archive" },
-    { key: "stations", label: "Weather stations", Icon: Broadcast, source: "RAWS / ASOS", kind: "none", reason: "station history is not on this map yet" },
+    { key: "stations", label: "Weather stations", Icon: Broadcast, source: "California ASOS daily summaries (IEM), 2000 on", from: 2000, kind: "stations" },
   ] },
 ];
 const HEAT = new Set(["grid", "static", "ysf"]);
@@ -244,6 +246,7 @@ export function PlayerOverlay({ p, perims, dins }: { p: Player; perims: any[]; d
   const gridLayer = useGot(() => (grid ? loadLayer(heatName, year) : Promise.resolve({ state: "none" as const })), [heatName, year]);
   const ltg = useGot(() => (p.on.lightning ? loadLayer("lightning", year) : Promise.resolve({ state: "none" as const })), [p.on.lightning, year]);
   const red = useGot(() => (p.on.redflag ? loadLayer("redflag", year) : Promise.resolve({ state: "none" as const })), [p.on.redflag, year]);
+  const sta = useGot(() => (p.on.stations ? loadLayer("stations", year) : Promise.resolve({ state: "none" as const })), [p.on.stations, year]);
   useEffect(() => {
     if (!map) return;
     // Own canvas above the map (not interleaved): a daily update redraws only these layers, not Google's whole basemap.
@@ -291,6 +294,12 @@ export function PlayerOverlay({ p, perims, dins }: { p: Player; perims: any[]; d
           updateTriggers: { getFillColor: [heatName, year] } }));
       }
     }
+    if (p.on.stations && sta.data?.days) { // same fire-weather classes as the Risk Map's live stations
+      const at = (sta.data as any).stations as [number, number, string][]; const today = (sta.data.days[day] ?? []) as any[];
+      layers.push(new ScatterplotLayer({ id: "hp-stations", data: today, pickable: false, radiusUnits: "pixels", getRadius: 6, stroked: true, lineWidthMinPixels: 1.5,
+        getPosition: (r: any) => [at[r[0]][0], at[r[0]][1]], getLineColor: [17, 24, 39, 255],
+        getFillColor: (r: any) => [...(stationClass(r[2], r[3])?.rgb ?? [148, 163, 184]), 255] as any }));
+    }
     if (p.on.lightning && ltg.data?.days) {
       const pts = ltg.data.days[day] ?? NO_POINTS;
       layers.push(new ScatterplotLayer({ id: "hp-lightning", data: pts, getPosition: (d: any) => d, radiusUnits: "pixels", getRadius: 3,
@@ -317,7 +326,7 @@ export function PlayerOverlay({ p, perims, dins }: { p: Player; perims: any[]; d
         getPosition: (b: any) => b.p, getFillColor: (b: any) => [...col(b.dmg), 220] as [number, number, number, number] }));
     }
     ref.current?.setProps({ layers });
-  }, [burning, scars, active, dinsNow, cells, p.on, day, grid, heatName, gridLayer.data, ltg.data, red.data, year, map]);
+  }, [burning, scars, active, dinsNow, cells, p.on, day, grid, heatName, gridLayer.data, ltg.data, sta.data, red.data, year, map]);
   return null;
 }
 
@@ -377,10 +386,12 @@ function useDayCounts(p: Player, day: string, year: number) {
   const growth = useGot(() => (p.on.active ? loadGrowth(year) : Promise.resolve({ state: "none" as const })), [p.on.active, year]);
   const red = useGot(() => (p.on.redflag ? loadLayer("redflag", year) : Promise.resolve({ state: "none" as const })), [p.on.redflag, year]);
   const ltg = useGot(() => (p.on.lightning ? loadLayer("lightning", year) : Promise.resolve({ state: "none" as const })), [p.on.lightning, year]);
+  const sta = useGot(() => (p.on.stations ? loadLayer("stations", year) : Promise.resolve({ state: "none" as const })), [p.on.stations, year]);
   const active = growth.data ? growth.data.fires.reduce((n, f) => n + (f.steps.find((x) => x.d === day)?.active.length ?? 0), 0) : null;
   return {
     active: active == null ? null : active ? `${active.toLocaleString()} detections on ${prettyDay(day)}` : `None on ${prettyDay(day)}`,
     redflag: red.data?.days ? ((red.data.days[day] ?? []).length ? `${(red.data.days[day] as number[]).length.toLocaleString()} map tiles under a warning on ${prettyDay(day)}` : `No Red Flag Warnings on ${prettyDay(day)}`) : null,
+    stations: sta.data?.days ? ((sta.data.days[day] ?? []).length ? `${(sta.data.days[day] as any[]).length} stations reporting on ${prettyDay(day)}; colour = fire weather (humidity + gust)` : `No station reports on ${prettyDay(day)}`) : null,
     lightning: ltg.data?.days ? ((ltg.data.days[day] ?? []).length ? `${(ltg.data.days[day] as any[]).length.toLocaleString()} strike areas on ${prettyDay(day)}` : `No lightning on ${prettyDay(day)}`) : null,
   } as Record<string, string | null>;
 }
