@@ -851,8 +851,8 @@ def fpa_set(args):
                 try:
                     raw = {}
                     feats, n_src = mi._features_for_historical(pla, plo, pdate, raw=raw)
-                except RateLimited:
-                    raise SystemExit(f"STOPPED at {key}: a weather source is rate-limiting us. Rerun to resume.")
+                except RateLimited as e:  # name the source: 2026-12-04 a bare "a weather source" hid a missing-env launch
+                    raise SystemExit(f"STOPPED at {key}: a weather source is rate-limiting us ({e}). Rerun to resume.")
                 except Exception:
                     if fire:
                         break  # no fire row, no group
