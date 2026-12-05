@@ -263,6 +263,32 @@ def build_tile_daily(td_dir):
     _write("weather/meta", meta)
 
 
+def build_stations(asos_dir):
+    """stations/<year>.json = {"stations": [[lon, lat, name], ...], "days": {date: [[i, max_temp_f, min_rh, gust_mph], ...]}}
+    from Iowa Environmental Mesonet daily summaries of every California ASOS station (2000 on). Blank values stay null."""
+    import pandas as pd
+    st = json.load(open(os.path.join(asos_dir, "stations.json")))
+    idx = {s["id"]: i for i, s in enumerate(st)}
+    per = {}
+    num = lambda v: None if pd.isna(v) else round(float(v), 1)
+    for s in st:
+        f = os.path.join(asos_dir, f"{s['id']}.csv")
+        if not os.path.exists(f):
+            continue
+        try:
+            d = pd.read_csv(f, usecols=["day", "max_temp_f", "min_rh", "max_wind_gust_kts"])
+        except (ValueError, pd.errors.EmptyDataError):
+            continue
+        for day, t, rh, g in zip(d["day"], d["max_temp_f"], d["min_rh"], d["max_wind_gust_kts"]):
+            if pd.isna(t) and pd.isna(rh) and pd.isna(g):
+                continue
+            per.setdefault(int(str(day)[:4]), {}).setdefault(str(day)[:10], []).append([idx[s["id"]], num(t), num(rh), None if pd.isna(g) else round(float(g) * 1.15078, 1)])
+    stations = [[round(s["lon"], 4), round(s["lat"], 4), s["name"]] for s in st]
+    for y, days in sorted(per.items()):
+        _write(f"stations/{y}", {"source": "IEM daily summaries, California ASOS", "stations": stations, "days": dict(sorted(days.items()))})
+        print("stations", y, "days", len(days), flush=True)
+
+
 def build_lightning(glm_dir, nexrad_dir):
     """lightning/<year>.json = {"source", "days": {date: [[lon, lat], ...]}}, thinned to one point per ~0.05 degree per day.
     2018 on: NOAA GOES GLM flashes. 2000-2017: NEXRAD storm cells with peak reflectivity >= 45 dBZ (a standard proxy for
@@ -334,7 +360,7 @@ def build_smoke(hms_dir):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("--rfw"); ap.add_argument("--gridmet"); ap.add_argument("--derived")
-    ap.add_argument("--static-tilelog"); ap.add_argument("--perims"); ap.add_argument("--glm"); ap.add_argument("--nexrad"); ap.add_argument("--hms"); ap.add_argument("--tile-daily")
+    ap.add_argument("--static-tilelog"); ap.add_argument("--perims"); ap.add_argument("--glm"); ap.add_argument("--nexrad"); ap.add_argument("--hms"); ap.add_argument("--tile-daily"); ap.add_argument("--asos")
     a = ap.parse_args()
     if a.glm:
         build_lightning(a.glm, a.nexrad)
@@ -342,6 +368,8 @@ if __name__ == "__main__":
         build_smoke(a.hms)
     if a.tile_daily:
         build_tile_daily(a.tile_daily)
+    if a.asos:
+        build_stations(a.asos)
     if a.derived:
         build_derived(a.derived)
     if a.static_tilelog:
