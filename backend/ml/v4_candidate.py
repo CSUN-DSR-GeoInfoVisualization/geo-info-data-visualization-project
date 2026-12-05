@@ -29,6 +29,23 @@ PARTS = {"years_since_fire": ("place", "growth"), "rh_max_overnight": ("place", 
          "grass_share": ("place", "day", "growth"), "shrub_share": ("place", "day", "growth")}  # dev.8 (= dev.6 re-run clean)
 GROWTH_W = 1.5  # dev.11: weight of log(growth) in the case-crossover score (v3.9 used 1): top-rank precision (PR-AUC ties vs BI, Fosberg)
 BLEND_W = 0.75  # dev.9 (= dev.4 re-run clean on dev.8)
+# dev.22 (2026-12-05): overnight thunder, known before 06:00 (ml/night_lightning.station_night: share of thunder-capable
+# ASOS stations within 50 km reporting thunder in the 24 h ending 12:00 UTC, 2001+). Lesson 21 had moved every lightning
+# input to earlier UTC days; the night itself was never used. Enters the lightning part only, rising (+1).
+import ml.v314 as _V314  # noqa: E402
+_V314.LIGHT = list(_V314.LIGHT) + [("night_thunder", 1)]
+_NIGHT = {}
+
+
+def with_night(rows):
+    """rows + night_thunder (memoised by place and day: the evaluator passes slices and morning copies)."""
+    from ml.night_lightning import station_night
+    k = list(zip(rows["lat"].astype(float).round(4), rows["lon"].astype(float).round(4), rows["acq_date"].astype(str).str[:10]))
+    new = [i for i, x in enumerate(k) if x not in _NIGHT]
+    if new:
+        v = station_night(rows.iloc[new])
+        _NIGHT.update({k[i]: v[j] for j, i in enumerate(new)})
+    return rows.assign(night_thunder=[_NIGHT[x] for x in k])
 
 
 class Model:
@@ -48,7 +65,7 @@ class Model:
         self.m37 = T.fit_combined(dev, b)
         self.ref_s = np.sort(self.cc.raw(dev[cols].values))
         self.ref_p37 = np.sort(self._p37(dev))
-        self.light = light_model(dev)
+        self.light = light_model(with_night(dev))  # dev.22: + night_thunder
         # dev.2 (best): level constant fitted on training fires + random spots at the real tile-day rate
         p = self._combine(dev)
         w, y = T._population_weights(dev), dev["large_start"].values
@@ -64,7 +81,7 @@ class Model:
         s = self.cc.raw(rows[[c for c in self.cc.cols]].values)
         q = np.clip(np.searchsorted(self.ref_s, s) / len(self.ref_s), 0, 1)
         pm = BLEND_W * np.quantile(self.ref_p37, q) + (1 - BLEND_W) * self._p37(rows)
-        return 1 - (1 - pm) * (1 - self.light(rows))
+        return 1 - (1 - pm) * (1 - self.light(with_night(rows)))
 
     def predict(self, rows):
         return self._combine(rows) * self.k
