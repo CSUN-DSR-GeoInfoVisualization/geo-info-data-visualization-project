@@ -35,3 +35,26 @@ def test_shrink_gate(tmp_path):
     open(f"{r}/frontend/public/history-data/c.json", "w").write("x")         # new: fine
     bad = shrink_gate(r)
     assert len(bad) == 1 and bad[0].startswith("frontend/public/history-data/b.json")
+
+
+def test_map_new_zones_from_outline(tmp_path):
+    """An unseen California zone is mapped to the tiles inside its NWS outline; other states' zones are ignored."""
+    import json
+    from data.history_daily import map_new_zones, zone_tiles
+    d = str(tmp_path)
+    sq = {"type": "Polygon", "coordinates": [[[-118.9, 33.95], [-118.65, 33.95], [-118.65, 34.15], [-118.9, 34.15], [-118.9, 33.95]]]}
+    calls = []
+    get = lambda z: calls.append(z) or {"geometry": sq}
+    map_new_zones(d, ["CAZ362", "NVZ423"], tiles=["34.0,-118.8", "34.1,-118.7", "36.0,-119.0"], get=get)
+    assert calls == ["CAZ362"]
+    assert zone_tiles(d)["CAZ362"] == {"34.0,-118.8", "34.1,-118.7"}
+    map_new_zones(d, ["CAZ362"], tiles=[], get=get)  # already mapped: no second request
+    assert calls == ["CAZ362"]
+
+
+def test_thin_zone_uses_overlapping_tiles(tmp_path):
+    """A coastal strip with no tile centre inside maps to the tiles its outline overlaps."""
+    from data.history_daily import map_new_zones, zone_tiles
+    strip = {"type": "Polygon", "coordinates": [[[-118.84, 34.02], [-118.76, 34.02], [-118.76, 34.04], [-118.84, 34.04], [-118.84, 34.02]]]}
+    map_new_zones(str(tmp_path), ["CAZ362"], tiles=["34.0,-118.8", "34.2,-118.8"], get=lambda z: {"geometry": strip})
+    assert zone_tiles(str(tmp_path))["CAZ362"] == {"34.0,-118.8"}

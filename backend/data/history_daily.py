@@ -38,8 +38,9 @@ def _get(url, params, tries=4):
 
 
 def zone_tiles(rfw_dir):
-    """UGC zone -> tile names, from every warning already recorded per tile."""
-    out = {}
+    """UGC zone -> tile names, from every warning already recorded per tile, plus zones mapped from their NWS outline."""
+    zf = os.path.join(rfw_dir, "_zones.json")
+    out = {k: set(v) for k, v in (json.load(open(zf)) if os.path.exists(zf) else {}).items()}
     for f in glob.glob(os.path.join(rfw_dir, "*,*.json")):
         t = os.path.basename(f)[:-5]
         for e in json.load(open(f)) or []:
@@ -76,6 +77,30 @@ def merge_events(rfw_dir, new, zt):
     return changed, sorted(unmapped)
 
 
+def map_new_zones(rfw_dir, zones, tiles=None, get=None):
+    """California zones never seen in the archive (NWS redraws zones, e.g. CAZ362 Malibu Coast, April 2026): fetch each
+    outline from api.weather.gov and map it to the tiles whose centre lies inside; saved in rfw/_zones.json."""
+    from shapely.geometry import Point, box, shape
+    from data.history_layers import tiles as all_tiles
+    get = get or (lambda z: _get(f"https://api.weather.gov/zones/fire/{z}", {}))
+    zf = os.path.join(rfw_dir, "_zones.json")
+    saved = json.load(open(zf)) if os.path.exists(zf) else {}
+    tl = tiles or all_tiles()
+    for z in zones:
+        if not z.startswith("CAZ") or z in saved:
+            continue  # other states' zones: outside the map
+        g = (get(z) or {}).get("geometry")
+        if not g:
+            print(f"rfw: no NWS outline for {z}", flush=True); continue
+        poly = shape(g)
+        saved[z] = sorted(t for t in tl if poly.contains(Point(float(t.split(",")[1]), float(t.split(",")[0]))))
+        if not saved[z]:  # a thin zone (e.g. a coastal strip) holds no tile centre: take the tiles its outline overlaps
+            sq = lambda t: box(float(t.split(",")[1]) - 0.05, float(t.split(",")[0]) - 0.05, float(t.split(",")[1]) + 0.05, float(t.split(",")[0]) + 0.05)
+            saved[z] = sorted(t for t in tl if poly.intersects(sq(t)))
+        print(f"rfw: mapped new zone {z} to {len(saved[z])} tiles", flush=True)
+    json.dump(saved, open(zf + ".tmp", "w")); os.replace(zf + ".tmp", zf)
+
+
 def update_rfw(rfw_dir, year=None, days_back=21):
     """Fetch this year's California Red Flag Warnings and merge the ones issued in the last `days_back` days, or not yet
     merged, into the per-tile archive."""
@@ -95,6 +120,10 @@ def update_rfw(rfw_dir, year=None, days_back=21):
         seen[k] = e.get("expire")
         time.sleep(1.0)  # polite to a free academic service
     changed, unmapped = merge_events(rfw_dir, new, zone_tiles(rfw_dir))
+    if any(z.startswith("CAZ") for z in unmapped):  # newly drawn California zones: map them, then merge their warnings
+        map_new_zones(rfw_dir, unmapped)
+        c2, unmapped = merge_events(rfw_dir, [e for e in new if e["ugc"] in set(unmapped)], zone_tiles(rfw_dir))
+        changed += c2
     json.dump(seen, open(state_f, "w"))
     print(f"rfw {year}: {len(evs)} warnings this year, {len(new)} zone records merged, {changed} tile files changed, "
           f"unmapped zones: {unmapped or 'none'}", flush=True)
