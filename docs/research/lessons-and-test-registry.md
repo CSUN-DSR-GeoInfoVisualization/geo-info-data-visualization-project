@@ -189,6 +189,48 @@ candidate is an internal iteration. Earlier attempts, kept here as one record:
 | v4.0-dev.1 | baseline: v3.18 + fuel type in the autoresearch harness | baseline | search folds AUROC 0.8297 |
 | v4.0-dev.2 | level constant at the real rate on training rows | keep (after lesson 27) | PR-AUC, top-1 %, Brier, log loss win vs dev.1 |
 | v4.0-dev.3 | level constant from a held-out training block | discard | the constant swung by fold (one block per estimate), ranking fell to 0.784 |
+| v4.0-dev.4 | BLEND_W 0.5 -> 0.75: more weight on the case-crossover half, for top-rank precision (Burning Index PR-AUC tie) | discard (AUROC 0.82285) | {"AUROC": "loss", "PR-AUC": "tie", "precision top 1%": "tie", "Brier skill": "tie", "log loss": "tie"} |
+| v4.0-dev.5 | simplification: drop the people & infrastructure family (built, pop_log, tline_m, wildland; F2 family weight ~0, not proven) | discard (AUROC 0.82323) | {"AUROC": "loss", "PR-AUC": "tie", "precision top 1%": "tie", "Brier skill": "tie", "log loss": "loss"} |
+| v4.0-dev.6 | fuel type also in the day part (grass cures by season: Burning Index-only catches are September grass fires) | discard (AUROC 0.82508) | {"AUROC": "loss", "PR-AUC": "tie", "precision top 1%": "loss", "Brier skill": "tie", "log loss": "loss"} |
+| v4.0-dev.7 | ISOLATION: dev.2 + ONLY the per-year real-rate level constant (dev.4-6 each mixed this in with their own change: confounded) | discard (AUROC 0.82374) | {"AUROC": "loss", "PR-AUC": "loss", "precision top 1%": "loss", "Brier skill": "tie", "log loss": "loss"} |
+| v4.0-dev.8 | clean re-run of dev.6: fuel type also in the day part, on the exact dev.2 code | keep (AUROC 0.83105) | {"AUROC": "win", "PR-AUC": "tie", "precision top 1%": "tie", "Brier skill": "win", "log loss": "win"} |
+| v4.0-dev.9 | clean re-run of dev.4: BLEND_W 0.5 -> 0.75 on the dev.8 best | keep (AUROC 0.82985) | {"AUROC": "tie", "PR-AUC": "tie", "precision top 1%": "tie", "Brier skill": "win", "log loss": "win"} |
+| v4.0-dev.10 | clean re-run of dev.5: drop the people & infrastructure family on the dev.9 best (simplification) | discard (AUROC 0.83021) | {"AUROC": "tie", "PR-AUC": "tie", "precision top 1%": "tie", "Brier skill": "loss", "log loss": "loss"} |
+| v4.0-dev.11 | growth part weight 1 -> 1.5 in the case-crossover score: top-rank precision for the PR-AUC ties (BI, Fosberg) | keep (AUROC 0.83756) | {"AUROC": "win", "PR-AUC": "tie", "precision top 1%": "tie", "Brier skill": "tie", "log loss": "tie"} |
+| v4.0-dev.12 | growth weight 1.5 -> 2.0 (dev.11 gained AUROC; Burning Index PR-AUC still a 1.05x tie) | discard (AUROC 0.84154) | {"AUROC": "win", "PR-AUC": "win", "precision top 1%": "tie", "Brier skill": "loss", "log loss": "loss"} |
+| v4.0-dev.13 | growth weight 1.5 -> 1.75 (2.0 gained ranking but drifted the level) | discard (AUROC 0.83986) | {"AUROC": "win", "PR-AUC": "tie", "precision top 1%": "tie", "Brier skill": "loss", "log loss": "loss"} |
+| v4.0-dev.14 | F5 herbaceous curing (MODIS Terra+Aqua) in the day + growth parts | tie (AUROC 0.83787) | {"AUROC": "tie", "PR-AUC": "tie", "precision top 1%": "tie", "Brier skill": "tie", "log loss": "tie"} |
+| v4.0-dev.15 | season-aware blend: Jun-Sep case-crossover weight 0.5 (else 0.75); ordinary summer days are where BI/Fosberg win | discard (AUROC 0.83487) | {"AUROC": "loss", "PR-AUC": "tie", "precision top 1%": "tie", "Brier skill": "loss", "log loss": "loss"} |
+| v4.0-dev.16 | season-aware blend, opposite direction: Jun-Sep case-crossover weight 0.9 (0.5 lost in dev.15) | discard (AUROC 0.8363) | {"AUROC": "loss", "PR-AUC": "tie", "precision top 1%": "tie", "Brier skill": "win", "log loss": "win"} |
+| v4.0-dev.17 | lightning part x3 (P_L -> 1-(1-P_L)^3): dry-thunder outbreaks are Red Flag-only catches at 06:00 | discard (AUROC 0.83633) | {"AUROC": "tie", "PR-AUC": "tie", "precision top 1%": "win", "Brier skill": "loss", "log loss": "loss"} |
+| v4.0-dev.18 | lightning part x3 only on dry-thunder days (spc_dry_thunder or own_dry_thunder>=0.5) | discard (AUROC 0.83517) | {"AUROC": "loss", "PR-AUC": "tie", "precision top 1%": "tie", "Brier skill": "loss", "log loss": "loss"} |
+| v4.0-dev.19 | lightning part x1.5 only on dry-thunder days | discard (AUROC 0.83798) | {"AUROC": "tie", "PR-AUC": "tie", "precision top 1%": "tie", "Brier skill": "loss", "log loss": "loss"} |
+| v4.0-dev.20 | separate fitted level constant for dry-thunder days (no hand-set boost) | tie (AUROC 0.83743) | {"AUROC": "tie", "PR-AUC": "tie", "precision top 1%": "tie", "Brier skill": "tie", "log loss": "tie"} |
+| v4.0-dev.21 | lightning part: weighted logistic on the same lightning + dryness inputs (was HistGB), from the 2021-23 06:00 diagnosis | discard (AUROC 0.82737) | a linear lightning part lost ranking elsewhere; 4th failed lightning-part reweight (dev.18-21): lever closed |
+| v4.0-dev.22 | lightning part + overnight station thunder (24 h ending 12:00 UTC, known before 06:00) | keep (AUROC 0.83854) | night thunder is known before 06:00 (lesson 21 had moved all lightning to earlier UTC days) |
+| v4.0-dev.23 | day part weight BETA 3.0 -> 4.5 (06:00 top-alarm diagnosis) | discard (AUROC 0.83752) | the day part already carries the weather signal; more weight hurt ranking |
+| v4.0-dev.24 | lightning part + regional overnight thunder within 150 km (outbreak extent) | keep (AUROC 0.83965) | outbreak extent: 29 % of lightning large starts fall on 16 outbreak days; 150 km share separates them (AUROC 0.776, screened with 2023 excluded) |
+| v4.0-dev.25 | regional overnight thunder (150 km) also in the case-crossover day + growth parts | keep (AUROC 0.84241) | the outbreak signal reaches the whole score, not only the small lightning part; first top-1 % precision win |
+
+### D.y 06:00 vs NWS Red Flag, 2026-12-05 (owner: the equal-alarm-budget test stays the criterion)
+Pooled evaluator ml/v4_morning_pooled.py (2021-23 + 2024-25 HRRR, each window at its own Red Flag alarm share,
+event-clustered bootstrap), pre-registered before the first pooled number. Large fires caught at Red Flag's budget:
+
+| Candidate | 2021-23 | 2024-25 HRRR | Pooled | Pooled 90 % CI (FS - RF) | Verdict |
+|---|---|---|---|---|---|
+| Red Flag | 7.72 % | 13.04 % | 9.27 % | | |
+| dev.11 | 3.51 % | 13.04 % | 6.29 % | [-0.078, +0.016] | tie |
+| dev.22 | 3.51 % | 13.04 % | 6.29 % | [-0.079, +0.014] | tie |
+| dev.23 | 3.51 % | 12.32 % | 6.08 % | [-0.077, +0.010] | tie |
+| dev.24 | 3.86 % | 13.77 % | 6.75 % | [-0.077, +0.017] | tie |
+| dev.25 | 11.93 % | 17.39 % | 13.53 % | [+0.003, +0.077] | WIN (search) |
+
+Findings: (1) the whole 2021-23 deficit of dev.11-24 was one dry-lightning outbreak (2023-08-15; without it RF 9 = FS 9
+catches); (2) FireScope already out-ranked Red Flag on full-ranking measures (within-day 0.75 vs 0.53, day-level
+0.85 vs 0.54), but the criterion is the equal budget; (3) HRRR day-ahead forecasts exist only from 2024 (no 2021-23 HRRR);
+(4) dev.25 still wins without 2023-08-15 (2021-23 FS 7.06 % vs RF 3.35 %; 2024-25 catches spread over 20 days).
+Caveat: five looks at these windows in one day (dev.22-25) make this a search result (lesson 23); it counts only after
+the audit block and the fresh 2026 window confirm it. Results: results/morning_pooled_dev.*.json.
 
 ### D.x Diagnosis 2026-12-03: what Burning Index and Fosberg catch that v4.0 (dev.11) misses
 Search folds (audit block excluded), 2,508 large-start fires. Of Burning Index's top-5 % fires (233), 45 are ranked below
