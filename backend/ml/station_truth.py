@@ -114,13 +114,15 @@ def daily(rows):
     return out
 
 
-def fetch_year(sid, year):
+def fetch_year(sid, year, since=None):
+    """since (a date): fetch only from that day to the end of the year (the daily refresh)."""
+    d0 = since or dt.date(year, 1, 1)
     for attempt in range(4):
         try:
             r = requests.get(ASOS, params={
                 "station": sid, "data": ["tmpf", "relh", "sknt", "drct", "gust", "p01i"], "tz": "America/Los_Angeles",
                 "format": "onlycomma", "missing": "empty", "report_type": [3, 4],
-                "year1": year, "month1": 1, "day1": 1, "year2": year + 1, "month2": 1, "day2": 1,
+                "year1": d0.year, "month1": d0.month, "day1": d0.day, "year2": year + 1, "month2": 1, "day2": 1,
             }, timeout=180, headers={"User-Agent": "FireScope/1.0"})
             r.raise_for_status()
             return list(csv.DictReader(io.StringIO(r.text)))
@@ -136,13 +138,17 @@ def main():
     ap.add_argument("--end", type=int, default=dt.date.today().year)
     ap.add_argument("--out", required=True)
     ap.add_argument("--network", default="CA_ASOS", help="IEM network, e.g. OR_ASOS (West pilot)")
+    ap.add_argument("--refresh", action="store_true", help="daily growth (2026-12-06): re-fetch the current year and "
+                    "append only days not yet stored, up to yesterday (today is incomplete)")
     a = ap.parse_args()
     global NETWORK
     NETWORK = NETWORK.replace("CA_ASOS", a.network)
-    done = set()
+    done, have = set(), set()
+    this_year, today = str(dt.date.today().year), str(dt.date.today())
     if os.path.exists(a.out):
         with open(a.out, newline="") as f:
-            done = {(r["station"], r["date"][:4]) for r in csv.DictReader(f)}
+            have = {(r["station"], r["date"]) for r in csv.DictReader(f)}
+        done = {(k, d[:4]) for k, d in have}
     new = not os.path.exists(a.out)
     f = open(a.out, "a", newline="")
     w = csv.DictWriter(f, fieldnames=COLS)
@@ -150,13 +156,16 @@ def main():
         w.writeheader()
     for s in stations():
         for year in range(max(a.start, int(s["begin"])), min(a.end, int(s["end"])) + 1):
-            if (s["station"], str(year)) in done:
+            fresh = a.refresh and str(year) == this_year
+            if (s["station"], str(year)) in done and not fresh:
                 continue
             try:
-                days = daily(fetch_year(s["station"], year))
+                days = daily(fetch_year(s["station"], year, dt.date.today() - dt.timedelta(days=14) if fresh else None))
             except Exception as e:
                 print(f"{s['station']} {year} failed: {e}", file=sys.stderr, flush=True)
                 continue
+            if fresh:
+                days = {d: r for d, r in days.items() if d < today and (s["station"], d) not in have}
             for d, rec in sorted(days.items()):
                 w.writerow({**{k: s[k] for k in ("station", "lat", "lon", "elevation", "county", "wfo")},
                             "date": d, **rec})

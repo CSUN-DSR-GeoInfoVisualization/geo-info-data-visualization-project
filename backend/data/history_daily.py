@@ -101,13 +101,14 @@ def map_new_zones(rfw_dir, zones, tiles=None, get=None):
     json.dump(saved, open(zf + ".tmp", "w")); os.replace(zf + ".tmp", zf)
 
 
-def update_rfw(rfw_dir, year=None, days_back=21):
-    """Fetch this year's California Red Flag Warnings and merge the ones issued in the last `days_back` days, or not yet
-    merged, into the per-tile archive."""
+def update_rfw(rfw_dir, year=None, days_back=21, state="CA"):
+    """Fetch this year's Red Flag Warnings for one state and merge the ones issued in the last `days_back` days, or not yet
+    merged, into that state's per-tile archive (one folder per state since 2026-12-06: rfw/ is California, rfw_or/,
+    rfw_nv/)."""
     year = year or dt.date.today().year
     state_f = os.path.join(rfw_dir, "_daily_state.json")  # not a tile name: data.history_layers skips it
     seen = json.load(open(state_f)) if os.path.exists(state_f) else {}
-    evs = _get(f"{IEM}/vtec_events_bystate.py", {"state": "CA", "year": year, "phenomena": "FW", "significance": "W"}).get("events", [])
+    evs = _get(f"{IEM}/vtec_events_bystate.py", {"state": state, "year": year, "phenomena": "FW", "significance": "W"}).get("events", [])
     since = (dt.datetime.utcnow() - dt.timedelta(days=days_back)).strftime("%Y-%m-%dT%H:%M")
     new = []
     for e in evs:
@@ -120,7 +121,7 @@ def update_rfw(rfw_dir, year=None, days_back=21):
         seen[k] = e.get("expire")
         time.sleep(1.0)  # polite to a free academic service
     changed, unmapped = merge_events(rfw_dir, new, zone_tiles(rfw_dir))
-    if any(z.startswith("CAZ") for z in unmapped):  # newly drawn California zones: map them, then merge their warnings
+    if state == "CA" and any(z.startswith("CAZ") for z in unmapped):  # the map's tile list is California's  # newly drawn California zones: map them, then merge their warnings
         map_new_zones(rfw_dir, unmapped)
         c2, unmapped = merge_events(rfw_dir, [e for e in new if e["ugc"] in set(unmapped)], zone_tiles(rfw_dir))
         changed += c2
@@ -178,13 +179,13 @@ def shrink_gate(repo, path="frontend/public/history-data", tol=0.10):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); sub = ap.add_subparsers(dest="cmd", required=True)
-    a = sub.add_parser("rfw"); a.add_argument("--dir", required=True)
+    a = sub.add_parser("rfw"); a.add_argument("--dir", required=True); a.add_argument("--state", default="CA")
     w = sub.add_parser("wfigs"); w.add_argument("--out", required=True)
     g = sub.add_parser("glm-dates"); g.add_argument("--dir", required=True); g.add_argument("--out", required=True)
     s = sub.add_parser("gate"); s.add_argument("--repo", required=True)
     x = ap.parse_args()
     if x.cmd == "rfw":
-        update_rfw(x.dir)
+        update_rfw(x.dir, state=x.state)
     elif x.cmd == "wfigs":
         fetch_wfigs(x.out)
     elif x.cmd == "glm-dates":

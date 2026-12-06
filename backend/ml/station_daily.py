@@ -215,7 +215,10 @@ def collect(day, networks=NETWORKS + ("RAWS",)):
     """networks: which to fetch. RAWS first in a catch-up: FEMS drops data after 14 days, while IEM
     keeps its full archive and can be filled in any time."""
     rows, counts = [], {}
-    for net in [n for n in NETWORKS if n in networks]:
+    import re  # any IEM network, e.g. OR_ASOS (2026-12-06: one state per run); the name goes into a URL, so validate it
+    iem = [n for n in networks if n != "RAWS"]
+    assert all(re.fullmatch(r"[A-Z]{2}_[A-Z0-9]+", n) for n in iem), iem
+    for net in iem:
         got = iem_network(net, day)
         rows += got
         counts[net] = len(got)
@@ -233,7 +236,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", default=str(dt.date.today() - dt.timedelta(days=1)))
     ap.add_argument("--out", required=True)
-    ap.add_argument("--networks", default=",".join(NETWORKS + ("RAWS",)), help="comma list, e.g. RAWS")
+    ap.add_argument("--networks", default=",".join(NETWORKS + ("RAWS",)),
+                    help="comma list, e.g. RAWS, or another state's IEM networks: OR_ASOS,OR_RWIS,OR_DCP,OR_COOP (RAWS is California's list)")
     a = ap.parse_args()
     rows, counts = collect(a.date, tuple(a.networks.split(",")))
     with open(a.out, "w", newline="") as f:
