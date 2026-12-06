@@ -222,6 +222,13 @@ candidate is an internal iteration. Earlier attempts, kept here as one record:
 | v4.0-west.2 | dev.31 + OR/NV training rows; rank references + level constants on CA training rows only (west.1 pred/obs 0.734) | discard (AUROC 0.84451) | rank references + level constants on CA rows only: ranking mostly back, pred/obs 0.888 |
 | v4.0-west.3 | west.2 + keep 30% of West fire events | discard (AUROC 0.84343) | keep 30 % of West fire events: no gain. West pilot conclusion: OR/NV rows do not help California |
 
+### D.z One-time audit, 2026-12-05 22:25 PST (owner chose: audit dev.31 now; shadow-score Red Flag at 06:00)
+dev.31 trained on every search block, scored once on block 402 (2008-2014): AUROC 0.8687, predicted/observed 1.248.
+Against the seven official systems (each calibrated on the search blocks): **35 of 35 won**, every measure, including
+Burning Index and Fosberg PR-AUC (ties on the search folds). The Red Flag row is the all-day warning record; the
+06:00 equal-alarm-budget test needs day-ahead forecast archives (2021+), so it is decided by prospective shadow scoring.
+Open: the 25 % over-prediction in 2008-2014 (search folds ~0.98). Result: results/v4_audit_dev31_systems.json.
+
 ### D.y 06:00 vs NWS Red Flag, 2026-12-05 (owner: the equal-alarm-budget test stays the criterion)
 Pooled evaluator ml/v4_morning_pooled.py (2021-23 + 2024-25 HRRR, each window at its own Red Flag alarm share,
 event-clustered bootstrap), pre-registered before the first pooled number. Large fires caught at Red Flag's budget:
