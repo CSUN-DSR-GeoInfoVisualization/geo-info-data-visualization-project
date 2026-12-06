@@ -230,6 +230,16 @@ one-time audit is 35 of 35. Open at shipping: the 2008-2014 level runs 25 % high
 keeps v4's per-tile columns next to the Red Flag record, so the prospective 06:00 test keeps running; v3.18's values stay
 on every tile (`prev`) and serve again if v4 scoring fails or live_from is removed.
 
+Ship-day failures (2026-12-06), both caught before v4.0 served a tile:
+1. The 07:21 grid (first with v4 values) never reached the database: dev.31's climatology had no south-high region
+   (no development controls there), those tiles got a NaN percentile, and the grid JSON was invalid for Postgres. The
+   save fails with a log warning only, so the grid lived in memory until the next restart. Fix: pooled "all"
+   climatology for regions without controls; a tile never stores a NaN v4 value; regression test over every region.
+2. The 07:49 build failed the swap ("'module' object is not callable"): build_grid's `from ml import v4_live` shadowed
+   the new date check of the same name, and the map stayed on v3.18 as designed. Fix: v35.v4_serves + v35.serve_v4,
+   unit-tested. Lesson: a new module-level helper must not share a name with a module imported inside the function
+   that calls it; the swap had no test until the failure.
+
 ### D.z One-time audit, 2026-12-05 22:25 PST (owner chose: audit dev.31 now; shadow-score Red Flag at 06:00)
 dev.31 trained on every search block, scored once on block 402 (2008-2014): AUROC 0.8687, predicted/observed 1.248.
 Against the seven official systems (each calibrated on the search blocks): **35 of 35 won**, every measure, including
