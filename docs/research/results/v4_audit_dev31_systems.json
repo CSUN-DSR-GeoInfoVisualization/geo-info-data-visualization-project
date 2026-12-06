@@ -1,0 +1,201 @@
+{
+ "USFS ERC": {
+  "AUROC": [
+   "win",
+   0.8687,
+   0.6976
+  ],
+  "PR-AUC": [
+   "win",
+   0.008417,
+   0.0001178
+  ],
+  "precision top 1%": [
+   "win",
+   0.0009462,
+   1.693e-05
+  ],
+  "Brier skill": [
+   "win",
+   0.0001847,
+   -2.605e-05
+  ],
+  "log loss": [
+   "win",
+   0.0007174,
+   0.000777
+  ]
+ },
+ "USFS Burning Index": {
+  "AUROC": [
+   "win",
+   0.8687,
+   0.6364
+  ],
+  "PR-AUC": [
+   "win",
+   0.008417,
+   9.39e-05
+  ],
+  "precision top 1%": [
+   "win",
+   0.0009462,
+   6.743e-05
+  ],
+  "Brier skill": [
+   "win",
+   0.0001847,
+   -5.809e-06
+  ],
+  "log loss": [
+   "win",
+   0.0007174,
+   0.0007774
+  ]
+ },
+ "100h fuel moisture": {
+  "AUROC": [
+   "win",
+   0.8687,
+   0.6936
+  ],
+  "PR-AUC": [
+   "win",
+   0.008417,
+   0.0001165
+  ],
+  "precision top 1%": [
+   "win",
+   0.0009462,
+   5.086e-05
+  ],
+  "Brier skill": [
+   "win",
+   0.0001847,
+   -0.1159
+  ],
+  "log loss": [
+   "win",
+   0.0007174,
+   0.001216
+  ]
+ },
+ "1000h fuel moisture": {
+  "AUROC": [
+   "win",
+   0.8687,
+   0.7187
+  ],
+  "PR-AUC": [
+   "win",
+   0.008417,
+   0.000127
+  ],
+  "precision top 1%": [
+   "win",
+   0.0009462,
+   3.387e-05
+  ],
+  "Brier skill": [
+   "win",
+   0.0001847,
+   -0.02461
+  ],
+  "log loss": [
+   "win",
+   0.0007174,
+   0.001093
+  ]
+ },
+ "Fosberg FFWI": {
+  "AUROC": [
+   "win",
+   0.8687,
+   0.514
+  ],
+  "PR-AUC": [
+   "win",
+   0.008417,
+   6.716e-05
+  ],
+  "precision top 1%": [
+   "win",
+   0.0009462,
+   0.0001183
+  ],
+  "Brier skill": [
+   "win",
+   0.0001847,
+   -9.219e-06
+  ],
+  "log loss": [
+   "win",
+   0.0007174,
+   0.0007783
+  ]
+ },
+ "Hot-Dry-Windy": {
+  "AUROC": [
+   "win",
+   0.8687,
+   0.5527
+  ],
+  "PR-AUC": [
+   "win",
+   0.008417,
+   7.041e-05
+  ],
+  "precision top 1%": [
+   "win",
+   0.0009462,
+   3.382e-05
+  ],
+  "Brier skill": [
+   "win",
+   0.0001847,
+   2.28e-06
+  ],
+  "log loss": [
+   "win",
+   0.0007174,
+   0.0007735
+  ]
+ },
+ "NWS Red Flag Warning": {
+  "AUROC": [
+   "win",
+   0.8688,
+   0.549
+  ],
+  "PR-AUC": [
+   "win",
+   0.008483,
+   9.491e-05
+  ],
+  "precision top 1%": [
+   "win",
+   0.0009626,
+   0.0002896
+  ],
+  "Brier skill": [
+   "win",
+   0.0001848,
+   -7.499e-05
+  ],
+  "log loss": [
+   "win",
+   0.0007175,
+   0.0007979
+  ]
+ },
+ "summary": {
+  "wins": 35,
+  "of": 35,
+  "not won": []
+ },
+ "finish_line": {
+  "rule": "PR-AUC tie counts as won when top-1% precision wins and the point estimate is higher (owner 2026-12-04)",
+  "PR-AUC ties won by the top-rank rule": [],
+  "still not won": []
+ }
+}

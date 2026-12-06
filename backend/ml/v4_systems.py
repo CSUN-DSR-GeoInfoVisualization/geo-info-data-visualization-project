@@ -2,6 +2,8 @@
 Same rules as ml/v4_eval: ranking on all rows; Brier and log loss on fires + random spots at the real rate. Each
 system's score is calibrated on the other folds (gates.fit_reference_probs), as in every scoreboard since v3.9.
   PYTHONPATH=. python -m ml.v4_systems --tag dev.9
+  PYTHONPATH=. python -m ml.v4_systems --tag audit.dev31 --audit   (added 2026-12-05 before the audit was run: the same
+  test on the AUDIT block's rows; each system calibrated on the search blocks, as FireScope was trained on them)
 """
 import argparse
 import os
@@ -18,19 +20,23 @@ from ml.measure_audit import HIGHER_BETTER, PROBABILITY, paired, population_rows
 from ml.v4_eval import AUDIT, D, _ev  # noqa: E402
 
 
-def main(tag):
-    dev = pd.read_pickle(f"{D}/cache_dev.pkl")
-    s = (dev["_grp"] != AUDIT).values
-    dev = dev[s].copy(); p = np.load(f"{D}/runs_{tag}.npz")["p"][s]
+def main(tag, audit=False):
+    full = pd.read_pickle(f"{D}/cache_dev.pkl")
+    s = (full["_grp"] == AUDIT).values if audit else (full["_grp"] != AUDIT).values
+    dev = full[s].copy(); p = np.load(f"{D}/runs_{tag}.npz")["p"][s]
     y, w, ct, ev, g = dev["large_start"].values, T._population_weights(dev), dev["control_type"].fillna("").values, _ev(dev), dev["_grp"].values
     pop = population_rows(ct)
     names = list(T._refs(dev)); cal = {n: np.full(len(dev), np.nan) for n in names}
-    for grp in sorted(np.unique(g)):
+    for grp in [] if audit else sorted(np.unique(g)):
         te = g == grp; tr = dev[~te]
         if tr["large_start"].sum() < 20 or dev.loc[te, "large_start"].sum() == 0:
             continue
         for n, v in gates.fit_reference_probs(T._refs(tr), tr["large_start"].values, T._refs(dev[te]), T._population_weights(tr)).items():
             cal[n][te] = v
+    if audit:
+        tr = full[~s]
+        cal = gates.fit_reference_probs(T._refs(tr), tr["large_start"].values, T._refs(dev), T._population_weights(tr))
+        cal = {n: np.asarray(cal[n], float) for n in names}
     refs, out, open_ = T._refs(dev), {}, []
     for n in names:
         sc = np.asarray(refs[n], float); ok = ~np.isnan(p) & ~np.isnan(sc) & ~np.isnan(cal[n]); res = {}
@@ -55,5 +61,5 @@ def main(tag):
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(); ap.add_argument("--tag", required=True)
-    main(ap.parse_args().tag)
+    ap = argparse.ArgumentParser(); ap.add_argument("--tag", required=True); ap.add_argument("--audit", action="store_true")
+    a = ap.parse_args(); main(a.tag, a.audit)
