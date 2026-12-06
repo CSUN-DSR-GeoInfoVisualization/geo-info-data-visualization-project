@@ -1,0 +1,16 @@
+{
+ "windows": [
+  "2018-20",
+  "2021-23",
+  "2024-25 HRRR"
+ ],
+ "large fires": 1186,
+ "fire events": 675,
+ "Red Flag before 06:00 catches": 0.174,
+ "FireScope morning-time catches": 0.1738,
+ "FireScope minus Red Flag, 90 % CI": [
+  -0.0397,
+  0.0317
+ ],
+ "verdict": "tie"
+}
