@@ -84,11 +84,11 @@
  },
  "scoreboard": {
   "FireScope": {
-   "AUROC": 0.8687,
-   "PR-AUC": 0.008417,
-   "precision top 1%": 0.0009462,
-   "Brier skill": 0.0001847,
-   "log loss": 0.0007174
+   "AUROC": 0.8698,
+   "PR-AUC": 0.005833,
+   "precision top 1%": 0.0009637,
+   "Brier skill": 0.0001864,
+   "log loss": 0.000717
   },
   "USFS ERC": {
    "AUROC": 0.6976,
@@ -165,7 +165,7 @@
   "best_system_auroc": 0.707
  },
  "red_flag": {
-  "morning": "with the same number of alarms issued by 6 am (2021-23 and 2024-25 pooled, 423 large fires), Red Flag Warnings caught 9.3 % and FireScope 10.0 % (90 % CI of the difference -1.9 to +4.7 points): a tie."
+  "morning": "with the same number of alarms issued by 6 am (2018-20, 2021-23 and 2024-25 pooled, 1186 large fires), Red Flag Warnings caught 17.4 % and FireScope 15.9 % (90 % CI of the difference -4.8 to +1.8 points): a tie."
  },
  "beats_note": "For v4.0 the scoreboard is the 2008-2014 block, held back through development and scored once (AUROC, PR-AUC, precision at the riskiest 1 %, Brier skill, log loss); capture, CSI, Heidke and lift were not part of that scoring, so they show as a dash. Red Flag Warnings are judged at morning time with the same number of alarms.",
  "inputs": [
