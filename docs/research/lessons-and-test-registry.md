@@ -240,6 +240,23 @@ Ship-day failures (2026-12-06), both caught before v4.0 served a tile:
    unit-tested. Lesson: a new module-level helper must not share a name with a module imported inside the function
    that calls it; the swap had no test until the failure.
 
+### D.u State data mix-up, found and fixed 2026-12-06 08:20-08:30 PST
+What happened: the West pilot's Oregon (44) and Nevada (29) ASOS station files were written into California's
+thunder_night/ (12-05 15:27) and thunder_daily/ (12-05 18:16-18:33). Overnight thunder within 150 km of a California
+tile then counted OR/NV stations. Found because neither dev.25 nor dev.31 reproduced its stored 06:00 scores
+(max relative difference 1.53 and 1.27); with a California-only station folder both reproduce EXACTLY (difference 0.0).
+Built on the mixed data: the one-time audit (12-05 22:14), the shipped artifact (fit 22:30) and the live overnight
+station list (180 stations: 118 CA, 39 OR, 23 NV). Not affected: every search result and the 06:00 Red Flag test
+(scored 11:30-12:34, before the mix); daytime thunder inputs (baked into cache_dev.pkl on 12-02; live list CA-only).
+Fix (owner 2026-12-06: "make each data for each state separately"): one folder per state. thunder_daily/ and
+thunder_night/ hold California only (161 each); OR/NV moved (not deleted) to thunder_{daily,night}_{or,nv}/. The fetch
+scripts take OUT and fetch one state's list per run (they used to add California's list to every run).
+Re-run on California-only data: audit.dev31ca AUROC 0.8698 (mixed run 0.8687), tie with the mixed run on all five
+measures, 35 of 35 vs the seven systems. Artifact refit (k 0.916 -> 0.924, outbreak-night constant 1.257 -> 1.424);
+live station list 118 California stations.
+Still open: West pilot runs west.1-3 (all discarded) used the mixed folders; they are void until rebuilt with
+each state's own stations.
+
 ### D.v Fresh 06:00 window 2018-20, PRE-REGISTERED 2026-12-06 08:17 PST (before any 2018-20 morning number)
 Why: the 06:00 Red Flag test is a tie because it is small (423 large fires, 2021-25) and its windows were looked at 10
 times (lesson 23). JMA day-ahead forecasts for 2018-20 were downloaded 2026-11-30 (D23) but never scored by any
