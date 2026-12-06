@@ -293,7 +293,7 @@ live station list 118 California stations.
 Still open: West pilot runs west.1-3 (all discarded) used the mixed folders; they are void until rebuilt with
 each state's own stations.
 
-Addendum 2026-12-06 11:20 PST: the West pilot's peak-gust file (west/x_gust.csv) had been filled from a combined
+Addendum 2026-12-06 11:13 PST: the West pilot's peak-gust file (west/x_gust.csv) had been filled from a combined
 CA+OR+NV station file; 22 of 3,538 West gust values (20 NV, 2 OR rows) came from California stations. Rebuilt per state
 (each row only its own state's stations): those 22 are now blank (no own-state station within 25 km / 300 m), every
 other value identical. The combined file is retired by rename (stations/asos_daily_ca_or_nv_MIXED_retired_1206.csv; no
