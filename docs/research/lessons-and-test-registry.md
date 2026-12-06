@@ -262,7 +262,7 @@ RESULT D.u West re-run 2026-12-06 09:30 PST: west.1s (dev.31 + OR/NV training ro
 stations; 271 border rows' daytime thunder changed) DISCARD: AUROC 0.8360 (west.1 0.8356), losses on AUROC, Brier, log
 loss, California level 0.731 of observed (west.1 0.734). The West pilot's conclusion stands on clean data.
 
-### D.w Weekly ingest gate, per state (2026-12-06, owner decision 11:3x PST)
+### D.w Weekly ingest gate, per state (2026-12-06, owner decision 11:00 PST)
 The weekly data-health gate rejected Oregon's first week (20 real pairs, 2025-11-16..29). Replay of 60 real past weeks
 per state, each judged against the other years (range failures only, blanks there are stored-history gaps):
 | Rule | real weeks rejected OR / NV / CA | injected faults caught (humidity /100, temp in K, wind x3.6, blank, stuck 0) |
