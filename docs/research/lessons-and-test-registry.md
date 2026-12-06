@@ -262,6 +262,25 @@ RESULT D.u West re-run 2026-12-06 09:30 PST: west.1s (dev.31 + OR/NV training ro
 stations; 271 border rows' daytime thunder changed) DISCARD: AUROC 0.8360 (west.1 0.8356), losses on AUROC, Brier, log
 loss, California level 0.731 of observed (west.1 0.734). The West pilot's conclusion stands on clean data.
 
+### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
+What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
+full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
+09:53, every script retried after 20 s, and from ~11:30 IEM's campus network dropped all our TCP/UDP (ping still
+answered; other campus hosts dropped too; cloud-hosted Iowa State sites fine). Most likely a block of our IP; unconfirmed.
+Lesson: a 429 means stop for the day, never retry; one request at a time per source; small windows only.
+Fixes: (1) ml/iem_gate.py, loaded for every local Python process (venv .pth file; Render and GitHub runners do not load
+it): one IEM request at a time across processes, >= 5 s apart, <= 2,000 a day, a 429/403 or 3 connection failures in a
+row stop all IEM requests until 09:00 Pacific next day, every request logged. Tested with a fake connection (no
+request sent). Stopped by hand until 2026-12-07 09:00 (owner: leave IEM alone, try tomorrow).
+(2) Station weather fallback: NOAA GHCN-hourly (ml/ghcnh.py; same METARs, ~4 days behind; the old ISD service stopped
+2025-08). 198 of 211 active CA/OR/NV stations match by ICAO. Versus stored IEM days, 20 stations, Nov 1-28: >= 98.9 %
+of 448 day-values within tolerance on every field (mean |diff| temperature 0.013 C, gust 0.05 m/s, min RH 0.26);
+NOAA's copy can miss hours (SFO 11-09: 20 vs 45 reports) so only days with >= 23 of 24 hours are kept (81 % of days),
+the rest left for IEM. Nevada copy test: 96 station-days re-added, 0 duplicates, |diff| <= 0.05.
+(3) Red Flag fallback: NWS API alerts (keeps ~6 days), VTEC start/end per zone in IEM's record shape so IEM's records
+replace them later; test covers new/extend/cancel. (4) Weekly ingest: new Red Flag tiles are skipped while IEM is
+stopped (bench_rfw blank, benchmark only). (5) Daily job: station steps now run after the History push.
+
 ### D.w Weekly ingest gate, per state (2026-12-06, owner decision 11:00 PST)
 The weekly data-health gate rejected Oregon's first week (20 real pairs, 2025-11-16..29). Replay of 60 real past weeks
 per state, each judged against the other years (range failures only, blanks there are stored-history gaps):

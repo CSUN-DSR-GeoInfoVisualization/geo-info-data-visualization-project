@@ -33,6 +33,10 @@ def fetch(d, tiles=None, workers=3):
     from ml.live_features import land_tiles
     os.makedirs(d, exist_ok=True)
     tiles = [t for t in (tiles or land_tiles()) if not os.path.exists(os.path.join(d, f"{_tile(*t)}.json"))]
+    from ml import iem_gate
+    if tiles and iem_gate.stopped():  # IEM stopped (2026-12-06): no other archive goes back to 2006; their bench_rfw stays blank
+        print(f"!! IEM stopped: {len(tiles)} new tiles not fetched; their rows get no Red Flag record", flush=True)
+        return
     end = str(dt.date.today() + dt.timedelta(days=1))
     with ThreadPoolExecutor(max_workers=workers) as ex:
         for k, _ in enumerate(ex.map(lambda t: _fetch_one(d, t, end), tiles)):
