@@ -95,12 +95,12 @@ def main():
     data, growth = merged()
     d = west_dir()
     thunder_risk.SPC = f"{B}/spc_daily_west"
-    v311c_trial.features(data, f"{d}/x_v311c_merged.csv")
     from ml import thunder
     def _day_dir(folder):
         thunder.DIR = folder
         thunder._T.pop("t", None)
-    thunder.station_thunder = by_state(thunder.station_thunder, FOLDERS["daily"], _day_dir)  # prior_thunder per state
+    thunder.station_thunder = by_state(thunder.station_thunder, FOLDERS["daily"], _day_dir)  # before features(): prior_thunder per state
+    v311c_trial.features(data, f"{d}/x_v311c_merged.csv")
     v39.B, v312_check.B, V.B = d, d, d  # V.B: add_dry reads x_v311c_merged.csv (own_dry_thunder) from it
     V._FK = fuel_map()
     _ysf = fire_history.years_since_fire
