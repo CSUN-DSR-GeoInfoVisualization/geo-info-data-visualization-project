@@ -1038,6 +1038,7 @@ def v35_status():
     shadow['lightning'] = (g.get('v39_shadow') or {}).get('lightning')
     shadow['candidate'] = g.get('candidate')  # F1 shadow candidate coverage (never shown)
     shadow['red_flag'] = g.get('red_flag')  # per-tile NWS alert record in the tile log (Ido 2026-12-03)
+    shadow['v4'] = g.get('v4_shadow')  # v4.0 shadow coverage (2026-12-05; never shown; probabilities only in the tile log)
     return jsonify({'model': g.get('model', 'v3.5'), 'date': g['date'], 'built_at': g['built_at'], 'tiles': len(labels), 'v39_shadow': shadow,
                     'inputs_filled_mean': g['inputs_filled_mean'],
                     'tiers': {k: labels.count(k) for k in ("Low", "Moderate", "High", "Very High", "Extreme")},
