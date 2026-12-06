@@ -1,0 +1,62 @@
+{
+ "2021-23": {
+  "rows": 3796,
+  "large_fires": 286,
+  "alarm share (Red Flag issued before 06:00)": 0.0091,
+  "Red Flag before 06:00 catches": 0.0769,
+  "FireScope morning-time catches": 0.1189,
+  "FireScope end-of-day (reference)": 0.1259,
+  "AUROC morning-time": 0.8114,
+  "fire events (date x region)": 205,
+  "FireScope minus Red Flag, 90 % CI": [
+   -0.0038,
+   0.0777
+  ],
+  "verdict": "tie"
+ },
+ "2024-25": {
+  "rows": 1503,
+  "large_fires": 138,
+  "alarm share (Red Flag issued before 06:00)": 0.0247,
+  "Red Flag before 06:00 catches": 0.1304,
+  "FireScope morning-time catches": 0.1449,
+  "FireScope end-of-day (reference)": 0.1812,
+  "AUROC morning-time": 0.7479,
+  "fire events (date x region)": 110,
+  "FireScope minus Red Flag, 90 % CI": [
+   -0.0523,
+   0.0924
+  ],
+  "verdict": "tie"
+ },
+ "2024-25 HRRR": {
+  "rows": 1503,
+  "large_fires": 138,
+  "alarm share (Red Flag issued before 06:00)": 0.0247,
+  "Red Flag before 06:00 catches": 0.1304,
+  "FireScope morning-time catches": 0.1739,
+  "FireScope end-of-day (reference)": 0.1812,
+  "AUROC morning-time": 0.7555,
+  "fire events (date x region)": 110,
+  "FireScope minus Red Flag, 90 % CI": [
+   -0.0288,
+   0.1128
+  ],
+  "verdict": "tie"
+ },
+ "2018-20": {
+  "rows": 7116,
+  "large_fires": 762,
+  "alarm share (Red Flag issued before 06:00)": 0.0236,
+  "Red Flag before 06:00 catches": 0.2388,
+  "FireScope morning-time catches": 0.2047,
+  "FireScope end-of-day (reference)": 0.2297,
+  "AUROC morning-time": 0.8236,
+  "fire events (date x region)": 360,
+  "FireScope minus Red Flag, 90 % CI": [
+   -0.0899,
+   0.0208
+  ],
+  "verdict": "tie"
+ }
+}

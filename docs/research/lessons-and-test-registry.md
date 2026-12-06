@@ -269,6 +269,14 @@ Primary: the SHIPPED dev.31 (ml/v4_dev31, frozen), verdict on 2018-20 alone and 
 Secondary (comparison, cannot change what ships on its own): dev.25, rebuilt from dev.31's file and accepted only if it
 reproduces its stored 2021-23 morning scores exactly.
 No tuning on 2018-20: whatever it shows is recorded as the result.
+RESULT 2026-12-06 08:34 PST (California-only station thunder; morning_dev.31m1820 / dev.25m1820):
+| Window | large fires | Red Flag before 06:00 | dev.31 (shipped) | dev.25 |
+| 2018-20 (fresh) | 762 | 23.9 % | 20.6 %, CI -8.8 to +2.2, tie | 20.5 %, CI -9.0 to +2.1, tie |
+| pooled 2018-20 + 2021-23 + 2024-25 HRRR | 1,186 | 17.4 % | 15.9 %, CI -4.8 to +1.8, tie | 17.4 %, CI -4.0 to +3.2, tie |
+Verdict: TIE, and the fresh window leans to Red Flag. dev.25's 2021-25 morning edge (13.5 % vs 9.3 %) does not hold on
+fresh years (lesson 23: windows looked at 10 times). In 2018-20 even FireScope's END-OF-DAY score catches 22.6 %, below
+Red Flag's 23.9 %: the day-ahead forecast is not the bottleneck; the top of the ranking is. Each of the three windows
+alone is also a tie for both models. More historical weather alone will not turn this into a win.
 
 ### D.z One-time audit, 2026-12-05 22:25 PST (owner chose: audit dev.31 now; shadow-score Red Flag at 06:00)
 dev.31 trained on every search block, scored once on block 402 (2008-2014): AUROC 0.8687, predicted/observed 1.248.

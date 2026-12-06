@@ -33,7 +33,9 @@ MODELS = os.path.join(os.path.dirname(__file__), "models")
 WINDOWS = {"2021-23": (("2021", "2022", "2023"), f"{B}/morning_cache_jma", f"{B}/forecast_correction_jma.json"),
            "2024-25": (("2024", "2025"), f"{B}/morning_cache", os.path.join(MODELS, "forecast_correction_v0.json"))}
 # Extra forecast-source windows (2026-12-04): same rows, a different day-ahead archive; never replaces a frozen window.
-EXTRA = {"2024-25 HRRR": (("2024", "2025"), f"{B}/morning_cache_hrrr", f"{B}/forecast_correction_hrrr.json")}
+EXTRA = {"2024-25 HRRR": (("2024", "2025"), f"{B}/morning_cache_hrrr", f"{B}/forecast_correction_hrrr.json"),
+         # 2026-12-06 fresh window (registry D.v, pre-registered before scoring): JMA day-ahead, as 2021-23
+         "2018-20": (("2018", "2019", "2020"), f"{B}/morning_cache_jma", f"{B}/forecast_correction_jma.json")}
 if os.environ.get("FS_MORNING_EXTRA"):
     WINDOWS = {**WINDOWS, **{k: EXTRA[k] for k in os.environ["FS_MORNING_EXTRA"].split(";") if k in EXTRA}}
 
