@@ -133,7 +133,7 @@ def test_what_if_route_validates_and_scores(client):
     from ml import v35
     r = client.get("/api/research/what-if/inputs")
     # every input of the model serving the map: 28 for v3.9 (live switch), 24 for the v3.7 artifact
-    if v35.v4_live(dt.date.today()):  # v4.0: its inputs that have a slider
+    if v35.v4_serves(dt.date.today()):  # v4.0: its inputs that have a slider
         m = v35._v4_artifact()["model"]
         expect = len({k for k, *_ in v35.WHAT_IF_INPUTS} & (set(m.cc.cols) | set(m.light.cols)))
     elif v35.live_model(dt.date.today()) in v35.CASE_CROSSOVER:
@@ -433,11 +433,11 @@ def test_v4_live_switch(tmp_path, monkeypatch):
     from ml import v35
     sw = tmp_path / "v4_shadow.json"
     monkeypatch.setattr(v35, "V4_SWITCH", str(sw))
-    assert not v35.v4_live(dt.date(2026, 12, 6))
+    assert not v35.v4_serves(dt.date(2026, 12, 6))
     sw.write_text(json.dumps({"artifact": "v4_dev31.pkl"}))
-    assert not v35.v4_live(dt.date(2026, 12, 6))
+    assert not v35.v4_serves(dt.date(2026, 12, 6))
     sw.write_text(json.dumps({"artifact": "v4_dev31.pkl", "live_from": "2026-12-06"}))
-    assert v35.v4_live(dt.date(2026, 12, 6)) and not v35.v4_live(dt.date(2026, 12, 5))
+    assert v35.v4_serves(dt.date(2026, 12, 6)) and not v35.v4_serves(dt.date(2026, 12, 5))
     assert v35.serving_model(dt.date(2026, 12, 6)) == "v4.0"
 
 
@@ -455,3 +455,22 @@ def test_v4_percentile_is_finite_in_every_region():
     pct = [float(np.interp(1e-4, clim.get(r, clim["all"]), np.arange(101))) for r in regions]
     assert "south-high" in regions and all(np.isfinite(pct))
     json.dumps({"v4": pct}, allow_nan=False)
+
+
+def test_serve_v4_swaps_scored_tiles_and_keeps_the_previous_values():
+    """2026-12-06: the first live v4 build failed ('module' object is not callable: build_grid's `from ml import v4_live`
+    shadowed the date check). The swap is now its own function, tested here; build_grid imports both by distinct names."""
+    import inspect
+    from ml import v35
+    tiles = {"34.0,-118.0": {"probability": 1e-4, "percentile": 50.0, "risk_score": 0.1, "label": "Low", "inputs": {"fm100": 9.0},
+                             "v4": [3e-4, 95.0, 0.6], "v4_inputs": {"grass_share": 0.4, "night_thunder": None}},
+             "40.0,-122.0": {"probability": 2e-4, "percentile": 70.0, "risk_score": 0.3, "label": "Moderate"}}
+    payload = {"model": "v3.18", "v4_shadow": {"tiles_scored": 1}}
+    assert v35.serve_v4(tiles, payload) == 1
+    a, b = tiles["34.0,-118.0"], tiles["40.0,-122.0"]
+    assert a["probability"] == 3e-4 and a["percentile"] == 95.0 and a["label"] == "Very High"
+    assert a["prev"] == [1e-4, 50.0, 0.1, "Low"] and a["inputs"] == {"fm100": 9.0, "grass_share": 0.4, "night_thunder": None}
+    assert b["label"] == "Moderate" and "prev" not in b  # not scored by v4: keeps the previous model
+    assert payload["model"] == "v4.0" and payload["rollback"] == "v3.18" and payload["v4_shadow"]["tiles_served"] == 1
+    src = inspect.getsource(v35.build_grid)
+    assert "v4_serves(date)" in src and "serve_v4(tiles, payload)" in src and "v4_live(date)" not in src

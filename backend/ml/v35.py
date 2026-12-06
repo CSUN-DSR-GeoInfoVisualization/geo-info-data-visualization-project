@@ -175,7 +175,7 @@ def what_if_meta():
     """Slider metadata for the live artifact: only inputs the model uses, with its direction rule
     (+1 risk never falls as the input rises, -1 never rises, 0 free)."""
     from ml import train_ab as T
-    if v4_live(dt.date.today()):
+    if v4_serves(dt.date.today()):
         from ml import v4_dev31
         m = _v4_artifact()["model"]
         cols = set(m.cc.cols) | set(m.light.cols)
@@ -233,7 +233,7 @@ def what_if(lat, inputs, date=None):
     art = load()
     comb = art["model"]
     day = str(date or dt.date.today())
-    if v4_live(day):  # v4.0 serves the map: same artifact, region climatology and display mapping as build_grid
+    if v4_serves(day):  # v4.0 serves the map: same artifact, region climatology and display mapping as build_grid
         from ml import v4_dev31
         a4 = _v4_artifact()
         m = a4["model"]
@@ -440,7 +440,7 @@ V4_SWITCH = os.path.join(_MODELS, "v4_shadow.json")
 _V4 = {}
 
 
-def v4_live(date):
+def v4_serves(date):
     """v4.0 serves the map from the 'live_from' date in v4_shadow.json (owner 2026-12-06). v3.18 (live_model) still
     scores first and stays on each tile, so a failed v4 scoring keeps v3.18 on the map. Removing live_from rolls back."""
     try:
@@ -449,9 +449,27 @@ def v4_live(date):
         return False
 
 
+def serve_v4(tiles, payload):
+    """v4.0 serves the map: each tile scored by v4 takes its probability, percentile, tier and new inputs; the
+    previous live values stay on the tile as 'prev' (rollback, comparison)."""
+    from ml.inference import risk_label
+    served = 0
+    for t in tiles.values():
+        if "v4" in t and np.isfinite(t["v4"][1]):
+            t["prev"] = [t["probability"], t["percentile"], t["risk_score"], t["label"]]
+            t["probability"], t["percentile"] = t["v4"][0], t["v4"][1]
+            t["risk_score"] = round(float(display_score(t["percentile"])), 4)
+            t["label"] = risk_label(t["risk_score"])
+            t.setdefault("inputs", {}).update(t.get("v4_inputs") or {})  # popups show v4.0's own inputs
+            served += 1
+    payload["rollback"], payload["model"] = payload["model"], "v4.0"
+    payload.setdefault("v4_shadow", {})["tiles_served"] = served
+    return served
+
+
 def serving_model(date):
     """The model name the map shows on `date`."""
-    return "v4.0" if v4_live(date) else live_model(date)
+    return "v4.0" if v4_serves(date) else live_model(date)
 
 
 def _v4_artifact():
@@ -556,19 +574,8 @@ def build_grid(date, get_feature, fuel=None, power=None):
                                       for c in ("grass_share", "shrub_share", "night_thunder", "night_thunder_150")}
                     n_ok += 1
             payload["v4_shadow"] = {**info, "tiles_scored": n_ok}
-            if v4_live(date) and n_ok:  # v4.0 serves the map; the previous live values stay on the tile (rollback)
-                from ml.inference import risk_label
-                served = 0
-                for t in tiles.values():
-                    if "v4" in t and np.isfinite(t["v4"][1]):
-                        t["prev"] = [t["probability"], t["percentile"], t["risk_score"], t["label"]]
-                        t["probability"], t["percentile"] = t["v4"][0], t["v4"][1]
-                        t["risk_score"] = round(float(display_score(t["percentile"])), 4)
-                        t["label"] = risk_label(t["risk_score"])
-                        t.setdefault("inputs", {}).update(t["v4_inputs"])  # popups show v4.0's own inputs
-                        served += 1
-                payload["rollback"], payload["model"] = payload["model"], "v4.0"
-                payload["v4_shadow"]["tiles_served"] = served
+            if v4_serves(date) and n_ok:
+                serve_v4(tiles, payload)
     except Exception as e:
         logger.warning("v35 grid: v4 shadow scoring failed: %s", e)
         payload["v4_shadow"] = {"error": str(e)[:200]}
