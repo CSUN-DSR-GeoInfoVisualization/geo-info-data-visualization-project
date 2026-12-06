@@ -262,6 +262,37 @@ RESULT D.u West re-run 2026-12-06 09:30 PST: west.1s (dev.31 + OR/NV training ro
 stations; 271 border rows' daytime thunder changed) DISCARD: AUROC 0.8360 (west.1 0.8356), losses on AUROC, Brier, log
 loss, California level 0.731 of observed (west.1 0.734). The West pilot's conclusion stands on clean data.
 
+### D.y Does FireScope lose at 06:00 because it ignores the night? (2026-12-06 13:50-13:55 PST, DIAGNOSTIC)
+Diagnostics only (they swap in after-06:00 values to locate the gap; never a result). dev.31, windows 2018-20, 2021-23,
+2024-25 (Open-Meteo), 1,183 fires, Red Flag's own alarm budget; scripts v4/which_inputs.py, v4/night_swap.py.
+1. Ceiling: FireScope knowing the measured fire day catches 18.9 % vs Red Flag 18.7 % and FireScope at 06:00 16.7 %
+   (with the HRRR 2024-25 window: 19.0 vs 17.4 vs 15.9). Correction to the release note: better 06:00 information CAN
+   close the gap pooled; only 2018-20 alone stays below Red Flag even at the ceiling (22.5 vs 23.8).
+2. Which input carries it: one measured input swapped into the 06:00 rows: peak gust 16.7 -> 18.5 %; lowest RH 17.2;
+   overnight RH max 17.4; offshore push 16.8. The gap is the fire-day peak gust.
+3. The night: fire-day hours 00-05 Pacific from the most recent run instead of the day-ahead run: 16.5 % (no gain). Where
+   the 48 h peak gust falls for 2024-25 fires: day before 64, fire day 00-06 7, fire day 06-24 67. The night adds nothing
+   the model misses; overnight thunder is already in (dev.22+). The decisive part is the fire-day afternoon gust, known
+   at 06:00 only as a forecast.
+4. Forecast source: 2018-23 windows use JMA, which archives no gusts (wind speed stands in); in 2024-25 the HRRR
+   day-ahead (real gusts) already scores 13.0 % vs 11.6 % for Open-Meteo. NOAA's public HRRR archive (AWS,
+   noaa-hrrr-bdp-pds) has GUST forecasts for 2018-2023; the 00Z run (16-17 h Pacific the day before) covers the fire day.
+Next (to be pre-registered before scoring): HRRR day-ahead backfill for 2018-23 as the morning forecast source; the
+windows have been viewed before, so the verdict is a search result unless a fresh window is held out.
+
+### D.z PRE-REGISTERED 2026-12-06 14:00 PST (before any cache file exists): HRRR as the 06:00 forecast source
+Question: does a real gust forecast (NOAA HRRR, AWS open data `hrrrzarr`) close the 06:00 Red Flag gap found in D.y?
+Source and timing (known before 06:00 Pacific): the 06Z HRRR run, issued 22-23 h Pacific the evening before and
+published about 1 h later. Day-before hours from the day before's 06Z run, fire-day hours from the fire day's 06Z run
+(leads 1-25 h). Winds rotated from grid to earth axes. Cache in the morning_eval file shape (ml/hrrr_morning.py),
+`$B/morning_cache_h06`; forecast correction fitted once on all 2018-2025 cache rows (inputs only, no labels).
+Coverage: the archive starts 2018-07-13, so rows before 2018-07-14 (29 of 1,051 large fires in 2018-23) are not
+scored; Red Flag is scored on exactly the same rows.
+Model and rule: frozen dev.31, ml/v4_morning unchanged, windows "2018-20 H06", "2021-23 H06", "2024-25 H06".
+Primary verdict: ml/v4_morning_pooled over the three windows; win only if the 90 % CI of FireScope minus Red Flag is
+above 0. These years were viewed before (D.y and earlier), so even a win is a search result, not a fresh test;
+a fresh confirmation needs held-out years. Reported whatever the outcome, with each window separately.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
