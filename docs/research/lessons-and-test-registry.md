@@ -262,6 +262,20 @@ RESULT D.u West re-run 2026-12-06 09:30 PST: west.1s (dev.31 + OR/NV training ro
 stations; 271 border rows' daytime thunder changed) DISCARD: AUROC 0.8360 (west.1 0.8356), losses on AUROC, Brier, log
 loss, California level 0.731 of observed (west.1 0.734). The West pilot's conclusion stands on clean data.
 
+### D.w Weekly ingest gate, per state (2026-12-06, owner decision 11:3x PST)
+The weekly data-health gate rejected Oregon's first week (20 real pairs, 2025-11-16..29). Replay of 60 real past weeks
+per state, each judged against the other years (range failures only, blanks there are stored-history gaps):
+| Rule | real weeks rejected OR / NV / CA | injected faults caught (humidity /100, temp in K, wind x3.6, blank, stuck 0) |
+|---|---|---|
+| same month, 0.5-99.5 % (old) | 72 % / 68 % / 73 % | all |
+| own state, whole year, 0.1-99.9 %, bench_* skipped | 8 % / 0 % / 28 % | all |
+Cause: ~65 inputs each checked, any one failing rejects the week; and OR/NV history is built from fire-season fires, so
+it holds no wet-season weather. Humidity sources were added to the cross-source "real weather" rule (all four agreed on
+97 % RH); alone that hid a x100 fault in a wet week, so humidity also has hard 0-100 bounds. Adopted for all three states
+(scripts_local/ingest_health.py; replay scripts_local/gate_backtest.py). Result: Oregon week PASS, its 5 injected faults
+caught; California's saved 40 rows pass under both rules. Known limit: a source returning the wrong season (a date bug)
+is no longer caught by the season comparison; a slow 10 % drift is caught by neither rule.
+
 ### D.u State data mix-up, found and fixed 2026-12-06 08:20-08:30 PST
 What happened: the West pilot's Oregon (44) and Nevada (29) ASOS station files were written into California's
 thunder_night/ (12-05 15:27) and thunder_daily/ (12-05 18:16-18:33). Overnight thunder within 150 km of a California
