@@ -284,8 +284,8 @@ def build_v4(src_dir, out_path=OUT):
     S = ("USFS ERC", "USFS Burning Index", "100h fuel moisture", "1000h fuel moisture", "Fosberg FFWI", "Hot-Dry-Windy",
          "NWS Red Flag Warning")
     search = json.load(open(os.path.join(src_dir, "systems_dev.31.json")))
-    audit = json.load(open(os.path.join(src_dir, "systems_audit.dev31.json")))
-    morning = json.load(open(os.path.join(src_dir, "morning_pooled_dev.31.json")))
+    audit = json.load(open(os.path.join(src_dir, "systems_audit.dev31ca.json")))  # 2026-12-06 re-run, California-only stations
+    morning = json.load(open(os.path.join(src_dir, "morning_pooled_dev.31m1820.json")))  # + fresh 2018-20 window
     dev = pd.read_pickle(os.path.join(src_dir, "cache_dev.pkl"))
     aud = (dev["_grp"] == AUDIT).values
     yrs = T._pair_day(dev).dt.year
@@ -322,7 +322,7 @@ def build_v4(src_dir, out_path=OUT):
                 "open": [f"{k} {m}" for k in S for m in m5 if search[k][m][0] != "win"],
                 "fs": {m: search[S[0]][m][1] for m in m5},
                 "best_system_auroc": max(search[k]["AUROC"][2] for k in S)},
-        "red_flag": {"morning": (f"with the same number of alarms issued by 6 am (2021-23 and 2024-25 pooled, {morning['large fires']} large "
+        "red_flag": {"morning": (f"with the same number of alarms issued by 6 am (2018-20, 2021-23 and 2024-25 pooled, {morning['large fires']} large "
                                  f"fires), Red Flag Warnings caught {morning['Red Flag before 06:00 catches'] * 100:.1f} % and FireScope "
                                  f"{morning['FireScope morning-time catches'] * 100:.1f} % (90 % CI of the difference "
                                  f"{morning['FireScope minus Red Flag, 90 % CI'][0] * 100:+.1f} to "
@@ -331,7 +331,7 @@ def build_v4(src_dir, out_path=OUT):
                        "PR-AUC, precision at the riskiest 1 %, Brier skill, log loss); capture, CSI, Heidke and lift were not part "
                        "of that scoring, so they show as a dash. Red Flag Warnings are judged at morning time with the same number "
                        "of alarms."),
-        "inputs": old["inputs"] + new,
+        "inputs": [i for i in old["inputs"] if i["key"] not in {n["key"] for n in new}] + new,  # rebuild-safe: no duplicates
         "families": old.get("families", []),
         "family_correction": old.get("family_correction"),
         "weights_evidence": {**old.get("weights_evidence", {}),

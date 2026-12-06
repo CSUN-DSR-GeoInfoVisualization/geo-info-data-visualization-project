@@ -112,10 +112,18 @@ Hot-Dry-Windy, NWS Red Flag Warnings; AUROC, PR-AUC, precision at the riskiest 1
 - Held-out blocks (2001-2025 except 2008-2014, in 5-year blocks, 2,508 large fires): AUROC 0.846 against
   0.707 for the best official system; 33 of 35 comparisons won, with PR-AUC against the
   Burning Index and Fosberg statistical ties (FireScope's precision at the riskiest 1 % wins both).
-- The 2008–2014 block, scored once (388 large fires): **35 of 35 comparisons won**, AUROC 0.869.
-- NWS Red Flag Warnings before 6 AM, with the same number of alarms: with the same number of alarms issued by 6 am (2021-23 and 2024-25 pooled, 423 large fires), Red Flag Warnings caught 9.3 % and FireScope 10.0 % (90 % CI of the difference -1.9 to +4.7 points): a tie.
+- The 2008–2014 block, scored once (388 large fires): **35 of 35 comparisons won**, AUROC 0.870 (re-run on
+  2026-12-06 with California-only station data; see the data correction below).
+- NWS Red Flag Warnings before 6 AM, with the same number of alarms issued by 6 am (2018-20, 2021-23 and 2024-25
+  pooled, 1,186 large fires): Red Flag Warnings caught 17.4 % and FireScope 15.9 % (90 % CI of the difference -4.8 to
+  +1.8 points): a tie. On the fresh 2018-20 years alone it leans to Red Flag (23.9 % vs 20.6 %).
 
-**Open at release:** the Red Flag morning test is a tie, not a win; on 2008–2014 its probabilities ran about 25 %
+**Data correction (2026-12-06):** Oregon and Nevada thunder station files from the West pilot had been written into
+California's station folders on 2026-12-05. The audit, the live model and the live station list were redone with
+California stations only (the audit still wins 35 of 35; its PR-AUC fell from 0.0084 to 0.0058, still above every
+official system). Station data is now kept in one folder per state.
+
+**Open at release:** the Red Flag morning test is a tie, not a win, and leans to Red Flag on the fresh 2018-20 years; on 2008–2014 its probabilities ran about 25 %
 above the observed rate (the other blocks are close to 1.0); and the four new inputs have not yet had their own
 one-by-one removal test. The map logs v4.0's score next to each day's Red Flag record, so the morning test keeps
 running on new seasons. v3.18 still scores every tile and serves automatically if v4.0's scoring fails.
