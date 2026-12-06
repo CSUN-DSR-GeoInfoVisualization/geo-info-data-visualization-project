@@ -293,6 +293,13 @@ live station list 118 California stations.
 Still open: West pilot runs west.1-3 (all discarded) used the mixed folders; they are void until rebuilt with
 each state's own stations.
 
+Addendum 2026-12-06 11:20 PST: the West pilot's peak-gust file (west/x_gust.csv) had been filled from a combined
+CA+OR+NV station file; 22 of 3,538 West gust values (20 NV, 2 OR rows) came from California stations. Rebuilt per state
+(each row only its own state's stations): those 22 are now blank (no own-state station within 25 km / 300 m), every
+other value identical. The combined file is retired by rename (stations/asos_daily_ca_or_nv_MIXED_retired_1206.csv; no
+code reads it); the old gust file is west/x_gust_mixed_1205.csv. west/merged_west.csv still holds the 22 old values; it
+is rebuilt from x_gust.csv only if the West pilot is reopened (22 of 27,224 rows; the weekly gate's OR/NV history).
+
 ### D.v Fresh 06:00 window 2018-20, PRE-REGISTERED 2026-12-06 08:17 PST (before any 2018-20 morning number)
 Why: the 06:00 Red Flag test is a tie because it is small (423 large fires, 2021-25) and its windows were looked at 10
 times (lesson 23). JMA day-ahead forecasts for 2018-20 were downloaded 2026-11-30 (D23) but never scored by any
