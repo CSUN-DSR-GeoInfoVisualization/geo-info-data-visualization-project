@@ -230,6 +230,46 @@ one-time audit is 35 of 35. Open at shipping: the 2008-2014 level runs 25 % high
 keeps v4's per-tile columns next to the Red Flag record, so the prospective 06:00 test keeps running; v3.18's values stay
 on every tile (`prev`) and serve again if v4 scoring fails or live_from is removed.
 
+Ship-day failures (2026-12-06), both caught before v4.0 served a tile:
+1. The 07:21 grid (first with v4 values) never reached the database: dev.31's climatology had no south-high region
+   (no development controls there), those tiles got a NaN percentile, and the grid JSON was invalid for Postgres. The
+   save fails with a log warning only, so the grid lived in memory until the next restart. Fix: pooled "all"
+   climatology for regions without controls; a tile never stores a NaN v4 value; regression test over every region.
+2. The 07:49 build failed the swap ("'module' object is not callable"): build_grid's `from ml import v4_live` shadowed
+   the new date check of the same name, and the map stayed on v3.18 as designed. Fix: v35.v4_serves + v35.serve_v4,
+   unit-tested. Lesson: a new module-level helper must not share a name with a module imported inside the function
+   that calls it; the swap had no test until the failure.
+
+### D.u State data mix-up, found and fixed 2026-12-06 08:20-08:30 PST
+What happened: the West pilot's Oregon (44) and Nevada (29) ASOS station files were written into California's
+thunder_night/ (12-05 15:27) and thunder_daily/ (12-05 18:16-18:33). Overnight thunder within 150 km of a California
+tile then counted OR/NV stations. Found because neither dev.25 nor dev.31 reproduced its stored 06:00 scores
+(max relative difference 1.53 and 1.27); with a California-only station folder both reproduce EXACTLY (difference 0.0).
+Built on the mixed data: the one-time audit (12-05 22:14), the shipped artifact (fit 22:30) and the live overnight
+station list (180 stations: 118 CA, 39 OR, 23 NV). Not affected: every search result and the 06:00 Red Flag test
+(scored 11:30-12:34, before the mix); daytime thunder inputs (baked into cache_dev.pkl on 12-02; live list CA-only).
+Fix (owner 2026-12-06: "make each data for each state separately"): one folder per state. thunder_daily/ and
+thunder_night/ hold California only (161 each); OR/NV moved (not deleted) to thunder_{daily,night}_{or,nv}/. The fetch
+scripts take OUT and fetch one state's list per run (they used to add California's list to every run).
+Re-run on California-only data: audit.dev31ca AUROC 0.8698 (mixed run 0.8687), tie with the mixed run on all five
+measures, 35 of 35 vs the seven systems. Artifact refit (k 0.916 -> 0.924, outbreak-night constant 1.257 -> 1.424);
+live station list 118 California stations.
+Still open: West pilot runs west.1-3 (all discarded) used the mixed folders; they are void until rebuilt with
+each state's own stations.
+
+### D.v Fresh 06:00 window 2018-20, PRE-REGISTERED 2026-12-06 08:17 PST (before any 2018-20 morning number)
+Why: the 06:00 Red Flag test is a tie because it is small (423 large fires, 2021-25) and its windows were looked at 10
+times (lesson 23). JMA day-ahead forecasts for 2018-20 were downloaded 2026-11-30 (D23) but never scored by any
+candidate; 683 of 764 large fires already have a forecast, the last 383 cell-days are fetched on the paid key first.
+Window: 2018-20 rows outside the audit block, JMA day-ahead (as 2021-23: no gusts, wind speed stands in, the same
+forecast_correction_jma.json), Red Flag issued before 06:00 (rfw_prior), FireScope at Red Flag's own alarm share,
+event-clustered bootstrap, ml/v4_morning unchanged. Out of fold: each window's 5-year blocks are held out of training.
+Primary: the SHIPPED dev.31 (ml/v4_dev31, frozen), verdict on 2018-20 alone and pooled with 2021-23 + 2024-25 HRRR
+(ml/v4_morning_pooled). Win only if the lower 90 % bound is above 0.
+Secondary (comparison, cannot change what ships on its own): dev.25, rebuilt from dev.31's file and accepted only if it
+reproduces its stored 2021-23 morning scores exactly.
+No tuning on 2018-20: whatever it shows is recorded as the result.
+
 ### D.z One-time audit, 2026-12-05 22:25 PST (owner chose: audit dev.31 now; shadow-score Red Flag at 06:00)
 dev.31 trained on every search block, scored once on block 402 (2008-2014): AUROC 0.8687, predicted/observed 1.248.
 Against the seven official systems (each calibrated on the search blocks): **35 of 35 won**, every measure, including

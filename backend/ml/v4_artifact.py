@@ -26,7 +26,7 @@ def climatology(dev):
     """Per-region percentiles of out-of-fold predictions on no-large-fire rows, plus "all" (every such row) for live
     regions with no development controls (south-high, 2026-12-06: its NaN percentile broke the grid's DB save)."""
     p = np.load(f"{D}/runs_dev.31.npz")["p"]
-    pa = np.load(f"{D}/runs_audit.dev31.npz")["p"]
+    pa = np.load(f"{D}/runs_audit.dev31ca.npz")["p"]  # 2026-12-06: California-only station thunder (audit.dev31 had OR/NV mixed in)
     aud = (dev["_grp"] == AUDIT).values
     p[aud] = pa[aud]
     assert np.isfinite(p).all(), "every development row needs an out-of-fold prediction"
@@ -52,10 +52,9 @@ def main():
     art = {"model": model, "weights": json.load(open(f"{B}/event_weights_v0.json"))["weights"],
            "calib": json.load(open(f"{B}/v311c_calibration.json")), "climatology": clim, "meta": meta}
     joblib.dump(art, os.path.join(MODELS, "v4_dev31.pkl"), compress=3)
-    json.dump({"version": "v4.0-dev.31", "artifact": "v4_dev31.pkl", "since": str(dt.date.today()),
-               "note": "v4.0 shadow: scored beside the live model on every grid build, never shown; decides the 06:00 Red Flag "
-                       "equal-alarm-budget test prospectively (owner 2026-12-05)."},
-              open(os.path.join(MODELS, "v4_shadow.json"), "w"), indent=1)
+    sw = os.path.join(MODELS, "v4_shadow.json")  # a refit keeps the switch (live_from) and its notes
+    old = json.load(open(sw)) if os.path.exists(sw) else {"since": str(dt.date.today())}
+    json.dump({**old, "version": "v4.0-dev.31", "artifact": "v4_dev31.pkl", "refit": str(dt.date.today())}, open(sw, "w"), indent=1)
     print("artifact", meta, flush=True)
 
 
