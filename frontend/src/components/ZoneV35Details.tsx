@@ -88,7 +88,7 @@ function chance(p: number) {
 // includeBase: also list the 6 base inputs (only where no base block is shown above, e.g. the Research panel)
 export function ZoneV35Details({ zone, includeBase = false }: { zone: V35Zone; includeBase?: boolean }) {
   const [all, setAll] = useState(false);
-  if (!zone.model || !zone.model.startsWith("v3.") || zone.model === "v3.4") return null;
+  if (!zone.model || !/^v[34]\./.test(zone.model) || zone.model === "v3.4") return null;
   const rows = [
     ...INPUTS.filter(([k]) => !V39_ONLY.has(k) || typeof zone.inputs?.[k] === "number").map(([k, I, l, h, r]) => ({ k, I, l, h, r, v: zone.inputs?.[k] })),
     ...(includeBase ? BASE_INPUTS.filter(([k]) => typeof zone.features?.[k] === "number").map(([k, I, l, h, r]) => ({ k, I, l, h, r, v: zone.features?.[k] })) : []),
