@@ -211,6 +211,16 @@ candidate is an internal iteration. Earlier attempts, kept here as one record:
 | v4.0-dev.23 | day part weight BETA 3.0 -> 4.5 (06:00 top-alarm diagnosis) | discard (AUROC 0.83752) | the day part already carries the weather signal; more weight hurt ranking |
 | v4.0-dev.24 | lightning part + regional overnight thunder within 150 km (outbreak extent) | keep (AUROC 0.83965) | outbreak extent: 29 % of lightning large starts fall on 16 outbreak days; 150 km share separates them (AUROC 0.776, screened with 2023 excluded) |
 | v4.0-dev.25 | regional overnight thunder (150 km) also in the case-crossover day + growth parts | keep (AUROC 0.84241) | the outbreak signal reaches the whole score, not only the small lightning part; first top-1 % precision win |
+| v4.0-dev.26 | regional overnight thunder in the day part only (dev.25 day+growth cut PR-AUC below Burning Index) | tie (AUROC 0.84222) | day part only; 06:00 pooled 12.11 % (tie); BI PR-AUC still below |
+| v4.0-dev.27 | main model gets dry outbreak (150 km night thunder x KBDI/800) instead of raw night_thunder_150 (dev.25 cut PR-AUC below BI) | tie (AUROC 0.84196) | dry outbreak (night thunder x KBDI/800) in the case-crossover; 06:00 pooled WIN 13.14 % vs 9.27 % but BI PR-AUC 0.00105 < 0.00130 |
+| v4.0-dev.28 | dev.24 + own fitted level constant on outbreak nights (regional night thunder >= 0.5); main model untouched | discard (AUROC 0.84144) | own fitted level constant on outbreak nights (1.5-1.9x global per fold); 06:00 9.52 % vs 9.27 % tie; ALL six official systems won (BI PR-AUC 0.00140 > 0.00130) |
+| v4.0-dev.29 | dev.24 + fitted level constants for moderate (0.25-0.5) and strong (>=0.5) regional night thunder | discard (AUROC 0.84137) | moderate band fitted ~1.0-1.1x global: nothing to correct; results = dev.28 |
+| v4.0-dev.30 | dev.28 + regional night thunder in the case-crossover GROWTH part only (crew strain on outbreak days) | discard (AUROC 0.84228) | + regional night thunder in the growth part only; 06:00 9.81 % tie; six systems won |
+| v4.0-dev.31 | dev.30 + growth part weight 1.5 -> 2.0 | discard (AUROC 0.84625) | + growth weight 2.0; AUROC 0.8462; 06:00 10.02 % vs 9.27 % tie; six systems won (BI PR-AUC 0.00142): best finish-line candidate |
+| v4.0-dev.32 | dev.31 + growth weight 2.0 -> 2.5 (06:00 windows NOT looked at unless dev eval + systems beat dev.31) | discard (AUROC 0.84839) | growth weight 2.5: log-loss loss; 06:00 windows not looked at (10 looks already, lesson 23) |
+| v4.0-west.1 | dev.31 + OR/NV training rows (Option A, CA scored) | discard (AUROC 0.83564) | OR/NV FPA rows in training: level constant fitted on West too -> CA pred/obs 0.734; ranking also fell |
+| v4.0-west.2 | dev.31 + OR/NV training rows; rank references + level constants on CA training rows only (west.1 pred/obs 0.734) | discard (AUROC 0.84451) | rank references + level constants on CA rows only: ranking mostly back, pred/obs 0.888 |
+| v4.0-west.3 | west.2 + keep 30% of West fire events | discard (AUROC 0.84343) | keep 30 % of West fire events: no gain. West pilot conclusion: OR/NV rows do not help California |
 
 ### D.y 06:00 vs NWS Red Flag, 2026-12-05 (owner: the equal-alarm-budget test stays the criterion)
 Pooled evaluator ml/v4_morning_pooled.py (2021-23 + 2024-25 HRRR, each window at its own Red Flag alarm share,
@@ -231,6 +241,8 @@ catches); (2) FireScope already out-ranked Red Flag on full-ranking measures (wi
 (4) dev.25 still wins without 2023-08-15 (2021-23 FS 7.06 % vs RF 3.35 %; 2024-25 catches spread over 20 days).
 Caveat: five looks at these windows in one day (dev.22-25) make this a search result (lesson 23); it counts only after
 the audit block and the fresh 2026 window confirm it. Results: results/morning_pooled_dev.*.json.
+
+Update 2026-12-05 evening: dev.25/27 win Red Flag but lose Burning Index PR-AUC (raw regional thunder in the case-crossover lifts wet-thunder non-fire rows); dev.28-31 instead give outbreak nights their own fitted level constant and win all six official systems, with Red Flag at 06:00 a tie ahead on the point (dev.31: 10.02 % vs 9.27 %). The 06:00 windows have now been looked at 10 times; no more tuning on them. The audit block (2008-2014) has no day-ahead forecasts, so it can confirm the six systems but not the 06:00 Red Flag test.
 
 ### D.x Diagnosis 2026-12-03: what Burning Index and Fosberg catch that v4.0 (dev.11) misses
 Search folds (audit block excluded), 2,508 large-start fires. Of Burning Index's top-5 % fires (233), 45 are ranked below

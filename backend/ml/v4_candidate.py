@@ -24,12 +24,12 @@ from ml.measure_audit import population_rows, real_rate_weights  # noqa: E402
 DROP = ("road_m", "air_temp_encoded", "temp_anom", "vpd_max_event")  # v3.10 road + v3.16 heat family
 EXTRA = [("years_since_fire", 0), ("rh_max_overnight", -1), ("wet_pct", 0), ("tree_stress", 0),
          ("grass_share", 0), ("shrub_share", 0),  # v3.9 four + F1 fuel type
-         ("night_thunder_150", 1)]  # dev.25: regional overnight thunder also in the main model's day + growth parts
+         ("night_thunder_150", 1)]  # dev.30: outbreak extent in the GROWTH part only (many starts at once strain crews)
 PARTS = {"years_since_fire": ("place", "growth"), "rh_max_overnight": ("place", "day", "growth"),
          "wet_pct": ("place", "growth"), "tree_stress": ("place", "growth"),
          "grass_share": ("place", "day", "growth"), "shrub_share": ("place", "day", "growth"),  # dev.8 (= dev.6 re-run clean)
-         "night_thunder_150": ("day", "growth")}  # dev.25: a day-level signal (outbreak extent), not a place trait
-GROWTH_W = 1.5  # dev.11: weight of log(growth) in the case-crossover score (v3.9 used 1): top-rank precision (PR-AUC ties vs BI, Fosberg)
+         "night_thunder_150": ("growth",)}  # dev.30 (dev.25 day+growth and dev.26 day-only cut PR-AUC below BI)
+GROWTH_W = 2.0  # dev.31 (dev.30 + growth weight 2.0: outbreak growth signal). dev.11 was 1.5: weight of log(growth) in the case-crossover score (v3.9 used 1): top-rank precision (PR-AUC ties vs BI, Fosberg)
 BLEND_W = 0.75  # dev.9 (= dev.4 re-run clean on dev.8)
 # dev.22 (2026-12-05): overnight thunder, known before 06:00 (ml/night_lightning.station_night: share of thunder-capable
 # ASOS stations within 50 km reporting thunder in the 24 h ending 12:00 UTC, 2001+). Lesson 21 had moved every lightning
@@ -55,7 +55,7 @@ def with_night(rows):
 
 class Model:
     def __init__(self, dev, b):
-        dev, b = with_night(dev), with_night(b)  # dev.25: the main model needs night_thunder_150 too
+        dev, b = with_night(dev), with_night(b)  # dev.30: the growth part needs night_thunder_150
         cols = [c for c in T.COLS if c not in DROP] + [c for c, _ in EXTRA]
         cst = [k for c, k in zip(T.COLS, T.CST) if c not in DROP] + [k for _, k in EXTRA]
         v39.PARTS = PARTS
@@ -78,6 +78,13 @@ class Model:
         pop = population_rows(dev["control_type"].fillna("").values)
         wr = real_rate_weights(y[pop], w[pop], None)  # dev.2 exactly: one real rate (per-year here lost ranking: dev.7)
         self.k = float(np.average(y[pop], weights=wr) / np.average(p[pop], weights=wr))
+        # dev.28 (2026-12-05): outbreak nights (regional overnight thunder share >= 0.5) get their own level constant,
+        # fitted the same way on the same training rows. dev.25/27 put the outbreak signal in the main model and won
+        # Red Flag at 06:00 but cut weighted PR-AUC 0.00139 -> 0.00105 (below Burning Index); this leaves the ranking of
+        # ordinary days untouched. Needs >= 20 training large fires on outbreak nights, else the global constant.
+        ob = _band(dev)[pop] == 2  # dev.29's moderate band fitted ~1.0-1.1x the global constant: dropped
+        yo, po, wo = y[pop][ob], p[pop][ob], wr[ob]
+        self.k_out = float(np.average(yo, weights=wo) / np.average(po, weights=wo)) if yo.sum() >= 20 else self.k
         self.cols = cols
 
     def _p37(self, rows):
@@ -88,10 +95,16 @@ class Model:
         s = self.cc.raw(rows[[c for c in self.cc.cols]].values)
         q = np.clip(np.searchsorted(self.ref_s, s) / len(self.ref_s), 0, 1)
         pm = BLEND_W * np.quantile(self.ref_p37, q) + (1 - BLEND_W) * self._p37(rows)
-        return 1 - (1 - pm) * (1 - self.light(rows))
+        return 1 - (1 - pm) * (1 - self.light(with_night(rows)))
 
     def predict(self, rows):
-        return self._combine(rows) * self.k
+        return self._combine(rows) * np.where(_band(rows) == 2, self.k_out, self.k)
+
+
+def _band(rows):
+    """0 ordinary, 1 moderate (regional overnight thunder share 0.25-0.5), 2 outbreak (>= 0.5)."""
+    v = np.nan_to_num(with_night(rows)["night_thunder_150"].values.astype(float))
+    return np.where(v >= 0.5, 2, np.where(v >= 0.25, 1, 0))
 
 
 assert any(c == "own_dry_thunder" for c, _ in LIGHT), "lightning part must include the dry-thunder inputs"
