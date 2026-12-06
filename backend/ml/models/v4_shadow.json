@@ -2,5 +2,6 @@
  "version": "v4.0-dev.31",
  "artifact": "v4_dev31.pkl",
  "since": "2026-12-05",
- "note": "v4.0 shadow: scored beside the live model on every grid build, never shown; decides the 06:00 Red Flag equal-alarm-budget test prospectively (owner 2026-12-05)."
+ "note": "v4.0 serves the map from live_from (owner 2026-12-06: 'ship v4 to live prod'); v3.18 still scores first and stays on each tile as 'prev', so a failed v4 scoring keeps v3.18 on the map. Remove live_from to roll back. Shipped with Red Flag at 06:00 a tie (10.02% vs 9.27% equal budget), not the win the 2026-12-02 finish line required; the per-tile v4 columns keep the prospective 06:00 test running.",
+ "live_from": "2026-12-06"
 }

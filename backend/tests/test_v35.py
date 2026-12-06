@@ -133,7 +133,10 @@ def test_what_if_route_validates_and_scores(client):
     from ml import v35
     r = client.get("/api/research/what-if/inputs")
     # every input of the model serving the map: 28 for v3.9 (live switch), 24 for the v3.7 artifact
-    if v35.live_model(dt.date.today()) in v35.CASE_CROSSOVER:
+    if v35.v4_live(dt.date.today()):  # v4.0: its inputs that have a slider
+        m = v35._v4_artifact()["model"]
+        expect = len({k for k, *_ in v35.WHAT_IF_INPUTS} & (set(m.cc.cols) | set(m.light.cols)))
+    elif v35.live_model(dt.date.today()) in v35.CASE_CROSSOVER:
         from ml import v39
         a39 = v39.load()
         expect = len(set(a39["model"].cols) - set(a39["meta"].get("dropped_inputs") or [])
@@ -152,7 +155,7 @@ def test_what_if_inputs_names_the_live_model(client):
     # the label follows the model serving the map (live switch: v3.9), not the A x B artifact's own v3.7 meta
     import datetime as dt
     from ml import v35
-    expect = v35.live_model(dt.date.today()) or v35.load()["meta"].get("version")
+    expect = v35.serving_model(dt.date.today()) or v35.load()["meta"].get("version")
     assert client.get("/api/research/what-if/inputs").get_json()["model"] == expect
     if expect == "v3.9":
         assert v35.load()["meta"].get("version") != "v3.9"  # the old label was the artifact's, which is why it was wrong
@@ -335,7 +338,7 @@ def test_v315_lightning_risk_raises_what_if_risk():
     base = {"rh_min_event": 12, "kbdi": 500, "fm1000": 8, "elevation": 1500, "evi": 0.2}
     lo = v35.what_if(39.5, {**base, "lightning_risk": 0.0})
     hi = v35.what_if(39.5, {**base, "lightning_risk": 0.9})
-    assert hi["probability"] >= lo["probability"] and hi["model"] == v35.live_model(dt.date.today())
+    assert hi["probability"] >= lo["probability"] and hi["model"] == v35.serving_model(dt.date.today())
     assert any(m["key"] == "lightning_risk" and m["direction"] == 1 for m in v35.what_if_meta())
 
 
@@ -421,3 +424,18 @@ def test_live_station_night_window_and_rules(monkeypatch, tmp_path):
     out = N.live_station_night(pd.DataFrame({"lat": [37.05, 30.0], "lon": [-120.0, -120.0]}), "2026-07-02")
     import numpy as np
     assert out[50.0][0] == 0.5 and np.isnan(out[50.0][1])  # AAA thunder, BBB quiet (late TS excluded), CCC too few
+
+
+def test_v4_live_switch(tmp_path, monkeypatch):
+    """v4.0 serves from the switch's live_from date; no date (or no file) keeps the previous live model."""
+    import datetime as dt
+    import json
+    from ml import v35
+    sw = tmp_path / "v4_shadow.json"
+    monkeypatch.setattr(v35, "V4_SWITCH", str(sw))
+    assert not v35.v4_live(dt.date(2026, 12, 6))
+    sw.write_text(json.dumps({"artifact": "v4_dev31.pkl"}))
+    assert not v35.v4_live(dt.date(2026, 12, 6))
+    sw.write_text(json.dumps({"artifact": "v4_dev31.pkl", "live_from": "2026-12-06"}))
+    assert v35.v4_live(dt.date(2026, 12, 6)) and not v35.v4_live(dt.date(2026, 12, 5))
+    assert v35.serving_model(dt.date(2026, 12, 6)) == "v4.0"

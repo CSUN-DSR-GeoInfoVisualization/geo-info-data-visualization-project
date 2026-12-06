@@ -170,7 +170,12 @@ def what_if_meta():
     """Slider metadata for the live artifact: only inputs the model uses, with its direction rule
     (+1 risk never falls as the input rises, -1 never rises, 0 free)."""
     from ml import train_ab as T
-    if live_model(dt.date.today()) in CASE_CROSSOVER:
+    if v4_live(dt.date.today()):
+        from ml import v4_dev31
+        m = _v4_artifact()["model"]
+        cols = set(m.cc.cols) | set(m.light.cols)
+        extra = {**dict(v4_dev31.EXTRA), "lightning_risk": 1, "spc_dry_thunder": 1, "own_dry_thunder": 1}
+    elif live_model(dt.date.today()) in CASE_CROSSOVER:
         from ml import v39
         a39 = v39.load()
         cols = set(a39["model"].cols) - set(a39["meta"].get("dropped_inputs") or [])  # v3.10: no road_m slider
@@ -223,6 +228,21 @@ def what_if(lat, inputs, date=None):
     art = load()
     comb = art["model"]
     day = str(date or dt.date.today())
+    if v4_live(day):  # v4.0 serves the map: same artifact, region climatology and display mapping as build_grid
+        from ml import v4_dev31
+        a4 = _v4_artifact()
+        m = a4["model"]
+        need = set(m.cc.cols) | set(m.light.cols) | set(m.m37.cols)
+        # lon 0.0 is outside California, so this key never collides with a map tile's overnight-thunder entry
+        row = pd.DataFrame([{**{c: inputs.get(c, np.nan) for c in need}, "lat": float(lat), "lon": 0.0, "acq_date": day}])
+        row["elevation"] = pd.to_numeric(row.get("elevation"), errors="coerce").fillna(0.0)
+        v4_dev31._NIGHT[(round(float(lat), 4), 0.0, day)] = (inputs.get("night_thunder", np.nan), inputs.get("night_thunder_150", np.nan))
+        p = float(np.asarray(m.predict(row), float)[0])
+        region = gates.region_of(row["lat"].values, row["elevation"].values)[0]
+        pct = float(np.interp(p, a4["climatology"][region], np.arange(101))) if region in a4["climatology"] else float("nan")
+        disp = display_score(pct) if np.isfinite(pct) else 0.0
+        return {"probability": float(f"{p:.4g}"), "percentile": round(pct, 1), "risk_score": round(disp, 4),
+                "label": risk_label(disp), "region": str(region), "model": "v4.0"}
     live = live_model(dt.date.fromisoformat(day))
     if live in CASE_CROSSOVER:  # the map's model: v3.9/v3.10 blend and percentiles
         from ml import v39
@@ -411,6 +431,31 @@ def live_model(date):
     return None
 
 
+V4_SWITCH = os.path.join(_MODELS, "v4_shadow.json")
+_V4 = {}
+
+
+def v4_live(date):
+    """v4.0 serves the map from the 'live_from' date in v4_shadow.json (owner 2026-12-06). v3.18 (live_model) still
+    scores first and stays on each tile, so a failed v4 scoring keeps v3.18 on the map. Removing live_from rolls back."""
+    try:
+        return str(date) >= json.load(open(V4_SWITCH)).get("live_from", "9999")
+    except (OSError, ValueError):
+        return False
+
+
+def serving_model(date):
+    """The model name the map shows on `date`."""
+    return "v4.0" if v4_live(date) else live_model(date)
+
+
+def _v4_artifact():
+    if "a" not in _V4:
+        import joblib
+        _V4["a"] = joblib.load(os.path.join(_MODELS, json.load(open(V4_SWITCH))["artifact"]))
+    return _V4["a"]
+
+
 def build_grid(date, get_feature, fuel=None, power=None):
     """Score every tile -> (JSON-able payload for the endpoint cache, fuel cache for the day)."""
     PROGRESS.clear()
@@ -504,6 +549,18 @@ def build_grid(date, get_feature, fuel=None, power=None):
                                "" if not np.isfinite(nt) else round(float(nt), 3)]
                     n_ok += 1
             payload["v4_shadow"] = {**info, "tiles_scored": n_ok}
+            if v4_live(date) and n_ok:  # v4.0 serves the map; the previous live values stay on the tile (rollback)
+                from ml.inference import risk_label
+                served = 0
+                for t in tiles.values():
+                    if "v4" in t and np.isfinite(t["v4"][1]):
+                        t["prev"] = [t["probability"], t["percentile"], t["risk_score"], t["label"]]
+                        t["probability"], t["percentile"] = t["v4"][0], t["v4"][1]
+                        t["risk_score"] = round(float(display_score(t["percentile"])), 4)
+                        t["label"] = risk_label(t["risk_score"])
+                        served += 1
+                payload["rollback"], payload["model"] = payload["model"], "v4.0"
+                payload["v4_shadow"]["tiles_served"] = served
     except Exception as e:
         logger.warning("v35 grid: v4 shadow scoring failed: %s", e)
         payload["v4_shadow"] = {"error": str(e)[:200]}
