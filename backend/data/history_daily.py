@@ -105,6 +105,9 @@ def update_rfw(rfw_dir, year=None, days_back=21, state="CA"):
     """Fetch this year's Red Flag Warnings for one state and merge the ones issued in the last `days_back` days, or not yet
     merged, into that state's per-tile archive (one folder per state since 2026-12-06: rfw/ is California, rfw_or/,
     rfw_nv/)."""
+    from ml import iem_gate
+    if iem_gate.stopped():  # IEM stopped (2026-12-06): the NWS API, which keeps about the last 6 days of alerts
+        return update_rfw_nws(rfw_dir, state)
     year = year or dt.date.today().year
     state_f = os.path.join(rfw_dir, "_daily_state.json")  # not a tile name: data.history_layers skips it
     seen = json.load(open(state_f)) if os.path.exists(state_f) else {}
@@ -128,6 +131,54 @@ def update_rfw(rfw_dir, year=None, days_back=21, state="CA"):
     json.dump(seen, open(state_f, "w"))
     print(f"rfw {year}: {len(evs)} warnings this year, {len(new)} zone records merged, {changed} tile files changed, "
           f"unmapped zones: {unmapped or 'none'}", flush=True)
+    return unmapped
+
+
+NWS_ALERTS = "https://api.weather.gov/alerts"
+
+
+def _vtec_time(s):
+    return None if s.startswith("000000") else dt.datetime.strptime(s, "%y%m%dT%H%MZ").strftime("%Y-%m-%dT%H:%M:00Z")
+
+
+def nws_records(features):
+    """NWS alert features -> Red Flag zone records in IEM's shape ({issue, expire, ugc}, issue = the warning's VTEC
+    start), so IEM's own records replace these (same zone + issue minute) once IEM is back. Per warning (office + ETN)
+    and zone: start from the first product that states one, end from the last product (a cancel or upgrade ends it at
+    its send time). A warning whose start NWS no longer holds (issued > ~6 days ago) is left for IEM."""
+    prods = {}
+    for ft in features:
+        p = ft["properties"]
+        for v in (p.get("parameters") or {}).get("VTEC", []):
+            x = v.strip("/").split(".")
+            if len(x) == 7 and x[3:5] == ["FW", "W"]:
+                b, e = x[6].split("-")
+                for ugc in (p.get("geocode") or {}).get("UGC", []):
+                    prods.setdefault((x[2], x[5], ugc), []).append((p["sent"], x[1], _vtec_time(b), _vtec_time(e)))
+    out = []
+    for (_, _, ugc), ps in prods.items():
+        ps.sort()
+        start = next((b for _, _, b, _ in ps if b), None)
+        sent, act, _, end = ps[-1]
+        if act in ("CAN", "UPG"):
+            end = dt.datetime.fromisoformat(sent).astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:00Z")
+        if start and end:
+            out.append({"issue": start, "expire": end, "ugc": ugc})
+    return out
+
+
+def update_rfw_nws(rfw_dir, state="CA"):
+    """Fallback for update_rfw while IEM is stopped: this state's Red Flag Warnings from the NWS API (last ~6 days)."""
+    feats, url, params = [], NWS_ALERTS, {"event": "Red Flag Warning", "area": state, "limit": 500,
+                                           "start": (dt.datetime.utcnow() - dt.timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    while url:
+        js = _get(url, params)
+        feats += js.get("features", [])
+        url, params = (js.get("pagination") or {}).get("next"), None
+    new = nws_records(feats)
+    changed, unmapped = merge_events(rfw_dir, new, zone_tiles(rfw_dir))
+    print(f"rfw (NWS API, IEM stopped) {state}: {len(feats)} alert products, {len(new)} zone records merged, "
+          f"{changed} tile files changed, unmapped zones: {unmapped or 'none'}", flush=True)
     return unmapped
 
 

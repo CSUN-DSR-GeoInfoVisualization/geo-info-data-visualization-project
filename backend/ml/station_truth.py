@@ -154,13 +154,27 @@ def main():
     w = csv.DictWriter(f, fieldnames=COLS)
     if new:
         w.writeheader()
-    for s in stations():
+    from ml import iem_gate
+    noaa = a.refresh and iem_gate.stopped()  # IEM stopped (2026-12-06): NOAA GHCN-hourly, the same METARs, ~4 days behind
+    if noaa:
+        print(f"IEM stopped ({noaa[1]}); refreshing from NOAA GHCN-hourly, complete days only", flush=True)
+        with open(a.out, newline="") as g:  # the station list we already hold (the IEM network list is IEM too)
+            known = {r["station"]: r for r in csv.DictReader(g)}
+        sts = [{**{k: r[k] for k in ("station", "lat", "lon", "elevation", "county", "wfo")}, "begin": this_year, "end": this_year}
+               for r in known.values()]
+    for s in (sts if noaa else stations()):
         for year in range(max(a.start, int(s["begin"])), min(a.end, int(s["end"])) + 1):
             fresh = a.refresh and str(year) == this_year
             if (s["station"], str(year)) in done and not fresh:
                 continue
             try:
-                days = daily(fetch_year(s["station"], year, dt.date.today() - dt.timedelta(days=14) if fresh else None))
+                since = dt.date.today() - dt.timedelta(days=14) if fresh else None
+                if noaa:
+                    from ml import ghcnh
+                    hourly = ghcnh.rows(s["station"], year, since)
+                    days = {d: r for d, r in daily(hourly).items() if d in ghcnh.complete_days(hourly)}
+                else:
+                    days = daily(fetch_year(s["station"], year, since))
             except Exception as e:
                 print(f"{s['station']} {year} failed: {e}", file=sys.stderr, flush=True)
                 continue
