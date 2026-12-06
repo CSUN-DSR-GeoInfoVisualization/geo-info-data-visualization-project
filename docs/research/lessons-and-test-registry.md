@@ -307,6 +307,25 @@ is a weaker signal than HRRR's gust. 2018-20 stays below Red Flag even at end of
 that window's gap is not a forecast problem. Next lever (to be pre-registered): HRRR gusts as a training input
 (2018-07 on), and the 2018-20 fires Red Flag catches that FireScope misses.
 
+### D.aa PRE-REGISTERED 2026-12-06 14:48 PST (before scoring): dev.34 = dev.31 + HRRR lightning threat
+Input: hrrr_ltng = the fire day's maximum HRRR LTNG (lightning threat, entire atmosphere) from the fire day's 06Z run
+(same run as D.z, known before 06:00 Pacific; ml/hrrr_morning ltng). Lightning part only, rising (+1). Blank before
+2018-07-14 and where the archive has no run (the lightning part's gradient boosting handles blanks). One source only
+(HRRR); a second source is required before any release (rule: >= 2 sources).
+Scoring, in this order, nothing changed after a number is seen: ml.v4_eval --tag dev.34 (search folds, verdicts vs
+dev.31), ml.v4_systems --tag dev.34 (seven official systems), ml.v4_morning on the three H06 windows, then
+ml.v4_morning_pooled over them. KEEP only if: no new loss vs dev.31 in v4_eval, no new loss vs any official system,
+AND the pooled 06:00 CI vs Red Flag is above 0. Search result either way (windows viewed before).
+
+**D.aa result (2026-12-06 14:58 PST): DISCARD.** v4_eval vs dev.31: AUROC win (0.8442), PR-AUC tie, precision at the top
+1 % LOSS, Brier tie, log loss LOSS. Official systems 33 of 35 (unchanged). 06:00 pooled over the H06 windows: Red Flag
+17.4 % vs FireScope 17.2 % (CI -3.1 .. +3.5), tie; 2021-23 H06 win (13.5 vs 7.8 %); 2018-20 H06 unchanged (20.9 vs 24.2 %).
+Why it could not help 2018-20: the input exists only from 2018-07, and the block holding 2018-2020 is held out when that
+window is scored, so the model never trains on an outbreak with HRRR lightning in it (Aug 2020 is THE outbreak).
+A learned HRRR input cannot fix that window. What can: an outbreak signal that borrows 25 years of experience, e.g.
+dev.28's outbreak level constant (fitted on station-thunder outbreak nights 2001-2025) applied when HRRR forecasts an
+outbreak, with the forecast-outbreak rule fixed before scoring.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
