@@ -35,6 +35,17 @@ def main(tag, desc, module):
         # FIRE's year (pair_year // 5; a 2004 control of a 2005 fire is block 401), as California (100 % match)
         assert (t["_grp"].values == T._pair_day(t).dt.year.values // 5).all(), "West blocks must be pair_year // 5"
     cand = importlib.import_module(module)
+    if hasattr(cand, "with_night"):  # 2026-12-06: West rows' overnight thunder from their own state's stations only
+        import ml.night_lightning as NL
+        from ml.v4_west_cache import FOLDERS, state_of
+        ca_dir = NL.NIGHT_DIR
+        for t in (wd, wb):
+            st = state_of(t)
+            for s in ("or", "nv"):
+                if (st == s).any():
+                    NL.NIGHT_DIR = FOLDERS["night"][s]
+                    cand.with_night(t[st == s])  # fills the candidate's memo; California rows fill later from ca_dir
+        NL.NIGHT_DIR = ca_dir
     t0, p = time.time(), np.full(len(dev), np.nan)
     for g in sorted(set(dev["_grp"].unique()) - {AUDIT}):
         out = {g, AUDIT}

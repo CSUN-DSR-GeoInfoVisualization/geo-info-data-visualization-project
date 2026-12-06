@@ -240,6 +240,28 @@ Ship-day failures (2026-12-06), both caught before v4.0 served a tile:
    unit-tested. Lesson: a new module-level helper must not share a name with a module imported inside the function
    that calls it; the swap had no test until the failure.
 
+### D.t Red Flag Warning as an input (dev.33), PRE-REGISTERED 2026-12-06 09:26 PST (before any dev.33 number)
+Owner 2026-12-06: "yes run the red flag input test". Why: on the fresh 2018-20 years even FireScope's end-of-day score
+(22.6 %) stays below Red Flag's 06:00 warnings (23.9 %), so the ranking of the very top days is the gap.
+Candidate ml/v4_dev33.py = dev.31 + rfw_prior (warning covering the tile issued before 06:00 Pacific on the scored day,
+ml.rfw_gap.rfw_prior, blank before 2006), case-crossover DAY part only, rising. Nothing else changes; no tuning after.
+Judged, in order: (1) search folds vs best (dev.31) with ml/v4_eval head_to_head, KEEP = no loss + one win; (2) the seven
+systems on the search folds (ml/v4_systems); (3) 06:00 Red Flag at Red Flag's own alarm budget, pooled 2018-20 + 2021-23
++ 2024-25 HRRR (ml/v4_morning_pooled), win only if the lower 90 % bound is above 0. The audit block 402 is not used.
+Read (3) as "FireScope with the warning vs the warning alone". 2018-20 has been looked at once (D.v).
+Shipping is the owner's call even if it wins (it uses the system FireScope is judged against).
+
+RESULT D.t 2026-12-06 09:52 PST: dev.33 DISCARD. Search folds vs dev.31: AUROC 0.8429 tie, PR-AUC/Brier/log loss tie,
+precision at the riskiest 1 % LOSS. Systems 33 of 35 (Burning Index and Fosberg PR-AUC ties, as dev.31). 06:00 Red Flag
+pooled (1,183 large fires): FireScope 16.8 % vs Red Flag 17.4 %, CI -3.5 to +2.9, TIE (dev.31: 15.9 %). 2018-20 alone
+21.5 % vs 23.8 %. Knowing the morning's warnings narrows the gap by about one point but does not beat the warnings,
+and costs top-1 % precision. Not adopted. (The leakage gate's "rfw*" ban was lifted for rfw_prior only, inside
+ml/v4_dev33.py, the ml/rfw_gap.py pattern.)
+
+RESULT D.u West re-run 2026-12-06 09:30 PST: west.1s (dev.31 + OR/NV training rows, each row on its own state's
+stations; 271 border rows' daytime thunder changed) DISCARD: AUROC 0.8360 (west.1 0.8356), losses on AUROC, Brier, log
+loss, California level 0.731 of observed (west.1 0.734). The West pilot's conclusion stands on clean data.
+
 ### D.u State data mix-up, found and fixed 2026-12-06 08:20-08:30 PST
 What happened: the West pilot's Oregon (44) and Nevada (29) ASOS station files were written into California's
 thunder_night/ (12-05 15:27) and thunder_daily/ (12-05 18:16-18:33). Overnight thunder within 150 km of a California

@@ -4,7 +4,8 @@ shared code changes. Known difference: no West IDS mortality file, so tree_stres
 
   FS_LOCKED_YEARS=2026 PYTHONPATH=. python -m ml.v4_west_cache   -> v4/cache_west_{dev,growth}.pkl
 Needs (west/): pilot_rows.csv, x_danger/bench/human/veg/rfw/rhmax/wetseason/lcms.csv, x_fuel_type_west.csv,
-x_fuel_evc_west.csv; spc_daily_west/; OR/NV stations in thunder_daily/ and thunder_night/; perimeter_cache_west/.
+x_fuel_evc_west.csv; spc_daily_west/; station thunder per state in thunder_{daily,night}_{or,nv}/ (2026-12-06: each row
+uses only its own state's stations; California's folders are never read for West rows); perimeter_cache_west/.
 """
 import os
 import subprocess
@@ -13,9 +14,31 @@ import sys
 os.environ.setdefault("FS_LOCKED_YEARS", "2026")
 os.environ["V318F"] = "1"
 
+import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 B = "/home/cohedo/firescope_backfill"
+FOLDERS = {"daily": {s: f"{B}/thunder_daily_{s}" for s in ("or", "nv")}, "night": {s: f"{B}/thunder_night_{s}" for s in ("or", "nv")}}
+
+
+def state_of(rows):
+    """West pilot rows are Oregon or Nevada fires; their border is the 42nd parallel. A few Oregon-reported fires sit just
+    south of it inside California (41.99x N, west of -120 E, where Nevada never reaches), so those count as Oregon."""
+    lat, lon = rows["lat"].astype(float).values, rows["lon"].astype(float).values
+    return np.where((lat >= 42.0) | ((lat >= 41.9) & (lon < -120.0)), "or", "nv")
+
+
+def by_state(fn, folders, set_dir):
+    """fn(rows, **kw) run once per state with that state's station folder (set_dir(folder) points the reader at it)."""
+    def run(rows, **kw):
+        out, st = np.full(len(rows), np.nan), state_of(rows)
+        for s in ("or", "nv"):
+            m = st == s
+            if m.any():
+                set_dir(folders[s])
+                out[m] = fn(rows[m], **kw)
+        return out
+    return run
 W = f"{B}/west"
 OUT = f"{B}/v4"
 
@@ -72,6 +95,11 @@ def main():
     data, growth = merged()
     d = west_dir()
     thunder_risk.SPC = f"{B}/spc_daily_west"
+    from ml import thunder
+    def _day_dir(folder):
+        thunder.DIR = folder
+        thunder._T.pop("t", None)
+    thunder.station_thunder = by_state(thunder.station_thunder, FOLDERS["daily"], _day_dir)  # before features(): prior_thunder per state
     v311c_trial.features(data, f"{d}/x_v311c_merged.csv")
     v39.B, v312_check.B, V.B = d, d, d  # V.B: add_dry reads x_v311c_merged.csv (own_dry_thunder) from it
     V._FK = fuel_map()

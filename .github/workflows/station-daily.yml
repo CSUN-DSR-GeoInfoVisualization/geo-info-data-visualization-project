@@ -55,28 +55,34 @@ jobs:
           dates=$(echo $dates | tr ' ' '\n' | sort | tr '\n' ' ')   # oldest first: FEMS drops the oldest day first
           nets="${{ github.event.inputs.networks }}"
           fail=0
+          # one file per state (2026-12-06): stations_<day> is California, stations_or_<day> / stations_nv_<day> the
+          # other states we hold data for. A manual run with explicit networks (e.g. a RAWS catch-up) is California only.
+          states="ca or nv"; [ -n "$nets" ] && states="ca"
           for d in $dates; do
-            (cd backend && PYTHONPATH=. python -W ignore -m ml.station_daily --date "$d" ${nets:+--networks "$nets"} --out "../stations_$d.csv") || { echo "::error::station fetch failed for $d"; fail=1; continue; }
-            gzip -f "stations_$d.csv"
+           for st in $states; do
+            if [ "$st" = ca ]; then f="stations_$d"; n="$nets"; else S=$(echo $st | tr a-z A-Z); f="stations_${st}_$d"; n="${S}_ASOS,${S}_RWIS,${S}_DCP,${S}_COOP"; fi
+            (cd backend && PYTHONPATH=. python -W ignore -m ml.station_daily --date "$d" ${n:+--networks "$n"} --out "../$f.csv") || { echo "::error::station fetch failed for $st $d"; fail=1; continue; }
+            gzip -f "$f.csv"
             tag="stations-${d:0:7}"
             gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --prerelease --title "Station truth ${d:0:7}" \
               --notes "Daily California station observations (IEM ASOS, RWIS, HADS, COOP; USFS FEMS RAWS) in FireScope's daily definitions (D13b)."
             # never lose data: merge with any existing file for the day, keeping for each network the
             # version with more stations (a re-fetch after FEMS's 14-day window must not drop RAWS)
-            if gh release download "$tag" -p "stations_$d.csv.gz" -O old.csv.gz --clobber 2>/dev/null; then
-              python3 - "$d" <<'PY'
+            if gh release download "$tag" -p "$f.csv.gz" -O old.csv.gz --clobber 2>/dev/null; then
+              python3 - "$f" <<'PY'
           import sys, pandas as pd
-          d = sys.argv[1]
-          new, old = pd.read_csv(f"stations_{d}.csv.gz"), pd.read_csv("old.csv.gz")
+          f = sys.argv[1]
+          new, old = pd.read_csv(f"{f}.csv.gz"), pd.read_csv("old.csv.gz")
           keep = []
           for net in sorted(set(new.network) | set(old.network)):
               a, b = new[new.network == net], old[old.network == net]
               keep.append(a if len(a) >= len(b) else b)
               print(net, "new", len(a), "old", len(b), "->", "new" if len(a) >= len(b) else "old")
-          pd.concat(keep).to_csv(f"stations_{d}.csv.gz", index=False)
+          pd.concat(keep).to_csv(f"{f}.csv.gz", index=False)
           PY
             fi
-            gh release upload "$tag" "stations_$d.csv.gz" --clobber
-            echo "archived stations_$d.csv.gz to $tag"
+            gh release upload "$tag" "$f.csv.gz" --clobber
+            echo "archived $f.csv.gz to $tag"
+           done
           done
           exit $fail

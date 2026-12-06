@@ -24,7 +24,19 @@ import time
 import requests
 
 SP_ARCHIVE_END = dt.date(2026, 8, 31)
-FIRMS = "https://firms.modaps.eosdis.nasa.gov/api/area/csv/{key}/{src}/-124.48,32.53,-114.13,42.01/{days}/{date}"
+FIRMS = "https://firms.modaps.eosdis.nasa.gov/api/area/csv/{key}/{src}/{box}/{days}/{date}"
+CA_BOX = "-124.48,32.53,-114.13,42.01"
+
+
+def state_box(state):
+    """FIRMS area (west,south,east,north) for one state: California's fixed box, else the Census boundary's bounds."""
+    if state == "CA":
+        return CA_BOX
+    from shapely.geometry import shape
+    from ml import geo_checks
+    geo_checks.on_state_land(0.0, 0.0, [state])  # loads the boundaries
+    w, so, e, n = shape(geo_checks._STATES[state]["geometry"]).bounds
+    return f"{w:.2f},{so:.2f},{e:.2f},{n:.2f}"
 
 
 def _app():
@@ -38,7 +50,7 @@ def _app():
     return app
 
 
-def _firms_week(monday):
+def _firms_week(monday, box=CA_BOX):
     """Vegetation-fire detections (type 0, conf n/h) for the 7 days from `monday`."""
     key = os.environ["FIRMS_MAP_KEY"]
     # The standard-processing archive lags ~3 months (ends 2026-08-31 as of
@@ -57,7 +69,7 @@ def _firms_week(monday):
     for start, days in ((monday, 5), (monday + dt.timedelta(days=5), 2)):
         for attempt in range(4):
             try:
-                r = requests.get(FIRMS.format(key=key, src=src, days=days, date=start), timeout=90)
+                r = requests.get(FIRMS.format(key=key, src=src, box=box, days=days, date=start), timeout=90)
                 r.raise_for_status()
                 break
             except Exception:
@@ -78,7 +90,12 @@ from data.open_meteo import RateLimited
 
 def fill(args):
     from routes import ml_ingest as mi
-    from ml.geo_checks import on_ca_land
+    from ml.geo_checks import on_ca_land, on_state_land
+    st = args.state.upper()
+    assert len(st) == 2 and st.isalpha(), st
+    on_land = on_ca_land if st == "CA" else (lambda a, b: on_state_land(a, b, [st]))  # one state per run (2026-12-06)
+    box = state_box(st)
+    qbox = None if st == "CA" else tuple(float(x) for x in box.split(","))  # the quality gate's area (default California)
     app = _app()
     done = set()
     if os.path.exists(args.out):
@@ -108,7 +125,7 @@ def fill(args):
                 monday += dt.timedelta(days=7)
                 continue
             try:
-                fires = [p for p in _firms_week(monday) if on_ca_land(p[0], p[1]) and p[2] <= args.end]
+                fires = [p for p in _firms_week(monday, box) if on_land(p[0], p[1]) and p[2] <= args.end]
             except Exception as e:
                 print(f"{wk} FIRMS failed: {e}", file=sys.stderr)
                 monday += dt.timedelta(days=7)
@@ -136,7 +153,7 @@ def fill(args):
                            "n_weather_sources": n_src, **raw,
                            "fire": label, "source": (("firms_modis" if monday < dt.date(2012, 1, 20) else "firms_viirs")
                                                      if label else "matched_control")}
-                    if mi._row_quality_issue(row):
+                    if mi._row_quality_issue(row, qbox):
                         stats["quality"] += 1
                         break
                     rows.append(row)
@@ -887,6 +904,7 @@ if __name__ == "__main__":
     a.add_argument("--end", required=True)
     a.add_argument("--per-week", type=int, default=10)
     a.add_argument("--out", required=True)
+    a.add_argument("--state", default="CA", help="one state per run: CA (default), OR, NV")
     b = sub.add_parser("regrade")
     b.add_argument("--inp", required=True)
     b.add_argument("--out", required=True)
