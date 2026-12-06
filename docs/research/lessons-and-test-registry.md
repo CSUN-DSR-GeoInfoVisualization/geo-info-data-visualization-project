@@ -293,6 +293,20 @@ Primary verdict: ml/v4_morning_pooled over the three windows; win only if the 90
 above 0. These years were viewed before (D.y and earlier), so even a win is a search result, not a fresh test;
 a fresh confirmation needs held-out years. Reported whatever the outcome, with each window separately.
 
+**D.z result (2026-12-06 14:41 PST, scored once as pre-registered): TIE, not a win.** Frozen dev.31, HRRR 06Z forecasts
+(cache 21,474 cell-days; 261 had no archived run and are unscored on both sides).
+| Window | Large fires | Red Flag before 06:00 | FireScope 06:00 (HRRR) | FireScope end-of-day | 90 % CI FS minus RF | Verdict |
+|---|---|---|---|---|---|---|
+| 2018-20 H06 | 714 | 24.2 % | 20.9 % | 22.8 % | -7.8 .. +2.4 | tie |
+| 2021-23 H06 | 282 | 7.8 % | 12.8 % | 11.3 % | +0.8 .. +9.6 | win |
+| 2024-25 H06 | 138 | 13.0 % | 11.6 % | 15.2 % | -7.8 .. +5.1 | tie |
+| **Pooled (primary)** | 1,134 | **17.4 %** | **17.0 %** | | -3.3 .. +3.1 | **tie** |
+What it shows: HRRR lifts pooled 06:00 catches from 15.9 % (JMA/Open-Meteo, D.v) to 17.0 %, close to Red Flag's 17.4 %. In
+2021-23 the 06:00 HRRR score beats FireScope's own end-of-day score (12.8 vs 11.3 %): the model's training gust (ERA5)
+is a weaker signal than HRRR's gust. 2018-20 stays below Red Flag even at end of day (22.8 vs 24.2 %), as D.y found;
+that window's gap is not a forecast problem. Next lever (to be pre-registered): HRRR gusts as a training input
+(2018-07 on), and the 2018-20 fires Red Flag catches that FireScope misses.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
