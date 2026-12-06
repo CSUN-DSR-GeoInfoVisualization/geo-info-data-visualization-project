@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Buildings, CloudRain, Compass, Drop, Fire, Leaf, Lightning, Mountains, RoadHorizon, Sun, ThermometerHot, Tree, TreeEvergreen, UsersThree, Wind, type Icon } from "@phosphor-icons/react";
+import { Buildings, CloudLightning, CloudRain, Compass, Drop, Fire, Grains, Leaf, Lightning, Mountains, Plant, RoadHorizon, Sun, ThermometerHot, Tree, TreeEvergreen, UsersThree, Wind, type Icon } from "@phosphor-icons/react";
 
 /**
  * v3.5 per-zone detail: real-world chance, percentile vs ordinary days, the model's
@@ -20,10 +20,13 @@ export interface V35Zone {
 export type InputKey =
   | "gust_event" | "offshore_event" | "rh_min_event" | "vpd_max_event" | "rain_7d" | "fm100" | "fm1000"
   | "temp_anom" | "rh_anom" | "soil" | "slope" | "southness" | "built" | "pop_log" | "road_m" | "tline_m" | "wildland" | "veg_anom"
-  | "rh_max_overnight" | "wet_pct" | "tree_stress" | "years_since_fire";
+  | "rh_max_overnight" | "wet_pct" | "tree_stress" | "years_since_fire"
+  | "lightning_risk" | "spc_dry_thunder" | "own_dry_thunder" | "night_thunder" | "night_thunder_150" | "grass_share" | "shrub_share";
 
-// v3.9 inputs: a row appears only when the zone's model supplies the value (never an empty row on a v3.7 zone)
-const V39_ONLY = new Set<InputKey>(["rh_max_overnight", "wet_pct", "tree_stress", "years_since_fire"]);
+// Inputs added after v3.7 (v3.9, v3.15+, v4.0): a row appears only when the zone's model supplies the value
+const V39_ONLY = new Set<InputKey>(["rh_max_overnight", "wet_pct", "tree_stress", "years_since_fire", "lightning_risk",
+  "spc_dry_thunder", "own_dry_thunder", "night_thunder", "night_thunder_150", "grass_share", "shrub_share"]);
+const share = (v: number | null | undefined) => (typeof v === "number" && Number.isFinite(v) ? `${Math.round(v * 100)}%` : "—");
 
 const fmt = (v: number | null | undefined, digits: number, unit = "") =>
   typeof v === "number" && Number.isFinite(v) ? `${v.toFixed(digits)}${unit}` : "—";
@@ -54,10 +57,18 @@ export const INPUTS: [InputKey, Icon, string, string, (v: number | null | undefi
   ["veg_anom", Leaf, "Greenness vs normal", "Vegetation (NDVI) compared with 2003-2020; below 0 = drier, cured fuel", (v) => signed(v, 2, "")],
   ["tree_stress", Tree, "Stressed or dying trees", "Forest within 1 km hit by insects, disease or drought (USFS)", (v) => (typeof v === "number" ? `${Math.round(v * 100)}%` : "—")],
   ["years_since_fire", Fire, "Years since last fire", "Time since a mapped fire burned here", (v) => (typeof v === "number" ? (v >= 100 ? "Not since 1950" : `${Math.round(v)} yr`) : "—")],
+  ["lightning_risk", Lightning, "Lightning risk today", "NOAA storm outlook plus thunder at nearby airports in the last 3 days", share],
+  ["spc_dry_thunder", Lightning, "Dry thunderstorms forecast", "NOAA SPC fire-weather outlook this morning",
+    (v) => (typeof v === "number" ? (v >= 2 ? "Scattered" : v >= 1 ? "Isolated" : "None") : "—")],
+  ["own_dry_thunder", Lightning, "Thunder on a dry day", "Storm outlook combined with low humidity", (v) => fmt(v, 1, " of 6")],
+  ["night_thunder", CloudLightning, "Thunder overnight, 50 km", "Share of nearby airport stations that reported thunder overnight", share],
+  ["night_thunder_150", CloudLightning, "Thunder overnight, 150 km", "How widespread overnight thunder was; half or more starts many fires at once", share],
+  ["grass_share", Grains, "Grass fuel", "Share of grass cover here (NLCD + LANDFIRE); grass ignites and spreads fastest", share],
+  ["shrub_share", Plant, "Shrub fuel", "Share of shrub and chaparral cover here (NLCD + LANDFIRE)", share],
   ["wildland", TreeEvergreen, "Wildland", "Burnable land cover (NLCD + MODIS)", (v) => (typeof v === "number" ? (v >= 0.75 ? "Wildland" : v <= 0.25 ? "Developed / farmland" : "Mixed") : "—")],
 ];
 
-// The 6 base inputs the model has used since v3.4, read from zone.features. With INPUTS that makes all 28 v3.9 inputs.
+// The 6 base inputs the model has used since v3.4, read from zone.features; INPUTS holds the rest.
 export type BaseKey = "evi" | "air_temp_encoded" | "wind" | "humidity" | "elevation" | "kbdi";
 export const BASE_INPUTS: [BaseKey, Icon, string, string, (v: number | null | undefined) => string][] = [
   ["kbdi", Sun, "Drought (KBDI)", "0 = saturated, 800 = severe drought", (v) => fmt(v, 0, " of 800")],
@@ -136,7 +147,7 @@ export function ZoneV35Details({ zone, includeBase = false }: { zone: V35Zone; i
       </div>
       <div style={{ marginTop: 8, fontSize: 10, color: "#6b7280" }}>
         FireScope {zone.model}{zone.grid_date ? ` · ${zone.grid_date}` : ""} · start × growth model, each input from 2+ sources
-        (RTMA, ERA5, gridMET, PRISM, SMAP, USGS 3DEP).
+        (RTMA, ERA5, gridMET, PRISM, SMAP, USGS 3DEP, NLCD, LANDFIRE) except overnight thunder (airport stations only).
       </div>
     </div>
   );

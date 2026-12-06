@@ -48,8 +48,9 @@ def score(raw, date, art=None):
     v4_dev31._NIGHT.update({x: (n[50.0][i], n[150.0][i]) for i, x in enumerate(k)})
     p = np.asarray(m.predict(d), float)
     region = gates.region_of(d["lat"].astype(float).values, pd.to_numeric(d["elevation"]).values)
-    pct = np.array([np.interp(pi, art["climatology"][r], np.arange(101)) if r in art["climatology"] else np.nan
-                    for pi, r in zip(p, region)])
+    clim = art["climatology"]  # a region with no development controls uses every control row ("all")
+    pct = np.array([np.interp(pi, clim.get(r, clim["all"]), np.arange(101)) for pi, r in zip(p, region)])
     info = {"version": art["meta"]["version"], "static_file": static, "lightning": lt, "night_thunder": night,
             "outbreak_tiles": int(np.sum(np.nan_to_num(n[150.0]) >= 0.5))}
-    return pd.DataFrame({"probability": p, "percentile": pct, "night_thunder_150": n[150.0]}, index=d.index), info
+    return pd.DataFrame({"probability": p, "percentile": pct, "night_thunder": n[50.0], "night_thunder_150": n[150.0],
+                         "grass_share": d["grass_share"].values, "shrub_share": d["shrub_share"].values}, index=d.index), info

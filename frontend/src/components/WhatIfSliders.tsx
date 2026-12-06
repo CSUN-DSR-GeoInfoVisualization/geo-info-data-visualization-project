@@ -53,6 +53,13 @@ const WHY: Record<string, string> = {
   pop_log: "Most fires are started by people",
   road_m: "Roadsides are common ignition points",
   tline_m: "Power lines started several major fires",
+  lightning_risk: "NOAA storm outlook plus thunder at nearby airports in the last 3 days",
+  spc_dry_thunder: "NOAA SPC fire-weather outlook: 0 none, 1 isolated, 2 scattered dry storms",
+  own_dry_thunder: "Storm outlook combined with low humidity",
+  night_thunder: "Share of nearby airport stations (50 km) that reported thunder overnight",
+  night_thunder_150: "The same within 150 km; half or more marks an outbreak that starts many fires at once",
+  grass_share: "Grass ignites and spreads fastest",
+  shrub_share: "Shrub and chaparral cover",
 };
 
 function show(key: string, v: number | undefined, unit: string): string {
@@ -67,7 +74,8 @@ function show(key: string, v: number | undefined, unit: string): string {
     case "soil": return `${Math.round(v * 100)}%`;
     case "rh_anom": return `${v > 0 ? "+" : ""}${Math.round(v)} pts`;
     case "rh_max_overnight": case "wet_pct": return `${Math.round(v)}%`;
-    case "tree_stress": return `${Math.round(v * 100)}%`;
+    case "tree_stress": case "lightning_risk": case "night_thunder": case "night_thunder_150": case "grass_share": case "shrub_share":
+      return `${Math.round(v * 100)}%`;
     case "years_since_fire": return v >= 100 ? "not since 1950" : `${Math.round(v)} yr`;
     case "kbdi": case "humidity": case "rh_min_event": case "slope": case "elevation":
       return `${Math.round(v)}${unit === "%" ? "%" : unit === "°" ? "°" : unit === "m" ? " m" : ""}`;

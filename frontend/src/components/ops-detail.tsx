@@ -15,7 +15,8 @@ const PUSH: Partial<Record<InputKey | BaseKey, (v: number) => number>> = {
   fm100: (v) => (18 - v) / 10, fm1000: (v) => (20 - v) / 10, rain_7d: (v) => (3 - v) / 3, wet_pct: (v) => (100 - v) / 50,
   offshore_event: (v) => v / 4, vpd_max_event: (v) => (v - 1) / 2, temp_anom: (v) => v / 3, rh_anom: (v) => -v / 15,
   soil: (v) => (0.25 - v) / 0.12, veg_anom: (v) => -v / 0.15, tree_stress: (v) => v / 0.3, years_since_fire: (v) => (v - 10) / 30,
-  slope: (v) => (v - 10) / 20,
+  slope: (v) => (v - 10) / 20, lightning_risk: (v) => v / 0.3, spc_dry_thunder: (v) => v, own_dry_thunder: (v) => v / 2,
+  night_thunder: (v) => v / 0.25, night_thunder_150: (v) => v / 0.25,
 };
 
 const row = 'flex items-baseline justify-between gap-3 py-0.5';

@@ -113,6 +113,7 @@ function BeatsCell({ sys }: { sys: string }) {
 }
 
 function verdict(i: any) {
+  if (!i.overall) return { text: "Not yet measured", color: "#6b7280" };  // v4.0's new inputs: no one-by-one removal test yet
   // the v3.9 weights file stores each input's verdict (20 years of unseen fires, overall and which-day)
   if (i.verdict === "earns its weight") return { text: "Earns its weight", color: GOOD };
   if (i.verdict === "over-fitted") return { text: "Over-fitted, under review", color: BAD };
@@ -136,18 +137,19 @@ export function ModelComparison() {
     <div className="text-sm" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <style>{STYLES}</style>
       <p className="text-muted-foreground">
-        FireScope {card.version} is scored two ways on fires it never saw: 20 years of large fires held out of training
-        ({oof.large_fires?.toLocaleString()} large fires), the release's primary evidence, and a locked test of every large-fire start in{" "}
+        FireScope {card.version} is scored two ways on fires it never saw: large fires held out of training
+        ({oof.span ?? "20 years"}, {oof.large_fires?.toLocaleString()} large fires), the release's primary evidence, and a locked test of every large-fire start in{" "}
         {C.test?.years} ({C.test?.large_starts?.toLocaleString()} starts and their comparison days, {C.test?.rows?.toLocaleString()} rows). The question
         each system answers: will a wildfire that grows past 1,000 acres start in this tile today?
       </p>
       <div>
         <h4 style={H4}>How we beat them, and where we don't yet</h4>
         <ul style={LIST}>
-          <li>Ranking: over the 20 held-out years FireScope's AUROC is {oof.fs?.AUROC?.toFixed(3)} against {oof.best_system_auroc?.toFixed(3)} for the best official system.</li>
+          <li>Ranking: over the held-out years FireScope's AUROC is {oof.fs?.AUROC?.toFixed(3)} against {oof.best_system_auroc?.toFixed(3)} for the best official system.</li>
           <li>Head to head: FireScope wins {oof.wins} of {oof.total} probability and ranking comparisons against the seven official systems (AUROC, PR-AUC, precision at the riskiest 1 %, Brier skill, log loss).
             {oof.open?.length ? ` Still open: ${oof.open.map(openText).join("; ")} (a statistical tie).` : ""}</li>
-          <li>Alarms: on the {C.test?.years} test, FireScope's riskiest 10 % of tiles caught {pc(FS["fire capture top 10%"])} of large-fire starts, against {pc(bestCap10)} for the best index.</li>
+          {rf.morning && <li>Red Flag Warnings before 6 am: {rf.morning}</li>}
+          {typeof FS["fire capture top 10%"] === "number" && <li>Alarms: on the {C.test?.years} test, FireScope's riskiest 10 % of tiles caught {pc(FS["fire capture top 10%"])} of large-fire starts, against {pc(bestCap10)} for the best index.</li>}
           <li>Why: the indices each read one slice of fire weather or fuel; FireScope combines fire-day wind, dryness, fuels, drought, terrain, fire history and where people are, and separately models whether a fire starts and whether it grows.</li>
           {rf["reference capture"] != null && (
             <li>{rf["FireScope capture"] > rf["reference capture"] ? "Red Flag Warnings" : "Not yet"}: at their own alarm rate ({pc(rf["alarm share"])} of days) on the {C.test?.years} test, Red Flag Warnings caught {pc(rf["reference capture"])} of large-fire starts against FireScope's {pc(rf["FireScope capture"])}. {rf.morning ? `Before 06:00, the open comparison: ${rf.morning}` : ""}</li>
@@ -214,6 +216,7 @@ export function ModelComparison() {
           ({C.weights_evidence?.large_fires?.toLocaleString()} large fires), each 5-year span scored by a model trained without it. Two
           questions are measured: <em>overall</em> (does it help tell risky places and days from ordinary ones) and <em>which day</em>{" "}
           (does it help tell a dangerous day from an ordinary day at the same place). Positive means the model needs the input.
+          {C.weights_evidence?.model ? ` Measured on ${C.weights_evidence.model}.` : ""}
         </p>
         {(() => {
           const counts: Record<string, number> = {};
@@ -223,6 +226,7 @@ export function ModelComparison() {
             <ul className="text-xs" style={{ listStyle: "disc", paddingLeft: 20, display: "grid", gap: 4, marginBottom: 8 }}>
               <li><strong style={{ color: GOOD }}>Earns its weight</strong> ({n("Earns its weight")} inputs): retrained without it, the model ranks unseen fires clearly worse; the 90 % confidence interval of the loss sits above zero.</li>
               <li><strong style={{ color: OPEN }}>Not yet proven</strong> ({n("Not yet proven")}): no reliable effect when it is removed on its own. Often a look-alike input in the same family (humidity, heat, wind, fuel moisture) carries the same information; the humidity family earns its weight when removed together.</li>
+              {n("Not yet measured") > 0 && <li><strong>Not yet measured</strong> ({n("Not yet measured")}): new in {card.version}; their removal test is still to run, so no weight is shown.</li>}
               <li><strong style={{ color: BAD }}>Over-fitted, under review</strong> ({n("Over-fitted, under review")}): removing it alone helped slightly on unseen fires. With 28 inputs tested, about 3 can land here by chance, and removing these together failed the locked test (v3.10a), so they stay until the family-level study decides.</li>
             </ul>
           );
