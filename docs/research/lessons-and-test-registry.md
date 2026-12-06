@@ -240,6 +240,19 @@ Ship-day failures (2026-12-06), both caught before v4.0 served a tile:
    unit-tested. Lesson: a new module-level helper must not share a name with a module imported inside the function
    that calls it; the swap had no test until the failure.
 
+### D.v Fresh 06:00 window 2018-20, PRE-REGISTERED 2026-12-06 08:30 PST (before any 2018-20 morning number)
+Why: the 06:00 Red Flag test is a tie because it is small (423 large fires, 2021-25) and its windows were looked at 10
+times (lesson 23). JMA day-ahead forecasts for 2018-20 were downloaded 2026-11-30 (D23) but never scored by any
+candidate; 683 of 764 large fires already have a forecast, the last 383 cell-days are fetched on the paid key first.
+Window: 2018-20 rows outside the audit block, JMA day-ahead (as 2021-23: no gusts, wind speed stands in, the same
+forecast_correction_jma.json), Red Flag issued before 06:00 (rfw_prior), FireScope at Red Flag's own alarm share,
+event-clustered bootstrap, ml/v4_morning unchanged. Out of fold: each window's 5-year blocks are held out of training.
+Primary: the SHIPPED dev.31 (ml/v4_dev31, frozen), verdict on 2018-20 alone and pooled with 2021-23 + 2024-25 HRRR
+(ml/v4_morning_pooled). Win only if the lower 90 % bound is above 0.
+Secondary (comparison, cannot change what ships on its own): dev.25, rebuilt from dev.31's file and accepted only if it
+reproduces its stored 2021-23 morning scores exactly.
+No tuning on 2018-20: whatever it shows is recorded as the result.
+
 ### D.z One-time audit, 2026-12-05 22:25 PST (owner chose: audit dev.31 now; shadow-score Red Flag at 06:00)
 dev.31 trained on every search block, scored once on block 402 (2008-2014): AUROC 0.8687, predicted/observed 1.248.
 Against the seven official systems (each calibrated on the search blocks): **35 of 35 won**, every measure, including
