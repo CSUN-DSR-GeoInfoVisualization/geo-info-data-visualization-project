@@ -439,3 +439,19 @@ def test_v4_live_switch(tmp_path, monkeypatch):
     sw.write_text(json.dumps({"artifact": "v4_dev31.pkl", "live_from": "2026-12-06"}))
     assert v35.v4_live(dt.date(2026, 12, 6)) and not v35.v4_live(dt.date(2026, 12, 5))
     assert v35.serving_model(dt.date(2026, 12, 6)) == "v4.0"
+
+
+def test_v4_percentile_is_finite_in_every_region():
+    """2026-12-06: south-high had no development controls, its NaN percentile made the grid JSON invalid for Postgres
+    and the save failed. Every live region must get a finite percentile (pooled 'all' climatology as fallback)."""
+    import json
+    import os
+    import joblib
+    import numpy as np
+    from ml import gates
+    art = joblib.load(os.path.join(os.path.dirname(gates.__file__), "models", "v4_dev31.pkl"))
+    clim = art["climatology"]
+    regions = set(gates.region_of(np.array([33.0, 33.0, 33.0, 40.0, 40.0, 40.0]), np.array([0.0, 1000.0, 2500.0, 0.0, 1000.0, 2500.0])))
+    pct = [float(np.interp(1e-4, clim.get(r, clim["all"]), np.arange(101))) for r in regions]
+    assert "south-high" in regions and all(np.isfinite(pct))
+    json.dumps({"v4": pct}, allow_nan=False)

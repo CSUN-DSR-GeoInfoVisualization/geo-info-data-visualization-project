@@ -137,6 +137,11 @@ WHAT_IF_INPUTS = [
     ("spc_dry_thunder", "Dry thunderstorms forecast (SPC fire weather outlook)", "0 none, 1 isolated, 2 scattered", 0, 2, 1, "lightning"),
     ("own_dry_thunder", "Thunder on a dry day (storm outlook x low humidity)", "0-6", 0, 6, 0.1, "lightning"),
     ("years_since_fire", "Years since this place last burned", "years", 0, 100, 1, "vegetation"),
+    # v4.0 inputs (shown only when v4.0 is the live model)
+    ("night_thunder", "Thunder overnight within 50 km (airport stations)", "0-1 share of stations", 0, 1, 0.05, "lightning"),
+    ("night_thunder_150", "Thunder overnight within 150 km (how widespread)", "0-1 share of stations", 0, 1, 0.05, "lightning"),
+    ("grass_share", "Grass fuel share", "0-1", 0, 1, 0.05, "vegetation"),
+    ("shrub_share", "Shrub fuel share", "0-1", 0, 1, 0.05, "vegetation"),
 ]
 
 
@@ -174,7 +179,7 @@ def what_if_meta():
         from ml import v4_dev31
         m = _v4_artifact()["model"]
         cols = set(m.cc.cols) | set(m.light.cols)
-        extra = {**dict(v4_dev31.EXTRA), "lightning_risk": 1, "spc_dry_thunder": 1, "own_dry_thunder": 1}
+        extra = {**dict(v4_dev31.EXTRA), "lightning_risk": 1, "spc_dry_thunder": 1, "own_dry_thunder": 1, "night_thunder": 1}
     elif live_model(dt.date.today()) in CASE_CROSSOVER:
         from ml import v39
         a39 = v39.load()
@@ -239,7 +244,7 @@ def what_if(lat, inputs, date=None):
         v4_dev31._NIGHT[(round(float(lat), 4), 0.0, day)] = (inputs.get("night_thunder", np.nan), inputs.get("night_thunder_150", np.nan))
         p = float(np.asarray(m.predict(row), float)[0])
         region = gates.region_of(row["lat"].values, row["elevation"].values)[0]
-        pct = float(np.interp(p, a4["climatology"][region], np.arange(101))) if region in a4["climatology"] else float("nan")
+        pct = float(np.interp(p, a4["climatology"].get(region, a4["climatology"]["all"]), np.arange(101)))
         disp = display_score(pct) if np.isfinite(pct) else 0.0
         return {"probability": float(f"{p:.4g}"), "percentile": round(pct, 1), "risk_score": round(disp, 4),
                 "label": risk_label(disp), "region": str(region), "model": "v4.0"}
@@ -543,10 +548,12 @@ def build_grid(date, get_feature, fuel=None, power=None):
             n_ok = 0
             for i, r in raw.iterrows():
                 t = tiles.get(f"{r.lat:.1f},{r.lon:.1f}")
-                if t is not None and np.isfinite(sc.probability[i]):
+                if t is not None and np.isfinite(sc.probability[i]) and np.isfinite(sc.percentile[i]):  # NaN breaks the DB save
                     nt = sc.night_thunder_150[i]
                     t["v4"] = [float(f"{sc.probability[i]:.4g}"), round(float(sc.percentile[i]), 1),
                                "" if not np.isfinite(nt) else round(float(nt), 3)]
+                    t["v4_inputs"] = {c: (None if not np.isfinite(sc.at[i, c]) else round(float(sc.at[i, c]), 3))
+                                      for c in ("grass_share", "shrub_share", "night_thunder", "night_thunder_150")}
                     n_ok += 1
             payload["v4_shadow"] = {**info, "tiles_scored": n_ok}
             if v4_live(date) and n_ok:  # v4.0 serves the map; the previous live values stay on the tile (rollback)
@@ -558,6 +565,7 @@ def build_grid(date, get_feature, fuel=None, power=None):
                         t["probability"], t["percentile"] = t["v4"][0], t["v4"][1]
                         t["risk_score"] = round(float(display_score(t["percentile"])), 4)
                         t["label"] = risk_label(t["risk_score"])
+                        t.setdefault("inputs", {}).update(t["v4_inputs"])  # popups show v4.0's own inputs
                         served += 1
                 payload["rollback"], payload["model"] = payload["model"], "v4.0"
                 payload["v4_shadow"]["tiles_served"] = served

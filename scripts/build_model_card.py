@@ -276,13 +276,83 @@ def build_v39(src_dir, out_path=OUT, version="v3.9", systems_file="v39g_systems.
     return card
 
 
+def build_v4(src_dir, out_path=OUT):
+    """v4.0 card (live 2026-12-06): search folds (5-year blocks, audit block excluded) as the out-of-fold evidence, the
+    2008-2014 audit block (scored once) as the scoreboard, the pooled 06:00 Red Flag test, and the v3.18 input weights
+    for the 27 inputs v4.0 shares (its four new inputs are not yet measured one by one)."""
+    from ml.v4_eval import AUDIT
+    S = ("USFS ERC", "USFS Burning Index", "100h fuel moisture", "1000h fuel moisture", "Fosberg FFWI", "Hot-Dry-Windy",
+         "NWS Red Flag Warning")
+    search = json.load(open(os.path.join(src_dir, "systems_dev.31.json")))
+    audit = json.load(open(os.path.join(src_dir, "systems_audit.dev31.json")))
+    morning = json.load(open(os.path.join(src_dir, "morning_pooled_dev.31.json")))
+    dev = pd.read_pickle(os.path.join(src_dir, "cache_dev.pkl"))
+    aud = (dev["_grp"] == AUDIT).values
+    yrs = T._pair_day(dev).dt.year
+    old = json.load(open(out_path))
+    m5 = ("AUROC", "PR-AUC", "precision top 1%", "Brier skill", "log loss")
+    board = {"FireScope": {m: audit[S[0]][m][1] for m in m5}, **{k: {m: audit[k][m][2] for m in m5} for k in S}}
+    rf_m = {"tie": "tie", "win": "win"}.get(morning["verdict"], "loss")
+    beats_out = {k: {"yes": all(audit[k][m][0] == "win" for m in m5) and (k != S[-1] or rf_m == "win"),
+                     "open": ([] if k != S[-1] or rf_m == "win" else ["capture (morning time)"]),
+                     "verdicts": {**{m: audit[k][m][0] for m in m5}, **({"capture (morning time)": rf_m} if k == S[-1] else {})}}
+                 for k in S}
+    won = [(k, m) for k in S for m in m5 if search[k][m][0] == "win"]
+    new = [
+        {"key": "night_thunder", "name": "Thunder overnight, 50 km", "group": "lightning", "parts": ["lightning"],
+         "description": "Share of thunder-capable airport stations within 50 km that reported thunder in the 24 hours ending 4 am.",
+         "sources": "NOAA ASOS via the Iowa Environmental Mesonet"},
+        {"key": "night_thunder_150", "name": "Thunder overnight, 150 km", "group": "lightning", "parts": ["growth", "lightning"],
+         "description": "The same share within 150 km: how widespread the night's storms were. Half or more marks an outbreak night, which gets its own level because it starts many fires at once.",
+         "sources": "NOAA ASOS via the Iowa Environmental Mesonet"},
+        {"key": "grass_share", "name": "Grass fuel share", "group": "vegetation", "parts": ["place", "day", "growth"],
+         "description": "Share of grass cover in the tile; grass ignites and spreads fastest.", "sources": "NLCD and LANDFIRE EVC, averaged"},
+        {"key": "shrub_share", "name": "Shrub fuel share", "group": "vegetation", "parts": ["place", "day", "growth"],
+         "description": "Share of shrub and chaparral cover in the tile.", "sources": "NLCD and LANDFIRE EVC, averaged"},
+    ]
+    card = {
+        "version": "v4.0",
+        "beats": beats_out,
+        "scoreboard": board,
+        "test": {"years": "2008-2014 (held back during development and scored once)", "rows": int(aud.sum()),
+                 "large_starts": int(dev.loc[aud, "large_start"].sum())},
+        "oof": {"span": f"{int(yrs[~aud].min())}-{int(yrs[~aud].max())} except 2008-2014, in 5-year blocks",
+                "large_fires": int(dev.loc[~aud, "large_start"].sum()), "rows": int((~aud).sum()),
+                "wins": len(won), "total": len(S) * len(m5),
+                "open": [f"{k} {m}" for k in S for m in m5 if search[k][m][0] != "win"],
+                "fs": {m: search[S[0]][m][1] for m in m5},
+                "best_system_auroc": max(search[k]["AUROC"][2] for k in S)},
+        "red_flag": {"morning": (f"with the same number of alarms issued by 6 am (2021-23 and 2024-25 pooled, {morning['large fires']} large "
+                                 f"fires), Red Flag Warnings caught {morning['Red Flag before 06:00 catches'] * 100:.1f} % and FireScope "
+                                 f"{morning['FireScope morning-time catches'] * 100:.1f} % (90 % CI of the difference "
+                                 f"{morning['FireScope minus Red Flag, 90 % CI'][0] * 100:+.1f} to "
+                                 f"{morning['FireScope minus Red Flag, 90 % CI'][1] * 100:+.1f} points): a {morning['verdict']}.")},
+        "beats_note": ("For v4.0 the scoreboard is the 2008-2014 block, held back through development and scored once (AUROC, "
+                       "PR-AUC, precision at the riskiest 1 %, Brier skill, log loss); capture, CSI, Heidke and lift were not part "
+                       "of that scoring, so they show as a dash. Red Flag Warnings are judged at morning time with the same number "
+                       "of alarms."),
+        "inputs": old["inputs"] + new,
+        "families": old.get("families", []),
+        "family_correction": old.get("family_correction"),
+        "weights_evidence": {**old.get("weights_evidence", {}),
+                             "model": "v3.18, which shares 27 of v4.0's 31 inputs; v4.0's four new inputs are not yet measured one by one"},
+    }
+    json.dump(card, open(out_path, "w"), indent=1)
+    print(f"model card v4.0: {len(card['inputs'])} inputs, search {len(won)} of {card['oof']['total']}, beats " +
+          ", ".join(f"{k}={'Yes' if v['yes'] else 'No'}" for k, v in beats_out.items()))
+    return card
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--v39", metavar="DIR", help="build the v3.9 card from DIR/v39_weights.json, v39g_systems.json, v39g_gates.json")
     for a in ("--eval", "--earned", "--data", "--artifact", "--version", "--systems", "--gates", "--drop", "--weights"):
         ap.add_argument(a)
+    ap.add_argument("--v4", metavar="DIR", help="build the v4.0 card from DIR (ml/v4_eval outputs)")
     a = ap.parse_args()
-    if a.v39:
+    if a.v4:
+        build_v4(a.v4)
+    elif a.v39:
         build_v39(a.v39, version=a.version or "v3.9", systems_file=a.systems or "v39g_systems.json",
                   gates_file=a.gates or "v39g_gates.json", drop=tuple(x for x in (a.drop or "").split(",") if x),
                   weights_file=a.weights or "v39_weights.json")

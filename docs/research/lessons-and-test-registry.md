@@ -222,6 +222,14 @@ candidate is an internal iteration. Earlier attempts, kept here as one record:
 | v4.0-west.2 | dev.31 + OR/NV training rows; rank references + level constants on CA training rows only (west.1 pred/obs 0.734) | discard (AUROC 0.84451) | rank references + level constants on CA rows only: ranking mostly back, pred/obs 0.888 |
 | v4.0-west.3 | west.2 + keep 30% of West fire events | discard (AUROC 0.84343) | keep 30 % of West fire events: no gain. West pilot conclusion: OR/NV rows do not help California |
 
+### D.w Shipped, 2026-12-06 07:26 PST (owner: "ship v4 to live prod")
+v4.0 = dev.31 serves the map from 2026-12-06 (ml/models/v4_shadow.json live_from; commit 8277426). This is the owner's
+call over the 2026-12-02 finish line, which asked for a Red Flag win at 06:00: at shipping, Red Flag at 06:00 is a TIE
+(10.02 % vs 9.27 % at the equal alarm budget, pooled 2021-25), the other six systems are won on the search folds, and the
+one-time audit is 35 of 35. Open at shipping: the 2008-2014 level runs 25 % high (predicted/observed 1.248). The tile log
+keeps v4's per-tile columns next to the Red Flag record, so the prospective 06:00 test keeps running; v3.18's values stay
+on every tile (`prev`) and serve again if v4 scoring fails or live_from is removed.
+
 ### D.z One-time audit, 2026-12-05 22:25 PST (owner chose: audit dev.31 now; shadow-score Red Flag at 06:00)
 dev.31 trained on every search block, scored once on block 402 (2008-2014): AUROC 0.8687, predicted/observed 1.248.
 Against the seven official systems (each calibrated on the search blocks): **35 of 35 won**, every measure, including

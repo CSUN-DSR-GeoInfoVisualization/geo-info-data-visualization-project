@@ -71,55 +71,54 @@ admin console (the `role_requests` table tracks pending/approved/denied).
 
 ## Risk model
 
-**Live model: v3.18** (released 2026-12-02, [`v3.18-stable`](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.18-stable)): v3.17 with every probability multiplied by 0.882 (one constant fitted on development years so predictions match the observed fire rate; rankings and map tiers unchanged). v3.17 is v3.16 plus two **dry-thunderstorm** inputs in its
-lightning part (the NOAA SPC morning fire-weather outlook's dry-thunderstorm areas, from 2014, and our own
-signal: a morning thunderstorm forecast on a dry day). Like v3.16 it has no heat family (air temperature,
-temperature vs normal, peak drying power), which over-fitted when measured as a family.
-It asks which places burn, which day at a place and whether a start grows past 1,000 acres (v3.10's
-three-part case-crossover model, mapped to v3.7's probability level and averaged 50/50 with v3.7), plus a
-separate **lightning part** trained only on lightning-caused large fires: P = 1 - (1 - P_main)(1 - P_lightning).
-Every tile is ranked against ordinary days in its region to give the NFDRS-style tiers (Low < 60th
-percentile, Moderate 60–80, High 80–90, Very High 90–97, Extreme ≥ 97).
+**Live model: v4.0** (released 2026-12-06, [`v4.0`](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v4.0)).
+v4.0 keeps v3.18's design: it asks which places burn, which day at a place and whether a start grows past 1,000 acres
+(a three-part case-crossover model, mapped to v3.7's probability level and blended with it), plus a separate
+**lightning part** trained only on lightning-caused large fires: P = 1 - (1 - P_main)(1 - P_lightning). It adds three
+things known before 6 AM:
 
-The model reads **27 inputs**, each from at least two sources:
+- **Overnight thunder**: the share of thunder-capable airport stations within 50 km and within 150 km that reported
+  thunder in the 24 hours ending 4 AM (NOAA ASOS via the Iowa Environmental Mesonet). Earlier versions only used
+  lightning from previous days.
+- **Outbreak nights**: when half or more of the stations within 150 km heard thunder, the night gets its own level
+  constant, because those nights start many fires at once. The 150 km share also enters the growth part.
+- **Fuel type**: the share of grass and of shrub cover at each place (NLCD and LANDFIRE, averaged).
+
+Every tile is ranked against ordinary days in its region to give the NFDRS-style tiers (Low < 60th percentile,
+Moderate 60–80, High 80–90, Very High 90–97, Extreme ≥ 97).
+
+The model reads **31 inputs**:
 
 | Factor | Inputs |
 |---|---|
 | Wind | fire-day peak gust, offshore wind push, 7-day wind |
 | Moisture and drought | lowest humidity, overnight humidity recovery, 7-day humidity, humidity vs normal, 100 h / 1000 h fuel moisture, KBDI, soil moisture, 7-day rain, last winter's rain vs normal |
-| Vegetation | greenness (EVI), greenness vs normal (NDVI anomaly), stressed or dying trees |
+| Vegetation and fuel | greenness (EVI), greenness vs normal (NDVI anomaly), stressed or dying trees, **grass share**, **shrub share** |
 | Fire history | years since the place last burned |
 | Terrain | elevation, slope, sun exposure |
 | People and infrastructure | built-up area, people within 1 km, nearest transmission line, wildland share |
-| Lightning | lightning risk today (NOAA SPC thunderstorm outlook + airport-station thunder in the 3 days before, calibrated to GOES GLM), **dry thunderstorms forecast** (SPC fire-weather outlook, 2014+), **thunder on a dry day** (outlook x lowest humidity); all known by 6 AM |
+| Lightning | lightning risk today (NOAA SPC thunderstorm outlook + airport-station thunder in the 3 days before, calibrated to GOES GLM), dry thunderstorms forecast (SPC fire-weather outlook, 2014+), thunder on a dry day, **thunder overnight within 50 km and 150 km** |
 
-**What earns its weight** (each family removed together, 20 years out of fold, Bonferroni-corrected over 8
-families): fuel moisture and drought (+0.016 AUROC), vegetation (+0.014), lightning (+0.010), terrain
-(+0.005), fire history (+0.002). Wind, humidity and people/infrastructure are not yet proven as families;
-heat was over-fitted and is removed in v3.16.
+Every input comes from at least two sources except overnight thunder, which uses airport stations only.
 
-**How it was judged:** ranking on every comparison row; probability accuracy (Brier skill, log loss) on
-fires against random spots; and a fresh locked test, the **2026 season**.
+**How it was built and judged.** Development ran as an automated research loop over every California large fire
+from FPA FOD, scored in 5-year blocks so each block is predicted by a model that never saw it. One block,
+**2008–2014, was held back for the whole of development and scored once** at the end. Every attempt, kept or
+discarded, is recorded in [docs/research/lessons-and-test-registry.md](docs/research/lessons-and-test-registry.md).
 
-**Results:** against the live v3.16 on the same rows, v3.17 won PR-AUC across 20 years of unseen fires
-(2014 on) and Brier skill and log loss on the 2026 season, and lost nothing; the dry-thunder pair itself is
-not yet proven on ranking. Against the seven official systems it wins **34 of 35** comparisons (ERC,
-Burning Index, 100 h / 1000 h fuel moisture, Fosberg, Hot-Dry-Windy, NWS Red Flag Warnings), and at Red
-Flag Warnings' own alarm rate in 2026 it caught 9.1 % of large fires vs 6.8 %. **Open targets:** raw PR-AUC
-against the Burning Index is a tie; before 6 AM, Red Flag Warnings are a tie (2021–23: 3.5 % vs 7.7 %, was a
-loss; 2024–25: 14.0 % vs 11.7 %). Every test, result and decision is recorded in
-[docs/research/lessons-and-test-registry.md](docs/research/lessons-and-test-registry.md).
+**Results against the seven official systems** (ERC, Burning Index, 100 h / 1000 h fuel moisture, Fosberg,
+Hot-Dry-Windy, NWS Red Flag Warnings; AUROC, PR-AUC, precision at the riskiest 1 %, Brier skill, log loss):
 
-**Independent audit (2026-12-02, Codex):** no leakage found, comparisons line up row for row, and the
-ranking gains hold. Two caveats: the probability rule used for v3.15–v3.17 (Brier and log loss on fires
-vs random spots) rewards over-prediction, so their probability "wins" are tentative; and the 2026 window
-judged four candidates in one day, so its results are exploratory. That check was then built (AUDIT-1): the fires-vs-random-spots rows carried
-a fire rate 9.2x the real one. Judged at the real tile-day rate, v3.15 and v3.16 would not have passed
-(the lightning part predicts too high) and v3.17 lost to v3.10 on 2026 probability; v3.18 (v3.17 x 0.882)
-beats v3.10 on 20-year AUROC, Brier and log loss and loses nothing on 2026. Against the seven systems
-under the corrected rule it still wins 34 of 35.
+- Held-out blocks (2001-2025 except 2008-2014, in 5-year blocks, 2,508 large fires): AUROC 0.846 against
+  0.707 for the best official system; 33 of 35 comparisons won, with PR-AUC against the
+  Burning Index and Fosberg statistical ties (FireScope's precision at the riskiest 1 % wins both).
+- The 2008–2014 block, scored once (388 large fires): **35 of 35 comparisons won**, AUROC 0.869.
+- NWS Red Flag Warnings before 6 AM, with the same number of alarms: with the same number of alarms issued by 6 am (2021-23 and 2024-25 pooled, 423 large fires), Red Flag Warnings caught 9.3 % and FireScope 10.0 % (90 % CI of the difference -1.9 to +4.7 points): a tie.
 
-v3.17 and v3.10 stay on the server as rollbacks; v3.7 remains half of the blend.
+**Open at release:** the Red Flag morning test is a tie, not a win; on 2008–2014 its probabilities ran about 25 %
+above the observed rate (the other blocks are close to 1.0); and the four new inputs have not yet had their own
+one-by-one removal test. The map logs v4.0's score next to each day's Red Flag record, so the morning test keeps
+running on new seasons. v3.18 still scores every tile and serves automatically if v4.0's scoring fails.
 
 The model **loads once at startup** and is kept current by a **GitHub-Actions pipeline** with no
 database cost-risk (the dataset lives in-repo):
