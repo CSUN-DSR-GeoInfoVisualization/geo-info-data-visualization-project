@@ -240,7 +240,7 @@ Ship-day failures (2026-12-06), both caught before v4.0 served a tile:
    unit-tested. Lesson: a new module-level helper must not share a name with a module imported inside the function
    that calls it; the swap had no test until the failure.
 
-### D.v Fresh 06:00 window 2018-20, PRE-REGISTERED 2026-12-06 08:30 PST (before any 2018-20 morning number)
+### D.v Fresh 06:00 window 2018-20, PRE-REGISTERED 2026-12-06 08:17 PST (before any 2018-20 morning number)
 Why: the 06:00 Red Flag test is a tie because it is small (423 large fires, 2021-25) and its windows were looked at 10
 times (lesson 23). JMA day-ahead forecasts for 2018-20 were downloaded 2026-11-30 (D23) but never scored by any
 candidate; 683 of 764 large fires already have a forecast, the last 383 cell-days are fetched on the paid key first.
