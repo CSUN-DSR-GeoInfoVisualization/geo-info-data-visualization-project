@@ -5,7 +5,7 @@ The live site stays California-only, so California rows are the only rows scored
 
 Rule: the same search folds as ml/v4_eval (5-year blocks 400, 401, 403, 404, 405; AUDIT 402 untouched). For California
 fold g the candidate is fitted on California rows outside g and AUDIT PLUS West rows (cache_west_*.pkl, same inputs,
-_grp = year // 5) whose block is neither g nor AUDIT, so no held-out year's weather days reach training through the
+_grp = the fire's year // 5, as California) whose block is neither g nor AUDIT, so no held-out year's weather days reach training through the
 West. Scored rows = California fold g only. Compared with the current best California-only predictions (best.npz,
 same rows) by ml/measure_audit.head_to_head; KEEP = no loss and at least one win (as v4_eval). Logged in
 results.tsv with split "west". The candidate file is unchanged: only the training rows differ.
@@ -31,14 +31,17 @@ from ml.v4_eval import AUDIT, D, _ev, summary  # noqa: E402
 def main(tag, desc, module):
     dev, b = pd.read_pickle(f"{D}/cache_dev.pkl"), pd.read_pickle(f"{D}/cache_growth.pkl")
     wd, wb = pd.read_pickle(f"{D}/cache_west_dev.pkl"), pd.read_pickle(f"{D}/cache_west_growth.pkl")
-    for t in (wd, wb):
-        assert (t["_grp"] == pd.to_numeric(t["acq_date"].astype(str).str[:4]) // 5).all(), "West blocks must be year // 5"
+    for t in (wd, wb):  # sanity check corrected 2026-12-05 20:15 before any West row was scored: train_ab blocks by the
+        # FIRE's year (pair_year // 5; a 2004 control of a 2005 fire is block 401), as California (100 % match)
+        assert (t["_grp"].values == T._pair_day(t).dt.year.values // 5).all(), "West blocks must be pair_year // 5"
     cand = importlib.import_module(module)
     t0, p = time.time(), np.full(len(dev), np.nan)
     for g in sorted(set(dev["_grp"].unique()) - {AUDIT}):
         out = {g, AUDIT}
-        tr = pd.concat([dev[~dev["_grp"].isin(out)], wd[~wd["_grp"].isin(out)]], ignore_index=True)
-        btr = pd.concat([b[~b["_grp"].isin(out)], wb[~wb["_grp"].isin(out)]], ignore_index=True)
+        # _west marks extra-region rows (added 2026-12-05 after west.1, before west.2): a candidate may keep its
+        # California-population steps (rank references, level constants) on California rows; scoring is unchanged
+        tr = pd.concat([dev[~dev["_grp"].isin(out)].assign(_west=0), wd[~wd["_grp"].isin(out)].assign(_west=1)], ignore_index=True)
+        btr = pd.concat([b[~b["_grp"].isin(out)].assign(_west=0), wb[~wb["_grp"].isin(out)].assign(_west=1)], ignore_index=True)
         te = (dev["_grp"] == g).values
         p[te] = cand.fit(tr, btr).predict(dev[te].copy())
         print(f"  fold {g}: {int(te.sum())} CA rows scored | West training rows {int((~wd['_grp'].isin(out)).sum())}", flush=True)
