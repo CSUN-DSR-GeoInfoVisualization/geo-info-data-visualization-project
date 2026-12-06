@@ -1,0 +1,6 @@
+{
+ "version": "v4.0-dev.31",
+ "artifact": "v4_dev31.pkl",
+ "since": "2026-12-05",
+ "note": "v4.0 shadow: scored beside the live model on every grid build, never shown; decides the 06:00 Red Flag equal-alarm-budget test prospectively (owner 2026-12-05)."
+}

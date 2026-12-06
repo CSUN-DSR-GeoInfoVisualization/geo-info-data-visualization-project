@@ -357,8 +357,22 @@ def test_tile_log_carries_the_shadow_candidate():
                    "37.1,-120.0": {"label": "Low", "probability": 1e-4, "percentile": 40}}}
     lines = v35.grid_to_csv(g).strip().splitlines()
     head = lines[0].split(",")
-    assert head[-3:] == ["cand_model", "cand_probability", "cand_percentile"]
-    assert lines[1].split(",")[-3:] == ["v3.18f", "0.0002", "55.0"] and lines[2].split(",")[-3:] == ["", "", ""]
+    i = head.index("cand_model")
+    assert head[i:i + 3] == ["cand_model", "cand_probability", "cand_percentile"]
+    assert lines[1].split(",")[i:i + 3] == ["v3.18f", "0.0002", "55.0"] and lines[2].split(",")[i:i + 3] == ["", "", ""]
+
+
+def test_tile_log_carries_the_v4_shadow():
+    """v4.0 shadow (owner 2026-12-05): the tile log records dev.31's probability + overnight regional thunder per tile."""
+    from ml import v35
+    g = {"date": "2026-12-06", "built_at": "x", "model": "v3.18", "v4_shadow": {"version": "v4.0-dev.31"},
+         "tiles": {"37.0,-120.0": {"label": "Low", "probability": 1e-4, "percentile": 40, "v4": [3e-4, 61.5, 0.25]},
+                   "37.1,-120.0": {"label": "Low", "probability": 1e-4, "percentile": 40}}}
+    lines = v35.grid_to_csv(g).strip().splitlines()
+    head = lines[0].split(",")
+    i = head.index("v4_model")
+    assert head[i:] == ["v4_model", "v4_probability", "v4_percentile", "v4_night_thunder_150"]
+    assert lines[1].split(",")[i:] == ["v4.0-dev.31", "0.0003", "61.5", "0.25"] and lines[2].split(",")[i:] == ["", "", "", ""]
 
 
 def test_tile_log_records_red_flag_coverage():
@@ -373,9 +387,37 @@ def test_tile_log_records_red_flag_coverage():
     assert tiles["38.0,-121.0"]["rfw"] == ["none", "", ""]
     g = {"date": "d", "built_at": "x", "model": "v3.18", "tiles": tiles}
     head, row = (l.split(",") for l in v35.grid_to_csv(g).strip().splitlines()[:2])
-    assert head[-6:-3] == ["rfw_event", "rfw_onset", "rfw_ends"] and row[-6] == "Red Flag Warning"
+    i = head.index("rfw_event")
+    assert head[i:i + 3] == ["rfw_event", "rfw_onset", "rfw_ends"] and row[i] == "Red Flag Warning"
     t2 = {"37.0,-120.0": {}}  # an alert without a resolved polygon: uncovered tiles are unknown, not "none"
     assert v35.red_flag_record(t2, {"status": "degraded", "features": [dict(alert, geometry=None)]})["status"] == "partial"
     assert "rfw" not in t2["37.0,-120.0"]
     t3 = {"37.0,-120.0": {}}
     assert v35.red_flag_record(t3, {"status": "down", "features": []})["status"] == "down" and "rfw" not in t3["37.0,-120.0"]
+
+
+def test_live_station_night_window_and_rules(monkeypatch, tmp_path):
+    """v4 shadow: only reports in [D-1 12:00, D 12:00) UTC count (known before 06:00 Pacific); a station needs >= 12
+    reports; the value is the share of thunder-capable stations within km. IEM is mocked."""
+    import types
+    import pandas as pd
+    from ml import night_lightning as N, thunder_risk
+    st = {"AAA": [37.0, -120.0], "BBB": [37.1, -120.0], "CCC": [37.0, -120.1]}
+    import json
+    (tmp_path / "s.json").write_text(json.dumps({"stations": st}))
+    monkeypatch.setattr(N, "LIVE_STATIONS", str(tmp_path / "s.json"))
+    rows = []
+    for h in range(13, 24):  # AAA: thunder in the window, D-1 13:00-23:00 + D 00:00 -> 12 reports
+        rows.append(("AAA", f"2026-07-01 {h:02d}:00", "TS" if h == 20 else ""))
+    rows.append(("AAA", "2026-07-02 00:00", ""))
+    for h in range(13, 24):  # BBB: 12 quiet reports in the window, thunder only AFTER 12:00 UTC on D (must not count)
+        rows.append(("BBB", f"2026-07-01 {h:02d}:00", ""))
+    rows.append(("BBB", "2026-07-02 01:00", ""))
+    rows.append(("BBB", "2026-07-02 13:00", "TS"))
+    for h in range(13, 18):  # CCC: thunder but only 5 reports -> not counted
+        rows.append(("CCC", f"2026-07-01 {h:02d}:00", "TS"))
+    body = "station,valid,wxcodes\n" + "\n".join(",".join(r) for r in rows)
+    monkeypatch.setattr(thunder_risk, "_get", lambda url, timeout: types.SimpleNamespace(text=body))
+    out = N.live_station_night(pd.DataFrame({"lat": [37.05, 30.0], "lon": [-120.0, -120.0]}), "2026-07-02")
+    import numpy as np
+    assert out[50.0][0] == 0.5 and np.isnan(out[50.0][1])  # AAA thunder, BBB quiet (late TS excluded), CCC too few

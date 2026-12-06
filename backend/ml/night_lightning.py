@@ -66,6 +66,40 @@ def station_night(rows, km=50.0):
             thunder._T["t"] = old[1]
 
 
+LIVE_STATIONS = os.path.join(os.path.dirname(__file__), "models", "thunder_night_stations.json")
+
+
+def live_station_night(rows, date, kms=(50.0, 150.0)):
+    """Live station_night for the grid build (v4 shadow): IEM ASOS reports in [D-1 12:00, D 12:00) UTC, the
+    training window, from the thunder-capable stations; a station counts with >= 12 reports. Returns {km: array}."""
+    import io
+    import json
+    from ml.thunder_risk import IEM_ASOS, _get
+    st = json.load(open(LIVE_STATIONS))["stations"]
+    d = dt.date.fromisoformat(str(date)[:10])
+    a, b = d - dt.timedelta(days=1), d + dt.timedelta(days=1)
+    url = IEM_ASOS.format(st="&".join(f"station={s}" for s in st), y1=a.year, m1=a.month, d1=a.day, y2=b.year, m2=b.month, d2=b.day)
+    t = pd.read_csv(io.StringIO(_get(url, 300).text))
+    v = pd.to_datetime(t["valid"].astype(str).str[:16], errors="coerce")
+    end = pd.Timestamp(d) + pd.Timedelta(hours=12)
+    t = t[(v >= end - pd.Timedelta(hours=24)) & (v < end)]
+    g = t.assign(ts=t["wxcodes"].astype(str).str.contains("TS", na=False)).groupby("station")["ts"].agg(["size", "any"])
+    g = g[(g["size"] >= 12) & g.index.isin(list(st))]
+    s = np.array([[st[x][0], st[x][1], float(ok)] for x, ok in zip(g.index, g["any"])]).reshape(-1, 3)
+    lat, lon = rows["lat"].astype(float).values, rows["lon"].astype(float).values
+    out = {}
+    for km in kms:
+        o = np.full(len(rows), np.nan)
+        for i in range(len(rows)):
+            dy = (s[:, 0] - lat[i]) * 111.0
+            dx = (s[:, 1] - lon[i]) * 111.0 * np.cos(np.radians(lat[i]))
+            near = dx * dx + dy * dy <= km * km
+            if near.any():
+                o[i] = s[near, 2].mean()
+        out[km] = o
+    return out
+
+
 if __name__ == "__main__":
     # self-check: the window never reaches 12:00 UTC on the scored day
     z = [_glm_day(d) for d in ("2023-08-14", "2023-08-15")]

@@ -1,0 +1,55 @@
+"""v4.0 shadow artifact (2026-12-05): the frozen dev.31 model (ml/v4_dev31.py) fitted on ALL development rows (the
+audit block is spent), for live shadow scoring beside v3.18. Never served on the map.
+Percentile climatology per region: out-of-fold predictions on the no-large-fire rows (search folds runs_dev.31 +
+the audit run runs_audit.dev31), so a tile's percentile compares it with held-out predictions, as v3.9's did.
+
+  FS_LOCKED_YEARS=2026 PYTHONPATH=. python -m ml.v4_artifact   -> ml/models/v4_dev31.pkl + v4_shadow.json
+"""
+import datetime as dt
+import json
+import os
+
+os.environ.setdefault("FS_LOCKED_YEARS", "2026")
+
+import joblib  # noqa: E402
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+
+from ml import gates  # noqa: E402
+from ml.v4_eval import AUDIT, D  # noqa: E402
+
+MODELS = os.path.join(os.path.dirname(__file__), "models")
+B = "/home/cohedo/firescope_backfill"
+
+
+def main():
+    from ml import v4_dev31
+    dev, b = pd.read_pickle(f"{D}/cache_dev.pkl"), pd.read_pickle(f"{D}/cache_growth.pkl")
+    model = v4_dev31.fit(dev.copy(), b.copy())
+    sample = dev.sample(3000, random_state=0).copy()
+    before = model.predict(sample.copy())
+    model.cc.raw, model.light = v4_dev31._Raw(model.cc), v4_dev31._Light(model.light.model, model.light.cols)
+    assert np.allclose(model.predict(sample.copy()), before, rtol=0, atol=0), "picklable stand-ins changed predictions"
+    p = np.load(f"{D}/runs_dev.31.npz")["p"]
+    pa = np.load(f"{D}/runs_audit.dev31.npz")["p"]
+    aud = (dev["_grp"] == AUDIT).values
+    p[aud] = pa[aud]
+    assert np.isfinite(p).all(), "every development row needs an out-of-fold prediction"
+    ctrl = (dev["large_start"] == 0).values
+    region = gates.region_of(dev["lat"].astype(float).values, pd.to_numeric(dev["elevation"]).values)
+    clim = {r: np.percentile(p[ctrl & (region == r)], np.arange(101)).tolist() for r in np.unique(region[ctrl])}
+    meta = {"version": "v4.0-dev.31", "trained_at": dt.datetime.now().isoformat(timespec="seconds"), "rows": int(len(dev)),
+            "growth_rows": int(len(b)), "module": "ml.v4_dev31", "k": model.k, "k_outbreak": model.k_out,
+            "climatology_rows": {r: int((ctrl & (region == r)).sum()) for r in clim}}
+    art = {"model": model, "weights": json.load(open(f"{B}/event_weights_v0.json"))["weights"],
+           "calib": json.load(open(f"{B}/v311c_calibration.json")), "climatology": clim, "meta": meta}
+    joblib.dump(art, os.path.join(MODELS, "v4_dev31.pkl"), compress=3)
+    json.dump({"version": "v4.0-dev.31", "artifact": "v4_dev31.pkl", "since": str(dt.date.today()),
+               "note": "v4.0 shadow: scored beside the live model on every grid build, never shown; decides the 06:00 Red Flag "
+                       "equal-alarm-budget test prospectively (owner 2026-12-05)."},
+              open(os.path.join(MODELS, "v4_shadow.json"), "w"), indent=1)
+    print("artifact", meta, flush=True)
+
+
+if __name__ == "__main__":
+    main()

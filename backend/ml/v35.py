@@ -151,7 +151,8 @@ def grid_to_csv(grid):
     w = csv.writer(buf)
     w.writerow(["date", "built_at", "model", "lat", "lon", "label", "probability", "percentile", "risk_score",
                 "inputs_filled"] + keys + [f"official_{k}" for k in official] + ["rfw_event", "rfw_onset", "rfw_ends"]
-               + ["cand_model", "cand_probability", "cand_percentile"])
+               + ["cand_model", "cand_probability", "cand_percentile"]
+               + ["v4_model", "v4_probability", "v4_percentile", "v4_night_thunder_150"])
     for tile, t in sorted(grid.get("tiles", {}).items()):
         la, lo = tile.split(",")
         vals = {**(t.get("features") or {}), **(t.get("inputs") or {})}
@@ -160,7 +161,8 @@ def grid_to_csv(grid):
                    + ["" if vals.get(k) is None else vals[k] for k in keys]
                    + ["" if (t.get("official") or {}).get(k) is None else t["official"][k] for k in official]
                    + (t.get("rfw") or ["", "", ""])
-                   + ([(grid.get("candidate") or {}).get("version", ""), *t["cand"]] if t.get("cand") else ["", "", ""]))
+                   + ([(grid.get("candidate") or {}).get("version", ""), *t["cand"]] if t.get("cand") else ["", "", ""])
+                   + ([(grid.get("v4_shadow") or {}).get("version", ""), *t["v4"]] if t.get("v4") else ["", "", "", ""]))
     return buf.getvalue()
 
 
@@ -486,6 +488,25 @@ def build_grid(date, get_feature, fuel=None, power=None):
     except Exception as e:
         logger.warning("v35 grid: candidate shadow scoring failed: %s", e)
         payload["candidate"] = {"error": str(e)[:200]}
+    # v4.0 shadow (2026-12-05, owner): the frozen dev.31 artifact, scored beside the live model and never shown; its
+    # per-tile probability sits next to the Red Flag record in the tile log (prospective 06:00 test). Never fails the build.
+    try:
+        from ml import v4_live
+        if os.path.exists(v4_live.SWITCH):
+            _progress("v4-shadow")
+            sc, info = v4_live.score(raw, date)
+            n_ok = 0
+            for i, r in raw.iterrows():
+                t = tiles.get(f"{r.lat:.1f},{r.lon:.1f}")
+                if t is not None and np.isfinite(sc.probability[i]):
+                    nt = sc.night_thunder_150[i]
+                    t["v4"] = [float(f"{sc.probability[i]:.4g}"), round(float(sc.percentile[i]), 1),
+                               "" if not np.isfinite(nt) else round(float(nt), 3)]
+                    n_ok += 1
+            payload["v4_shadow"] = {**info, "tiles_scored": n_ok}
+    except Exception as e:
+        logger.warning("v35 grid: v4 shadow scoring failed: %s", e)
+        payload["v4_shadow"] = {"error": str(e)[:200]}
     payload["red_flag"] = red_flag_record(tiles)
     return payload, fuel
 
