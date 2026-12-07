@@ -492,6 +492,14 @@ table 545,348 zone-days. Reading: the forecast level adds 06:00 catches in every
 fires (PR-AUC), and only +1 point in 2018-20 where the 2020-08-16 first-morning and holdover fires remain unforecast
 (D.aj source check). Next: per-fire diagnosis of which 2018-20 Red Flag catches dev.41 still misses.
 
+**D.aj follow-up diagnostic (2026-12-07 14:15 PST; v4/diag/fires_2018_20.py, 2018-20 H06b, alarm share = Red Flag's).**
+Of 173 large fires Red Flag caught before 06:00, dev.31 catches 85 and dev.41 94. dev.41 gains exactly where the source
+check said: 2020-08-17 14 -> 20 of 21. Still missed (Red Flag caught / dev.41 caught): 08-20 14/2, 09-28 13/6,
+08-16 9/1, 09-27 7/1, 08-19 7/1, 08-24 5/0. Two mechanisms remain: (1) lightning holdovers and the unforecast first
+outbreak morning (08-16, 08-19..24); (2) NEW: the 2020-09-27/28 north-wind event (Glass, Zogg), where FireScope catches
+7 of 20 -- a wind day, which the weather inputs should see. Next: compare the 06:00 forecast gust / RH / offshore
+inputs on those rows with the measured values and with other wind days (is the forecast input or the model at fault).
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
