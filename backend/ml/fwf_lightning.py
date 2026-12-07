@@ -50,6 +50,14 @@ def _val(line):
     return float(m[0]) if m else None
 
 
+def _lal(line):
+    """Highest Lightning Activity Level (1-6) on the line: '2 increasing to 4 in the afternoon' -> 4. Clock times
+    (1100 PDT) and rain amounts (0.25 IN) are not levels; text from a CWR field on the same line is dropped."""
+    rest = line.split("LAL", 1)[1].split("CWR")[0]
+    v = [int(x) for x in re.findall(r"(?<!\d)(?<!\d\.)([1-6])(?!\d|\.\d)", rest)]
+    return float(max(v)) if v else None
+
+
 def parse(text):
     recs, z, issued, period = [], [], None, None
     lines = text.splitlines()
@@ -79,7 +87,7 @@ def parse(text):
                     for zz in z:
                         recs.append({"zone": zz, "issued": issued, "date": d, "period": period, "dry_text": 1.0})
             if key:
-                v = _val(ln)
+                v = _lal(ln) if key == "lal" else _val(ln)
                 d = period_date(period, issued)
                 if v is not None and d is not None:
                     for zz in z:
@@ -124,5 +132,9 @@ if __name__ == "__main__":  # self-check: python -m ml.fwf_lightning
     assert m[("CAZ265", d16)] == {"dry_text": 1.0, "lal": 6.0, "thunder": 30.0, "cwr": 0.0}, m[("CAZ265", d16)]
     assert m[("CAZ264", d17)] == {"lal": 3.0}  # the later (15:00) issuance wins for Monday
     assert m[("CAZ265", d17)] == {"thunder": 20.0}
+    assert _lal("* LAL....2 increasing to 4 in the afternoon. ") == 4.0
+    assert _lal("LAL.............1 until 1100 PDT...then 3.") == 3.0
+    assert _lal("LAL..2. CWR (>0.25 IN)......10 percent. ") == 2.0
+    assert _lal("* LAL....................1. ") == 1.0
     assert zones("CAZ264>266-268") == ["CAZ264", "CAZ265", "CAZ266", "CAZ268"]
     print("fwf_lightning self-check ok")

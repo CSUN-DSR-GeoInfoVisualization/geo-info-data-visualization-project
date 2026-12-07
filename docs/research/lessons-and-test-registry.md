@@ -468,6 +468,15 @@ lightning part, rising. Parsing rules are fixed after reading the first raw file
 change after that is a new entry. Scoring order and KEEP rule as D.aa (vs dev.31; 06:00 on H06b windows, pooled).
 Search result either way (2018-2025 viewed many times); a win then goes to the 2026 held-out season, once.
 
+**D.aj parsing rules fixed 2026-12-07 10:34 PST (after reading the first raw files, BEFORE any row is scored).**
+The 2018 FWFs carry LAL in every zone block ("* LAL....2." or "LAL..2 increasing to 4 in the afternoon"); 2026's do not
+(thunder chance only). lal_max for (zone, date) = the highest level 1-6 on any LAL line for any period naming that date,
+from the latest product issued before 06:00 local that date (ml/fwf_lightning.py: _lal, parse, morning; clock times and
+rain amounts on the line are not levels; self-check in the module). Row -> zones from the tile's Red Flag UGC records;
+row value = max over the tile's zones; blank if no zone has a value. Thunder chance and the "dry thunder/lightning"
+wording are parsed but NOT model inputs in dev.41 (diagnostics only). 2018 check: 6 offices, 2,376-4,047 zone-days each,
+every zone-day with a level, 9-19 zones per office of which all but 2 (HNX) are on tiles; max level 5 (SGX).
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
