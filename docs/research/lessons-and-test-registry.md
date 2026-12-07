@@ -508,6 +508,11 @@ all window rows (alarm list ~ top 2.5 %): day 96.5, growth 93.6, v3.7 blend 91.6
 part and the v3.7 blend hold these rows back slightly. Not acted on: a wind-day-only reweighting fitted to one event
 would be fitted to the answer (lesson: no test shaped by its own outcome).
 
+### D.ak PRE-REGISTERED 2026-12-07 15:13 PST (before scoring): dev.42 and dev.43 = dev.41 split by model part
+dev.41 (lal_max in the day AND lightning parts) gained 06:00 catches but lost PR-AUC. Which part does which is unknown.
+dev.42 = dev.31 + lal_max in the LIGHTNING part only; dev.43 = dev.31 + lal_max in the DAY part only. Same table, same
+rules as D.aj; scoring and KEEP rule as D.aa (vs dev.31). Both are scored whatever the first shows. Search results.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
