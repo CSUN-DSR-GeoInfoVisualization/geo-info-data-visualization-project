@@ -513,6 +513,18 @@ dev.41 (lal_max in the day AND lightning parts) gained 06:00 catches but lost PR
 dev.42 = dev.31 + lal_max in the LIGHTNING part only; dev.43 = dev.31 + lal_max in the DAY part only. Same table, same
 rules as D.aj; scoring and KEEP rule as D.aa (vs dev.31). Both are scored whatever the first shows. Search results.
 
+**D.ak result (2026-12-07 15:27 PST).** dev.42 (lightning part only): full test all five tie, 06:00 pooled 16.6 % (= no
+change; the lightning part cannot reach the alarm cutoff, D.ag). dev.43 (day part only): PR-AUC LOSS (DISCARD), 06:00
+pooled 18.0 %, 2021-23 WIN, 2018-20 20.6 % -- identical to dev.41. The day part carries both the 06:00 gain and the
+PR-AUC cost.
+
+### D.al PRE-REGISTERED 2026-12-07 15:29 PST (before scoring): dev.44 = dev.31 + lal6 in the day part
+lal6 = 1 if lal_max == 6 (dry lightning, the Lightning Activity Level that defines a dry-lightning Red Flag day), 0 if
+lal_max is 1-5, blank where no product. Day part only, rising. Why: levels 2-5 are common (2018: 88-96 % of zone-days
+are 1, levels 2-5 most of the rest) and may add ranking noise that costs PR-AUC, while the gain sits on LAL-6 mornings
+(2020-08-17). Chosen from the D.ak split and the meaning of LAL 6, not from scores of lal6 itself. Scoring and KEEP
+rule as D.aa.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
