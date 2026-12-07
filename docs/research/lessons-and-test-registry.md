@@ -483,6 +483,15 @@ CZU and North Complex tiles; 2020-08-16 was 1-4 (the first outbreak morning was 
 08-18..08-22 back to 1-2 (holdovers are not in the forecast). LAL 6 zone-days: 2018 13, 2019 11, 2020 97, 2021 64, 2024 9.
 Expectation written before scoring: if dev.41 gains, it gains on 08-17 rows; the 08-16 and holdover days stay missed.
 
+**D.aj result (2026-12-07 13:44 PST): DISCARD.** Full test vs dev.31: PR-AUC LOSS, AUROC / top-1 % / Brier / log loss
+tie (AUROC 0.8462, pred/obs 0.97); systems 33 of 35, and Burning Index PR-AUC is back to a tie on the finish line. 06:00
+(H06b): pooled 18.0 % vs Red Flag 17.4 %, CI -3.1..+3.3, tie (best pooled point estimate so far; dev.31 16.8 %);
+2018-20 20.6 % vs 24.2 % (dev.31 19.6 %), 2021-23 14.9 % vs 7.8 % WIN (first window win on H06b), 2024-25 15.2 % vs 13.0 %.
+Data: 249 of 250 office-years (REV 2016 skipped on a connection error); 2001 archive nearly empty (STO, MTR 0 KB);
+table 545,348 zone-days. Reading: the forecast level adds 06:00 catches in every window but costs ranking of the rarest
+fires (PR-AUC), and only +1 point in 2018-20 where the 2020-08-16 first-morning and holdover fires remain unforecast
+(D.aj source check). Next: per-fire diagnosis of which 2018-20 Red Flag catches dev.41 still misses.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
