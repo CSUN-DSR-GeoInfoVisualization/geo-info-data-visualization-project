@@ -365,6 +365,18 @@ file (2018-07-14 on), replaced by the HRRR fire-day peak gust mapped onto the ER
 test sees the same gust it trained on. Known before 06:00 (06Z run). Scoring order and KEEP rule as D.aa.
 Search result either way.
 
+**D.ad result (2026-12-06 16:50 PST): best candidate so far; finish line still a tie.** v4_eval vs dev.31: AUROC WIN
+(0.8488), PR-AUC WIN, precision top 1 % / Brier / log loss tie = loop status KEEP. Official systems 33 of 35 (unchanged:
+PR-AUC ties vs Burning Index and Fosberg). 06:00 vs Red Flag:
+| Window | Red Flag | FireScope 06:00 | FireScope end-of-day | 90 % CI | Verdict |
+|---|---|---|---|---|---|
+| 2018-20 H06 | 24.2 % | 23.1 % | 23.8 % | -7.2 .. +4.7 | tie |
+| 2021-23 H06 | 7.8 % | 12.4 % | 9.2 % | +0.4 .. +9.9 | win |
+| 2024-25 H06 | 13.0 % | 11.6 % | 15.9 % | -7.2 .. +5.1 | tie |
+| Pooled | 17.4 % | **18.1 %** | | -3.1 .. +4.2 | tie |
+First pooled 06:00 lead over Red Flag on the point estimate, but the pre-registered KEEP rule (pooled CI above 0) is not
+met. dev.37 becomes the base for the next search step; the finish line needs a CI above 0, then fresh held-out years.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
