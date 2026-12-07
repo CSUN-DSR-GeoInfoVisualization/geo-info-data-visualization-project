@@ -138,3 +138,17 @@ if __name__ == "__main__":  # self-check: python -m ml.fwf_lightning
     assert _lal("* LAL....................1. ") == 1.0
     assert zones("CAZ264>266-268") == ["CAZ264", "CAZ265", "CAZ266", "CAZ268"]
     print("fwf_lightning self-check ok")
+
+
+def build(fwf_dir, out):
+    """{'ZONE|YYYY-MM-DD': lal_max} over every raw FWF file (registry D.aj), written once as JSON."""
+    import glob
+    import json
+    tab = {}
+    for f in sorted(glob.glob(f"{fwf_dir}/FWF*_*.txt")):
+        for (z, d), v in morning(parse(open(f, errors="replace").read())).items():
+            if "lal" in v:
+                k = f"{z}|{d}"
+                tab[k] = max(tab.get(k, 0.0), v["lal"])  # a zone on two offices' products: the higher level
+    json.dump(tab, open(out, "w"))
+    return tab

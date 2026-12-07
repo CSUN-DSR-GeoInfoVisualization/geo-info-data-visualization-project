@@ -477,6 +477,12 @@ row value = max over the tile's zones; blank if no zone has a value. Thunder cha
 wording are parsed but NOT model inputs in dev.41 (diagnostics only). 2018 check: 6 offices, 2,376-4,047 zone-days each,
 every zone-day with a level, 9-19 zones per office of which all but 2 (HNX) are on tiles; max level 5 (SGX).
 
+**D.aj source check 2026-12-07 11:14 PST (raw forecasts only, no model scored; rules already fixed).** Partial table
+(65 files, 2018-2024): the products issued before 06:00 on 2020-08-17 forecast LAL 6 (dry lightning) for the LNU, SCU,
+CZU and North Complex tiles; 2020-08-16 was 1-4 (the first outbreak morning was NOT forecast as dry lightning) and
+08-18..08-22 back to 1-2 (holdovers are not in the forecast). LAL 6 zone-days: 2018 13, 2019 11, 2020 97, 2021 64, 2024 9.
+Expectation written before scoring: if dev.41 gains, it gains on 08-17 rows; the 08-16 and holdover days stay missed.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
