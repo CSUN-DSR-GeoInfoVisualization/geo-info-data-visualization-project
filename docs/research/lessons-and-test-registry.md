@@ -445,6 +445,17 @@ population rows so that the weighted 99th percentile of c * p_light equals that 
 labels). Rows whose lightning risk is top-tier for lightning rank as top-tier overall; nothing else changes. Scoring as
 D.aa (v4_eval vs dev.31, systems, 06:00 H06b, pooled); KEEP rule as D.aa. Search result.
 
+**D.ai result (2026-12-06 18:03 PST): DISCARD.** Full test vs dev.31: all five LOSS (AUROC 0.8249, pred/obs 1.33);
+systems 33 of 35; 06:00 pooled H06b 16.5 % vs Red Flag 17.4 % (dev.31 16.8 %); 2018-20 unchanged (19.6 %). The
+lightning part's own top 1 % does not contain the fires Red Flag caught on Aug 16-24 2020: its RANKING of those days is
+weak, not only its level (D.ah lifted them because isotonic reshaped the level near the cutoff, at a cost everywhere).
+Conclusion of D.ag-D.ai: the missing information is a dry-lightning FORECAST for the days themselves. FireScope's
+sources (SPC convective + fire-weather outlooks, HRRR lightning threat, airport thunder) do not carry it for Aug 19-22
+2020. Candidate source: the NWS Fire Weather Planning Forecast (FWF) Lightning Activity Level (LAL 1-6, 6 = dry
+lightning), issued per fire-weather zone before 06:00 each morning, text archive on IEM (AFOS). IEM is gated until
+2026-12-07 09:00; fetch through the gate only. It is an NWS forecast, not the warning; whether a product from the same
+offices may be used is flagged to the owner before any release.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
