@@ -397,6 +397,18 @@ Fix (no labels used): a second HRRR correction fitted the same way onto the mode
 Re-scored on the H06b windows + pooled, in this order: dev.31, dev.37 (gust swap re-done with the blend correction as
 dev.37b), dev.38. Same KEEP rules. All search results.
 
+**D.ae/D.af result (2026-12-06 17:10 PST): dev.37 WITHDRAWN (confounded); dev.38 DISCARD; the 06:00 gap stays a tie.**
+Full test vs dev.31 (head_to_head on the stored runs): dev.37 4 wins (AUROC, top 1 %, Brier, log loss), dev.37b all 5
+tie, dev.38 all 5 tie. The only difference between dev.37 and dev.37b is the gust scale: ERA5-scale HRRR gust (mean
+11.5) beside blend-scale gust before 2018 (10.3) marks 2018+ rows, and the model used it as a recent-years flag (mean
+predicted risk on 2018+ controls / pre-2018: dev.31 1.40, dev.37 1.53, dev.37b 1.36). The loop's best.npz is reset to
+dev.31 (dev.37's kept as best_was_dev37_confounded.npz).
+06:00 pooled on H06b (blend scale), Red Flag 17.4 %: dev.31 16.8 % (CI -3.6 .. +2.4), dev.37b 18.0 % (-3.3 .. +3.6),
+dev.38 17.8 % (-3.1 .. +3.5): all ties. 2021-23 H06b: dev.38 win (13.5 vs 7.8 %). Honest net effect of HRRR at 06:00:
+about +1 point pooled (16.8 -> 17.8-18.0), no change on the full test.
+Lesson (add to part A): a source that covers only part of the years must be on the same scale as the column it fills,
+or the model learns the era; check per-era means before any mixed-source swap.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
