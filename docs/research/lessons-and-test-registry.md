@@ -326,6 +326,32 @@ A learned HRRR input cannot fix that window. What can: an outbreak signal that b
 dev.28's outbreak level constant (fitted on station-thunder outbreak nights 2001-2025) applied when HRRR forecasts an
 outbreak, with the forecast-outbreak rule fixed before scoring.
 
+### D.ab PRE-REGISTERED 2026-12-06 15:43 PST (before any grid file exists): dev.35 = dev.31 + forecast outbreaks
+Nothing new is learned from HRRR (D.aa: 2018+ only, so it cannot learn an outbreak in a held-out block). dev.31 is fitted
+unchanged; only its outbreak band changes at prediction: band 2 (outbreak, dev.28's level constant k_out, fitted on
+station-thunder outbreak nights 2001-2025) when EITHER the station rule holds (night_thunder_150 >= 0.5, as dev.31) OR
+the forecast rule holds: share of land cells within 150 km with HRRR lightning threat > 0 on the fire day >= 0.5.
+Forecast rule mirrors the station rule (same 150 km, same 0.5), nothing tuned. Land cells: the 744 0.25-degree cells
+that hold any merged_v38 row. HRRR: fire day's 06Z run (known before 06:00), fire-day hours, max LTNG per cell.
+Before 2018-07-14 or without a run: station rule only (= dev.31).
+Scoring order and KEEP rule as D.aa (v4_eval vs dev.31, v4_systems, v4_morning H06 windows, pooled; KEEP only if no new
+loss in either and pooled 06:00 CI above 0). Search result either way.
+
+**D.ab result (2026-12-06 15:55 PST): DISCARD.** v4_eval vs dev.31: precision at the top 1 % LOSS (AUROC win 0.8462, rest
+tie); systems 33 of 35; 06:00 pooled H06 16.9 % vs Red Flag 17.4 %, tie (dev.31: 17.0 %). The forecast rule fired on 129
+scored rows, mostly wet winter and spring storms (2018-12, 2019-03 to 05), never on Aug 15-24 2020: HRRR's lightning
+threat covered at most ~15-25 % of the land within 150 km of the Bay Area on Aug 16-17 2020.
+Diagnostic (same rows): the 39 Aug 15-24 2020 large-fire rows Red Flag caught and FireScope missed fall mostly on
+Aug 19-24 (holdover fires days after the Aug 16-17 lightning; Red Flag stayed up), and 62 % had no airport thunder
+within 150 km on the night itself.
+
+### D.ac PRE-REGISTERED 2026-12-06 16:14 PST (before scoring): dev.36 = dev.31, outbreak band includes the 7 nights after
+Holdover ignitions smoulder for days after an outbreak. dev.36 = dev.31 with one change: a row is in the outbreak band
+(own level constant k_out, refitted the dev.28 way on the TRAINING rows with this definition) when night_thunder_150 >=
+0.5 on the scored night OR on any of the 7 nights before (same stations, same 150 km, known before 06:00). Learnable from
+2001-2025 airport data, so every block trains on past outbreaks. 7 days fixed before scoring (holdover literature
+commonly cites up to about a week; not tuned). Scoring order and KEEP rule as D.aa. Search result either way.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
