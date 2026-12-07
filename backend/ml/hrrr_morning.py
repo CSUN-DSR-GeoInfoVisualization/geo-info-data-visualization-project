@@ -173,6 +173,29 @@ def add_ltng(cache, workers=4):
         print(f"{dt.datetime.now(LA):%H:%M} through {batch[-1]}", flush=True)
 
 
+def ltng_grid(data, out, start, end, workers=4):
+    """Per fire day: {"lat_lon": max HRRR lightning threat over the fire day's local hours} for every land cell (the
+    0.25-degree cells holding any `data` row), same 06Z run as the cache. For dev.35's forecast-outbreak share."""
+    from ml import live_features as L
+    os.makedirs(out, exist_ok=True)
+    d = pd.read_csv(data, low_memory=False, usecols=["lat", "lon", "acq_date"])
+    cells = sorted({L.cell_of(a, b) for a, b in zip(d.lat, d.lon)})
+    days = sorted({dt.date.fromisoformat(x) for x in d.acq_date.str[:10] if str(start) <= x <= str(end)})
+    days = [x for x in days if not os.path.exists(os.path.join(out, f"{x}.json"))]
+    print(f"{len(cells)} land cells, {len(days)} fire days", flush=True)
+    for b0 in range(0, len(days), 40):
+        batch = days[b0:b0 + 40]
+        with ThreadPoolExecutor(workers) as ex:
+            res = list(ex.map(lambda x: run(x, set(cells), {"ltng": "entire_atmosphere/LTNG"}), batch))
+        for x, r in zip(batch, res):
+            if r is None:
+                continue
+            g = {f"{c[0]:.2f}_{c[1]:.2f}": max([v[0] for t, v in r[c].items() if t[:10] == str(x) and v[0] is not None], default=None)
+                 for c in cells}
+            json.dump(g, open(os.path.join(out, f"{x}.json"), "w"))
+        print(f"{dt.datetime.now(LA):%H:%M} through {batch[-1]}", flush=True)
+
+
 def check(cache, vs):
     """Day-before hours vs another cache's plain (near-analysis) values on shared files: are units, grid and wind
     rotation right? Expect high correlation and a small direction difference; a wrong rotation shows as a ~14 deg bias."""
@@ -200,12 +223,14 @@ if __name__ == "__main__":
     lat, lon = 21.138123, -122.719528  # the grid's first point must land on index (0, 0)
     assert ij(lat, lon) == (0, 0), ij(lat, lon)
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["build", "check", "ltng"])
+    ap.add_argument("cmd", choices=["build", "check", "ltng", "ltng_grid"])
     ap.add_argument("--data"); ap.add_argument("--cache", required=True); ap.add_argument("--vs")
     ap.add_argument("--start", default=str(FIRST)); ap.add_argument("--end", default="2025-12-31")
     a = ap.parse_args()
     if a.cmd == "build":
         build(a.data, a.cache, max(dt.date.fromisoformat(a.start), FIRST), dt.date.fromisoformat(a.end))
+    elif a.cmd == "ltng_grid":
+        ltng_grid(a.data, a.cache, max(dt.date.fromisoformat(a.start), FIRST), dt.date.fromisoformat(a.end))
     elif a.cmd == "ltng":
         add_ltng(a.cache)
     else:
