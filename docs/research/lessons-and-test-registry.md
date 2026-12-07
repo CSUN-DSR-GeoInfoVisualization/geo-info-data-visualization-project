@@ -456,6 +456,18 @@ lightning), issued per fire-weather zone before 06:00 each morning, text archive
 2026-12-07 09:00; fetch through the gate only. It is an NWS forecast, not the warning; whether a product from the same
 offices may be used is flagged to the owner before any release.
 
+### D.aj PRE-REGISTERED 2026-12-06 18:06 PST (before any FWF file exists): dev.41 = dev.31 + NWS forecast lightning (LAL)
+Owner 2026-12-06: "yes go ahead with the LAL test tomorrow" (an NWS forecast from the offices FireScope is judged against;
+release remains the owner's call). Source: NWS Fire Weather Planning Forecasts (FWF) for the 10 WFOs covering
+California, May-Nov 2001-2025, IEM AFOS archive (scripts_local/fwf_afos_fetch.py: Python through the IEM gate, one
+office-year per request, 30 s apart, first file checked for LAL lines). Input lal_max = the highest Lightning Activity
+Level (1-6; 6 = dry lightning) forecast for the scored day in the row's fire-weather zone, from the latest FWF issued
+before 06:00 Pacific that day (the previous afternoon's issuance if no morning one); zone from the tile's Red Flag UGC
+records. Blank where no product or no LAL line (never 0). Day part only, rising (as dev.33's rfw_prior), plus the
+lightning part, rising. Parsing rules are fixed after reading the first raw files and BEFORE any row is scored; any
+change after that is a new entry. Scoring order and KEEP rule as D.aa (vs dev.31; 06:00 on H06b windows, pooled).
+Search result either way (2018-2025 viewed many times); a win then goes to the 2026 held-out season, once.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
