@@ -525,6 +525,14 @@ are 1, levels 2-5 most of the rest) and may add ranking noise that costs PR-AUC,
 (2020-08-17). Chosen from the D.ak split and the meaning of LAL 6, not from scores of lal6 itself. Scoring and KEEP
 rule as D.aa.
 
+**D.al result (2026-12-07 15:36 PST): TIE (not kept by the evaluator: equal, with one more input).** Full test vs dev.31:
+all five tie (AUROC 0.8461, pred/obs 0.97); systems 33 of 35 with no finish-line regression (dev.41/43 had one). 06:00
+(H06b): pooled 17.7 % vs Red Flag 17.4 % (CI -3.3..+3.3 -> tie); 2018-20 20.9 % (best of any candidate; dev.31 19.6 %),
+2021-23 13.5 % vs 7.8 % WIN, 2024-25 15.2 % vs 13.0 %. Reading: the binary dry-lightning forecast keeps most of the 06:00
+gain of the graded level without its PR-AUC cost (levels 2-5 were ranking noise). First lightning candidate that does
+not lose anything. Still a tie with Red Flag overall; the 2018-20 gap remains the lightning holdovers (2020-08-18..24)
+and the unforecast first outbreak morning (08-16).
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
