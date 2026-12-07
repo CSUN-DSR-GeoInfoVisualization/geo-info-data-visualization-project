@@ -483,6 +483,31 @@ CZU and North Complex tiles; 2020-08-16 was 1-4 (the first outbreak morning was 
 08-18..08-22 back to 1-2 (holdovers are not in the forecast). LAL 6 zone-days: 2018 13, 2019 11, 2020 97, 2021 64, 2024 9.
 Expectation written before scoring: if dev.41 gains, it gains on 08-17 rows; the 08-16 and holdover days stay missed.
 
+**D.aj result (2026-12-07 13:44 PST): DISCARD.** Full test vs dev.31: PR-AUC LOSS, AUROC / top-1 % / Brier / log loss
+tie (AUROC 0.8462, pred/obs 0.97); systems 33 of 35, and Burning Index PR-AUC is back to a tie on the finish line. 06:00
+(H06b): pooled 18.0 % vs Red Flag 17.4 %, CI -3.1..+3.3, tie (best pooled point estimate so far; dev.31 16.8 %);
+2018-20 20.6 % vs 24.2 % (dev.31 19.6 %), 2021-23 14.9 % vs 7.8 % WIN (first window win on H06b), 2024-25 15.2 % vs 13.0 %.
+Data: 249 of 250 office-years (REV 2016 skipped on a connection error); 2001 archive nearly empty (STO, MTR 0 KB);
+table 545,348 zone-days. Reading: the forecast level adds 06:00 catches in every window but costs ranking of the rarest
+fires (PR-AUC), and only +1 point in 2018-20 where the 2020-08-16 first-morning and holdover fires remain unforecast
+(D.aj source check). Next: per-fire diagnosis of which 2018-20 Red Flag catches dev.41 still misses.
+
+**D.aj follow-up diagnostic (2026-12-07 14:15 PST; v4/diag/fires_2018_20.py, 2018-20 H06b, alarm share = Red Flag's).**
+Of 173 large fires Red Flag caught before 06:00, dev.31 catches 85 and dev.41 94. dev.41 gains exactly where the source
+check said: 2020-08-17 14 -> 20 of 21. Still missed (Red Flag caught / dev.41 caught): 08-20 14/2, 09-28 13/6,
+08-16 9/1, 09-27 7/1, 08-19 7/1, 08-24 5/0. Two mechanisms remain: (1) lightning holdovers and the unforecast first
+outbreak morning (08-16, 08-19..24); (2) NEW: the 2020-09-27/28 north-wind event (Glass, Zogg), where FireScope catches
+7 of 20 -- a wind day, which the weather inputs should see. Next: compare the 06:00 forecast gust / RH / offshore
+inputs on those rows with the measured values and with other wind days (is the forecast input or the model at fault).
+
+**Sep 27-28 2020 wind-event diagnostic (2026-12-07 14:44 PST; v4/diag/wind_0927.py, parts_0927.py).** The 20 large
+fires Red Flag caught: the 06:00 FORECAST inputs already rank them high among all 2018-20 large fires (gust 86th pctl,
+offshore 89th, min RH 38th; measured 88 / 91 / 27), so the forecast is not the gap. dev.31 parts, weighted pctl among
+all window rows (alarm list ~ top 2.5 %): day 96.5, growth 93.6, v3.7 blend 91.6, place 61.8, lightning 57.4, full 96.0
+(min 71.5); other Red Flag-caught fires: full 97.8. A NEAR MISS just under the cutoff, not one broken part: the place
+part and the v3.7 blend hold these rows back slightly. Not acted on: a wind-day-only reweighting fitted to one event
+would be fitted to the answer (lesson: no test shaped by its own outcome).
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
