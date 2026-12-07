@@ -533,6 +533,14 @@ gain of the graded level without its PR-AUC cost (levels 2-5 were ranking noise)
 not lose anything. Still a tie with Red Flag overall; the 2018-20 gap remains the lightning holdovers (2020-08-18..24)
 and the unforecast first outbreak morning (08-16).
 
+### D.am PRE-REGISTERED 2026-12-07 15:37 PST (before scoring): dev.45 = dev.44 + lal6_7d (holdovers)
+lal6_7d = 1 if any of the 7 days BEFORE the scored day had lal6 = 1 in the tile's zones (forecasts issued before 06:00
+those days, so known), 0 if all 7 days have a value and none is 6, blank otherwise. Day part only, rising; dev.44's
+lal6 kept. Why: the remaining 2018-20 Red Flag-only fires are holdovers (2020-08-18..24) after the 08-17 LAL-6 morning.
+Precedent: D.ac (dev.36) gave the 7 nights after an OBSERVED outbreak their own level constant and lost top-1 %
+precision; dev.45 differs (forecast, learned day-part input, not a multiplier) but may fail the same way. 7 days as
+D.ac (not tuned). Scoring vs dev.31 and KEEP rule as D.aa.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
