@@ -500,6 +500,14 @@ outbreak morning (08-16, 08-19..24); (2) NEW: the 2020-09-27/28 north-wind event
 7 of 20 -- a wind day, which the weather inputs should see. Next: compare the 06:00 forecast gust / RH / offshore
 inputs on those rows with the measured values and with other wind days (is the forecast input or the model at fault).
 
+**Sep 27-28 2020 wind-event diagnostic (2026-12-07 14:44 PST; v4/diag/wind_0927.py, parts_0927.py).** The 20 large
+fires Red Flag caught: the 06:00 FORECAST inputs already rank them high among all 2018-20 large fires (gust 86th pctl,
+offshore 89th, min RH 38th; measured 88 / 91 / 27), so the forecast is not the gap. dev.31 parts, weighted pctl among
+all window rows (alarm list ~ top 2.5 %): day 96.5, growth 93.6, v3.7 blend 91.6, place 61.8, lightning 57.4, full 96.0
+(min 71.5); other Red Flag-caught fires: full 97.8. A NEAR MISS just under the cutoff, not one broken part: the place
+part and the v3.7 blend hold these rows back slightly. Not acted on: a wind-day-only reweighting fitted to one event
+would be fitted to the answer (lesson: no test shaped by its own outcome).
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
