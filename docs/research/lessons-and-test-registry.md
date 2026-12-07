@@ -541,6 +541,14 @@ Precedent: D.ac (dev.36) gave the 7 nights after an OBSERVED outbreak their own 
 precision; dev.45 differs (forecast, learned day-part input, not a multiplier) but may fail the same way. 7 days as
 D.ac (not tuned). Scoring vs dev.31 and KEEP rule as D.aa.
 
+**D.am result (2026-12-07 15:45 PST): KEEP (search result).** v4_eval vs dev.31: AUROC WIN (0.8479), Brier WIN, log loss
+WIN, PR-AUC tie, top-1 % tie; best.npz is now dev.45 (copy best_dev45_1207.npz; dev.31 kept as best_dev31_1206.npz).
+Systems 33 of 35, but the finish line shows Burning Index PR-AUC as a tie again (dev.31 and dev.44 had none). 06:00 (H06b):
+pooled 18.0 % vs Red Flag 17.4 %, CI -2.5..+4.0, tie (narrowest gap yet); 2018-20 22.4 % vs 24.2 % (dev.31 19.6 %, dev.44
+20.9 %), 2021-23 12.1 % vs 7.8 % (tie; dev.44 won it), 2024-25 14.5 % vs 13.0 %. Reading: the forecast dry-lightning
+history lifts the holdover days (the D.ac failure mode did not recur), but the finish line is not crossed: Red Flag
+pooled is a tie and Burning Index PR-AUC is a tie. Per the tie rule: next, the BI PR-AUC tie cause.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
