@@ -409,6 +409,28 @@ about +1 point pooled (16.8 -> 17.8-18.0), no change on the full test.
 Lesson (add to part A): a source that covers only part of the years must be on the same scale as the column it fills,
 or the model learns the era; check per-era means before any mixed-source swap.
 
+### D.ag How Red Flag beats FireScope at 06:00 (2026-12-06 17:13-17:45 PST, DIAGNOSTICS, dev.31 on the H06b windows)
+1. Where: 2018-20 holds 714 of 1,134 pooled fires and the whole deficit; on H06b dev.31 is ahead in 2021-23 (12.8 vs 7.8 %)
+   and 2024-25 (15.2 vs 13.0 %).
+2. Not near-misses: fires only Red Flag caught sit at FireScope's ~87th percentile (alarm cutoff 97.5th); 3 of 112 within
+   twice the budget. Red Flag concentrates alarms (2.8 rows per alarmed region-day vs 1.9 in 2018-20).
+3. Not allocation: pooling FireScope's own scores by region-day lowers catches (17.4 -> 15.3 % pooled at a=0.5, even with
+   a label leak in its favour). Not the place part: dropping it lowers catches (14.7 %); weather (day part) alone 11.0 %.
+4. Red Flag's decision is ~89 % predictable from FireScope's 06:00 inputs (leave-one-window-out AUROC 0.888 / 0.899 /
+   0.864). The unexplained quarter of Red Flag rows in 2018-20 carries 29 of its 173 caught fires (~4 points = the gap):
+   moderate wind and RH (gust 10.3 vs 13.7 m/s), mostly Aug 16-24 2020, no station thunder: warnings for FORECAST dry
+   lightning and its holdovers. SPC's dry-thunder outlook was 0 on Aug 19-22 2020.
+5. Mechanism: FireScope's lightning part never exceeds 0.0001 on any fire in any window, below the alarm cutoff
+   (0.0003-0.0004): it can never put a row on the alarm list. This also explains dev.17-21 (x1.5 / x3 weights stay below
+   the cutoff). Scripts: v4/diag/parts.py, v4/diag/rf_predictable.py.
+
+### D.ah PRE-REGISTERED 2026-12-06 17:45 PST (before scoring): dev.39 = dev.31 with a calibrated lightning part
+The lightning part's output is mapped through isotonic regression onto the observed rate of large lightning-caused
+starts, fitted on CROSS-FITTED predictions inside the training rows (one fold per training _grp block; population
+weights; labels from training rows only), then the lightning part is refit on all training rows and passed through that
+map. Nothing else changes (level constants k and k_out are refitted as dev.31 does, on the new combined score).
+Scoring order and KEEP rule as D.aa, comparing against dev.31 (best.npz); 06:00 on the H06b windows. Search result.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
