@@ -352,6 +352,19 @@ Holdover ignitions smoulder for days after an outbreak. dev.36 = dev.31 with one
 2001-2025 airport data, so every block trains on past outbreaks. 7 days fixed before scoring (holdover literature
 commonly cites up to about a week; not tuned). Scoring order and KEEP rule as D.aa. Search result either way.
 
+**D.ac result (2026-12-06 16:24 PST): DISCARD.** v4_eval vs dev.31: precision at the top 1 % LOSS (AUROC win 0.8464, rest
+tie); systems 33 of 35; 06:00 pooled H06 16.4 % vs Red Flag 17.4 %, tie. It moved the gap between windows instead of
+closing it: 2018-20 H06 20.9 -> 22.0 %, 2021-23 H06 12.8 -> 9.2 %, 2024-25 11.6 -> 10.9 %. Three lightning designs
+(D.aa-D.ac) each lost top-1 % precision vs dev.31; the lightning route is closed for this window set.
+
+### D.ad PRE-REGISTERED 2026-12-06 16:43 PST (before scoring): dev.37 = dev.31 trained on the gust it will see at 06:00
+D.z: in 2021-23 FireScope at 06:00 with HRRR beat its own end-of-day score (12.8 vs 11.3 %): HRRR's gust carries more
+signal than the ERA5 gust the model trains on. dev.37 = dev.31 with gust_event, for every row that has an HRRR 06Z cache
+file (2018-07-14 on), replaced by the HRRR fire-day peak gust mapped onto the ERA5 scale with the D.z correction
+(forecast_correction_h06.json, inputs only), in training and in scoring; ERA5 elsewhere (as dev.31). Then the 06:00
+test sees the same gust it trained on. Known before 06:00 (06Z run). Scoring order and KEEP rule as D.aa.
+Search result either way.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
