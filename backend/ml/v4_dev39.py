@@ -18,9 +18,13 @@ def calibrated_light_model(tr):
     oof = np.full(len(tr), np.nan)
     for g in tr["_grp"].unique():
         te = (tr["_grp"] == g).values
-        oof[te] = _orig(tr[~te])(tr[te])
+        try:
+            oof[te] = _orig(tr[~te])(tr[te])
+        except ValueError:  # a fold whose training part has an all-blank input (e.g. 2014+ only): no cross-fit value
+            pass
     y = ((tr["large_start"].values == 1) & natural(tr)).astype(float)
-    iso = IsotonicRegression(out_of_bounds="clip", y_min=0.0).fit(oof, y, sample_weight=T._population_weights(tr))
+    ok = ~np.isnan(oof)
+    iso = IsotonicRegression(out_of_bounds="clip", y_min=0.0).fit(oof[ok], y[ok], sample_weight=T._population_weights(tr)[ok])
     f0 = _orig(tr)
     f = lambda t: iso.predict(f0(t))
     f.model, f.cols, f.iso = f0.model, f0.cols, iso

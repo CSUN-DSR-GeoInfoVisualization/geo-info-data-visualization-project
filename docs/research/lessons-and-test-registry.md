@@ -431,6 +431,20 @@ weights; labels from training rows only), then the lightning part is refit on al
 map. Nothing else changes (level constants k and k_out are refitted as dev.31 does, on the new combined score).
 Scoring order and KEEP rule as D.aa, comparing against dev.31 (best.npz); 06:00 on the H06b windows. Search result.
 
+**D.ah result (2026-12-06 17:55 PST): DISCARD.** Full test vs dev.31: AUROC, top-1 % precision, Brier and log loss LOSS,
+PR-AUC win; systems 33 of 35. 06:00 (H06b): pooled 17.3 % vs Red Flag 17.4 % (dev.31 16.8 %), 2018-20 21.4 % (dev.31
+19.6 %), 2021-23 11.7 %, 2024-25 13.8 %. The first 06:00 run crashed (a cross-fit fold whose training rows had an
+all-blank input); fixed by skipping such folds (no cross-fit value) and re-run; the full-test verdict predates the fix
+and does not depend on it. Reading: letting lightning reach the alarm list recovers 2018-20 catches (the D.ag
+mechanism), but lifting the lightning probability everywhere costs every probability measure.
+
+### D.ai PRE-REGISTERED 2026-12-06 17:56 PST (before scoring): dev.40 = dev.31 + a second, lightning trigger
+Red Flag has two triggers (wind + low RH, or dry lightning); FireScope ranks everything by one probability in which the
+lightning part is invisible at the top. dev.40 = dev.31 with p' = max(p, c * p_light): c is fitted on the TRAINING
+population rows so that the weighted 99th percentile of c * p_light equals that of p (top-1 % quantile matching, no
+labels). Rows whose lightning risk is top-tier for lightning rank as top-tier overall; nothing else changes. Scoring as
+D.aa (v4_eval vs dev.31, systems, 06:00 H06b, pooled); KEEP rule as D.aa. Search result.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
