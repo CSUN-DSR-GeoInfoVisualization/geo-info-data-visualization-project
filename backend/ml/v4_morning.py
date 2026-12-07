@@ -38,6 +38,9 @@ EXTRA = {"2024-25 HRRR": (("2024", "2025"), f"{B}/morning_cache_hrrr", f"{B}/for
          "2018-20": (("2018", "2019", "2020"), f"{B}/morning_cache_jma", f"{B}/forecast_correction_jma.json"),
          # 2026-12-06 registry D.z (pre-registered before any cache existed): NOAA HRRR 06Z run (ml/hrrr_morning)
          **{f"{w} H06": (ys, f"{B}/morning_cache_h06", f"{B}/forecast_correction_h06.json")
+            for w, ys in (("2018-20", ("2018", "2019", "2020")), ("2021-23", ("2021", "2022", "2023")), ("2024-25", ("2024", "2025")))},
+         # registry D.af: same HRRR cache, correction onto the model's own BLENDED columns (H06 mapped onto ERA5 only)
+         **{f"{w} H06b": (ys, f"{B}/morning_cache_h06", f"{B}/forecast_correction_h06_blend.json")
             for w, ys in (("2018-20", ("2018", "2019", "2020")), ("2021-23", ("2021", "2022", "2023")), ("2024-25", ("2024", "2025")))}}
 if os.environ.get("FS_MORNING_EXTRA"):
     WINDOWS = {**WINDOWS, **{k: EXTRA[k] for k in os.environ["FS_MORNING_EXTRA"].split(";") if k in EXTRA}}

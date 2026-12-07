@@ -377,6 +377,26 @@ PR-AUC ties vs Burning Index and Fosberg). 06:00 vs Red Flag:
 First pooled 06:00 lead over Red Flag on the point estimate, but the pre-registered KEEP rule (pooled CI above 0) is not
 met. dev.37 becomes the base for the next search step; the finish line needs a CI above 0, then fresh held-out years.
 
+### D.ae PRE-REGISTERED 2026-12-06 16:52 PST (before scoring): dev.38 = dev.37 + HRRR lowest RH and offshore push
+Same principle as D.ad for the two other fire-day event inputs the model uses and the 06:00 test replaces:
+rh_min_event and offshore_event := HRRR 06Z fire-day values mapped onto the ERA5 scale with the D.z correction, in
+training and scoring, wherever a cache file exists (2018-07-14 on); ERA5 elsewhere. gust_event as dev.37.
+vpd_max_event is not a model input (dev.31 DROP); rh_max_overnight unchanged. Scoring order as D.aa; KEEP for the loop
+= no new loss vs dev.37 in v4_eval (compared on the stored dev.37 run) and none vs the official systems; finish line =
+pooled 06:00 CI above 0. Search result either way.
+
+### D.af FOUND + PRE-REGISTERED 2026-12-06 16:53 PST (before dev.38 is scored): forecast scale vs the model's columns
+Found while checking dev.38's inputs: the model's gust_event, offshore_event and rh_min_event are BLENDS (RTMA + ERA5 +
+MERRA-2 (+ ASOS)), not ERA5. Every 06:00 test so far mapped forecasts onto the ERA5 scale (morning_eval.fit_correction
+targets era5_* columns) and wrote them into the blended columns. On dev rows: offshore ERA5 mean -0.66 vs blend 0.59 m/s,
+gust 11.16 vs 10.30, RH min 21.95 vs 22.75. So every earlier 06:00 number (all windows, all candidates) carries a level
+shift; dev.37 also trained on ERA5-scale HRRR gust beside blend-scale gust before 2018.
+Fix (no labels used): a second HRRR correction fitted the same way onto the model's own blended columns
+(forecast_correction_h06_blend.json, all 2018-07-14+ dev rows), new windows "2018-20 H06b", "2021-23 H06b",
+"2024-25 H06b" (the H06 windows stay as they were). Amends D.ae before scoring: dev.38 uses the blend correction.
+Re-scored on the H06b windows + pooled, in this order: dev.31, dev.37 (gust swap re-done with the blend correction as
+dev.37b), dev.38. Same KEEP rules. All search results.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
