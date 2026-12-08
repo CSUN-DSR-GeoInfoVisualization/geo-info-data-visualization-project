@@ -608,6 +608,16 @@ after 2024 and cannot ship. thunder_fade = 7-day observed overnight thunder (ASO
 day part. Self-check: 0.38 on 2020-08-19 at 37.4,-122.2 (after the Aug 16-17 outbreak), 0 on 2020-07-10. Scored by
 v4_eval vs dev.31, then systems (median rule), 06:00 H06b, pooled. KEEP if no full-test loss and 06:00 pooled not below dev.31.
 
+### D.ap PRE-REGISTERED 2026-12-07 17:16 PST (before any 2015-17 06:00 number is seen): window "2015-17 H06g"
+Why: the pooled 06:00 test (633 fire events) cannot resolve a ~2-point edge (even the perfect-information ceiling ties).
+2015-17 adds 262 events (+41 %; 2014 has 0 large-fire rows). Forecasts: HRRR 06Z from the GRIB2 archive (ml/hrrr_grib,
+own numpy decoder for template 5.3; pip install was blocked). Checked vs the Zarr archive 2018-08-01: gust, wind, direction
+exact (<= 0.02), temperature 0.12 (Zarr float16 rounding), daily-minimum RH within 2.1 (RH from dewpoint: old files have
+no RH). Old runs are short (06Z to 15 h in 2015-16 = 14:00 PDT, 18 h in 2017), so late fire-day hours are blank:
+harder for FireScope, never easier. Separate cache morning_cache_h06g, own forecast correction fitted on it (label-free,
+as every window), so the frozen 2018-20 H06b window is unchanged. Scoring: the window is added to the pooled test
+(2015-17 H06g + 2018-20/2021-23/2024-25 H06b) for dev.31 (shippable best) and the candidate of D.ao; verdict rule unchanged.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
