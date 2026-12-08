@@ -572,6 +572,14 @@ as systems_<tag>_pointrule.json. Re-scored 16:10: dev.31 BI median +0.000162 (fi
 (clean), dev.45 -0.0000524 (BI still a tie). So dev.45's PR-AUC deficit vs BI is not only the single point estimate: it
 is small but holds across bootstrap draws. dev.44 is the strongest candidate that clears the finish line.
 
+### D.an PRE-REGISTERED 2026-12-07 16:13 PST (before scoring): dev.46 = dev.44 + lal6_7d in the LIGHTNING part
+dev.45 put lal6_7d (forecast LAL 6 in the 7 days before) in the day part: 06:00 2018-20 up to 22.4 % but PR-AUC slightly
+below Burning Index across bootstrap draws. dev.46 keeps dev.44's lal6 in the day part and puts lal6_7d in the lightning
+part only (trained on lightning-caused large starts -- what holdovers are), leaving the day-part ranking as dev.44's.
+Expected risk (D.ag/D.ak): the lightning part may not reach the 06:00 alarm list, so the holdover gain may vanish.
+Scored by v4_eval against best.npz = dev.45 (the current best; not dev.31), then systems (median rule), 06:00 H06b,
+pooled. A candidate that clears the finish line AND matches dev.45 at 06:00 is the target.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
