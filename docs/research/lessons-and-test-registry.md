@@ -565,6 +565,13 @@ end-of-day reference (the fire day's MEASURED inputs, all 24 h -- more than anyt
 same-day data is worth at most ~1.4-2.4 points and only reaches a tie in 2018-20; D.y's night-hours swap moved 06:00 by
 0.2 points. The limit is the model and what no data feed carries (holdover ignitions), not data staleness.
 
+**Finish-line rule change (owner 2026-12-07 16:08 PST, answered question).** A PR-AUC tie with an official system counts
+as won when top-1 % precision wins AND the bootstrap MEDIAN of (FireScope - system) PR-AUC is > 0 (was: the point
+estimate is higher). ml/measure_audit.paired now also returns diff_median; ml/v4_systems uses it. Point-rule outputs kept
+as systems_<tag>_pointrule.json. Re-scored 16:10: dev.31 BI median +0.000162 (finish line clean), dev.44 +0.000126
+(clean), dev.45 -0.0000524 (BI still a tie). So dev.45's PR-AUC deficit vs BI is not only the single point estimate: it
+is small but holds across bootstrap draws. dev.44 is the strongest candidate that clears the finish line.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
