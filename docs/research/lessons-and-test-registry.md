@@ -601,6 +601,13 @@ candidate is dev.31 plus an empty column; its gains came only from 2018-2024 arc
 The one-time 2026 test was NOT run; owner decision needed. Live-available replacement for LAL: observed lightning
 (the thunder_night inputs) with a holdover decay (literature: most holdovers within 1-3 days, tail to ~7-14).
 
+### D.ao PRE-REGISTERED 2026-12-07 17:06 PST (before scoring): dev.47 = dev.31 + thunder_fade (observed holdover)
+Owner 2026-12-07: "yes go ahead with all 3" (LAL replacement, longer 06:00 test, keep 2026 unspent). best.npz reset to
+dev.31 (copied from best_dev31_1206.npz; dev.45 kept as best_dev45_1207.npz) because dev.45's LAL input does not exist
+after 2024 and cannot ship. thunder_fade = 7-day observed overnight thunder (ASOS, 50 km), weight halving per day back,
+day part. Self-check: 0.38 on 2020-08-19 at 37.4,-122.2 (after the Aug 16-17 outbreak), 0 on 2020-07-10. Scored by
+v4_eval vs dev.31, then systems (median rule), 06:00 H06b, pooled. KEEP if no full-test loss and 06:00 pooled not below dev.31.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
