@@ -549,6 +549,22 @@ pooled 18.0 % vs Red Flag 17.4 %, CI -2.5..+4.0, tie (narrowest gap yet); 2018-2
 history lifts the holdover days (the D.ac failure mode did not recur), but the finish line is not crossed: Red Flag
 pooled is a tie and Burning Index PR-AUC is a tie. Per the tie rule: next, the BI PR-AUC tie cause.
 
+**dev.45 Burning Index PR-AUC tie: cause found (2026-12-07 16:05 PST).** Weighted PR-AUC on the search folds: dev.31
+0.001445, dev.45 0.001071 (BI 0.001297). Per-fire decomposition: one fire carries the whole change -- the Tubbs Fire row
+(2017-10-08, 38.609 -122.629) moved from rank 2 to rank 3 of 38,142 (-0.000384 of AP; all other fires net ~0). The row that
+moved above it is a fire-free control spot (2019-10-31, 34.186 -117.284) whose population weight is 0.0538, 51x a fire
+row's 0.00105; neither row has lal6_7d = 1 (a refit side effect, not the new input). Top 1 %: 208 vs 210 large fires.
+LESSON: with real-rate weights, this PR-AUC point estimate is decided by the order of the top ~3 rows; a one-rank swap
+moves it 26 %. A model change aimed at that row would be fitted to the answer -- not done. The finish-line rule (owner
+2026-12-04: PR-AUC tie counts as won if top-1 % wins and the point estimate is higher) depends on this point estimate;
+whether to keep it is the owner's decision, asked 2026-12-07.
+
+**Hypothesis check (owner 2026-12-07: is non-continuous / overnight data the limit at 06:00?).** No. dev.45's
+end-of-day reference (the fire day's MEASURED inputs, all 24 h -- more than anything known at 06:00) vs 06:00: 2018-20
+24.8 % vs 22.4 % (Red Flag 24.2 %), 2021-23 11.4 % vs 12.1 % (RF 7.8 %), 2024-25 15.9 % vs 14.5 % (RF 13.0 %). Perfect
+same-day data is worth at most ~1.4-2.4 points and only reaches a tie in 2018-20; D.y's night-hours swap moved 06:00 by
+0.2 points. The limit is the model and what no data feed carries (holdover ignitions), not data staleness.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
