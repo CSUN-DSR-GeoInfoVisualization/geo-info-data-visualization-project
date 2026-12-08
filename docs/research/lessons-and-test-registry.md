@@ -580,6 +580,11 @@ Expected risk (D.ag/D.ak): the lightning part may not reach the 06:00 alarm list
 Scored by v4_eval against best.npz = dev.45 (the current best; not dev.31), then systems (median rule), 06:00 H06b,
 pooled. A candidate that clears the finish line AND matches dev.45 at 06:00 is the target.
 
+**D.an result (2026-12-07 16:21 PST): DISCARD vs dev.45** (AUROC, Brier, log loss loss; PR-AUC and top-1 % tie). Finish
+line clean (BI median +0.000126). 06:00 pooled 17.65 % vs Red Flag 17.4 % tie; 2018-20 20.7 %, 2021-23 13.5 % WIN, 2024-25
+15.2 % -- the same as dev.44: in the lightning part the holdover flag is inert (third confirmation that the lightning part
+cannot move the 06:00 alarm list: D.ag, D.ak, D.an).
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
