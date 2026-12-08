@@ -624,6 +624,10 @@ not reproduce LAL's 2018-20 gain. Reading: LAL's value was the FORECAST of dry l
 strikes), which observed reports a day later cannot replace; with LAL gone, no live source gives it. Lightning holdover
 line closed (D.ag-D.ao). Remaining lever: the larger 06:00 test (D.ap, cache building).
 
+**D.ap amendment (2026-12-07 17:40 PST, before any 2015-17 number):** D.ao's candidate (dev.47) was discarded, so the
+2015-17 window and the 4-window pool are scored for dev.31 only (v4/run_h06g.sh, starts when the GRIB build ends).
+Correction fitted as D.af (scripts_local/fit_h06g_corr.py). Matching checked on the first batch: 15 of 16 dev rows have a file.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and

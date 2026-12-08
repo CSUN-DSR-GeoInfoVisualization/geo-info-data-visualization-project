@@ -41,7 +41,9 @@ EXTRA = {"2024-25 HRRR": (("2024", "2025"), f"{B}/morning_cache_hrrr", f"{B}/for
             for w, ys in (("2018-20", ("2018", "2019", "2020")), ("2021-23", ("2021", "2022", "2023")), ("2024-25", ("2024", "2025")))},
          # registry D.af: same HRRR cache, correction onto the model's own BLENDED columns (H06 mapped onto ERA5 only)
          **{f"{w} H06b": (ys, f"{B}/morning_cache_h06", f"{B}/forecast_correction_h06_blend.json")
-            for w, ys in (("2018-20", ("2018", "2019", "2020")), ("2021-23", ("2021", "2022", "2023")), ("2024-25", ("2024", "2025")))}}
+            for w, ys in (("2018-20", ("2018", "2019", "2020")), ("2021-23", ("2021", "2022", "2023")), ("2024-25", ("2024", "2025")))},
+         # registry D.ap: 2015-17 from the HRRR GRIB2 archive (ml/hrrr_grib), own blend-scale correction
+         "2015-17 H06g": (("2015", "2016", "2017"), f"{B}/morning_cache_h06g", f"{B}/forecast_correction_h06g_blend.json")}
 if os.environ.get("FS_MORNING_EXTRA"):
     WINDOWS = {**WINDOWS, **{k: EXTRA[k] for k in os.environ["FS_MORNING_EXTRA"].split(";") if k in EXTRA}}
 
