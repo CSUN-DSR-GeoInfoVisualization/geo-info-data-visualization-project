@@ -585,6 +585,14 @@ line clean (BI median +0.000126). 06:00 pooled 17.65 % vs Red Flag 17.4 % tie; 2
 15.2 % -- the same as dev.44: in the lightning part the holdover flag is inert (third confirmation that the lightning part
 cannot move the 06:00 alarm list: D.ag, D.ak, D.an).
 
+**Perfect-information ceiling at 06:00, pooled (2026-12-07 16:50 PST).** dev.45's cross-validated predictions on the
+MEASURED fire-day inputs (runs_dev.45.npz; more than anything known at 06:00), on the same 06:00 rows and the same pooled
+event-clustered bootstrap as ml.v4_morning_pooled: 2018-20 24.2 % (= Red Flag 24.2 %), 2021-23 11.4 % (RF 7.8 %),
+2024-25 15.9 % (RF 13.0 %); POOLED 19.0 % vs Red Flag 17.4 %, 90 % CI -1.8..+4.9 -> TIE. Conclusion: with 633 fire events
+the 06:00 test cannot show a statistically certain win over Red Flag for this model family even with perfect same-day
+weather; better or more continuous data cannot close it. What can: a substantially better ranking on Red Flag days, or
+more fire events (each new season adds ~100-200). Recommendation to owner: stop small-tweak search on this contest.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
