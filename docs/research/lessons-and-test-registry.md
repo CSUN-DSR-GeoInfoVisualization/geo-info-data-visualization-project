@@ -661,6 +661,12 @@ number (all windows, all candidates) carries this bias in FireScope's favour. Le
 checked for meaning (publication vs validity) before any "known before" comparison. Fix needs publication times (IEM
 vtec_event product list per event, through the IEM gate); owner decision, then re-score pre-registered.
 
+**D.ap follow-up (2026-12-07 21:14 PST, one gated IEM request, information only):** IEM json/vtec_events.py (per office
+and year) returns product_issue = publication time. Tubbs warning MTR 2017 #6: issue (in effect) 2017-10-08 18:00Z,
+product_issue 2017-10-06 16:49Z -- published two days before the fire, yet counted as a Red Flag miss at 06:00 on
+10-08. Fix size: ~110 requests (California-area offices x 2015-2025), match our stored events on (issue, expire).
+Benchmark change awaits the owner.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
