@@ -25,7 +25,7 @@ from sklearn.metrics import roc_auc_score  # noqa: E402
 
 from ml import gates, live_features as L, train_ab as T  # noqa: E402
 from ml.morning_eval import _key, morning_events  # noqa: E402
-from ml.rfw_gap import _wq, rfw_prior  # noqa: E402
+from ml.rfw_gap import _wq, rfw_prior, rfw_prior_pub  # noqa: E402
 from ml.v4_eval import AUDIT, D  # noqa: E402
 
 B = "/home/cohedo/firescope_backfill"
@@ -85,7 +85,7 @@ def run(tag, module):
         morning, have, region = morning_rows(test, cache, json.load(open(corr_f)))
         p_am, p_eod = model.predict(morning.copy()), model.predict(test.copy())
         y, w = test["large_start"].values, T._population_weights(test)
-        prior = rfw_prior(test, f"{B}/rfw")
+        prior = (rfw_prior_pub if os.environ.get("FS_RFW_PUB") == "1" else rfw_prior)(test, f"{B}/rfw")  # D.aq
         k = have & ~np.isnan(prior) & ~np.isnan(p_am)
         share = float(w[k & (prior == 1)].sum() / w[k].sum())
         cap = lambda alarm: float(w[alarm & (y == 1) & k].sum() / w[(y == 1) & k].sum())

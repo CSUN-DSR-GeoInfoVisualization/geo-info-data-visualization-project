@@ -680,6 +680,15 @@ it was. Bounds measured 2026-12-08 00:30 before this rule (local data only): tod
 2015-17 H06g + 2018-20/2021-23/2024-25 H06b and the 4-window pool, FireScope alarm budget = Red Flag's corrected
 alarm share per window (as always). Verdict rule unchanged. 2026 stays unspent; no tuning on this result.
 
+**D.aq amendment (00:46 PST 2026-12-08, before any corrected score):** 110 office-year lists fetched (gate,
+00:35-00:45). Exact (issue, expire) matching left 28 % of row-event checks unmatched because our tile files hold each
+ZONE's in-effect period while IEM's office list holds the EVENT's (expire = latest over zones). Matching now: exact
+(issue, expire) first (also learns each zone's office), then same start minute + same office + office event ending no
+earlier than the zone; earliest publication if several. Self-check (2015-2025 dev rows): Tubbs 2017-10-08 old 0 -> new
+1; rows warned 670 -> 975; rows losing a warning 0; large fires warned before 06:00 257 -> 352 of 1,532; row-event
+checks matched 953, unmatched 209 (18 %; mostly zones added to an event later, which keep the old in-effect rule:
+a small residual bias toward FireScope, bounded by the any-warning upper bound). Scoring starts now, once.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
