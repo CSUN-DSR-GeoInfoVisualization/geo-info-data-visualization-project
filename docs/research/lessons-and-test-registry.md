@@ -618,6 +618,12 @@ harder for FireScope, never easier. Separate cache morning_cache_h06g, own forec
 as every window), so the frozen 2018-20 H06b window is unchanged. Scoring: the window is added to the pooled test
 (2015-17 H06g + 2018-20/2021-23/2024-25 H06b) for dev.31 (shippable best) and the candidate of D.ao; verdict rule unchanged.
 
+**D.ao result (2026-12-07 17:22 PST): DISCARD.** vs dev.31: AUROC win, top-1 % precision LOSS, rest tie. 06:00 pooled
+16.3 % (dev.31 16.8 %, Red Flag 17.4 %); 2018-20 20.3 % (dev.31-like, RF 24.2 %): the observed-thunder holdover fade does
+not reproduce LAL's 2018-20 gain. Reading: LAL's value was the FORECAST of dry lightning (known the morning before the
+strikes), which observed reports a day later cannot replace; with LAL gone, no live source gives it. Lightning holdover
+line closed (D.ag-D.ao). Remaining lever: the larger 06:00 test (D.ap, cache building).
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
