@@ -628,6 +628,39 @@ line closed (D.ag-D.ao). Remaining lever: the larger 06:00 test (D.ap, cache bui
 2015-17 window and the 4-window pool are scored for dev.31 only (v4/run_h06g.sh, starts when the GRIB build ends).
 Correction fitted as D.af (scripts_local/fit_h06g_corr.py). Matching checked on the first batch: 15 of 16 dev rows have a file.
 
+### Independent review handoff (2026-12-07)
+Review conclusion: the checked-in evidence does **not** demonstrate deliberate sabotage by Claude. It does document
+correctable research and implementation failures: same-day lightning leakage (lesson 21), a partial-year forecast scale
+mismatch that made dev.37 look better than it was (D.af), data-source mixing across states (D.u), and other recorded
+harness/calibration errors. The log shows those findings being disclosed, affected results voided or candidates withdrawn,
+and the baseline restored. This supports a hard/noisy-benchmark explanation; it cannot establish intent or authorship for
+every session/worktree.
+
+The finish lines are separate. The Burning Index comparison is PR-AUC on the official-system evaluation; the 06:00
+comparison is equal-alarm-budget fire capture against Red Flag warnings. The latest registry says the shippable dev.31
+is the 06:00 baseline, dev.44 cleared the revised Burning Index finish line but depends on LAL unavailable for live use
+after 2024, and dev.47 was discarded. D.ap is the pre-registered longer 2015-17 06:00 window and its first report must
+remain a one-time evaluation: finish the registered dev.31-only run, report coverage and the event-clustered CI, and do
+not tune to that result. Keep 2026 genuinely held out for a later prospective check. Any future candidate must use inputs
+available at the stated scoring time, use source/scale parity across eras, and be judged on both finish lines under
+pre-registered rules. No claim of a reliable 06:00 win is supported until an untouched test shows it.
+
+**D.ap result (2026-12-07 20:51 PST; one-time, reported as-is, per the independent review handoff).** dev.31, 06:00:
+2015-17 H06g FireScope 21.9 % vs Red Flag 10.6 %, 90 % CI +6.2..+15.6 (win); POOLED 2015-17 + 2018-20/2021-23/2024-25
+H06b (1,435 large fires, 853 events) FireScope 18.35 % vs Red Flag 15.39 %, 90 % CI +0.07..+5.49 -> "win" by the rule.
+Coverage: 4,918 of 5,620 2015-17 dev rows have a forecast file; large-fire rows 305/354 (2015 80/84, 2016 72/106, 2017
+153/164); fire events 223/262; v4_morning scored 4,872 rows. Old runs stop at 14:00 PDT (2015-16) / ~17:00 (2017).
+**NOT CLAIMABLE -- benchmark validity problem found in the same hour (before any tuning):** ml/red_flag stores IEM
+vtec_events_bypoint "issue", which is the VTEC event BEGIN (in-effect) time, not product publication time (Tubbs,
+2017-10-08: "issue" 18:00Z = 11:00 PDT on the fire day; IEM returns no publication-time field there). rfw_prior therefore
+credits Red Flag only for warnings IN EFFECT before 06:00, not all warnings PUBLISHED before 06:00 -> Red Flag is
+under-credited in every 06:00 window, most where warnings start late in the day: by year, large fires with a warning
+any time that day vs "before 06:00": 2015 28 % vs 0 %, 2017 31 % vs 17 %, 2020 31 % vs 25 %, 2022 8.5 % vs 0 %.
+Median warning length 12 h in 2014-16 vs 19-20 h in 2018-20 (era difference in NWS begin times). Every earlier 06:00
+number (all windows, all candidates) carries this bias in FireScope's favour. Lesson 29: a benchmark's timestamps must be
+checked for meaning (publication vs validity) before any "known before" comparison. Fix needs publication times (IEM
+vtec_event product list per event, through the IEM gate); owner decision, then re-score pre-registered.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
