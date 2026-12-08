@@ -689,6 +689,17 @@ earlier than the zone; earliest publication if several. Self-check (2015-2025 de
 checks matched 953, unmatched 209 (18 %; mostly zones added to an event later, which keep the old in-effect rule:
 a small residual bias toward FireScope, bounded by the any-warning upper bound). Scoring starts now, once.
 
+**D.aq result (2026-12-08 01:21 PST; one-time, reported as-is): TIE.** dev.31 at 06:00 vs NWS Red Flag credited by
+PUBLICATION time (first run 00:46 was killed at session end before writing any output; restarted 01:13, no number had
+been produced). Alarm share roughly doubles vs the in-effect rule (2015-17 2.2 -> 4.1 %, 2021-23 0.9 -> 1.6 %).
+2015-17 H06g: FireScope 27.6 % vs Red Flag 18.9 %, 90 % CI +3.1..+14.2 (win). 2018-20 H06b: RF 29.3 vs FS 24.0, CI
+-10.1..+1.0 (tie). 2021-23 H06b: FS 17.7 vs RF 16.7 (tie). 2024-25 H06b: 17.4 vs 17.4 (tie). POOLED (1,435 large
+fires, 853 events): Red Flag 22.2 %, FireScope 23.0 %, CI -2.4..+4.0 -> TIE. This replaces the D.ap pooled "win",
+which came from the in-effect timing bug. Residual bias toward FireScope remains small (18 % of event checks unmatched,
+old rule). Conclusion: FireScope MATCHES NWS Red Flag Warnings at 06:00 over 2015-2025; no reliable 06:00 win is
+supported. All historical windows are now used; per the independent review handoff, the next 06:00 evidence must be
+prospective (2026 season, untouched, scored once with this publication-time rule). No tuning on this result.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
