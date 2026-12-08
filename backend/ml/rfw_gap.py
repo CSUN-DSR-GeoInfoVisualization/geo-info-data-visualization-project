@@ -324,6 +324,87 @@ def rfw_prior(df, rfw_dir):
     return np.array(out)
 
 
+PUB_DIR = "/home/cohedo/firescope_backfill/rfw_pub"
+PUB_STATS = {"matched": 0, "unmatched": 0}
+
+
+def _pub_index(pub_dir=PUB_DIR, rfw_dir="/home/cohedo/firescope_backfill/rfw"):
+    """Zone event (issue, expire, ugc) -> publication time (registry D.aq + amendment 2026-12-08 00:50). Our tile files
+    hold each ZONE's in-effect period; IEM's office list holds the EVENT's (expire = latest over its zones). Pass 1:
+    exact (issue, expire) matches, which also teach each zone's office. Pass 2: same start minute, same office (from
+    pass 1), office event ending no earlier than the zone. Several candidates -> earliest publication (benefit to Red
+    Flag). Zones added to an event later have their own start and stay unmatched (rfw_prior's rule applies)."""
+    import datetime as _dt
+    import glob
+    import os
+    ev = []
+    for f in glob.glob(os.path.join(pub_dir, "*.json")):
+        ev += [e for e in json.load(open(f)) if e.get("issue") and e.get("expire") and e.get("product_issue")]
+    t = lambda x: _dt.datetime.fromisoformat(x.replace("Z", "+00:00"))  # noqa: E731
+    exact, by_start = {}, {}
+    for e in ev:
+        exact.setdefault((e["issue"][:16], e["expire"][:16]), []).append(e)
+        by_start.setdefault(e["issue"][:16], []).append(e)
+    zones = set()
+    for f in glob.glob(os.path.join(rfw_dir, "*.json")):
+        if not os.path.basename(f).startswith("_"):
+            zones |= {(z["issue"][:16], z["expire"][:16], z.get("ugc")) for z in json.load(open(f))}
+    office, idx = {}, {}
+    for i, x, u in zones:
+        m = exact.get((i, x))
+        if m:
+            idx[(i, x, u)] = min(t(e["product_issue"]) for e in m)
+            if len({e["wfo"] for e in m}) == 1:
+                office[u] = m[0]["wfo"]
+    for i, x, u in zones:
+        if (i, x, u) in idx or u not in office:
+            continue
+        m = [e for e in by_start.get(i, []) if e["wfo"] == office[u] and e["expire"][:16] >= x]
+        if m:
+            idx[(i, x, u)] = min(t(e["product_issue"]) for e in m)
+    return idx
+
+
+def rfw_prior_pub(df, rfw_dir, pub_dir=PUB_DIR):
+    """Registry D.aq (owner 2026-12-08): as rfw_prior, but a warning counts when it was PUBLISHED before 06:00 Pacific
+    on the row's date and its in-effect period overlaps that date. Events without a matched publication time keep
+    rfw_prior's rule (in effect before 06:00); PUB_STATS counts matched/unmatched (row-event checks)."""
+    import datetime as _dt
+    import os
+    from ml import red_flag as R
+    pub, cache, out = _pub_index(pub_dir), {}, []
+    for la, lo, ds in zip(df["lat"], df["lon"], df["acq_date"]):
+        if str(ds) < R.START:
+            out.append(np.nan)
+            continue
+        t = R._tile(la, lo)
+        if t not in cache:
+            p = os.path.join(rfw_dir, f"{t}.json")
+            ev = None
+            if os.path.exists(p):
+                ev = []
+                for e in json.load(open(p)):
+                    a = _dt.datetime.fromisoformat(e["issue"].replace("Z", "+00:00"))
+                    b = max(a, _dt.datetime.fromisoformat(e["expire"].replace("Z", "+00:00")))
+                    ev.append((a, b, pub.get((e["issue"][:16], e["expire"][:16], e.get("ugc")))))
+            cache[t] = ev
+        ev = cache[t]
+        if ev is None:
+            out.append(np.nan)
+            continue
+        day = _dt.datetime.fromisoformat(str(ds)[:10]).replace(tzinfo=R.PACIFIC)
+        cut, end = day.replace(hour=6), day + _dt.timedelta(days=1)
+        hit = False
+        for a, b, pt in ev:
+            if b < day or a >= end:
+                continue
+            PUB_STATS["matched" if pt else "unmatched"] += 1
+            if (pt is not None and pt < cut) or (pt is None and a <= cut):
+                hit = True
+        out.append(float(hit))
+    return np.array(out)
+
+
 def rfw_input_test(data, growth, weights_path, rfw_dir, out):
     """D6 (2026-11-29, research only): the issued warning (before the morning run) as a +1 input."""
     from sklearn.metrics import roc_auc_score
