@@ -593,6 +593,14 @@ the 06:00 test cannot show a statistically certain win over Red Flag for this mo
 weather; better or more continuous data cannot close it. What can: a substantially better ranking on Red Flag days, or
 more fire events (each new season adds ~100-200). Recommendation to owner: stop small-tweak search on this contest.
 
+**Blocker found before the 2026 held-out test (17:03 PST 2026-12-07).** (1) NWS stopped issuing LAL in the
+Fire Weather Planning Forecast after 2024: fwf_lal.json has ~4,500 zone-days a month May-Nov 2024, 256 in Dec 2024, 40 in
+all of 2025, 0 in 2026. dev.44/dev.45's new input is blank for the whole 2026 season and for any live run, so on 2026 the
+candidate is dev.31 plus an empty column; its gains came only from 2018-2024 archive rows and cannot ship as built.
+(2) 2026 large-fire labels exist only in merged_v38_l28.csv (WFIGS perimeters, 41 large-fire rows; merged_v38.csv has 0).
+The one-time 2026 test was NOT run; owner decision needed. Live-available replacement for LAL: observed lightning
+(the thunder_night inputs) with a holdover decay (literature: most holdovers within 1-3 days, tail to ~7-14).
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
