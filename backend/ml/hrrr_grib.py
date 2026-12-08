@@ -121,9 +121,16 @@ def run(day, cells, vars=None):
             continue
         g = {}
         for k, (a, b) in rg.items():
-            r = H.S.get(url, headers={"Range": f"bytes={a}-{b}"}, timeout=120)
-            r.raise_for_status()
-            g[k] = decode(r.content)
+            for tries in range(4):  # AWS read timeouts happen (2026-12-07 18:20 crash); then the lead stays blank
+                try:
+                    r = H.S.get(url, headers={"Range": f"bytes={a}-{b}"}, timeout=120)
+                    r.raise_for_status()
+                    g[k] = decode(r.content)
+                    break
+                except H.requests.RequestException:
+                    pass
+        if set(g) != set(FIELDS):
+            continue
         got += 1
         when = (t0 + dt.timedelta(hours=f)).astimezone(H.LA).strftime("%Y-%m-%dT%H:00")
         for c, (i, j) in pos.items():
