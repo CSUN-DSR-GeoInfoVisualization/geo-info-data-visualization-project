@@ -667,6 +667,19 @@ product_issue 2017-10-06 16:49Z -- published two days before the fire, yet count
 10-08. Fix size: ~110 requests (California-area offices x 2015-2025), match our stored events on (issue, expire).
 Benchmark change awaits the owner.
 
+### D.aq PRE-REGISTERED 2026-12-08 00:35 PST (owner decision, before any corrected number): Red Flag by PUBLICATION time
+Owner 2026-12-08 (answered question): "Fix it, re-score once". Rule (the correct reading of D11 "known before 06:00"):
+a row counts as warned when an NWS Red Flag Warning covering its tile was PUBLISHED (IEM product_issue) before 06:00
+Pacific on the row's date AND its in-effect period [issue, expire] overlaps that date (starts before the day ends, not
+expired before it begins). Publication times: IEM json/vtec_events.py, offices EKA MFR STO MTR HNX LOX SGX REV VEF PSR,
+2015-2025 (110 requests through the IEM gate), stored in firescope_backfill/rfw_pub/. Our tile events are matched on
+(issue, expire); if several office events match with different publication times, the EARLIEST is used (benefit to Red
+Flag); unmatched events keep the old rule (in effect before 06:00) and are counted and reported. Old rfw_prior stays as
+it was. Bounds measured 2026-12-08 00:30 before this rule (local data only): today's rule pooled RF 15.4 vs FS 18.35
+(+0.07..+5.5); any-warning-that-day RF 25.2 vs FS 25.5 (-3.0..+3.3). Scoring, ONCE: dev.31 (no model change), windows
+2015-17 H06g + 2018-20/2021-23/2024-25 H06b and the 4-window pool, FireScope alarm budget = Red Flag's corrected
+alarm share per window (as always). Verdict rule unchanged. 2026 stays unspent; no tuning on this result.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
