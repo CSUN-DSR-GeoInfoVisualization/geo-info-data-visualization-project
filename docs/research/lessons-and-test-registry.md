@@ -700,6 +700,33 @@ old rule). Conclusion: FireScope MATCHES NWS Red Flag Warnings at 06:00 over 201
 supported. All historical windows are now used; per the independent review handoff, the next 06:00 evidence must be
 prospective (2026 season, untouched, scored once with this publication-time rule). No tuning on this result.
 
+### D.ar PRE-REGISTERED 2026-12-08 15:12 PST (owner: "yes score 2026 now"): the 2026 season at 06:00, ONCE
+Written before any 2026 label, forecast file, Red Flag publication time or score existed. Model: the shipped artifact
+ml/models/v4_dev31.pkl as-is (dev.31 fitted on all development rows, refit 2026-12-06; 2026 never seen). Rows: the
+2026 rows of merged_v38.csv (FIRMS detections + spatial/matched controls, data to ~2026-11-28), region not south-high
+(as every development window), inputs built exactly as ml.v4_cache (v39 training inputs, lightning_risk, dry thunder).
+Label: large_start = fire row inside a mapped perimeter >= 1,000 acres by ml.backfill_matched.label_size's rule (alarm
+<= day <= containment + 3 d). FRAP has not published 2026 (our /api/history/perimeters?year=2026 returns 0;
+perimeter_cache/perimeters_2026.json is empty since 11-26), so 2026 perimeters = NIFC WFIGS Interagency Perimeters
+(perimeter_cache/wfigs_ca_live.json, fetched 2026-12-08 10:07 by the daily history job): acres = poly_GISAcres,
+alarm = attr_FireDiscoveryDateTime, containment = attr_ContainmentDateTime. Source-parity check FIRST, on 2025 dev
+rows only (WFIGS 2025 vs FRAP 2025 labels): if fewer than 90 % of FRAP large-fire rows are also large by WFIGS, or WFIGS
+adds more than 10 % extra, STOP and report to the owner without scoring. Forecast: HRRR 06Z (ml.hrrr_morning, same
+cache morning_cache_h06) with the H06b correction (forecast_correction_h06_blend.json), as 2018-25. Red Flag: D.aq
+publication-time rule; 2026 office lists (10 offices, 10 requests through the IEM gate) into rfw_pub/. Scoring as
+ml.v4_morning: FireScope alarm budget = Red Flag's alarm share on the 2026 rows, event-clustered 90 % bootstrap CI
+(1,000 resamples, seed 0), verdict win iff lower bound > 0, loss iff upper < 0, else tie. Expected power: WFIGS lists
+38 California fires >= 1,000 acres discovered in 2026 (fewer will have a scored row), so the CI will be wide; a tie
+is the likely outcome unless the gap is large. Reported as-is with coverage; no tuning, no re-run on this season.
+
+**D.ar STOPPED at the parity gate (2026-12-08 15:17 PST; no 2026 label, forecast or score was looked at).** Inputs
+prepared: rfw_pub 2026 (10 gated requests, 77 warnings), HRRR 06Z cache for 2026 (1,390 cell-days), WFIGS perimeters in
+FRAP names (scripts_local/wfigs_perims.py -> perimeter_cache_wfigs/), rows labelled by the unchanged label-size CLI.
+Parity on 2025 (526 fire rows): FRAP large-fire rows 55, WFIGS 44, both 43 -> WFIGS finds 78.2 % of FRAP's (gate 90 %),
+extra 1.8 %. Misses are source gaps, not chance: BUTLER 2025 (FRAP 21,058 ac, 11 rows) is absent from the WFIGS file;
+JAW's WFIGS polygon says 0.1 ac (attr_IncidentSize 4,327). A 2026 score on WFIGS labels would drop a fifth of large-fire
+rows, concentrated in big multi-day fires. Per the pre-registration: not scored; 2026 stays unspent; owner decides.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
