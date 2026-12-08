@@ -49,15 +49,17 @@ KT, MPH = 0.514444, 0.44704
 
 def _get(url, params, tries=6):
     """GET with polite backoff: IEM answers 'Too many requests' when hit quickly."""
+    why = []  # 2026-12-07: FEMS failed twice from GitHub with no reason logged; keep each try's answer
     for k in range(tries):
         try:
             r = requests.get(url, params=params, headers=UA, timeout=180)
             if r.status_code == 200 and "Too many requests" not in r.text[:200]:
                 return r.text
-        except requests.RequestException:
-            pass
+            why.append(f"HTTP {r.status_code}: {r.text[:80]!r}")
+        except requests.RequestException as e:
+            why.append(type(e).__name__)
         time.sleep(30 * (k + 1))
-    raise RuntimeError(f"{url} failed after {tries} tries")
+    raise RuntimeError(f"{url} failed after {tries} tries: {'; '.join(why)}")
 
 
 def _f(x):
