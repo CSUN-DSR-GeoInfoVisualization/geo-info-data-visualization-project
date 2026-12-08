@@ -43,18 +43,20 @@ def main(tag, audit=False):
         wr = w.copy(); wr[ok & pop] = real_rate_weights(y[ok & pop], w[ok & pop], None)
         for rows, keep, ww in ((ok, lambda k: k not in PROBABILITY, w), (ok & pop, lambda k: k in PROBABILITY, wr)):
             r = paired(p[rows], sc[rows], cal[n][rows], y[rows], ww[rows], n_boot=300, events=ev[rows])
-            res.update({k: (v["verdict"], v["FireScope"], v["system"]) for k, v in r.items() if k in HIGHER_BETTER and keep(k)})
+            res.update({k: (v["verdict"], v["FireScope"], v["system"], v["diff_median"]) for k, v in r.items() if k in HIGHER_BETTER and keep(k)})
         out[n] = res
         open_ += [f"{n}: {k} {v[0]}" for k, v in res.items() if v[0] != "win"]
         print(n, {k: v[0] for k, v in res.items()}, flush=True)
     wins = sum(1 for n in names for v in out[n].values() if v[0] == "win")
     out["summary"] = {"wins": wins, "of": sum(len(out[n]) for n in names), "not won": open_}
     # Owner rule 2026-12-04 (pre-registered): a PR-AUC tie counts as won only when precision top 1% is a win against
-    # that system AND FireScope's PR-AUC point estimate is higher; it is reported as statistically unresolvable.
-    top_rank = {n: out[n]["PR-AUC"][0] == "tie" and out[n].get("precision top 1%", ("",))[0] == "win" and float(out[n]["PR-AUC"][1]) > float(out[n]["PR-AUC"][2])
+    # that system AND FireScope's PR-AUC is higher; it is reported as statistically unresolvable. Owner 2026-12-07: "higher"
+    # = the bootstrap median of FireScope - system > 0, not the point estimate (one rank swap among the top 3 of 38,142
+    # rows moved dev.45's point estimate 26 %, registry 2026-12-07).
+    top_rank = {n: out[n]["PR-AUC"][0] == "tie" and out[n].get("precision top 1%", ("",))[0] == "win" and float(out[n]["PR-AUC"][3]) > 0
                 for n in names if "PR-AUC" in out[n]}
     still = [x for x in open_ if not (x.endswith("PR-AUC tie") and top_rank.get(x.split(": PR-AUC")[0]))]
-    out["finish_line"] = {"rule": "PR-AUC tie counts as won when top-1% precision wins and the point estimate is higher (owner 2026-12-04)",
+    out["finish_line"] = {"rule": "PR-AUC tie counts as won when top-1% precision wins and the bootstrap median PR-AUC difference is > 0 (owner 2026-12-04, median 2026-12-07)",
                           "PR-AUC ties won by the top-rank rule": [n for n, v in top_rank.items() if v], "still not won": still}
     json.dump(out, open(f"{D}/systems_{tag}.json", "w"), indent=1, default=str)
     print("SYSTEMS", tag, wins, "of", out["summary"]["of"], "| not won:", open_, "| finish line, still not won:", still, flush=True)

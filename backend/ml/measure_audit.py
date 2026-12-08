@@ -75,7 +75,8 @@ def paired(p, sc, cal, y, w, n_boot=500, seed=0, events=None):
         good_lo, good_hi = (lo, hi) if hb else (-hi, -lo)  # oriented so > 0 favours FireScope
         verdict = "win" if good_lo > 0 else "loss" if good_hi < 0 else "tie"
         out[k] = {"FireScope": float(f"{fs[k]:.4g}"), "system": float(f"{rf[k]:.4g}"),
-                  "diff_ci90": [float(f"{lo:.3g}"), float(f"{hi:.3g}")], "verdict": verdict}
+                  "diff_ci90": [float(f"{lo:.3g}"), float(f"{hi:.3g}")], "verdict": verdict,
+                  "diff_median": float(f"{np.median(diffs[k]):.3g}")}  # FireScope - system, bootstrap median (owner 2026-12-07)
     return out
 
 
