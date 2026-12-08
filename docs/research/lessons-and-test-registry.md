@@ -726,6 +726,7 @@ Parity on 2025 (526 fire rows): FRAP large-fire rows 55, WFIGS 44, both 43 -> WF
 extra 1.8 %. Misses are source gaps, not chance: BUTLER 2025 (FRAP 21,058 ac, 11 rows) is absent from the WFIGS file;
 JAW's WFIGS polygon says 0.1 ac (attr_IncidentSize 4,327). A 2026 score on WFIGS labels would drop a fifth of large-fire
 rows, concentrated in big multi-day fires. Per the pre-registration: not scored; 2026 stays unspent; owner decides.
+Owner 2026-12-08 15:35: wait for CAL FIRE FRAP 2026 perimeters, then run D.ar unchanged (FRAP labels, no WFIGS), once.
 
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
