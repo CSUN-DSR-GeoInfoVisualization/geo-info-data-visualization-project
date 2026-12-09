@@ -141,6 +141,7 @@ def _merged_news(now, force=False):
 
 
 _NEWS_WARMER = {"started": False}
+_NEWS_WARMER_START = __import__("threading").Lock()
 
 
 def start_news_warmer(app):
@@ -149,9 +150,12 @@ def start_news_warmer(app):
     import os
     import threading
     import time as _t
-    if _NEWS_WARMER["started"] or os.environ.get("PYTEST_CURRENT_TEST"):
+    if os.environ.get("PYTEST_CURRENT_TEST"):
         return
-    _NEWS_WARMER["started"] = True
+    with _NEWS_WARMER_START:  # called per request (app.before_request): start exactly once per process
+        if _NEWS_WARMER["started"]:
+            return
+        _NEWS_WARMER["started"] = True
 
     def loop():
         while True:

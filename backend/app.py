@@ -171,7 +171,7 @@ def create_app(config_class=Config):
         # here never ran there (2026-12-09); the 'started' flag came across the fork without its thread
         app.before_request(start_glm_warmer)
         from routes.news import start_news_warmer
-        start_news_warmer(app)  # no cold News page after a deploy
+        app.before_request(lambda: start_news_warmer(app))  # no cold News page after a deploy; in the worker (see GLM above)
         from routes.research import start_grid_backstop
         app.before_request(lambda: start_grid_backstop(app))  # 06:00 / 14:00 PST map even when GitHub's scheduler runs late
         from services.job_timers import start_job_timers
