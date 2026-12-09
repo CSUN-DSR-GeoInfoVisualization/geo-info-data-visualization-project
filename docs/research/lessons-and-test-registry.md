@@ -752,6 +752,15 @@ rule. **Open anomaly, not explained:** the t-1 Burning Index has 8.6x the PR-AUC
 label timing (acq_date = first satellite detection, which can fall the day after ignition, making t-1 the true fire
 day). Not used to change any model.
 
+**D.as anomaly check (2026-12-09 08:50 PST; diagnostic, no model change).** (1) Date alignment: same-day tile BI vs the
+model's bench_bi Spearman 0.978, vs 0.822 (t-1) and 0.826 (t+1): the gridMET files are not shifted. (2) Sturdier
+measures on the same 16,141 rows: AUROC t-1 0.593 vs same-day 0.588; large fires caught in the riskiest 10 % 16.0 % vs
+16.4 %, riskiest 3 % 4.8 % vs 5.1 %. The two days carry the same information; the 8.6x PR-AUC gap comes from a few
+top-ranked rows (PR-AUC fragility, as D20-D21). (3) Label timing ruled out: FPA DISCOVERY_DATE vs CAL FIRE FRAP
+ALARM_DATE for 380 of 488 large fires 2015-2024 (matched by name and size within 2x): 90.5 % the same day, 2.9 %
+discovered 1-2 days after the alarm. The D.as verdict stands as reported: PR-AUC tie with the index's point estimate
+higher, top-1 % precision win.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
