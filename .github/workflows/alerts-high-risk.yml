@@ -6,8 +6,7 @@ name: Alerts — High-Risk Sweep
 # is at the "High" tier (≥70) or above. Per-user/per-tier dedup inside 24h.
 
 on:
-  schedule:
-    - cron: '*/30 * * * *'
+  # schedule moved into the API (backend/services/job_timers.py, 2026-12-09): GitHub dropped most runs
   workflow_dispatch: {}  # manual trigger from the Actions tab
 
 jobs:

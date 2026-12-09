@@ -7,8 +7,7 @@ name: Alerts — Breaking News
 # same batch never goes out twice.
 
 on:
-  schedule:
-    - cron: '0 * * * *'
+  # schedule moved into the API (backend/services/job_timers.py, 2026-12-09): GitHub dropped most runs
   workflow_dispatch: {}
 
 jobs:

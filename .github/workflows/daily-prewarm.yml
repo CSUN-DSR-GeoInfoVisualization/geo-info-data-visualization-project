@@ -14,9 +14,7 @@ name: Daily zone-risk pre-warm
 # No secrets needed. Survives Render outages (will simply fail loudly).
 
 on:
-  schedule:
-    # 06:00 UTC = 23:00 PT (previous day) — quiet hours, ahead of typical CA wake
-    - cron: '0 6 * * *'
+  # schedule moved into the API (backend/services/job_timers.py, 2026-12-09): GitHub dropped most runs
   workflow_dispatch:
 
 permissions:

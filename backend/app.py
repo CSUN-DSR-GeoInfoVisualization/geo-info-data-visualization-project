@@ -172,6 +172,8 @@ def create_app(config_class=Config):
         start_news_warmer(app)  # no cold News page after a deploy
         from routes.research import start_grid_backstop
         start_grid_backstop(app)  # 06:00 / 14:00 PST map even when GitHub's scheduler runs late
+        from services.job_timers import start_job_timers
+        start_job_timers(app)  # alerts + daily prewarm in-app: GitHub's scheduler drops most runs (2026-12-09)
 
     # Safety net: no response body may carry a secret query parameter (the paid Open-Meteo key travels as
     # ?apikey=; an error string that quotes a request URL would publish it).
@@ -190,7 +192,8 @@ def create_app(config_class=Config):
 
     @app.route('/health')
     def health():
-        return jsonify({'status': 'ok'})
+        from services.job_timers import LAST
+        return jsonify({'status': 'ok', 'jobs': LAST})
 
     # Every logged failure/fallback is emailed to the owner as an hourly digest.
     from services.failure_digest import install as install_failure_digest
