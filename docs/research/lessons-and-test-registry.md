@@ -812,6 +812,15 @@ fires, so it improves broad ranking (AUROC, top-1 %, Red Flag capture) while pus
 fires that decide population-weighted PR-AUC. Signals that separate fires from controls on the SAME outbreak day are
 what that measure rewards.
 
+**What sits above FireScope's leading 06:00 fires (2026-12-09 10:14 PST; diagnostic).** FireScope's first fire-free row
+(rank 3) is a same-place case-crossover control: the tile of the 2019-10-31 fire, sampled on 2019-10-24, itself an
+extreme Santa Ana day (the Tick Fire started elsewhere that day), weight 1.357, about 1,700 times a fire row. The next
+fire-free rows are the same October 2019 series. Nothing known at 06:00 separates "this tile burns on Oct 31 but not on
+Oct 24". The population-weighted PR-AUC verdict against the Burning Index at 06:00 therefore turns on which outbreak
+days drew a heavy same-place control in the sample: a property of the control sampling, not of either system's skill.
+Lesson 31: before chasing a PR-AUC gap, check what ranks above the leading fires; if it is a sampled control on an
+outbreak day, a model change cannot fix it fairly.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
