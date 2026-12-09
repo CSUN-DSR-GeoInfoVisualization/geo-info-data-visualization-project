@@ -292,6 +292,17 @@ def build_v4(src_dir, out_path=OUT):
     old = json.load(open(out_path))
     m5 = ("AUROC", "PR-AUC", "precision top 1%", "Brier skill", "log loss")
     board = {"FireScope": {m: audit[S[0]][m][1] for m in m5}, **{k: {m: audit[k][m][2] for m in m5} for k in S}}
+    # capture / CSI / Heidke / lift on the same audit rows and weights (owner 2026-12-09: show them, not a dash). Shown, not
+    # judged: "Beats it?" stays on the five measures scored once with intervals; these have no interval.
+    pa = np.load(os.path.join(src_dir, "runs_audit.dev31ca.npz"))["p"][aud]
+    A, ext = dev[aud], ("fire capture top 20%", "fire capture top 10%", "fire capture top 3%", "CSI top 10%", "Heidke top 10%", "lift top 10%")
+    y, w, refs, ok = A["large_start"].values, T._population_weights(A), T._refs(A), ~np.isnan(pa)
+    fs12 = gates._skill(pa[ok], y[ok], None, w[ok])
+    assert (fs12["AUROC"], fs12["PR-AUC"]) == (audit[S[0]]["AUROC"][1], audit[S[0]]["PR-AUC"][1]), "audit rows do not reproduce"
+    board["FireScope"].update({m: fs12[m] for m in ext})
+    for k in S[:-1]:  # Red Flag is a yes/no warning: no riskiest-X % alarm level; judged at 06:00 instead
+        m_ = ok & ~np.isnan(np.asarray(refs[k], float))
+        board[k].update({m: gates._skill(np.asarray(refs[k], float)[m_], y[m_], None, w[m_])[m] for m in ext})
     rf_m = {"tie": "tie", "win": "win"}.get(morning["verdict"], "loss")
     beats_out = {k: {"yes": all(audit[k][m][0] == "win" for m in m5) and (k != S[-1] or rf_m == "win"),
                      "open": ([] if k != S[-1] or rf_m == "win" else ["capture (morning time)"]),
@@ -327,10 +338,11 @@ def build_v4(src_dir, out_path=OUT):
                                  f"{morning['FireScope morning-time catches'] * 100:.1f} % (90 % CI of the difference "
                                  f"{morning['FireScope minus Red Flag, 90 % CI'][0] * 100:+.1f} to "
                                  f"{morning['FireScope minus Red Flag, 90 % CI'][1] * 100:+.1f} points): a {morning['verdict']}.")},
-        "beats_note": ("For v4.0 the scoreboard is the 2008-2014 block, held back through development and scored once (AUROC, "
-                       "PR-AUC, precision at the riskiest 1 %, Brier skill, log loss); capture, CSI, Heidke and lift were not part "
-                       "of that scoring, so they show as a dash. Red Flag Warnings are judged at morning time with the same number "
-                       "of alarms."),
+        "beats_note": ("For v4.0 the scoreboard is the 2008-2014 block, held back through development and scored once. "
+                       "\"Beats it?\" is decided on AUROC, PR-AUC, precision at the riskiest 1 %, Brier skill and log loss, each with "
+                       "a 90 % interval. Fires caught at the riskiest 20 / 10 / 3 %, CSI, Heidke skill and lift are computed on the "
+                       "same rows and shown for comparison, without intervals. Red Flag Warnings are yes/no, so they have no riskiest-X % "
+                       "values; they are judged at morning time with the same number of alarms."),
         "inputs": [i for i in old["inputs"] if i["key"] not in {n["key"] for n in new}] + new,  # rebuild-safe: no duplicates
         "families": old.get("families", []),
         "family_correction": old.get("family_correction"),
