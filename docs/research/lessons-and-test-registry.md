@@ -821,6 +821,20 @@ days drew a heavy same-place control in the sample: a property of the control sa
 Lesson 31: before chasing a PR-AUC gap, check what ranks above the leading fires; if it is a sampled control on an
 outbreak day, a model change cannot fix it fairly.
 
+**D.av pre-registered (2026-12-09 13:04 PST, owner choice "denser 06:00 test", before any row exists): FireScope vs the
+Burning Index at 06:00 on a population sample.** Why: the 06:00 controls are 99 % case-crossover rows (same place, other
+day; 11,640 rows at about 1.37 weight each), drawn next to fires, so one sampled outbreak-day control decides the
+population-weighted PR-AUC (lesson 31). Design: 16,000 random FireScope tile-days, uniform over the 4,142 grid tiles and
+every date 2015-01-01..2025-12-31, skipping tile-days within 0.25 deg of an FPA fire that day (ml.backfill_matched
+population, seed 7). Built with the same feature code and enrichment chain as the day controls (run_dayctl_extras.sh
+stages), plus the same 06:00 HRRR caches; TEST-ONLY: never merged into training. Score set: every fire row of the four
+06:00 windows (2015-17 H06g, 2018-20 / 2021-23 / 2024-25 H06b; FireScope scored out of fold as now) plus these
+population rows as the only controls, population-weighted by T._population_weights. Burning Index = previous day's
+gridMET value at the nearest tile (as D.as). Measures and rule unchanged: PR-AUC and precision at the riskiest 1 %, 1,000
+event-clustered bootstrap draws, 90 % CI; win = CI above 0; a PR-AUC tie counts as won only if top-1 % wins and the point
+estimate is higher. Also scored on the same rows: ERC, 100-h, 1000-h, Fosberg, Hot-Dry-Windy (D.at). The case-crossover
+06:00 result (D.as: tie) stays published beside it; this test does not replace it. Model: dev.31 frozen, no change.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and

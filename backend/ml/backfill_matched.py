@@ -896,6 +896,64 @@ def fpa_set(args):
     print(f"done {stats} -> {args.out}")
 
 
+def population_set(args):
+    """D.av (2026-12-09): a random sample of FireScope tile-days for the denser 06:00 test, test-only (never merged into
+    training). Uniform over the 4,142 grid tiles and every date in [--start, --end], skipping tile-days within
+    SPATIAL_MIN_DEG of an FPA FOD fire that day (FPA ends 2024: 2025 dates are not screened; a fire inside a random
+    tile-day there is rare). Rows built exactly like fpa_set's (same feature code, quality check). Seeded, resumable,
+    --part i/n shards."""
+    import json
+    import random
+    import sqlite3
+    import pandas as pd
+    from routes import ml_ingest as mi
+    tiles = [tuple(map(float, t.split(","))) for t in json.load(open(args.tiles))]
+    t0, t1 = dt.date.fromisoformat(args.start), dt.date.fromisoformat(args.end)
+    q = pd.read_sql("select DISCOVERY_DATE, LATITUDE, LONGITUDE from Fires where STATE = 'CA' and FIRE_YEAR >= ?",
+                    sqlite3.connect(args.fpa), params=(t0.year,))
+    q["date"] = pd.to_datetime(q.DISCOVERY_DATE - 2440587.5, unit="D").dt.strftime("%Y-%m-%d")
+    by_date = q.groupby("date")[["LATITUDE", "LONGITUDE"]].apply(lambda g: list(zip(g.LATITUDE, g.LONGITUDE))).to_dict()
+    rng, plan = random.Random(7), []
+    while len(plan) < args.n:
+        la, lo = rng.choice(tiles)
+        day = str(t0 + dt.timedelta(days=rng.randrange((t1 - t0).days + 1)))
+        if all(abs(la - a) > SPATIAL_MIN_DEG or abs(lo - b) > SPATIAL_MIN_DEG for a, b in by_date.get(day, [])):
+            plan.append((f"pop:{len(plan)}", la, lo, day))
+    i, n = map(int, args.part.split("/"))
+    cols = mi.WEATHERAPP_COLS + ["pair_of", "label_class", "fpa_cause", "fpa_size_acres"]
+    done = set()
+    if os.path.exists(args.out):
+        with open(args.out, newline="") as f:
+            done = {r["pair_of"] for r in csv.DictReader(f)}
+    out, w = _open_append(args.out, cols)
+    stats = {"rows": 0, "failed": 0}
+    with _app().app_context():
+        for k, (key, la, lo, day) in enumerate(plan):
+            if k % n != i or key in done:
+                continue
+            try:
+                raw = {}
+                feats, n_src = mi._features_for_historical(la, lo, day, raw=raw)
+            except RateLimited as e:
+                raise SystemExit(f"STOPPED at {key}: a weather source is rate-limiting us ({e}). Rerun to resume.")
+            except Exception:
+                stats["failed"] += 1
+                continue
+            row = {"lat": la, "lon": lo, "acq_date": day, **feats, "fire": 0, "source": "population_control",
+                   "control_type": "population", "n_weather_sources": n_src, "weather_method": mi.WEATHER_METHOD,
+                   "sensor": "", "pixel_m": "", "pair_of": key, **raw}
+            if mi._row_quality_issue(row, None):
+                stats["failed"] += 1
+                continue
+            w.writerow(row)
+            stats["rows"] += 1
+            if k % 100 == i:
+                out.flush()
+                print(f"{k}/{len(plan)} {stats}", flush=True)
+    out.close()
+    print(f"done {stats} -> {args.out}")
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -956,10 +1014,18 @@ if __name__ == "__main__":
     fp.add_argument("--states", default="CA", help="West pilot (2026-12-04): comma list of state codes, e.g. OR,NV (default CA)")
     fp.add_argument("--day-controls", action="store_true",
                     help="D12b: only same-place controls on other days (-7 d, -14 d, same date 2 years earlier)")
+    pp = sub.add_parser("population")
+    pp.add_argument("--fpa", required=True)
+    pp.add_argument("--tiles", required=True)
+    pp.add_argument("--start", required=True)
+    pp.add_argument("--end", required=True)
+    pp.add_argument("--n", type=int, required=True)
+    pp.add_argument("--out", required=True)
+    pp.add_argument("--part", default="0/1")
     args = ap.parse_args()
     # 2026-12-05: the West pilot's 3 shards each hung for hours in an Earth Engine call (no deadline by default).
     # Research CLI only (the live server's shared init is untouched): a stuck call now fails after 5 min, the row is
     # counted as failed and the run continues.
     import ee
     ee.data._deadline_ms = 300_000  # setDeadline() asserts before Initialize; Initialize reads this value
-    {"fpa-set": fpa_set, "label-class": label_class, "batch": batch_columns, "fire-danger": fire_danger, "growth-set": growth_set, "spatial": spatial, "label-size": label_size, "fill": fill, "regrade": regrade, "static-mask": static_mask, "raw": raw_readings, "merge": merge}[args.cmd](args)
+    {"population": population_set, "fpa-set": fpa_set, "label-class": label_class, "batch": batch_columns, "fire-danger": fire_danger, "growth-set": growth_set, "spatial": spatial, "label-size": label_size, "fill": fill, "regrade": regrade, "static-mask": static_mask, "raw": raw_readings, "merge": merge}[args.cmd](args)
