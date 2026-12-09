@@ -62,6 +62,15 @@ const STYLES = `
 .fs-set-desc,.fs-set-chev{display:none}
 .fs-set-head,.fs-set-pad{padding:14px 16px}
 .fs-set-divide>*+*{border-top:1px solid var(--border)}
+/* About sections as dropdowns (owner 2026-12-09): native details/summary, so keyboard + screen readers work as-is */
+.fs-set-sum{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:12px;transition:background-color .15s ease-out}
+.fs-set-sum::-webkit-details-marker{display:none}
+.fs-set-sum:hover{background:var(--muted)}
+.fs-set-sum:focus-visible{outline:2px solid #b91c1c;outline-offset:-2px}
+.fs-set-caret{flex-shrink:0;color:#6b7280;transition:transform .2s cubic-bezier(.25,1,.5,1)}
+details[open]>.fs-set-sum{border-bottom:1px solid var(--border)}
+details[open]>.fs-set-sum .fs-set-caret{transform:rotate(90deg)}
+@media (prefers-reduced-motion:reduce){.fs-set-caret,.fs-set-sum{transition:none}}
 @media (min-width:640px){
   .fs-set-layout{flex-direction:row;align-items:flex-start;gap:24px}
   .fs-set-aside{width:13rem;flex-shrink:0;position:sticky;top:5rem}
@@ -243,7 +252,7 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
               </Panel>
 
               {/* Satellite Data */}
-              <Panel icon={GlobeHemisphereWest} iconColor="#3b82f6" title="Satellite Data">
+              <Panel collapsible icon={GlobeHemisphereWest} iconColor="#3b82f6" title="Satellite Data">
                   <AboutItem
                     name="NASA FIRMS (VIIRS NOAA-20 + archive)"
                     description="Real-time satellite fire detection: active fire hotspots with latitude, longitude, confidence level, and Fire Radiative Power (FRP), updated multiple times daily. Training labels come from the FIRMS standard-processing archive, vegetation fires only: MODIS (1 km) for 2001–2011, VIIRS S-NPP and NOAA-20 (375 m) from 2012."
@@ -259,7 +268,7 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
               </Panel>
 
               {/* Weather, Stations & Terrain */}
-              <Panel icon={CloudSun} iconColor="#0ea5e9" title="Weather, Stations & Terrain">
+              <Panel collapsible icon={CloudSun} iconColor="#0ea5e9" title="Weather, Stations & Terrain">
                   <AboutItem
                     name="NOAA RTMA (via Google Earth Engine)"
                     description="The National Weather Service's Real-Time Mesoscale Analysis: a 2.5 km hourly analysis built from surface weather-station observations. The most accurate of the three training weather sources (2011 onward); its gust field starts in February 2014."
@@ -359,7 +368,7 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
               </Panel>
 
               {/* Fire Agencies */}
-              <Panel icon={Buildings} iconColor="#f97316" title="Fire Agencies">
+              <Panel collapsible icon={Buildings} iconColor="#f97316" title="Fire Agencies">
                   <AboutItem
                     name="CAL FIRE Incidents API"
                     description="California Department of Forestry and Fire Protection active incident data — fire name, county, acres, percent contained, latitude/longitude. Powers three things: (1) the Active Fires list, (2) containment-enrichment when NIFC perimeters report null containment, and (3) circle-polygon fallbacks on every fire map (dashboard, risk map, evacuation routes, research) for incidents from the alerts/news feed that don't yet have a WFIGS perimeter — radius is computed from AcresBurned (equal-area circle, 400 m floor)."
@@ -411,7 +420,7 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
               </Panel>
 
               {/* News & Weather */}
-              <Panel icon={Newspaper} iconColor="#a855f7" title="News & Weather">
+              <Panel collapsible icon={Newspaper} iconColor="#a855f7" title="News & Weather">
                   <AboutItem
                     name="National Weather Service (NWS)"
                     description="NOAA weather alerts for California including Red Flag Warnings, Fire Weather Watches, and other hazardous weather advisories delivered via the ATOM feed."
@@ -427,7 +436,7 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
               </Panel>
 
               {/* Mapping & Visualization */}
-              <Panel icon={MapTrifold} iconColor="#10b981" title="Mapping & Visualization">
+              <Panel collapsible icon={MapTrifold} iconColor="#10b981" title="Mapping & Visualization">
                   <AboutItem
                     name="Google Maps Platform"
                     description="Interactive base maps, geocoding, and satellite imagery powering all map views throughout the application."
@@ -443,7 +452,7 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
               </Panel>
 
               {/* Risk Map operations layers */}
-              <Panel icon={MapTrifold} iconColor="#dc2626" title="Risk Map operations layers">
+              <Panel collapsible icon={MapTrifold} iconColor="#dc2626" title="Risk Map operations layers">
                   <AboutItem
                     name="Fire activity"
                     description="Satellite heat detections: NASA FIRMS (VIIRS and MODIS, about 4 to 6 passes a day; a detection is unusual heat, not a confirmed fire). Lightning: NOAA GOES-18 Geostationary Lightning Mapper, last 1 to 6 hours. Active fire outlines: NIFC WFIGS. Spread outlook: FireScope guidance from the hourly HRRR wind, no acreage forecast."
@@ -465,7 +474,7 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
               </Panel>
 
               {/* Machine Learning */}
-              <Panel icon={Brain} iconColor="#ef4444" title="Machine Learning">
+              <Panel collapsible icon={Brain} iconColor="#ef4444" title="Machine Learning">
                   <AboutItem
                     name="FireScope v4.0 Risk Model (active)"
                     description="v4.0 (live since 2026-12-06) keeps v3.18's design (which places burn, which day at a place, whether a start grows past 1,000 acres, plus a lightning part trained only on lightning-caused large fires) and adds three things known before 6 AM: thunder reported overnight at airport stations within 50 and 150 km, the share of grass and shrub fuel at each place, and a separate level for nights when thunder covers most of a region, because those nights start many fires at once. On 2008 to 2014, years held back and scored once at the end, it wins all 35 comparisons against ERC, Burning Index, 100- and 1000-hour fuel moisture, Fosberg, Hot-Dry-Windy and NWS Red Flag Warnings. At 6 AM, scored against each index as known then, it also beats ERC, 100- and 1000-hour fuel moisture, Fosberg and Hot-Dry-Windy (1,435 large fires, 2015 to 2025). Still open at 6 AM: with the same number of alarms and every Red Flag Warning published by 6 AM counted, v4.0 catches 23.0% of large fires and Red Flag Warnings 22.2% (1,435 large fires, 2015 to 2025: a statistical tie); against the Burning Index a forecaster has at 6 AM (the previous day's), ranking the rare large fires is also a statistical tie, though v4.0's precision at the riskiest 1% is 4.7 times the index's. On 2008 to 2014 its probabilities ran about 25% above the observed rate. Each day's map keeps v3.18's values beside v4.0's as the rollback."
@@ -523,14 +532,14 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
               </Panel>
 
               {/* How FireScope compares */}
-              <Panel icon={Brain} iconColor="#ef4444" title="How FireScope compares (live model)">
+              <Panel collapsible icon={Brain} iconColor="#ef4444" title="How FireScope compares (live model)">
                 <div className="fs-set-pad">
                   <ModelComparison />
                 </div>
               </Panel>
 
               {/* Alerts System */}
-              <Panel icon={BellRinging} iconColor="#d97706" title="Alerts System">
+              <Panel collapsible icon={BellRinging} iconColor="#d97706" title="Alerts System">
                   <AboutItem
                     name="Resend (transactional email)"
                     description="All alert emails are sent from alerts@firescope.dev through Resend, with DKIM + SPF + MX records published on the firescope.dev domain (Porkbun DNS). Free tier covers up to 3,000 sends/month — well above our current volume. Subjects and bodies are rendered server-side from backend/routes/internal_alerts.py templates."
@@ -558,7 +567,7 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
               </Panel>
 
               {/* Infrastructure */}
-              <Panel icon={Buildings} iconColor="#71717a" title="Infrastructure">
+              <Panel collapsible icon={Buildings} iconColor="#71717a" title="Infrastructure">
                   <AboutItem
                     name="Custom domain — firescope.dev"
                     description="Domain purchased on Porkbun, DNS points at Netlify (ALIAS apex + CNAME www). HTTPS via Let's Encrypt; .dev is HSTS-preloaded so all traffic is forced over TLS."
@@ -592,7 +601,7 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
               </Panel>
 
               {/* Zone Data */}
-              <Panel icon={MapPin} iconColor="#6366f1" title="Geographic Boundaries">
+              <Panel collapsible icon={MapPin} iconColor="#6366f1" title="Geographic Boundaries">
                 <div className="fs-set-pad text-sm text-muted-foreground">
                   Risk zones are available at four levels: 58 counties, 1,769 ZIP codes, 8,041 census tracts, and 2,834 cities &amp; neighborhoods. That last level merges every California city and town (U.S. Census places, latest TIGER) with real neighborhoods: 25 cities are split into their 1,212 neighborhoods (official San Jose and San Francisco layers, Zillow neighborhoods under CC BY-SA 3.0 elsewhere; more cities being added), each clipped to its city so no two zones overlap. Every zone shows the same full breakdown of model inputs.
                 </div>
@@ -609,8 +618,9 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
 /* ------------------------------------------------------------------ */
 /*  Card and About helpers                                             */
 /* ------------------------------------------------------------------ */
-function Panel({ title, subtitle, icon: Icon, iconColor, level = 3, children }: {
+function Panel({ title, subtitle, icon: Icon, iconColor, level = 3, collapsible = false, children }: {
   title: string;
+  collapsible?: boolean; // About sections: closed by default, so the tab is a short list instead of a long scroll
   subtitle?: string;
   icon?: ElementType;
   iconColor?: string;
@@ -618,6 +628,20 @@ function Panel({ title, subtitle, icon: Icon, iconColor, level = 3, children }: 
   children?: ReactNode; // optional only because this repo's tsc does not infer JSX children
 }) {
   const H = level === 2 ? "h2" : "h3";
+  if (collapsible) {
+    return (
+      <details className="border rounded-xl bg-white overflow-hidden">
+        <summary className="fs-set-head fs-set-sum bg-muted/30">
+          <span className="flex items-center gap-2">
+            {Icon && <Icon className="h-4 w-4 shrink-0" style={{ color: iconColor }} aria-hidden="true" />}
+            <H className={level === 2 ? "text-base" : "text-sm"} style={{ fontWeight: 600 }}>{title}</H>
+          </span>
+          <CaretRight className="fs-set-caret h-4 w-4" aria-hidden="true" />
+        </summary>
+        <div className="fs-set-divide">{children}</div>
+      </details>
+    );
+  }
   return (
     <section className="border rounded-xl bg-white overflow-hidden">
       <div className="fs-set-head border-b bg-muted/30">
