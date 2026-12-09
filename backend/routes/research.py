@@ -959,12 +959,23 @@ def grid_slot_start(now_utc):
     return (day - timedelta(days=1)).replace(hour=22)
 
 
+_BACKSTOP_START, _BACKSTOP_PID = threading.Lock(), [None]
+
+
 def start_grid_backstop(app, grace_min=10, every_s=300):
     """2026-12-04: GitHub's scheduler ran the 06:00 PST build 2-2.5 h late on consecutive days. 10 min into each slot
     (45 until 2026-12-09, when GitHub was dropping most scheduled runs),
     if the slot still has no grid, the app starts the same build itself; the workflow stays the primary trigger (it
-    skips a built slot) and archives whichever build exists."""
+    skips a built slot) and archives whichever build exists.
+    Called on every request, starts once per process: Render forks gunicorn workers after create_app, and a thread
+    started before the fork never ran (found 2026-12-09; Render runs one worker, so one backstop)."""
     from datetime import datetime, timedelta, timezone
+    with _BACKSTOP_START:
+        if _BACKSTOP_PID[0] == os.getpid():
+            return
+        _BACKSTOP_PID[0] = os.getpid()
+    from services.job_timers import STATE
+    STATE["grid_backstop"] = f"on in pid {os.getpid()}"
 
     def loop():
         time.sleep(every_s)

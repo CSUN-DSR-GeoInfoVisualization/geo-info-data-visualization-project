@@ -171,7 +171,7 @@ def create_app(config_class=Config):
         from routes.news import start_news_warmer
         start_news_warmer(app)  # no cold News page after a deploy
         from routes.research import start_grid_backstop
-        start_grid_backstop(app)  # 06:00 / 14:00 PST map even when GitHub's scheduler runs late
+        app.before_request(lambda: start_grid_backstop(app))  # 06:00 / 14:00 PST map even when GitHub's scheduler runs late
         from services.job_timers import start_job_timers
         # alerts + daily prewarm in-app (GitHub's scheduler drops most runs); started in the worker, not here: see the docstring
         app.before_request(lambda: start_job_timers(app))
