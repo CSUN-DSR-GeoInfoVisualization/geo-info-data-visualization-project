@@ -66,14 +66,26 @@ def _run(app, name, reqs, token):
                 conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": key})
 
 
+_START = threading.Lock()
+_PID = [None]
+
+
 def start_job_timers(app, tick_s=30):
+    """Called on every request; starts once per process. Render's gunicorn forks workers after create_app, and a
+    thread started before the fork does not exist in the worker (2026-12-09: timers said "on", nothing ran)."""
+    if _PID[0] == os.getpid():
+        return
+    with _START:
+        if _PID[0] == os.getpid():
+            return
+        _PID[0] = os.getpid()
     token = os.getenv("INTERNAL_CRON_TOKEN")
     missing = [k for k in ("RENDER", "INTERNAL_CRON_TOKEN") if not os.getenv(k)]  # names only, never values
     if missing:
         STATE["timers"] = "off: missing " + ", ".join(missing)
         logger.info("job timers %s", STATE["timers"])
         return
-    STATE["timers"] = "on since " + time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    STATE["timers"] = f"on since {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())} in pid {os.getpid()}"
     last = {name: slot_of(time.time(), every, phase) for name, every, phase, _ in JOBS}  # first run at the next boundary
 
     def loop():

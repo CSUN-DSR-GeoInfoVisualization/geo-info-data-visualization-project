@@ -40,7 +40,17 @@ def test_run_sends_the_token(app, monkeypatch):
 
 def test_timers_stay_off_outside_render(app, monkeypatch):
     monkeypatch.delenv("RENDER", raising=False)
+    monkeypatch.setattr(J, "_PID", [None])
     started = []
     monkeypatch.setattr(J.threading, "Thread", lambda *a, **k: started.append(1))
     J.start_job_timers(app)
     assert started == []
+
+
+def test_timers_start_once_per_process(app, monkeypatch):
+    monkeypatch.setenv("RENDER", "true"); monkeypatch.setenv("INTERNAL_CRON_TOKEN", "t0k")
+    monkeypatch.setattr(J, "_PID", [None])
+    started = []
+    monkeypatch.setattr(J.threading, "Thread", lambda *a, **k: type("T", (), {"start": lambda self: started.append(1)})())
+    J.start_job_timers(app); J.start_job_timers(app)
+    assert started == [1]
