@@ -728,6 +728,20 @@ JAW's WFIGS polygon says 0.1 ac (attr_IncidentSize 4,327). A 2026 score on WFIGS
 rows, concentrated in big multi-day fires. Per the pre-registration: not scored; 2026 stays unspent; owner decides.
 Owner 2026-12-08 15:35: wait for CAL FIRE FRAP 2026 perimeters, then run D.ar unchanged (FRAP labels, no WFIGS), once.
 
+**D.as pre-registered (2026-12-09 08:30 PST, before any score is computed): Burning Index at 06:00.** Question: does
+FireScope's 06:00 score beat the USFS Burning Index a forecaster has at 06:00? Until now Burning Index was only compared
+on the fire day's measured weather (dev.31 won all 5 measures there); every 06:00 test was against Red Flag.
+- Candidate: dev.31 only (the shippable baseline), its saved 06:00 scores (morning_dev.31h06g_*.npz: p_am, y, w, k), no
+  refit, no tuning, run once. Windows: 2015-17 H06g + 2018-20/2021-23/2024-25 H06b, pooled (the D.aq set), plus per window.
+- Burning Index known at 06:00 = the previous day's (t-1) gridMET BI at the row's nearest tile (gridmet_daily, RAW);
+  NFDRS publishes the day's BI the same afternoon, so t-1 is known by 06:00. Same-day BI reported as a reference only.
+- Measures: PR-AUC (average precision, population weights) and top-1% precision on the scored rows k; FireScope minus
+  BI with a 90 % CI from a 1,000-draw event-clustered paired bootstrap (fires by date x region, controls iid), as D.ap.
+- Verdict: win if the PR-AUC CI is above 0; a PR-AUC tie counts as won only if top-1% precision wins and the PR-AUC point
+  estimate is higher (owner 2026-12-04); loss if the CI is below 0.
+- Parity gates (stop, report, no score, if either fails): (1) same-day nearest-tile gridMET BI vs the model's bench_bi on
+  the scored rows, Spearman >= 0.95; (2) t-1 BI present for >= 95 % of scored rows.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
