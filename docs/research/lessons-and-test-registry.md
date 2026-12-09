@@ -789,6 +789,19 @@ and Sep 2020 north. Lesson: on these windows the PR-AUC verdict hangs on a handf
 days; tuning a candidate to those rows would be over-fitting the finish line. A fix must come from physics that holds
 across years and be judged on every finish line, pre-registered.
 
+**D.au pre-registered (2026-12-09 09:14 PST, before any score is computed): dev.48 = frozen dev.31 + spc_fw_wind.** Physics:
+the outbreak days that decide the 06:00 Burning Index tie (Sep 9 2020, Nov 2018, Oct 2019) are regional wind plus
+low-humidity events, which the NOAA SPC Day-1 fire-weather outlook maps as Elevated / Critical / Extremely Critical areas
+the night before. dev.31 uses only the outlook's dry-thunder areas. spc_fw_wind = the highest wind/RH category whose
+polygon contains the place (0 none, 1 ELEV, 2 CRIT, 3 EXTM), from the latest Day-1 product issued before 13:00 UTC (06:00
+PDT; stricter in winter); blank before 2006 (the archive starts 2006-01). Monotone rising, day and growth parts.
+Timing check: 7 of 4,821 archived products were issued at 13:xx UTC; none carried a dry-thunder area, so dev.31's
+spc_dry_thunder (14:00 UTC cutoff) took no post-06:00 data. Source rule: one source (SPC), the second single-source input
+after overnight thunder; flagged for the owner. Runs, in order: v4_eval vs dev.31 (search folds), v4_systems (7 systems),
+06:00 Red Flag by publication time (FS_RFW_PUB=1) on 2015-17 H06g + 2018-20/2021-23/2024-25 H06b, pooled, then the D.as
+and D.at scorers on dev.48's 06:00 scores. KEEP rule unchanged (v4_eval vs dev.31). The 06:00 windows have been looked
+at before: any 06:00 gain here is development evidence, not a claim; the claim needs an untouched season (2026).
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
