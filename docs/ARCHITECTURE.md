@@ -49,11 +49,11 @@ flowchart TB
         TI["riskTiers.ts · 5-tier NFDRS SSOT"]
     end
 
-    subgraph JOBS[" GitHub Actions crons "]
+    subgraph JOBS[" Scheduled jobs "]
         direction TB
-        AL["alert crons ×4<br/>high-risk · news · evac · county-fire"]
-        RTR["daily retrain + gate"]
-        PW["prewarm · backfill"]
+        AL["alert checks ×4 + daily prewarm<br/>timers inside the API"]
+        RTR["daily retrain + gate<br/>GitHub Actions"]
+        PW["backfill · grid · data syncs<br/>GitHub Actions"]
     end
 
     subgraph MAILP[" Email "]

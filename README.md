@@ -114,16 +114,21 @@ Hot-Dry-Windy, NWS Red Flag Warnings; AUROC, PR-AUC, precision at the riskiest 1
   Burning Index and Fosberg statistical ties (FireScope's precision at the riskiest 1 % wins both).
 - The 2008–2014 block, scored once (388 large fires): **35 of 35 comparisons won**, AUROC 0.870 (re-run on
   2026-12-06 with California-only station data; see the data correction below).
-- NWS Red Flag Warnings before 6 AM, with the same number of alarms issued by 6 am (2018-20, 2021-23 and 2024-25
-  pooled, 1,186 large fires): Red Flag Warnings caught 17.4 % and FireScope 15.9 % (90 % CI of the difference -4.8 to
-  +1.8 points): a tie. On the fresh 2018-20 years alone it leans to Red Flag (23.9 % vs 20.6 %).
+- NWS Red Flag Warnings at 6 AM, with the same number of alarms and every warning published by 6 am counted
+  (2015-17, 2018-20, 2021-23 and 2024-25 pooled, 1,435 large fires): Red Flag Warnings caught 22.2 % and FireScope
+  23.0 % (90 % CI of the difference -2.4 to +4.0 points): a tie. On 2018-20 alone Red Flag is ahead (29.3 % vs 24.0 %,
+  also a tie). Until 2026-12-08 this test counted only warnings already in effect at 6 am, which under-credited Red Flag;
+  the earlier figures (17.4 % vs 15.9 %) are replaced.
+- USFS Burning Index at 6 AM, against the index a forecaster has then (the previous day's), same 1,435 large fires:
+  PR-AUC is a statistical tie with the index's estimate higher (0.0014 vs 0.0053), while FireScope's precision at the
+  riskiest 1 % is 4.7 times the index's. The previous day's index ranking better than the same day's is under review.
 
 **Data correction (2026-12-06):** Oregon and Nevada thunder station files from the West pilot had been written into
 California's station folders on 2026-12-05. The audit, the live model and the live station list were redone with
 California stations only (the audit still wins 35 of 35; its PR-AUC fell from 0.0084 to 0.0058, still above every
 official system). Station data is now kept in one folder per state.
 
-**Open at release:** the Red Flag morning test is a tie, not a win, and leans to Red Flag on the fresh 2018-20 years; on 2008–2014 its probabilities ran about 25 %
+**Open:** at 6 AM, Red Flag Warnings and the Burning Index are both statistical ties, not wins; on 2008–2014 its probabilities ran about 25 %
 above the observed rate (the other blocks are close to 1.0); and the four new inputs have not yet had their own
 one-by-one removal test. The map logs v4.0's score next to each day's Red Flag record, so the morning test keeps
 running on new seasons. v3.18 still scores every tile and serves automatically if v4.0's scoring fails.
@@ -152,9 +157,9 @@ database cost-risk (the dataset lives in-repo):
   back-tested against recent real fires, and cached terrain is cross-checked — with email alerts.
 - **Weekly gated retraining** evaluates a candidate against the physics-hard + AUROC/Brier
   non-regression gate on a leak-free holdout (rows newer than the live model). This pipeline keeps the
-  v3.4 fallback current. The two-model live line (v3.5 → v3.7) is promoted by the gate ratchet: a
-  candidate goes live when gates 1–9 pass on the locked test and it beats the live model, then a
-  post-deploy check verifies the live map with the previous model kept for rollback.
+  v3.4 fallback current. Automatic promotion has been on hold since 2026-11-20 (the job runs as a dry run);
+  live-model releases (v4.0 since 2026-12-06) are reviewed and shipped by hand, then a post-deploy check
+  verifies the live map with the previous model kept for rollback.
 
 Details in [`backend/ml/README.md`](backend/ml/README.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -203,8 +208,10 @@ per-tile `FeatureCache` (EVI / elevation / KBDI) → `ZoneRiskCache` → lock-gu
 `EndpointCache` — to a **React + deck.gl** frontend. A single feature spine
 (`data/features.py:get_feature`, with USGS 3DEP falling back to open-elevation) computes the inputs
 for **both** live inference and the retrain ingest, so the model trains on exactly the features
-production serves. Everything time-based — four alert channels, the daily retrain, cache
-pre-warming — runs as **GitHub-Actions crons**, so there is no always-on worker. Roles
+production serves. The four alert channels and the daily cache pre-warm run on **timers inside the
+API** (since 2026-12-09: GitHub's scheduler was dropping most 10-minute runs), as does a backstop that
+builds the 06:00 / 14:00 risk grid if its GitHub run is late; the daily retrain, backfills and data
+syncs run as **GitHub-Actions crons**. Roles
 (user / researcher / admin) gate the API; alert dedup is ledgered in `AlertActivity` so users are
 only re-emailed when the situation changes.
 
@@ -248,11 +255,11 @@ flowchart TB
         TI["riskTiers.ts · 5-tier NFDRS SSOT"]
     end
 
-    subgraph JOBS[" GitHub Actions crons "]
+    subgraph JOBS[" Scheduled jobs "]
         direction TB
-        AL["alert crons ×4<br/>high-risk · news · evac · county-fire"]
-        RTR["daily retrain + gate"]
-        PW["prewarm · backfill"]
+        AL["alert checks ×4 + daily prewarm<br/>timers inside the API"]
+        RTR["daily retrain + gate<br/>GitHub Actions"]
+        PW["backfill · grid · data syncs<br/>GitHub Actions"]
     end
 
     subgraph MAILP[" Email "]
