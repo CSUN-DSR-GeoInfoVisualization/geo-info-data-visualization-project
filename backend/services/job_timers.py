@@ -41,12 +41,17 @@ def slot_of(now, every, phase):
 def _run(app, name, reqs, token):
     from models import db
     from sqlalchemy import text
+    now = lambda: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    LAST[name] = {"at": now(), "stage": "connecting"}
     with app.app_context(), db.engine.connect() as conn:
         pg = conn.dialect.name == "postgresql"
+        LAST[name]["stage"] = "locking"
         key = zlib.crc32(f"job_timers:{name}".encode())
         if pg and not conn.execute(text("SELECT pg_try_advisory_lock(:k)"), {"k": key}).scalar():
+            LAST[name]["stage"] = "skipped: lock held"
             logger.info("job %s: another instance is running it; skipped", name)
             return
+        LAST[name]["stage"] = "running"
         try:
             client, t0, ok = app.test_client(), time.time(), True
             for method, path in reqs:
