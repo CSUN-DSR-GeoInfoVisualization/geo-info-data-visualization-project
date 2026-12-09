@@ -167,7 +167,9 @@ def create_app(config_class=Config):
     # Lightning: read GOES GLM files in the background so /api/ops/lightning never downloads in-request.
     if not app.config.get('TESTING'):
         from services.ops_layers import start_glm_warmer
-        start_glm_warmer()
+        # in the worker, on its first request: Render forks gunicorn workers after create_app, and a thread started
+        # here never ran there (2026-12-09); the 'started' flag came across the fork without its thread
+        app.before_request(start_glm_warmer)
         from routes.news import start_news_warmer
         start_news_warmer(app)  # no cold News page after a deploy
         from routes.research import start_grid_backstop
