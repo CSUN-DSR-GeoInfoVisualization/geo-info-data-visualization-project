@@ -173,7 +173,8 @@ def create_app(config_class=Config):
         from routes.research import start_grid_backstop
         start_grid_backstop(app)  # 06:00 / 14:00 PST map even when GitHub's scheduler runs late
         from services.job_timers import start_job_timers
-        start_job_timers(app)  # alerts + daily prewarm in-app: GitHub's scheduler drops most runs (2026-12-09)
+        # alerts + daily prewarm in-app (GitHub's scheduler drops most runs); started in the worker, not here: see the docstring
+        app.before_request(lambda: start_job_timers(app))
 
     # Safety net: no response body may carry a secret query parameter (the paid Open-Meteo key travels as
     # ?apikey=; an error string that quotes a request URL would publish it).
