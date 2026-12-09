@@ -752,7 +752,7 @@ rule. **Open anomaly, not explained:** the t-1 Burning Index has 8.6x the PR-AUC
 label timing (acq_date = first satellite detection, which can fall the day after ignition, making t-1 the true fire
 day). Not used to change any model.
 
-**D.as anomaly check (2026-12-09 08:50 PST; diagnostic, no model change).** (1) Date alignment: same-day tile BI vs the
+**D.as anomaly check (2026-12-09 08:34 PST; diagnostic, no model change).** (1) Date alignment: same-day tile BI vs the
 model's bench_bi Spearman 0.978, vs 0.822 (t-1) and 0.826 (t+1): the gridMET files are not shifted. (2) Sturdier
 measures on the same 16,141 rows: AUROC t-1 0.593 vs same-day 0.588; large fires caught in the riskiest 10 % 16.0 % vs
 16.4 %, riskiest 3 % 4.8 % vs 5.1 %. The two days carry the same information; the 8.6x PR-AUC gap comes from a few
@@ -761,7 +761,7 @@ ALARM_DATE for 380 of 488 large fires 2015-2024 (matched by name and size within
 discovered 1-2 days after the alarm. The D.as verdict stands as reported: PR-AUC tie with the index's point estimate
 higher, top-1 % precision win.
 
-**D.at pre-registered (2026-12-09 08:55 PST, before any score is computed): the other five indices at 06:00.** Owner: v4.0
+**D.at pre-registered (2026-12-09 08:35 PST, before any score is computed): the other five indices at 06:00.** Owner: v4.0
 is done only when every official system is beaten, including at 06:00. Same design, rules and gates as D.as, one run, no
 tuning: dev.31's saved 06:00 scores (morning_dev.31h06g_*.npz) against each index as known at 06:00, i.e. the previous
 day's (t-1) value from gridMET daily at the row's nearest tile: ERC (erc), 100-h and 1000-h fuel moisture (fm100, fm1000;
