@@ -14,6 +14,7 @@ import zlib
 
 logger = logging.getLogger(__name__)
 LAST = {}  # name -> last run {at, s, ok}; shown on /health so a deploy can be checked from outside
+STATE = {"timers": "not started"}  # also on /health
 
 _PREWARM_GETS = ["/api/fire-perimeters", "/api/evacuation-zones", "/api/news", "/api/calfire/incidents?inactive=false",
                  "/api/history/perimeters/years", "/api/research/boundaries/zip-codes",
@@ -62,9 +63,12 @@ def _run(app, name, reqs, token):
 
 def start_job_timers(app, tick_s=30):
     token = os.getenv("INTERNAL_CRON_TOKEN")
-    if not os.getenv("RENDER") or not token:
-        logger.info("job timers off (needs RENDER and INTERNAL_CRON_TOKEN)")
+    missing = [k for k in ("RENDER", "INTERNAL_CRON_TOKEN") if not os.getenv(k)]  # names only, never values
+    if missing:
+        STATE["timers"] = "off: missing " + ", ".join(missing)
+        logger.info("job timers %s", STATE["timers"])
         return
+    STATE["timers"] = "on since " + time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     last = {name: slot_of(time.time(), every, phase) for name, every, phase, _ in JOBS}  # first run at the next boundary
 
     def loop():
@@ -84,5 +88,6 @@ def start_job_timers(app, tick_s=30):
 def _safe_run(app, name, reqs, token):
     try:
         _run(app, name, reqs, token)
-    except Exception as e:
+    except Exception as e:  # type only on /health: a DB error message can carry a host name
+        LAST[name] = {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "ok": False, "error": type(e).__name__}
         logger.warning("job %s failed: %s", name, e)

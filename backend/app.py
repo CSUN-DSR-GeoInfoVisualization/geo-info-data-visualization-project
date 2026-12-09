@@ -192,8 +192,8 @@ def create_app(config_class=Config):
 
     @app.route('/health')
     def health():
-        from services.job_timers import LAST
-        return jsonify({'status': 'ok', 'jobs': LAST})
+        from services.job_timers import LAST, STATE
+        return jsonify({'status': 'ok', 'jobs': LAST, **STATE})
 
     # Every logged failure/fallback is emailed to the owner as an hourly digest.
     from services.failure_digest import install as install_failure_digest
