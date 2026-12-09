@@ -742,6 +742,16 @@ on the fire day's measured weather (dev.31 won all 5 measures there); every 06:0
 - Parity gates (stop, report, no score, if either fails): (1) same-day nearest-tile gridMET BI vs the model's bench_bi on
   the scored rows, Spearman >= 0.95; (2) t-1 BI present for >= 95 % of scored rows.
 
+**D.as result (2026-12-09 08:20 PST; one-time, reported as-is).** Gates passed (Spearman 0.978; t-1 coverage 100 %).
+POOLED (16,141 rows, 1,435 large fires, 853 events): PR-AUC FireScope 0.00145 vs Burning Index (t-1) 0.00535, 90 % CI
+-0.0082..+0.0014 -> TIE, and the Burning Index point estimate is higher, so the top-rank rule does not turn it into a
+win; top-1 % precision FireScope 0.00074 vs 0.00016, CI +0.0004..+0.0008 (win). By window: 2015-17 tie, 2018-20 tie
+(Burning Index PR-AUC point higher in both), 2021-23 WIN, 2024-25 WIN. Reference, same-day BI: pooled win by the top-rank
+rule. **Open anomaly, not explained:** the t-1 Burning Index has 8.6x the PR-AUC of the same-day index (0.00535 vs
+0.00062); among the 15 highest-ranked rows, t-1 BI holds 11 fires vs 8 for same-day. One untested candidate cause is
+label timing (acq_date = first satellite detection, which can fall the day after ignition, making t-1 the true fire
+day). Not used to change any model.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
