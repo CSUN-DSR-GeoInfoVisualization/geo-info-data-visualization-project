@@ -779,7 +779,7 @@ Every window wins for all five (Fosberg by the top-rank rule in 2015-17 and 2018
 **Standing at 06:00:** five of seven official systems beaten; open: Burning Index (D.as, PR-AUC tie with the index's
 point higher) and NWS Red Flag Warnings (D.aq, tie).
 
-**Why the Burning Index leads 06:00 PR-AUC (2026-12-09 08:46 PST; diagnostic, no model change).** With population
+**Why the Burning Index leads 06:00 PR-AUC (2026-12-09 08:44 PST; diagnostic, no model change).** With population
 weights a control row weighs ~1,700 times a fire row (median 1.36 vs ~0.0008), so weighted PR-AUC is set almost entirely
 by the fires ranked above the first control. The previous-day Burning Index has 9 (Sep 9 2020 north, Nov 2018) before its
 first control; FireScope has 2. Removing those leading fires: Burning Index 0.000085, FireScope 0.000377. Below them
