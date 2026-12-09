@@ -802,6 +802,16 @@ after overnight thunder; flagged for the owner. Runs, in order: v4_eval vs dev.3
 and D.at scorers on dev.48's 06:00 scores. KEEP rule unchanged (v4_eval vs dev.31). The 06:00 windows have been looked
 at before: any 06:00 gain here is development evidence, not a claim; the claim needs an untouched season (2026).
 
+**D.au result (2026-12-09 09:45 PST): dev.48 DISCARD.** v4_eval vs dev.31: KEEP by the loop rule (AUROC 0.8464 win; PR-AUC,
+top-1 %, Brier skill, log loss ties). Finish lines: systems 33 of 35 with the Burning Index PR-AUC back to an unwon tie
+(dev.31 cleared it); 06:00 Red Flag by publication 23.8 % vs 22.2 %, CI -1.3..+4.6, tie (dev.31 23.0 %); 06:00 Burning
+Index LOSS, PR-AUC 0.00040 vs 0.00535, CI -0.0093..-0.0003 (dev.31 tie), though top-1 % precision rose (0.00082 vs dev.31
+0.00074; index 0.00016); 06:00 Fosberg pooled tie (dev.31 won by the top-rank rule); ERC, 100-h, 1000-h, Hot-Dry-Windy
+still won. Lesson 30: a region-wide outbreak signal lifts the fire-free rows inside the same outlook areas as much as the
+fires, so it improves broad ranking (AUROC, top-1 %, Red Flag capture) while pushing a control above the few leading
+fires that decide population-weighted PR-AUC. Signals that separate fires from controls on the SAME outbreak day are
+what that measure rewards.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
