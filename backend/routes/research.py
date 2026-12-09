@@ -959,8 +959,9 @@ def grid_slot_start(now_utc):
     return (day - timedelta(days=1)).replace(hour=22)
 
 
-def start_grid_backstop(app, grace_min=45, every_s=300):
-    """2026-12-04: GitHub's scheduler ran the 06:00 PST build 2-2.5 h late on consecutive days. 45 min into each slot,
+def start_grid_backstop(app, grace_min=10, every_s=300):
+    """2026-12-04: GitHub's scheduler ran the 06:00 PST build 2-2.5 h late on consecutive days. 10 min into each slot
+    (45 until 2026-12-09, when GitHub was dropping most scheduled runs),
     if the slot still has no grid, the app starts the same build itself; the workflow stays the primary trigger (it
     skips a built slot) and archives whichever build exists."""
     from datetime import datetime, timedelta, timezone

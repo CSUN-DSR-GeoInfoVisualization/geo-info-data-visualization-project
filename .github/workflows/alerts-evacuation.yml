@@ -10,8 +10,7 @@ name: Alerts — Evacuation
 # CalOES feed updates every few minutes during active events.
 
 on:
-  schedule:
-    - cron: '*/10 * * * *'
+  # schedule moved into the API (backend/services/job_timers.py, 2026-12-09): GitHub dropped most runs
   workflow_dispatch: {}
 
 jobs:
