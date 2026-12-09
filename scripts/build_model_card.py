@@ -289,6 +289,8 @@ def build_v4(src_dir, out_path=OUT):
     # warnings already in effect, which under-credited Red Flag), 2015-2025 pooled
     morning = json.load(open(os.path.join(src_dir, "morning_pooled_dev.31pub.json")))
     bi_am = json.load(open(os.path.join(src_dir, "d_as.json")))["POOLED"]["BI known at 06:00 (t-1)"]  # registry D.as
+    at = json.load(open(os.path.join(src_dir, "d_at.json")))  # registry D.at: the other five indices at 06:00
+    won_am = [k for k in S if k in at and at[k]["POOLED"]["verdict"].startswith("win")]
     dev = pd.read_pickle(os.path.join(src_dir, "cache_dev.pkl"))
     aud = (dev["_grp"] == AUDIT).values
     yrs = T._pair_day(dev).dt.year
@@ -346,11 +348,14 @@ def build_v4(src_dir, out_path=OUT):
                        "a 90 % interval. Fires caught at the riskiest 20 / 10 / 3 %, CSI, Heidke skill and lift are computed on the "
                        "same rows and shown for comparison, without intervals. Red Flag Warnings are yes/no, so they have no riskiest-X % "
                        "values; they are judged at morning time with the same number of alarms. "
-                       f"At 6 am the Burning Index is also not yet beaten: against the index a forecaster has then (the previous "
+                       f"At 6 am, against each index as a forecaster has it then (the previous day's), FireScope beats "
+                       + ("all five other indices" if len(won_am) == 5 else f"{len(won_am)} of the five other indices") +
+                       " on the same 1,435 large fires (2015-2025). "
+                       f"The Burning Index is not yet beaten at 6 am: against the index a forecaster has then (the previous "
                        f"day's), FireScope's PR-AUC is a statistical tie with the index's estimate higher ({bi_am['PR-AUC FS']:.2g} vs {bi_am['PR-AUC BI']:.2g}, 2015-2025, "
                        f"{bi_am['large fires']:,} large fires) while its precision at the riskiest 1 % is "
-                       f"{bi_am['top1% FS'] / bi_am['top1% BI']:.1f} times the index's; the previous day's index ranking better than "
-                       "the same day's is under review."),
+                       f"{bi_am['top1% FS'] / bi_am['top1% BI']:.1f} times the index's; its higher PR-AUC comes from a few "
+                       "top-ranked rows (on AUROC and capture the previous day's and same day's index match)."),
         "inputs": [i for i in old["inputs"] if i["key"] not in {n["key"] for n in new}] + new,  # rebuild-safe: no duplicates
         "families": old.get("families", []),
         "family_correction": old.get("family_correction"),

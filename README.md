@@ -121,7 +121,11 @@ Hot-Dry-Windy, NWS Red Flag Warnings; AUROC, PR-AUC, precision at the riskiest 1
   the earlier figures (17.4 % vs 15.9 %) are replaced.
 - USFS Burning Index at 6 AM, against the index a forecaster has then (the previous day's), same 1,435 large fires:
   PR-AUC is a statistical tie with the index's estimate higher (0.0014 vs 0.0053), while FireScope's precision at the
-  riskiest 1 % is 4.7 times the index's. The previous day's index ranking better than the same day's is under review.
+  riskiest 1 % is 4.7 times the index's. The previous day's index has the same AUROC and capture as the same day's;
+  its higher PR-AUC comes from a few top-ranked rows.
+- The other five indices at 6 AM (each as known then, the previous day's), same 1,435 large fires: **FireScope wins
+  against all five** (ERC, 100 h, 1000 h, Hot-Dry-Windy outright; Fosberg by precision at the riskiest 1 %), pooled and in
+  every window. AUROC 0.820 against 0.54-0.68.
 
 **Data correction (2026-12-06):** Oregon and Nevada thunder station files from the West pilot had been written into
 California's station folders on 2026-12-05. The audit, the live model and the live station list were redone with
