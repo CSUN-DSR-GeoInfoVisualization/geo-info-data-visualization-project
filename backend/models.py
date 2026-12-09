@@ -252,6 +252,15 @@ class EndpointCache(db.Model):
     computed_at = db.Column(db.DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), index=True)
 
 
+class GoogleCseUsage(db.Model):
+    """Google Custom Search requests sent per Pacific day (Google's quota resets at midnight PT). In the DB so the
+    cap holds across restarts, deploys and overlapping instances."""
+    __tablename__ = 'google_cse_usage'
+
+    day = db.Column(db.Date, primary_key=True)
+    n = db.Column(db.Integer, nullable=False, default=0)
+
+
 class UserOverride(db.Model):
     """A per-user, per-zone risk override that lives for 24h then expires.
 

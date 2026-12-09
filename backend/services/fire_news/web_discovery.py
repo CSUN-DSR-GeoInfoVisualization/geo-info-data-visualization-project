@@ -25,11 +25,16 @@ logger = logging.getLogger(__name__)
 GOOGLE_CSE_URL = "https://www.googleapis.com/customsearch/v1"
 # Cap on articles kept after merging all queries (fire-filtered, deduped).
 FALLBACK_MAX_ITEMS = int(os.getenv("FALLBACK_MAX_ITEMS", "60"))
-# 0 = run Custom Search on every get_fallback_articles_cached() call (watch daily query quota).
+# Refresh interval; never below FALLBACK_MIN_REFRESH_S (the daily cap).
 FALLBACK_CACHE_TTL_SEC = int(os.getenv("FALLBACK_SEARCH_CACHE_TTL_SEC", "0"))
 # Up to 10 results per page; Google allows start=1..91 (10 pages = 100 hits per query).
 FALLBACK_CSE_MAX_PAGES = int(os.getenv("FALLBACK_CSE_MAX_PAGES", "10"))
 _REQUEST_TIMEOUT = 25
+# Hard daily cap on Google requests: the free tier (owner 2026-12-09). Never above Google's 10,000/day (owner: "EVER").
+GOOGLE_CSE_DAILY_CAP = 100
+assert 0 <= GOOGLE_CSE_DAILY_CAP <= 10_000, "Google CSE daily cap must never exceed 10,000"
+# With the cap, refresh at most every 3 h so the 100 requests spread over the day (the warmer asks every 90 s).
+FALLBACK_MIN_REFRESH_S = 3 * 3600
 
 _fallback_cache: dict[str, Any] = {"expires": 0.0, "articles": []}
 
@@ -112,6 +117,8 @@ def _fetch_google_cse_page(
     start: int = 1,
 ) -> list[dict[str, Any]]:
     """One CSE request. ``start`` is 1-based index (1, 11, 21, … up to 91 for 10 pages)."""
+    if not _reserve_cse_call():
+        raise RuntimeError(f"Google CSE daily cap ({GOOGLE_CSE_DAILY_CAP}) reached or not countable; request not sent")
     params = {
         "key": api_key,
         "cx": cx,
@@ -133,6 +140,29 @@ def _fetch_google_cse_page(
     if not isinstance(items, list):
         return []
     return [x for x in items if isinstance(x, dict)]
+
+
+def _reserve_cse_call() -> bool:
+    """Count one request in the DB before it is sent; False (send nothing) at the cap or if the count fails.
+    One atomic upsert, so overlapping instances cannot both take the last slot."""
+    from zoneinfo import ZoneInfo
+    from sqlalchemy import text
+    from models import db
+    day = datetime.now(ZoneInfo("America/Los_Angeles")).date()
+    try:
+        with db.engine.begin() as conn:
+            n = conn.execute(text(
+                "INSERT INTO google_cse_usage (day, n) VALUES (:d, 1) ON CONFLICT (day) DO UPDATE "
+                "SET n = google_cse_usage.n + 1 WHERE google_cse_usage.n < :cap RETURNING n"),
+                {"d": day, "cap": GOOGLE_CSE_DAILY_CAP}).scalar()
+    except Exception as e:  # fail closed: an uncounted request could pass the cap
+        logger.warning("Google CSE usage count failed; request not sent: %s", e)
+        return False
+    if n is None or n > GOOGLE_CSE_DAILY_CAP:  # no row back: the day is already at the cap
+        return False
+    from services.job_timers import STATE
+    STATE["google_cse"] = f"{n} of {GOOGLE_CSE_DAILY_CAP} today ({day} PT)"
+    return True
 
 
 def _collect_fallback_raw() -> list[dict[str, Any]]:
@@ -181,15 +211,11 @@ def _collect_fallback_raw() -> list[dict[str, Any]]:
 def get_fallback_articles_cached() -> list[dict[str, Any]]:
     """Search-backed articles; no 30-day cutoff. Optional in-process cache (see FALLBACK_SEARCH_CACHE_TTL_SEC)."""
     now_ts = time.time()
-    if FALLBACK_CACHE_TTL_SEC > 0 and _fallback_cache["expires"] > now_ts and _fallback_cache["articles"]:
+    if _fallback_cache["expires"] > now_ts:
         return _fallback_cache["articles"]
+    # empty results are cached too: earlier hits are already saved in news_articles, and a retry would spend the cap
     articles = _collect_fallback_raw()
-    if FALLBACK_CACHE_TTL_SEC > 0:
-        _fallback_cache["articles"] = articles
-        _fallback_cache["expires"] = now_ts + FALLBACK_CACHE_TTL_SEC
-    else:
-        _fallback_cache["articles"] = []
-        _fallback_cache["expires"] = 0.0
+    _fallback_cache.update(articles=articles, expires=now_ts + max(FALLBACK_CACHE_TTL_SEC, FALLBACK_MIN_REFRESH_S))
     return articles
 
 
