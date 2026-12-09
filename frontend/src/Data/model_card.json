@@ -207,9 +207,9 @@
   "best_system_auroc": 0.707
  },
  "red_flag": {
-  "morning": "with the same number of alarms issued by 6 am (2018-20, 2021-23 and 2024-25 pooled, 1186 large fires), Red Flag Warnings caught 17.4 % and FireScope 15.9 % (90 % CI of the difference -4.8 to +1.8 points): a tie."
+  "morning": "with the same number of alarms, counting every warning published by 6 am (2015-2025 pooled, 1,435 large fires), Red Flag Warnings caught 22.2 % and FireScope 23.0 % (90 % CI of the difference -2.4 to +4.0 points): a tie."
  },
- "beats_note": "For v4.0 the scoreboard is the 2008-2014 block, held back through development and scored once. \"Beats it?\" is decided on AUROC, PR-AUC, precision at the riskiest 1 %, Brier skill and log loss, each with a 90 % interval. Fires caught at the riskiest 20 / 10 / 3 %, CSI, Heidke skill and lift are computed on the same rows and shown for comparison, without intervals. Red Flag Warnings are yes/no, so they have no riskiest-X % values; they are judged at morning time with the same number of alarms.",
+ "beats_note": "For v4.0 the scoreboard is the 2008-2014 block, held back through development and scored once. \"Beats it?\" is decided on AUROC, PR-AUC, precision at the riskiest 1 %, Brier skill and log loss, each with a 90 % interval. Fires caught at the riskiest 20 / 10 / 3 %, CSI, Heidke skill and lift are computed on the same rows and shown for comparison, without intervals. Red Flag Warnings are yes/no, so they have no riskiest-X % values; they are judged at morning time with the same number of alarms. At 6 am the Burning Index is also not yet beaten: against the index a forecaster has then (the previous day's), FireScope's PR-AUC is a statistical tie with the index's estimate higher (0.0014 vs 0.0053, 2015-2025, 1,435 large fires) while its precision at the riskiest 1 % is 4.7 times the index's; the previous day's index ranking better than the same day's is under review.",
  "inputs": [
   {
    "key": "evi",

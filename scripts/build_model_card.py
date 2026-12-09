@@ -285,7 +285,10 @@ def build_v4(src_dir, out_path=OUT):
          "NWS Red Flag Warning")
     search = json.load(open(os.path.join(src_dir, "systems_dev.31.json")))
     audit = json.load(open(os.path.join(src_dir, "systems_audit.dev31ca.json")))  # 2026-12-06 re-run, California-only stations
-    morning = json.load(open(os.path.join(src_dir, "morning_pooled_dev.31m1820.json")))  # + fresh 2018-20 window
+    # registry D.aq (2026-12-08): Red Flag credited for every warning PUBLISHED by 06:00 (the m1820 file counted only
+    # warnings already in effect, which under-credited Red Flag), 2015-2025 pooled
+    morning = json.load(open(os.path.join(src_dir, "morning_pooled_dev.31pub.json")))
+    bi_am = json.load(open(os.path.join(src_dir, "d_as.json")))["POOLED"]["BI known at 06:00 (t-1)"]  # registry D.as
     dev = pd.read_pickle(os.path.join(src_dir, "cache_dev.pkl"))
     aud = (dev["_grp"] == AUDIT).values
     yrs = T._pair_day(dev).dt.year
@@ -333,7 +336,7 @@ def build_v4(src_dir, out_path=OUT):
                 "open": [f"{k} {m}" for k in S for m in m5 if search[k][m][0] != "win"],
                 "fs": {m: search[S[0]][m][1] for m in m5},
                 "best_system_auroc": max(search[k]["AUROC"][2] for k in S)},
-        "red_flag": {"morning": (f"with the same number of alarms issued by 6 am (2018-20, 2021-23 and 2024-25 pooled, {morning['large fires']} large "
+        "red_flag": {"morning": (f"with the same number of alarms, counting every warning published by 6 am (2015-2025 pooled, {morning['large fires']:,} large "
                                  f"fires), Red Flag Warnings caught {morning['Red Flag before 06:00 catches'] * 100:.1f} % and FireScope "
                                  f"{morning['FireScope morning-time catches'] * 100:.1f} % (90 % CI of the difference "
                                  f"{morning['FireScope minus Red Flag, 90 % CI'][0] * 100:+.1f} to "
@@ -342,7 +345,12 @@ def build_v4(src_dir, out_path=OUT):
                        "\"Beats it?\" is decided on AUROC, PR-AUC, precision at the riskiest 1 %, Brier skill and log loss, each with "
                        "a 90 % interval. Fires caught at the riskiest 20 / 10 / 3 %, CSI, Heidke skill and lift are computed on the "
                        "same rows and shown for comparison, without intervals. Red Flag Warnings are yes/no, so they have no riskiest-X % "
-                       "values; they are judged at morning time with the same number of alarms."),
+                       "values; they are judged at morning time with the same number of alarms. "
+                       f"At 6 am the Burning Index is also not yet beaten: against the index a forecaster has then (the previous "
+                       f"day's), FireScope's PR-AUC is a statistical tie with the index's estimate higher ({bi_am['PR-AUC FS']:.2g} vs {bi_am['PR-AUC BI']:.2g}, 2015-2025, "
+                       f"{bi_am['large fires']:,} large fires) while its precision at the riskiest 1 % is "
+                       f"{bi_am['top1% FS'] / bi_am['top1% BI']:.1f} times the index's; the previous day's index ranking better than "
+                       "the same day's is under review."),
         "inputs": [i for i in old["inputs"] if i["key"] not in {n["key"] for n in new}] + new,  # rebuild-safe: no duplicates
         "families": old.get("families", []),
         "family_correction": old.get("family_correction"),

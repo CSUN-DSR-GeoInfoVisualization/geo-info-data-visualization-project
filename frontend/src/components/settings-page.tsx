@@ -468,7 +468,7 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
               <Panel icon={Brain} iconColor="#ef4444" title="Machine Learning">
                   <AboutItem
                     name="FireScope v4.0 Risk Model (active)"
-                    description="v4.0 (live since 2026-12-06) keeps v3.18's design (which places burn, which day at a place, whether a start grows past 1,000 acres, plus a lightning part trained only on lightning-caused large fires) and adds three things known before 6 AM: thunder reported overnight at airport stations within 50 and 150 km, the share of grass and shrub fuel at each place, and a separate level for nights when thunder covers most of a region, because those nights start many fires at once. On 2008 to 2014, years held back and scored once at the end, it wins all 35 comparisons against ERC, Burning Index, 100- and 1000-hour fuel moisture, Fosberg, Hot-Dry-Windy and NWS Red Flag Warnings. Still open: with the same number of alarms issued by 6 AM, v4.0 catches 15.9% of large fires and Red Flag Warnings 17.4% (1,186 large fires, 2018 to 2025: a tie), and on 2008 to 2014 its probabilities ran about 25% above the observed rate. Each day's map keeps v3.18's values beside v4.0's as the rollback."
+                    description="v4.0 (live since 2026-12-06) keeps v3.18's design (which places burn, which day at a place, whether a start grows past 1,000 acres, plus a lightning part trained only on lightning-caused large fires) and adds three things known before 6 AM: thunder reported overnight at airport stations within 50 and 150 km, the share of grass and shrub fuel at each place, and a separate level for nights when thunder covers most of a region, because those nights start many fires at once. On 2008 to 2014, years held back and scored once at the end, it wins all 35 comparisons against ERC, Burning Index, 100- and 1000-hour fuel moisture, Fosberg, Hot-Dry-Windy and NWS Red Flag Warnings. Still open at 6 AM: with the same number of alarms and every Red Flag Warning published by 6 AM counted, v4.0 catches 23.0% of large fires and Red Flag Warnings 22.2% (1,435 large fires, 2015 to 2025: a statistical tie); against the Burning Index a forecaster has at 6 AM (the previous day's), ranking the rare large fires is also a statistical tie, though v4.0's precision at the riskiest 1% is 4.7 times the index's. On 2008 to 2014 its probabilities ran about 25% above the observed rate. Each day's map keeps v3.18's values beside v4.0's as the rollback."
                     badge="ML model"
                     tone="red"
                   />
@@ -492,13 +492,13 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
                   />
                   <AboutItem
                     name="Researcher what-if sliders"
-                    description="On the Research page, researchers can change any of the 27 inputs the live model uses, by slider or by typing an exact value in everyday units (°F, people, %), and see the zone re-scored by the live model. Inputs are grouped by factor (wind, moisture and drought, lightning, vegetation, terrain, people and infrastructure), each with a one-line reason it matters. Values are checked against physical ranges, and a researcher's changes can be saved for 24 hours (up to 20 zones)."
+                    description="On the Research page, researchers can change any of the 31 inputs the live model uses, by slider or by typing an exact value in everyday units (°F, people, %), and see the zone re-scored by the live model. Inputs are grouped by factor (wind, moisture and drought, lightning, vegetation, terrain, people and infrastructure), each with a one-line reason it matters. Values are checked against physical ranges, and a researcher's changes can be saved for 24 hours (up to 20 zones)."
                     badge="Research"
                     tone="red"
                   />
                   <AboutItem
                     name="Live data inputs & where they come from"
-                    description="Fire-day weather: NOAA RTMA (Google Earth Engine) and the Open-Meteo forecast (corrected toward ERA5), weighted by measured skill at weather stations. Fuel moisture, the official ERC and Burning Index, and 7-day rain: gridMET. Our own NFDRS fuel moisture: from Open-Meteo's 90-day history. Soil moisture: ERA5-Land and NASA SMAP, each at its newest published day. Normals: ERA5-Land and PRISM. Vegetation: MODIS EVI. Terrain: USGS 3DEP. Drought: KBDI from NASA POWER. Human footprint and power lines: precomputed per tile from GHSL, NLCD, WorldPop, MODIS land cover, TIGER and GRIP4 roads, and California Energy Commission + HIFLD transmission lines (refreshed daily). Server use of Open-Meteo's free tier is budgeted and capped per purpose."
+                    description="Fire-day weather: NOAA RTMA (Google Earth Engine) and the Open-Meteo forecast (corrected toward ERA5), weighted by measured skill at weather stations. Fuel moisture, the official ERC and Burning Index, and 7-day rain: gridMET. Our own NFDRS fuel moisture: from Open-Meteo's 90-day history. Soil moisture: ERA5-Land and NASA SMAP, each at its newest published day. Normals: ERA5-Land and PRISM. Vegetation: MODIS EVI. Terrain: USGS 3DEP. Drought: KBDI from NASA POWER. Human footprint and power lines: precomputed per tile from GHSL, NLCD, WorldPop, MODIS land cover, TIGER and GRIP4 roads, and California Energy Commission + HIFLD transmission lines (refreshed daily). Overnight thunder: airport stations (NOAA ASOS via the Iowa Environmental Mesonet). Grass and shrub fuel share: NLCD and LANDFIRE EVC, averaged. Server use of Open-Meteo runs on a paid plan and is capped per purpose."
                     badge="Data inputs"
                     tone="sky"
                   />
@@ -515,9 +515,9 @@ export function SettingsPage({ defaultTab = "profile" }: SettingsPageProps) {
                     tone="sky"
                   />
                   <AboutItem
-                    name="Weekly monitoring & gated auto-promotion"
-                    description="Every check, the autopilot reads the server failure log and fixes problems at the root. Candidate models are judged by the gates on fires they never saw (held-out years, places and a locked 2024–25 test) against every official fire-danger system. A candidate goes live automatically only when gates 1–9 pass and it beats the live model; after the first model beats every official system, all gates are required. After each release a post-deploy check verifies the live map, and the previous model stays on disk as the rollback. The live model is v3.9 (released 2026-12-01)."
-                    badge="Auto · weekly"
+                    name="Weekly monitoring & gated promotion"
+                    description="Every check, the autopilot reads the server failure log and fixes problems at the root. Candidate models are judged on fires they never saw (5-year held-out blocks, the 2008–2014 block scored once, and the untouched 2026 season) against every official fire-danger system. A weekly job trains and checks a candidate, but automatic promotion has been on hold since 2026-11-20: each release is reviewed and shipped by hand. After each release a post-deploy check verifies the live map, and the previous model stays on disk as the rollback. The live model is v4.0 (released 2026-12-06)."
+                    badge="Weekly check"
                     tone="red"
                   />
               </Panel>
