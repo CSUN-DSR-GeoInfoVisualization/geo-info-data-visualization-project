@@ -771,6 +771,14 @@ Measures, CI and verdict as D.as (PR-AUC; tie won only if top-1 % precision wins
 index, that index unscored if either fails: same-day tile value vs the model's own column Spearman >= 0.95; t-1 present
 for >= 95 % of rows. Sturdier measures (AUROC, caught at riskiest 10 % / 3 %) reported alongside, not used for the verdict.
 
+**D.at result (2026-12-09 08:37 PST; one-time, reported as-is).** Gates passed for all five (Spearman 0.983-0.987;
+t-1 coverage 100 %). POOLED (16,141 rows, 1,435 large fires, 853 events), FireScope 06:00 PR-AUC 0.00145 against:
+ERC 0.00010 (CI +0.00025..+0.0056) WIN; 100-h 0.00012 WIN; 1000-h 0.00011 WIN; Hot-Dry-Windy 0.00008 WIN; Fosberg
+0.00062 (CI -0.00034..+0.0052, tie) won by the top-rank rule (top-1 % precision 0.00074 vs 0.00020, point higher).
+Every window wins for all five (Fosberg by the top-rank rule in 2015-17 and 2018-20). AUROC FireScope 0.820 vs 0.54-0.68.
+**Standing at 06:00:** five of seven official systems beaten; open: Burning Index (D.as, PR-AUC tie with the index's
+point higher) and NWS Red Flag Warnings (D.aq, tie).
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
