@@ -156,6 +156,8 @@ def _reserve_cse_call() -> bool:
                 "SET n = google_cse_usage.n + 1 WHERE google_cse_usage.n < :cap RETURNING n"),
                 {"d": day, "cap": GOOGLE_CSE_DAILY_CAP}).scalar()
     except Exception as e:  # fail closed: an uncounted request could pass the cap
+        from services.job_timers import STATE
+        STATE["google_cse"] = f"count failed ({type(e).__name__}); requests blocked"
         logger.warning("Google CSE usage count failed; request not sent: %s", e)
         return False
     if n is None or n > GOOGLE_CSE_DAILY_CAP:  # no row back: the day is already at the cap
@@ -169,6 +171,8 @@ def _collect_fallback_raw() -> list[dict[str, Any]]:
     api_key = os.getenv("GOOGLE_CSE_API_KEY", "").strip()
     cx = os.getenv("GOOGLE_CSE_ENGINE_ID", "").strip()
     if not api_key or not cx:
+        from services.job_timers import STATE
+        STATE["google_cse"] = "not configured"
         logger.info("Google CSE not configured (GOOGLE_CSE_API_KEY / GOOGLE_CSE_ENGINE_ID); fallback disabled")
         return []
 
