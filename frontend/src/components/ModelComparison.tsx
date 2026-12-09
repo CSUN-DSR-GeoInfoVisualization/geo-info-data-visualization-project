@@ -137,11 +137,18 @@ export function ModelComparison() {
     <div className="text-sm" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <style>{STYLES}</style>
       <p className="text-muted-foreground">
-        FireScope {card.version} is scored two ways on fires it never saw: large fires held out of training
-        ({oof.span ?? "20 years"}, {oof.large_fires?.toLocaleString()} large fires), the release's primary evidence, and a locked test of every large-fire start in{" "}
-        {C.test?.years} ({C.test?.large_starts?.toLocaleString()} starts and their comparison days, {C.test?.rows?.toLocaleString()} rows). The question
-        each system answers: will a wildfire that grows past 1,000 acres start in this tile today?
+        The question each system answers: will a wildfire that grows past 1,000 acres start in this tile today? Every year
+        from 2001 to 2025 is tested, always on fires the model never saw:
       </p>
+      <div>
+        <h4 style={H4}>Which years are tested</h4>
+        <ul style={LIST}>
+          <li><strong>2001 to 2025, in rotation:</strong> the years are split into 5-year blocks, and each block is scored by a model trained without it ({oof.large_fires?.toLocaleString()} large fires; 2008-2014 is kept out of this rotation).</li>
+          <li><strong>2008 to 2014, locked:</strong> held back through all of development and scored once at the end ({C.test?.large_starts?.toLocaleString()} large fires and their comparison days, {C.test?.rows?.toLocaleString()} rows). It is the cleanest evidence, so the tables below use it.</li>
+          <li><strong>6 am tests, 2015 to 2025:</strong> scored with only what was known by 6 am, from the years the morning forecast archive covers.</li>
+          <li><strong>2026, untouched:</strong> kept out on purpose and scored once CAL FIRE publishes the season's fire perimeters, as a final check no model choice has seen.</li>
+        </ul>
+      </div>
       <div>
         <h4 style={H4}>How we beat them, and where we don't yet</h4>
         <ul style={LIST}>
@@ -159,6 +166,7 @@ export function ModelComparison() {
 
       <div style={{ display: "grid", gap: 8 }}>
         <h4 style={H4}>Ranking and fires caught</h4>
+        <p className="text-muted-foreground" style={{ fontSize: 12, marginBottom: 6 }}>Scores on the locked 2008-2014 test.</p>
         <p className="fs-mc-hint text-xs text-muted-foreground">Swipe or scroll each table sideways to see every measure.</p>
         <ScoreTable cols={COLS} label="Ranking and fires caught, by system" />
       </div>
