@@ -88,49 +88,91 @@
    "PR-AUC": 0.005833,
    "precision top 1%": 0.0009637,
    "Brier skill": 0.0001864,
-   "log loss": 0.000717
+   "log loss": 0.000717,
+   "fire capture top 20%": 0.8067,
+   "fire capture top 10%": 0.6289,
+   "fire capture top 3%": 0.3144,
+   "CSI top 10%": 0.0004158,
+   "Heidke top 10%": 0.0006989,
+   "lift top 10%": 6.278
   },
   "USFS ERC": {
    "AUROC": 0.6976,
    "PR-AUC": 0.0001178,
    "precision top 1%": 1.693e-05,
    "Brier skill": -2.605e-05,
-   "log loss": 0.000777
+   "log loss": 0.000777,
+   "fire capture top 20%": 0.3969,
+   "fire capture top 10%": 0.201,
+   "fire capture top 3%": 0.04124,
+   "CSI top 10%": 0.0001329,
+   "Heidke top 10%": 0.0001335,
+   "lift top 10%": 2.008
   },
   "USFS Burning Index": {
    "AUROC": 0.6364,
    "PR-AUC": 9.39e-05,
    "precision top 1%": 6.743e-05,
    "Brier skill": -5.809e-06,
-   "log loss": 0.0007774
+   "log loss": 0.0007774,
+   "fire capture top 20%": 0.3144,
+   "fire capture top 10%": 0.1314,
+   "fire capture top 3%": 0.0232,
+   "CSI top 10%": 8.702e-05,
+   "Heidke top 10%": 4.162e-05,
+   "lift top 10%": 1.314
   },
   "100h fuel moisture": {
    "AUROC": 0.6936,
    "PR-AUC": 0.0001165,
    "precision top 1%": 5.086e-05,
    "Brier skill": -0.1159,
-   "log loss": 0.001216
+   "log loss": 0.001216,
+   "fire capture top 20%": 0.3918,
+   "fire capture top 10%": 0.2036,
+   "fire capture top 3%": 0.04639,
+   "CSI top 10%": 0.0001346,
+   "Heidke top 10%": 0.0001368,
+   "lift top 10%": 2.033
   },
   "1000h fuel moisture": {
    "AUROC": 0.7187,
    "PR-AUC": 0.000127,
    "precision top 1%": 3.387e-05,
    "Brier skill": -0.02461,
-   "log loss": 0.001093
+   "log loss": 0.001093,
+   "fire capture top 20%": 0.4149,
+   "fire capture top 10%": 0.2371,
+   "fire capture top 3%": 0.0232,
+   "CSI top 10%": 0.0001568,
+   "Heidke top 10%": 0.0001812,
+   "lift top 10%": 2.368
   },
   "Fosberg FFWI": {
    "AUROC": 0.514,
    "PR-AUC": 6.716e-05,
    "precision top 1%": 0.0001183,
    "Brier skill": -9.219e-06,
-   "log loss": 0.0007783
+   "log loss": 0.0007783,
+   "fire capture top 20%": 0.1881,
+   "fire capture top 10%": 0.06186,
+   "fire capture top 3%": 0.03608,
+   "CSI top 10%": 4.094e-05,
+   "Heidke top 10%": -5.053e-05,
+   "lift top 10%": 0.6184
   },
   "Hot-Dry-Windy": {
    "AUROC": 0.5527,
    "PR-AUC": 7.041e-05,
    "precision top 1%": 3.382e-05,
    "Brier skill": 2.28e-06,
-   "log loss": 0.0007735
+   "log loss": 0.0007735,
+   "fire capture top 20%": 0.2088,
+   "fire capture top 10%": 0.07474,
+   "fire capture top 3%": 0.01289,
+   "CSI top 10%": 4.947e-05,
+   "Heidke top 10%": -3.347e-05,
+   "lift top 10%": 0.7472
   },
   "NWS Red Flag Warning": {
    "AUROC": 0.549,
@@ -167,7 +209,7 @@
  "red_flag": {
   "morning": "with the same number of alarms issued by 6 am (2018-20, 2021-23 and 2024-25 pooled, 1186 large fires), Red Flag Warnings caught 17.4 % and FireScope 15.9 % (90 % CI of the difference -4.8 to +1.8 points): a tie."
  },
- "beats_note": "For v4.0 the scoreboard is the 2008-2014 block, held back through development and scored once (AUROC, PR-AUC, precision at the riskiest 1 %, Brier skill, log loss); capture, CSI, Heidke and lift were not part of that scoring, so they show as a dash. Red Flag Warnings are judged at morning time with the same number of alarms.",
+ "beats_note": "For v4.0 the scoreboard is the 2008-2014 block, held back through development and scored once. \"Beats it?\" is decided on AUROC, PR-AUC, precision at the riskiest 1 %, Brier skill and log loss, each with a 90 % interval. Fires caught at the riskiest 20 / 10 / 3 %, CSI, Heidke skill and lift are computed on the same rows and shown for comparison, without intervals. Red Flag Warnings are yes/no, so they have no riskiest-X % values; they are judged at morning time with the same number of alarms.",
  "inputs": [
   {
    "key": "evi",
