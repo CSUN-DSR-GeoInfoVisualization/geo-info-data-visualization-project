@@ -728,7 +728,7 @@ JAW's WFIGS polygon says 0.1 ac (attr_IncidentSize 4,327). A 2026 score on WFIGS
 rows, concentrated in big multi-day fires. Per the pre-registration: not scored; 2026 stays unspent; owner decides.
 Owner 2026-12-08 15:35: wait for CAL FIRE FRAP 2026 perimeters, then run D.ar unchanged (FRAP labels, no WFIGS), once.
 
-**D.as pre-registered (2026-12-09 08:30 PST, before any score is computed): Burning Index at 06:00.** Question: does
+**D.as pre-registered (2026-12-09 08:19 PST, before any score is computed): Burning Index at 06:00.** Question: does
 FireScope's 06:00 score beat the USFS Burning Index a forecaster has at 06:00? Until now Burning Index was only compared
 on the fire day's measured weather (dev.31 won all 5 measures there); every 06:00 test was against Red Flag.
 - Candidate: dev.31 only (the shippable baseline), its saved 06:00 scores (morning_dev.31h06g_*.npz: p_am, y, w, k), no
