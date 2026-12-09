@@ -13,3 +13,12 @@ def test_grid_slot_start_matches_the_workflow_rule():
 
 def test_build_route_still_requires_the_token(client):
     assert client.post("/api/research/admin/build-v35-grid").status_code == 401
+
+
+def test_backstop_starts_once_per_process(app, monkeypatch):
+    import routes.research as R
+    monkeypatch.setattr(R, "_BACKSTOP_PID", [None])
+    started = []
+    monkeypatch.setattr(R.threading, "Thread", lambda *a, **k: type("T", (), {"start": lambda self: started.append(1)})())
+    R.start_grid_backstop(app); R.start_grid_backstop(app)
+    assert started == [1]
