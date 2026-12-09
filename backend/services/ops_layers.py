@@ -361,12 +361,16 @@ def _glm_warm_loop():
         time.sleep(GLM_WARM_EVERY_S)
 
 
+_glm_start_lock = threading.Lock()
+
+
 def start_glm_warmer():
     if os.environ.get('PYTEST_CURRENT_TEST'):
         return  # tests drive the functions directly; no background S3 thread
-    if not _glm_warm['started']:
-        _glm_warm['started'] = True
-        threading.Thread(target=_glm_warm_loop, daemon=True, name='glm-warmer').start()
+    with _glm_start_lock:  # called per request (app.before_request + the lightning route): start exactly once
+        if not _glm_warm['started']:
+            _glm_warm['started'] = True
+            threading.Thread(target=_glm_warm_loop, daemon=True, name='glm-warmer').start()
 
 
 def _glm_cells_warm(hours: int):
