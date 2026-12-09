@@ -779,6 +779,16 @@ Every window wins for all five (Fosberg by the top-rank rule in 2015-17 and 2018
 **Standing at 06:00:** five of seven official systems beaten; open: Burning Index (D.as, PR-AUC tie with the index's
 point higher) and NWS Red Flag Warnings (D.aq, tie).
 
+**Why the Burning Index leads 06:00 PR-AUC (2026-12-09 08:46 PST; diagnostic, no model change).** With population
+weights a control row weighs ~1,700 times a fire row (median 1.36 vs ~0.0008), so weighted PR-AUC is set almost entirely
+by the fires ranked above the first control. The previous-day Burning Index has 9 (Sep 9 2020 north, Nov 2018) before its
+first control; FireScope has 2. Removing those leading fires: Burning Index 0.000085, FireScope 0.000377. Below them
+FireScope's top is far richer: fires in the top 20 / 40 / 100 rows 15 / 31 / 66 vs 11 / 17 / 25, weighted precision in
+the top 100 0.00119 vs 0.00020. The fire-free rows FireScope ranks above the outbreak fires are Oct 2019 south wind days
+and Sep 2020 north. Lesson: on these windows the PR-AUC verdict hangs on a handful of rows from two or three outbreak
+days; tuning a candidate to those rows would be over-fitting the finish line. A fix must come from physics that holds
+across years and be judged on every finish line, pre-registered.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
