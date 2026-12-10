@@ -847,6 +847,18 @@ Scored: Red Flag (v4_morning, FS_RFW_PUB=1) and pooled 2006-2025 with the four H
 ERC / 100-h / 1000-h / Fosberg / Hot-Dry-Windy (D.at rule) per window and pooled 2001-2025. Measures, bootstrap and verdict
 rules unchanged. GEFS is coarser (0.25 deg vs 3 km, 3-hourly vs hourly): expected to be harder for FireScope.
 
+**D.aw result (2026-12-10 01:13 PST; dev.31 frozen, out of fold).** Build: 28,860 cell-days, 0 without a run (one DNS
+outage, resumed; back-off added in 6912f48). Correction fitted on 19,528 pairs. Red Flag at 06:00: 2006-09 GEFS FireScope
+33.6 % vs 12.5 % at Red Flag's alarm budget (2.0 % of tile-days), CI +13.4..+29.0, WIN; pooled 2006-2025 (2006-09 GEFS +
+four HRRR windows; 2,009 large fires, 1,238 events) 26.7 % vs 18.8 %, CI +4.2..+11.6, WIN. Caveat (must travel with the
+claim): before 2015 Red Flag counts by the in-effect rule, which in 2015-2025 caught 17.4 % against 22.2 % by publication
+time, about 5 points fewer; the 2006-09 margin (+21 points) is about four times that, but the rule effect before 2015 is
+not measured. Burning Index known at 06:00: wins in 2001-05, 2006-09, 2021-23, 2024-25; ties in 2015-17 and 2018-20;
+pooled 2001-2025 (2,393 large fires) PR-AUC 0.00084 vs 0.00154, CI -0.0022..+0.0012, TIE, top-1 % precision 0.00065 vs
+0.00012 (win): not won by the top-rank rule (index point estimate higher). ERC, 100-h, 1000-h, Fosberg, Hot-Dry-Windy:
+pooled 2001-2025 WIN each (Fosberg now a clean CI win). The Burning Index gap again sits in the two windows that hold the
+2017-2020 outbreak days (lesson 31); D.av (population controls) is the pre-registered answer to that.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
