@@ -919,6 +919,17 @@ rows, 102 columns, 0 mismatches). D.av, D.ax and D.ay re-run unchanged otherwise
 withdrawn ones. Lesson 34: a parity check on rows that already exist cannot catch a feature that is looked up by row
 key; every new row set needs a per-column coverage check against the rows it is compared with.
 
+**Corrected D.av / D.ax / D.ay (2026-12-10 09:03 PST, thunder inputs filled; otherwise unchanged).** Every verdict is
+the same as the withdrawn run; numbers moved in the 4th decimal at most. D.av: Burning Index known at 06:00 pooled
+PR-AUC 0.002378 vs 0.000064 (CI -0.0012..+0.0040), top-1 % 0.000375 vs 0.000051 (win): WIN by the top-rank rule;
+2015-17 tie, 2018-20 win (top-rank), 2021-23 win, 2024-25 win; ERC, 100-h, 1000-h, Fosberg, Hot-Dry-Windy pooled
+win. D.ax: 32 of 35 wins, Burning Index and Fosberg PR-AUC ties won by the top-rank rule, Red Flag top-1 % tie still
+open (finish line 34 of 35). D.ay: at the warning's alarm share (1.49 %) FireScope 0.00049 vs 0.00067; large fires in
+the alarm: warning only 199, FireScope only 95, both 192. Lesson 33 stands: the warning-only fires cluster on
+dry-lightning outbreak days (37 on 2020-08-16..20). Next D.az: on those fires the thunder inputs ARE filled
+(own_dry_thunder > 0 on 38 % of warning-only fires vs 22 % of fires both catch); find why the lightning part does not
+lift them into the top 1.49 %.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
