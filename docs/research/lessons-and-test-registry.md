@@ -961,6 +961,19 @@ opposite directions, so no single BETA wins both (and searching it would tune to
 a trade-off between the two control designs, not a missing input; the next candidate must add separation on the
 outbreak days themselves (D.az: lightning-caused near misses) rather than re-balance the parts.
 
+**D.bb diagnostic (2026-12-10 10:27 PST, block 404 refit of dev.31, no model change).** The lightning part separates the
+warning-only lightning fires (median 5.7e-5 vs 9e-6 on population rows, 6x) but tops out near 7.7e-5 (90th pct), while
+the alarm cut is 3.8e-4: added as 1-(1-main)(1-light), it can never lift a row into the top 1.49 %. Their main score
+(1.4e-4) is below the population rows FireScope does alarm (3.3e-4). Inputs: lightning_risk 0.375 vs 0.01 and
+own_dry_thunder > 0 on 69 % vs 7 % of population rows; night_thunder_150 is low (the lightning comes that day).
+
+**D.bc pre-registered (code committed 10:27 PST in c6e4767 before the run started; this text written 10:29 PST, while
+fold 1 of 5 was running and before any score was printed): dev.50 = dev.31 + own_dry_thunder and lightning_risk in the
+case-crossover day part, rising.** Untried (dev.17-19 boosted the lightning part; dev.25/26 put night thunder in the
+day part). Judged as D.ba: (1) head_to_head vs dev.31 on the search folds, KEEP = no loss + one win; (2) seven systems
+on the search folds, finish line must stay all won; (3) D.ax population sample must close the Red Flag top-1 % gap
+without opening another.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
