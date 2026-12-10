@@ -996,6 +996,15 @@ Reading: after dev.49 and dev.50 (lesson 35), the Red Flag top-1 % tie on the po
 the within-place Burning Index result, not a fixable blind spot with the current inputs. Held for the owner's call on
 which test is the v4 finish line; no further candidate on this gap until then.
 
+**D.be diagnostic (2026-12-10 12:13 PST, no model change): the 2015-17 06:00 Burning Index tie on the population
+sample.** Rows 5,242, 305 large fires. The index's whole PR-AUC (0.00334 vs FireScope 0.00029) comes from one row: its
+single highest value of the window (BI 121, 2017-12-06 south-mid, the December 2017 Santa Ana outbreak) is a large
+fire; removing that one event drops the index's PR-AUC by 0.00328 of its 0.00334, and no other event moves it more
+than 0.00001. FireScope's rank 1 is a fire-free population tile-day (2016-07-24 south-mid), its first fire is rank 2,
+and 4 of its top 7 rows are large fires (the index: 1 of 8). Same mechanism as lesson 31 (one top-ranked row decides
+PR-AUC at this fire rate); the window stays a tie and is reported as one, and the pooled result (top-rank rule) is
+unaffected. No candidate: optimising for one row would be tuning to the test.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
