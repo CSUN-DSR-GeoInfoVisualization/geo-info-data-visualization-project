@@ -930,6 +930,22 @@ dry-lightning outbreak days (37 on 2020-08-16..20). Next D.az: on those fires th
 (own_dry_thunder > 0 on 38 % of warning-only fires vs 22 % of fires both catch); find why the lightning part does not
 lift them into the top 1.49 %.
 
+**D.az diagnostic (2026-12-10 09:14 PST, no model change).** Lightning explains only part of the Red Flag gap. Of the
+199 warning-only large fires, 35 % are lightning-caused (FPA "Natural"; fires both catch 19 %, FireScope-only 8 %);
+on the August 2020 siege 49 %. Their thunder inputs stay low even where filled (median lightning_risk 0.06 on the siege
+days, 0.021 elsewhere, own/SPC dry-thunder 0), while 39 % of research rows on those dates had an SPC thunder category
+and 43 % prior station thunder: the inputs exist on the day but the lightning part does not lift these rows. FireScope
+puts the warning-only fires at a median 0.59 of its alarm cut (siege 0.69): near misses, not blind spots. They are
+less dry (median day-minimum RH 13 % vs 9 % for fires both catch). Red Flag as an input was already tried (D.t,
+dev.33 discarded). Reading: dev.31 is trained mostly on case-crossover controls (which day at this place), and the
+gap opens on the population question (which places today). Next (D.ba, pre-registered below).
+
+**D.ba pre-registered (2026-12-10 09:14 PST, before any number).** dev.49 = dev.31 with the random-spot ("spatial")
+training controls given the same total weight as all case-crossover controls together, inside the fit only (rows,
+inputs and parts unchanged; no new data). Judged: (1) ml/v4_eval head_to_head vs dev.31 on the search folds, KEEP =
+no loss + one win; (2) the seven systems on the search folds (ml/v4_systems); (3) the D.ax population-sample test
+with the corrected rows. Adopted only if (1) keeps and (3) closes the Red Flag top-1 % gap without opening another.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
