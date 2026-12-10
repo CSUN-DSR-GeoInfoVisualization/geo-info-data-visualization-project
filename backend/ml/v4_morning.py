@@ -43,7 +43,10 @@ EXTRA = {"2024-25 HRRR": (("2024", "2025"), f"{B}/morning_cache_hrrr", f"{B}/for
          **{f"{w} H06b": (ys, f"{B}/morning_cache_h06", f"{B}/forecast_correction_h06_blend.json")
             for w, ys in (("2018-20", ("2018", "2019", "2020")), ("2021-23", ("2021", "2022", "2023")), ("2024-25", ("2024", "2025")))},
          # registry D.ap: 2015-17 from the HRRR GRIB2 archive (ml/hrrr_grib), own blend-scale correction
-         "2015-17 H06g": (("2015", "2016", "2017"), f"{B}/morning_cache_h06g", f"{B}/forecast_correction_h06g_blend.json")}
+         "2015-17 H06g": (("2015", "2016", "2017"), f"{B}/morning_cache_h06g", f"{B}/forecast_correction_h06g_blend.json"),
+         # registry D.aw: GEFSv12 reforecast 00Z (ml/gefs_morning), before HRRR; no Red Flag archive before 2006
+         **{f"{w} GEFS": (ys, f"{B}/morning_cache_gefs", f"{B}/forecast_correction_gefs_blend.json")
+            for w, ys in (("2001-05", ("2001", "2002", "2003", "2004", "2005")), ("2006-09", ("2006", "2007", "2008", "2009")))}}
 if os.environ.get("FS_MORNING_EXTRA"):
     WINDOWS = {**WINDOWS, **{k: EXTRA[k] for k in os.environ["FS_MORNING_EXTRA"].split(";") if k in EXTRA}}
 
@@ -87,6 +90,12 @@ def run(tag, module):
         y, w = test["large_start"].values, T._population_weights(test)
         prior = (rfw_prior_pub if os.environ.get("FS_RFW_PUB") == "1" else rfw_prior)(test, f"{B}/rfw")  # D.aq
         k = have & ~np.isnan(prior) & ~np.isnan(p_am)
+        if not k.any():  # D.aw: no Red Flag archive in this window; keep the rows for the index tests (D.as / D.at)
+            k = have & ~np.isnan(p_am)
+            print(name, "no Red Flag records: rows kept for the index tests only", int(k.sum()), flush=True)
+            out[name] = {"rows": int(k.sum()), "large_fires": int(y[k].sum()), "verdict": "n/a (no Red Flag archive)"}
+            np.savez(f"{D}/morning_{tag}_{name}.npz", idx=test.index.values, y=y, w=w, prior=prior, p_am=p_am, k=k)
+            continue
         share = float(w[k & (prior == 1)].sum() / w[k].sum())
         cap = lambda alarm: float(w[alarm & (y == 1) & k].sum() / w[(y == 1) & k].sum())
         r = {"rows": int(k.sum()), "large_fires": int(y[k].sum()), "alarm share (Red Flag issued before 06:00)": round(share, 4),

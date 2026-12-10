@@ -835,6 +835,18 @@ event-clustered bootstrap draws, 90 % CI; win = CI above 0; a PR-AUC tie counts 
 estimate is higher. Also scored on the same rows: ERC, 100-h, 1000-h, Fosberg, Hot-Dry-Windy (D.at). The case-crossover
 06:00 result (D.as: tie) stays published beside it; this test does not replace it. Model: dev.31 frozen, no change.
 
+**D.aw pre-registered (2026-12-09 17:53 PST, owner "add the pre-2015 6am test", before any GEFS file exists): the 06:00
+tests for 2001-2009.** Forecast source: NOAA GEFSv12 reforecast, control member c00, 00Z run of the fire day (UTC; starts
+16:00/17:00 Pacific the evening before, so known by 06:00), 0.25 deg, 3-hourly; gust, 10 m wind, 2 m temperature and
+specific humidity, surface pressure (ml/gefs_morning, AWS open data, no key). A different forecast source from the HRRR
+windows, reported as its own windows. Correction: morning_eval.fit_correction onto the model's blended columns, fitted on
+2001-2009 inputs only, no labels (as D.ap). Windows: "2001-05 GEFS" (Burning Index + 5 indices only: the Red Flag archive
+starts 2006) and "2006-09 GEFS" (Red Flag too; no publication times before 2015, so a warning counts when in effect before
+06:00, the pre-D.aq rule). 2010-2014 (audit block 402) stays locked and is NOT scored. Model: dev.31 frozen, out of fold.
+Scored: Red Flag (v4_morning, FS_RFW_PUB=1) and pooled 2006-2025 with the four HRRR windows; Burning Index (D.as rule) and
+ERC / 100-h / 1000-h / Fosberg / Hot-Dry-Windy (D.at rule) per window and pooled 2001-2025. Measures, bootstrap and verdict
+rules unchanged. GEFS is coarser (0.25 deg vs 3 km, 3-hourly vs hourly): expected to be harder for FireScope.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
