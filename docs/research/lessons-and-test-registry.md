@@ -866,6 +866,18 @@ blank event cells (about 0.06 per row) because the population rows already carry
 build's own raw step wrote 0 rows, so the population rows match how the day controls were built. A scorer parity check
 rebuilt 496 dev rows the same way: 102 numeric columns, 0 mismatches.
 
+**D.av result (2026-12-10 08:13 PST; dev.31 frozen, out of fold, scored once).** Score set: 19,214 rows with a 06:00
+forecast (1,445 large fires, 861 events; 17,769 population tile-days; 1,586 population rows had no forecast: 2018 before
+the HRRR Zarr archive and 2015-17 GRIB gaps). Burning Index known at 06:00, pooled 2015-2025: PR-AUC FireScope 0.00238 vs
+0.000064, CI -0.0012..+0.0040 (tie); precision at the riskiest 1 % 0.000375 vs 0.000051, CI +0.00023..+0.00042 (win);
+FireScope point estimate higher: WIN by the pre-registered top-rank rule. Per window: 2015-17 tie (index point estimate
+higher), 2018-20 win (top-rank rule), 2021-23 win, 2024-25 win. ERC, 100-h, 1000-h, Fosberg, Hot-Dry-Windy pooled: WIN
+each with the CI above 0. Reading: on a population sample the case-crossover result (D.as tie, index point estimate higher)
+does not hold; the one sampled outbreak-day control (lesson 31) drove it. Both results are published side by side; D.as is
+not withdrawn. Lesson 32: a test whose controls are drawn next to the fires answers "which day at this place", a
+population sample answers "which places today"; FireScope's public claim is the second, so the population test is the
+one that matches the product, and the case-crossover test stays as the harder within-place check.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
