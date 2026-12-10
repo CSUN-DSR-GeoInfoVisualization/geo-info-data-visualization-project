@@ -974,6 +974,18 @@ day part). Judged as D.ba: (1) head_to_head vs dev.31 on the search folds, KEEP 
 on the search folds, finish line must stay all won; (3) D.ax population sample must close the Red Flag top-1 % gap
 without opening another.
 
+PROCESS ERRORS (10:54 PST), both caught before a decision: (a) the first dev.50 search run (10:27) ran the dev.49 module (the
+run script was copied from dev.49 and kept --candidate ml.v4_dev49): voided; (b) ml.v4_eval auto-saves a search "keep"
+as best.npz, so dev.49 became the comparison baseline at 09:19 although D.ba discarded it; restored to dev.31 (the
+dev.49 file kept as best_dev49_autokept_0919.npz). D.ba was judged against dev.31 (best was dev.31 when it ran). Rule
+added: a run script is written fresh per candidate, never sed-copied; after any discard, check best.npz is the incumbent.
+
+RESULT D.bc 10:54 PST: dev.50 DISCARD. (1) vs dev.31 on the search folds: AUROC 0.84552 tie, PR-AUC LOSS, top-1 %,
+Brier, log loss tie. (2) seven systems 33 of 35, Burning Index PR-AUC tie no longer won by the top-rank rule.
+(3) population sample: Red Flag top-1 % still a tie (0.00062 vs 0.00067, median -0.000056; dev.31 -0.000081), 32 of
+35. Same-day dry thunder in the day part narrows the population gap a little and costs within-place ranking, the
+same trade as dev.49 (lesson 35).
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
