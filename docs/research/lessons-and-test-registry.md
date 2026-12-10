@@ -887,6 +887,15 @@ audit block, as v4_eval). Systems: T._refs on the same rows, each calibrated on 
 Brier and log loss, and the finish-line rule (top-rank rule with the bootstrap median) exactly as ml/v4_systems. Model
 unchanged. The case-crossover full-day result (33 of 35) stays published beside it.
 
+**D.ax result (2026-12-10 08:20 PST, scored once).** 20,898 rows (1,543 large fires; 2015-2025, blocks 403-405).
+32 of 35 wins. Burning Index PR-AUC tie (FireScope 0.00242 vs 0.000065, bootstrap median difference +0.0026, top-1 %
+0.00059 vs 0.000061 win) and Fosberg PR-AUC tie (0.00242 vs 0.00135, median +0.0018, top-1 % win): both WON by the
+top-rank rule, so the two full-day ties open since v3.9 close on the population sample. NEW non-win: NWS Red Flag
+precision at the riskiest 1 % is a TIE with the warning's point estimate higher (0.00059 vs 0.00067, median -0.000077);
+it was a win on the case-crossover set (0.00109 vs 0.00055). Finish line on this test: 34 of 35, still not won: Red Flag
+top-1 %. Next (tie loop): D.ay diagnostic, which fires the warned tile-days catch inside the riskiest 1 % that
+FireScope ranks lower (region, month, wind-driven vs not), before any model change.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
