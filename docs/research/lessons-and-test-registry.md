@@ -878,6 +878,15 @@ not withdrawn. Lesson 32: a test whose controls are drawn next to the fires answ
 population sample answers "which places today"; FireScope's public claim is the second, so the population test is the
 one that matches the product, and the case-crossover test stays as the harder within-place check.
 
+**D.ax pre-registered (2026-12-10 08:14 PST, before any score): the full-day seven-system comparison on the population
+sample.** The two open full-day ties (Burning Index and Fosberg PR-AUC) sit on the same case-crossover controls. Score set:
+every dev fire row of 2015-2025 (search blocks 403-405) plus the D.av population rows (all 15,881, no forecast needed) as
+the only controls. FireScope: dev.31 end-of-day score, out of fold by 5-year block (trained without that block and the
+audit block, as v4_eval). Systems: T._refs on the same rows, each calibrated on the other blocks' dev rows
+(gates.fit_reference_probs, as v4_systems). Measures, bootstrap (300 event-clustered draws), real-rate weighting for
+Brier and log loss, and the finish-line rule (top-rank rule with the bootstrap median) exactly as ml/v4_systems. Model
+unchanged. The case-crossover full-day result (33 of 35) stays published beside it.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
