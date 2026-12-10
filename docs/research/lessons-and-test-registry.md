@@ -950,6 +950,17 @@ spatial + same_season; day part = fires vs same-place controls), so re-weighting
 balance between the two questions. dev.49 is instead dev.31 with the day part's weight v39.BETA 3.0 -> 2.0 (one value, no
 search; dev.23 tried the other direction, 4.5, and lost). Judging (1)-(3) unchanged.
 
+RESULT D.ba 09:48 PST: dev.49 DISCARD. (1) vs dev.31 on the search folds: AUROC 0.84631 tie, PR-AUC tie, top-1 % tie,
+Brier and log loss WIN: keeps. (2) seven systems 33 of 35, but the Burning Index PR-AUC tie is no longer won by the
+top-rank rule (bootstrap median FireScope - index -0.000133; dev.31 +0.000162; point 0.00100 vs 0.00130), so the
+finish line on the search folds goes from all won to one open. (3) population sample: Red Flag top-1 % still a tie,
+the gap narrowed from 0.00058 vs 0.00067 to 0.00065 vs 0.00067 (median -0.000081 -> -0.000023); 32 of 35, Burning
+Index and Fosberg still won by the top-rank rule. Reading: weighting "which places today" more closes most of the
+population-sample Red Flag gap but costs the within-place Burning Index ranking; the two tests pull the day weight in
+opposite directions, so no single BETA wins both (and searching it would tune to the test). Lesson 35: the open item is
+a trade-off between the two control designs, not a missing input; the next candidate must add separation on the
+outbreak days themselves (D.az: lightning-caused near misses) rather than re-balance the parts.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
