@@ -945,6 +945,10 @@ training controls given the same total weight as all case-crossover controls tog
 inputs and parts unchanged; no new data). Judged: (1) ml/v4_eval head_to_head vs dev.31 on the search folds, KEEP =
 no loss + one win; (2) the seven systems on the search folds (ml/v4_systems); (3) the D.ax population-sample test
 with the corrected rows. Adopted only if (1) keeps and (3) closes the Red Flag top-1 % gap without opening another.
+AMENDED 09:14 PST, before any number: the "spatial" controls already train their own part (place part = fires vs
+spatial + same_season; day part = fires vs same-place controls), so re-weighting them inside a part does not change the
+balance between the two questions. dev.49 is instead dev.31 with the day part's weight v39.BETA 3.0 -> 2.0 (one value, no
+search; dev.23 tried the other direction, 4.5, and lost). Judging (1)-(3) unchanged.
 
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
