@@ -907,6 +907,18 @@ lightning and FireScope's thunder inputs read zero. Next (D.az): measure how man
 non-zero dry-thunder or lightning input on the day, and which archived source (SPC dry-thunder outlook, NLDN-free
 GOES GLM flashes, Red Flag text "lightning") was available by the forecast time, before any model change.
 
+**DEFECT in D.av / D.ax / D.ay (found 2026-12-10 08:50 PST while starting D.az): the population rows had NO thunder
+inputs.** lightning_risk and own_dry_thunder were blank on 100 % of the 15,881 population rows (filled on 100 % of fire
+and dev control rows): both are read from x_v311c_merged.csv, which is keyed to the research rows only, and the parity
+check missed it because the rows it rebuilt were research rows already in that file. So D.av, D.ax and D.ay compared
+fires with full thunder inputs against controls with none, and are WITHDRAWN (files kept in v4/d_av_v1_nothunder/).
+Fix: thunder inputs computed for the population rows with the same ml.v311c_trial.features (SPC outlook 100 %, station
+reports 63.7 % vs 74.4 % on 2015+ dev rows), the scorer points lightning_risk/add_dry at a file holding both, and the
+build now asserts coverage of all three thunder inputs on 2015+ rows (1.0 / 0.999 / 1.0 after the fix; parity still 496
+rows, 102 columns, 0 mismatches). D.av, D.ax and D.ay re-run unchanged otherwise; the corrected numbers replace the
+withdrawn ones. Lesson 34: a parity check on rows that already exist cannot catch a feature that is looked up by row
+key; every new row set needs a per-column coverage check against the rows it is compared with.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
