@@ -896,6 +896,17 @@ it was a win on the case-crossover set (0.00109 vs 0.00055). Finish line on this
 top-1 %. Next (tie loop): D.ay diagnostic, which fires the warned tile-days catch inside the riskiest 1 % that
 FireScope ranks lower (region, month, wind-driven vs not), before any model change.
 
+**D.ay diagnostic (2026-12-10 08:47 PST; predictions refit identically to D.ax, saved v4/d_ay_preds.npz).** The Red Flag
+"top 1 %" is every warned tile-day, 1.49 % of the weighted rows (a binary score cannot be cut at 1 %). At the SAME
+alarm share FireScope's precision is 0.00050 vs the warning's 0.00067, so the gap is real, not a cut artefact. Large
+fires inside the alarm: warning only 199, FireScope only 98, both 192. The warning-only fires sit on 103 dates; 88
+are in 2020, 37 on 2020-08-16..20 (the August 2020 dry-lightning siege), 10 on 2015-07-30, 5 on 2017-08-08; 90 in
+August. Their lightning inputs are blank-like: median spc_dry_thunder 0 and own_dry_thunder 0 (same as all fires).
+Lesson 33: the warning's remaining edge is dry-lightning outbreak days, where forecasters issue Red Flag for
+lightning and FireScope's thunder inputs read zero. Next (D.az): measure how many of those 199 fires have any
+non-zero dry-thunder or lightning input on the day, and which archived source (SPC dry-thunder outlook, NLDN-free
+GOES GLM flashes, Red Flag text "lightning") was available by the forecast time, before any model change.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
