@@ -859,6 +859,13 @@ pooled 2001-2025 (2,393 large fires) PR-AUC 0.00084 vs 0.00154, CI -0.0022..+0.0
 pooled 2001-2025 WIN each (Fosberg now a clean CI win). The Burning Index gap again sits in the two windows that hold the
 2017-2020 outbreak days (lesson 31); D.av (population controls) is the pre-registered answer to that.
 
+**D.av build note (2026-12-10 05:46 PST, before any score).** Rows: 15,892 of 16,000 built (108 failed the feature or
+quality checks, 0.7 %; random sample, so no bias by construction). One deviation from the day-control chain: the
+"raw readings" re-read step ran at 25 rows/min (~10 h) and was stopped after 201 rows; on those rows it would fill 13
+blank event cells (about 0.06 per row) because the population rows already carry every raw column; the day-control
+build's own raw step wrote 0 rows, so the population rows match how the day controls were built. A scorer parity check
+rebuilt 496 dev rows the same way: 102 numeric columns, 0 mismatches.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
