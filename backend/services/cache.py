@@ -132,9 +132,6 @@ def _edge(resp: Response, cc: str) -> Response:
     CDN with the same lifetime the browser gets (proxied responses are never edge-cached without this header)."""
     if cc.startswith('public'):
         resp.headers['Netlify-CDN-Cache-Control'] = cc.replace('public', 'public, durable', 1)  # durable: one cache shared by every edge node
-        # flask-cors echoes the request's Origin, so the edge must key on it too, or one site's copy (with its
-        # Access-Control-Allow-Origin) is served to another and the browser blocks it (idocohen.dev, 2026-12-10).
-        resp.headers['Netlify-Vary'] = 'query,header=Origin'
     resp.headers['Vary'] = 'Accept-Encoding'
     return resp
 
