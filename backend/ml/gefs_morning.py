@@ -44,6 +44,18 @@ def _ranges(idx, pat):
     return out
 
 
+def _idx(url):
+    """H._get with a back-off: 2026-12-09 ~23:00 a DNS outage outlasted its 4 instant retries and stopped the build."""
+    import time
+    for wait in (0, 15, 60, 180, 600):
+        time.sleep(wait)
+        try:
+            return H._get(url)
+        except H.requests.RequestException:
+            pass
+    raise RuntimeError(f"{url}: still unreachable after ~14 min of retries")
+
+
 def run(day, cells, vars=None):
     """ml.hrrr_morning.run's output from the GEFSv12 00Z control run of `day`; None if the run is missing."""
     pos = {c: _ij(*c) for c in cells}
@@ -52,7 +64,7 @@ def run(day, cells, vars=None):
     grids = {}
     for k, (v, pat) in FILES.items():
         url = URL.format(y=day.year, d=d, v=v)
-        idx = H._get(url + ".idx")
+        idx = _idx(url + ".idx")
         if idx is None:
             return None
         for h, (a, b) in _ranges(idx, pat).items():
