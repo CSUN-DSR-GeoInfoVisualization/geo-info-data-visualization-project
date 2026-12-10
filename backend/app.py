@@ -183,6 +183,14 @@ def create_app(config_class=Config):
     import re as _re
     _secret_param = _re.compile(rb'((?:apikey|api_key|key|token|MAP_KEY)=)[^&\s"\'<]+', _re.I)
 
+    # firescope.dev proxies /api/* through Netlify's CDN, which keys its cache on the query string only. flask-cors
+    # echoes the request's Origin, so without this one site's cached copy (with its Access-Control-Allow-Origin) is
+    # served to another and the browser blocks it (seen on idocohen.dev, 2026-12-10).
+    @app.after_request
+    def _edge_key_on_origin(resp):
+        resp.headers['Netlify-Vary'] = 'query,header=Origin'
+        return resp
+
     @app.after_request
     def _mask_secret_params(resp):
         # skip pre-compressed bodies (cache br / history gzip): regex on compressed bytes could corrupt them
