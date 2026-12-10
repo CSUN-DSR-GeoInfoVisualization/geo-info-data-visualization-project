@@ -986,6 +986,16 @@ Brier, log loss tie. (2) seven systems 33 of 35, Burning Index PR-AUC tie no lon
 35. Same-day dry thunder in the day part narrows the population gap a little and costs within-place ranking, the
 same trade as dev.49 (lesson 35).
 
+**D.bd diagnostic (2026-12-10 11:13 PST, no model change): the human-caused 65 % of the warning-only fires.** The 129
+warning-only human-caused large fires look like ordinary warned tile-days, not like the fires both systems catch:
+median wind 4.7 m/s (both-caught human 5.4, warned population rows 5.2), RTMA gust 10.7 (16.8; 12.2), day-minimum RH
+12.1 % (8.6; 12.6), fm1000 8.0 (7.0; 8.7), road distance 407 m (199; 162). FireScope's own alarm admits windier,
+higher population rows (wind 6.4, gust 14.1, elevation 1,034 m). No single input separates these fires from the warned
+tile-days that did not burn: the warning's edge there is its area coverage on the day, not a signal FireScope lacks.
+Reading: after dev.49 and dev.50 (lesson 35), the Red Flag top-1 % tie on the population sample is a trade-off with
+the within-place Burning Index result, not a fixable blind spot with the current inputs. Held for the owner's call on
+which test is the v4 finish line; no further candidate on this gap until then.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
