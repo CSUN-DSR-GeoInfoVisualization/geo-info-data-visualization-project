@@ -115,24 +115,28 @@ Hot-Dry-Windy, NWS Red Flag Warnings; AUROC, PR-AUC, precision at the riskiest 1
 - The 2008–2014 block, scored once (388 large fires): **35 of 35 comparisons won**, AUROC 0.870 (re-run on
   2026-12-06 with California-only station data; see the data correction below).
 - NWS Red Flag Warnings at 6 AM, with the same number of alarms and every warning published by 6 am counted
-  (2015-17, 2018-20, 2021-23 and 2024-25 pooled, 1,435 large fires): Red Flag Warnings caught 22.2 % and FireScope
-  23.0 % (90 % CI of the difference -2.4 to +4.0 points): a tie. On 2018-20 alone Red Flag is ahead (29.3 % vs 24.0 %,
-  also a tie). Until 2026-12-08 this test counted only warnings already in effect at 6 am, which under-credited Red Flag;
-  the earlier figures (17.4 % vs 15.9 %) are replaced.
-- USFS Burning Index at 6 AM, against the index a forecaster has then (the previous day's), same 1,435 large fires:
-  PR-AUC is a statistical tie with the index's estimate higher (0.0014 vs 0.0053), while FireScope's precision at the
-  riskiest 1 % is 4.7 times the index's. The previous day's index has the same AUROC and capture as the same day's;
-  its higher PR-AUC comes from a few top-ranked rows.
-- The other five indices at 6 AM (each as known then, the previous day's), same 1,435 large fires: **FireScope wins
-  against all five** (ERC, 100 h, 1000 h, Hot-Dry-Windy outright; Fosberg by precision at the riskiest 1 %), pooled and in
-  every window. AUROC 0.820 against 0.54-0.68.
+  (2006-09, 2015-17, 2018-20, 2021-23 and 2024-25 pooled, 2,009 large fires): **FireScope caught 27.7 % and Red Flag
+  Warnings 19.1 %** (90 % CI of the difference +4.7 to +12.6 points): a win. Publication times come from the IEM
+  archive for every year from 2006; about 80 % of warning checks match one, the rest count if in effect by 6 am. Over 2015-2025 alone it is a tie (23.0 % vs 22.2 %, CI -2.4 to +4.0), and on
+  2018-20 Red Flag is ahead (29.3 % vs 24.0 %, also a tie).
+- USFS Burning Index at 6 AM, against the index a forecaster has then (the previous day's), 2001-2025 (2,393 large
+  fires): PR-AUC is a statistical tie with the index's estimate higher (0.0008 vs 0.0015), while FireScope's precision
+  at the riskiest 1 % is 5.4 times the index's. The index's PR-AUC rests on a few top-ranked rows.
+- The other five indices at 6 AM (each as known then, the previous day's), 2001-2025: **FireScope wins against all
+  five** (ERC, 100 h, 1000 h, Fosberg, Hot-Dry-Windy), pooled.
+- A second check on random places and days (2015-2025): every large fire against 15,881 randomly drawn tile-days,
+  the question the map answers each morning. At 6 AM, FireScope beats the Burning Index (precision at the riskiest
+  1 % about 7 times higher, PR-AUC a tie with FireScope's estimate higher) and the other five indices. Over the full
+  day, 32 of 35 comparisons are won outright against the seven systems, and the PR-AUC ties with the Burning Index and
+  Fosberg are won on precision at the riskiest 1 %. Still open: precision at the riskiest 1 % against Red Flag
+  Warnings, 0.067 % for the warnings vs 0.058 % for FireScope, a statistical tie.
 
 **Data correction (2026-12-06):** Oregon and Nevada thunder station files from the West pilot had been written into
 California's station folders on 2026-12-05. The audit, the live model and the live station list were redone with
 California stations only (the audit still wins 35 of 35; its PR-AUC fell from 0.0084 to 0.0058, still above every
 official system). Station data is now kept in one folder per state.
 
-**Open:** at 6 AM, Red Flag Warnings and the Burning Index are both statistical ties, not wins; on 2008–2014 its probabilities ran about 25 %
+**Open:** on random places and days, precision at the riskiest 1 % against Red Flag Warnings is a tie; at 6 AM the Burning Index PR-AUC is a tie (FireScope wins its precision at the riskiest 1 %); on 2008–2014 its probabilities ran about 25 %
 above the observed rate (the other blocks are close to 1.0); and the four new inputs have not yet had their own
 one-by-one removal test. The map logs v4.0's score next to each day's Red Flag record, so the morning test keeps
 running on new seasons. v3.18 still scores every tile and serves automatically if v4.0's scoring fails.

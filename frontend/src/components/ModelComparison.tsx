@@ -145,7 +145,8 @@ export function ModelComparison() {
         <ul style={LIST}>
           <li><strong>2001 to 2025, in rotation:</strong> the years are split into 5-year blocks, and each block is scored by a model trained without it ({oof.large_fires?.toLocaleString()} large fires; 2008-2014 is kept out of this rotation).</li>
           <li><strong>2008 to 2014, locked:</strong> held back through all of development and scored once at the end ({C.test?.large_starts?.toLocaleString()} large fires and their comparison days, {C.test?.rows?.toLocaleString()} rows). It is the cleanest evidence, so the tables below use it.</li>
-          <li><strong>6 am tests, 2015 to 2025:</strong> scored with only what was known by 6 am, from the years the morning forecast archive covers.</li>
+          <li><strong>6 am tests, 2001 to 2025:</strong> scored with only what was known by 6 am (the locked block stays out): archived weather forecasts from 2001, Red Flag Warnings from 2006, each counted only if published by 6 am.</li>
+          <li><strong>Random places and days, 2015 to 2025:</strong> a second check that compares fires with 15,881 randomly drawn place-days, the question the map answers each morning.</li>
           <li><strong>2026, untouched:</strong> kept out on purpose and scored once CAL FIRE publishes the season's fire perimeters, as a final check no model choice has seen.</li>
         </ul>
       </div>
@@ -159,7 +160,7 @@ export function ModelComparison() {
           {typeof FS["fire capture top 10%"] === "number" && <li>Alarms: on the {C.test?.years} test, FireScope's riskiest 10 % of tiles caught {pc(FS["fire capture top 10%"])} of large-fire starts, against {pc(bestCap10)} for the best index.</li>}
           <li>Why: the indices each read one slice of fire weather or fuel; FireScope combines fire-day wind, dryness, fuels, drought, terrain, fire history and where people are, and separately models whether a fire starts and whether it grows.</li>
           {rf["reference capture"] != null && (
-            <li>{rf["FireScope capture"] > rf["reference capture"] ? "Red Flag Warnings" : "Not yet"}: at their own alarm rate ({pc(rf["alarm share"])} of days) on the {C.test?.years} test, Red Flag Warnings caught {pc(rf["reference capture"])} of large-fire starts against FireScope's {pc(rf["FireScope capture"])}. {rf.morning ? `Before 06:00, the open comparison: ${rf.morning}` : ""}</li>
+            <li>{rf["FireScope capture"] > rf["reference capture"] ? "Red Flag Warnings" : "Not yet"}: at their own alarm rate ({pc(rf["alarm share"])} of days) on the {C.test?.years} test, Red Flag Warnings caught {pc(rf["reference capture"])} of large-fire starts against FireScope's {pc(rf["FireScope capture"])}. {rf.morning ? `Before 06:00: ${rf.morning}` : ""}</li>
           )}
         </ul>
       </div>
