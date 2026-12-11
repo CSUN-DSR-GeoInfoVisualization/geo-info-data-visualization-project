@@ -387,13 +387,14 @@ Secrets live only in Netlify/Render environment variables — never in the repo.
 frontend/      React + TypeScript + Vite (deck.gl v9, @vis.gl/react-google-maps)
 backend/       Flask API
   routes/        auth · predict · research · history · shelters · notifications · admin · internal alerts
-  ml/            monotonic risk model, inference, train + retrain-and-gate pipeline
+  ml/            risk model, live scoring and research scripts (see backend/ml/INDEX.md)
   services/      caching, email render/send
   data/          boundary GeoJSON + live-source adapters
   tests/         pytest suite
 migrations/    Alembic database migrations
-docs/          ARCHITECTURE.md · SESSION_HANDOFF.md · GIT_WORKFLOW.md
-.github/       9 GitHub-Actions workflows (alerts ×4, retrain, prewarm, backfill, restart, sync)
+docs/          ARCHITECTURE.md · SESSION_HANDOFF.md · GIT_WORKFLOW.md · research/ (test registry + results)
+scripts/       repo utilities (scripts/ml_index.py rebuilds backend/ml/INDEX.md)
+.github/       GitHub-Actions workflows (alerts, retrain, prewarm, backfill, restart, sync)
 ```
 
 ## Stack
@@ -405,6 +406,9 @@ Alembic · scikit-learn · PostgreSQL · Resend / SMTP · Docker · Render · Ne
 
 - [Architecture](docs/ARCHITECTURE.md) — system design, data flow, components, deploy topology
 - [Session handoff](docs/SESSION_HANDOFF.md) — authoritative working notes + per-release detail
+- [Research registry](docs/research/lessons-and-test-registry.md) — every v4.0 test, kept or discarded, with pre-registration times and results
+- [ML module index](backend/ml/INDEX.md) — every model file grouped into live, research candidates and scripts (generated)
+- [Git workflow](docs/GIT_WORKFLOW.md) — branches, deploys, and how finished branches are archived as tags
 - [Model research: v3.6 / v3.7 findings](docs/research/v3.6-v3.7-findings.md) — input weights, heat over-fitting, Red Flag gap, wind-regime tests, with raw results
 - [Risk model](backend/ml/README.md) · [Backend](backend/README.md) · [Email setup](backend/SETUP_EMAIL.md)
 - [Software requirements spec](software-requirements-specification.md)

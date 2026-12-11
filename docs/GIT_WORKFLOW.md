@@ -1,46 +1,38 @@
-# Git workflow: news work and `main`
+# Git workflow
 
 ## Branches
 
-- **`main`** — integration branch; keep it deployable.
-- **`feature/news`** — ongoing fire/news work (API, `fire_news` services, `fire-news` UI, `newsApi`, tests).
-
-Develop news changes on **`feature/news`** (or short-lived branches such as `feature/news-<topic>` merged into `feature/news` first). When a chunk is ready, integrate into **`main`**.
-
-## Merge into `main`
-
-**Locally:**
-
-```bash
-git checkout main
-git pull origin main
-git merge feature/news
-```
-
-**On GitHub:** open a pull request **from `feature/news` into `main`**, review, then merge.
+- **`main`**: the integration branch; keep it deployable. Pushing to `main` deploys: the frontend from `main`
+  (Netlify), and the sync workflow merges `main` into **`domain-deployment`**, which the API deploys from.
+- **`domain-deployment`**: deploy branch, updated only by the sync workflow. Do not commit to it directly.
+- Short-lived work branches (`feature/<topic>`, `fix/<topic>`): branch from `main`, open a pull request into `main`,
+  merge, then archive the branch (below).
 
 ## Before merging
 
-- Backend: `cd backend && py -m pytest tests/test_news.py` (or full suite).
+- Backend: `cd backend && python -m pytest` (or the tests for the area you touched).
 - Frontend: `cd frontend && npm run build`.
 
-## Pushing the news branch
+## Archiving a finished branch (history is never deleted)
 
-If using the project remote:
+A branch is only a name pointing at its latest commit. Before a branch name is removed, it is tagged, so every
+commit stays reachable:
 
 ```bash
-git push -u origin feature/news
+git tag archive/<branch> <branch>            # local branch
+git tag archive/github/<branch> origin/<branch>   # branch on GitHub
+git push origin refs/tags/archive/github/<branch>
+git push origin --delete <branch>
 ```
 
-`origin` must be set (`git remote -v`). First-time setup: `git remote add origin <repository-url>`.
+List archived branches with `git tag -l "archive/*"`. Bring one back with `git switch -c <branch> archive/<branch>`.
+Branches archived so far: the merged GitHub branches (2026-12-10) are under `archive/github/`.
 
-## Stashed WIP
+## Stashed work
 
-If you had uncommitted work stashed while switching branches (e.g. `git stash list`), restore it on the branch where you want those changes:
+If you stashed uncommitted work while switching branches (`git stash list`), restore it on the branch it belongs to:
 
 ```bash
-git checkout feature/news
+git switch <branch>
 git stash pop   # or: git stash apply stash@{n}
 ```
-
-Use `git stash list` to pick the right entry.
