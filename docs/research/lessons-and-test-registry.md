@@ -1150,6 +1150,16 @@ The population Red Flag "gap" (D.ax / D.ay / D.az / D.bd / D.bh / D.bi) and the 
 were measured with FireScope's fuel-type inputs missing; lessons 35-38 stand only for the search-fold parts of those
 tests. The population-sample finish line is now met by the incumbent dev.31.
 
+**D.bp pre-registered (22:53 PST 2026-12-10, before scoring): one-by-one removal test of v4.0's four new inputs** (the
+README's open item). v4.0 (dev.31) is live since 2026-12-06; this closes its open list. For each of night_thunder
+(50 km), night_thunder_150, grass_share, shrub_share: rm_<input> = dev.31 with that input blanked in with_night, which
+both fitting and prediction pass through, so it leaves every part it enters (lightning part, growth part, outbreak
+level band for night_thunder_150; place/day/growth for the fuel shares); nothing else changes. Each is scored with
+ml.v4_eval vs dev.31 on the search folds, ml.v4_systems, and D.ax on the (corrected) population sample. Reading: the
+input EARNS ITS PLACE if removing it loses at least one measure vs dev.31 on the search folds, or loses a finish-line
+item (seven systems or population). If removal loses nothing and wins something, the input is flagged as not earning
+its place; dropping it from the live model is the owner's call. best.npz is restored to dev.31 after each run.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
