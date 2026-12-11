@@ -1075,6 +1075,16 @@ drought term does not remove the low-drought dry-air days from the top 1 %; the 
 Lesson 37: an input that is a function of inputs the model already has does not change its top 1 % (dev.51 and dev.52
 both moved calibration, pred/obs 0.975 / 0.972, and nothing else).
 
+**D.bk pre-registered (20:16 PST 2026-12-10, before the input is built or scored): live fuel moisture (new information).**
+California Red Flag criteria require critical fuels, judged partly from sampled live fuel moisture; FireScope has no
+live-fuel input (other-risk-drivers.md #9) and D.bi found its false alarms on dry-air days without dry fuels. Source:
+Globe-LFMC 2.0 (Yebra et al. 2024, Scientific Data 11:332; figshare 25413790, CC0, no login): 63,627 California
+samples, 158-213 sites a year 2015-2022, ends 2023-01. Input lfmc_anom = mean over sites within 60 km of (latest
+sample at each site-species in the 35 days BEFORE the day, never the day itself) minus that site-species' same-month
+mean over all years (unlabelled climatology); blank where no site/sample. dev.53 = dev.31 + lfmc_anom in the day part,
+falling (drier than normal = more risk). Judged as D.bj (search folds; seven systems; D.ax population). Because the
+source ends 2023-01, 2023-2025 rows are blank: a KEEP would also need a live feed before it could ship (owner scope).
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
