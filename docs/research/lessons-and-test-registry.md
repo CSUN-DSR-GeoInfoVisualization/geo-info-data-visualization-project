@@ -1068,6 +1068,13 @@ the input. Same three judgements as D.bg: (1) head_to_head vs dev.31 on the sear
 (2) seven systems on the search folds, finish line all won; (3) D.ax population sample, must close the Red Flag top-1 %
 tie without opening another. Run script written fresh.
 
+RESULT D.bj 20:13 PST: dev.52 DISCARD. (1) vs dev.31: AUROC 0.84636 tie, PR-AUC tie, top-1 % tie, Brier skill LOSS
+(pred/obs 0.972), log loss tie. (2) seven systems 33 of 35, finish line still all won. (3) population Red Flag top-1 %
+still a tie, 0.000580 vs 0.000671 (median -0.0000925; dev.31 -0.000081): slightly worse. The explicit dry-air x
+drought term does not remove the low-drought dry-air days from the top 1 %; the trees already see both inputs.
+Lesson 37: an input that is a function of inputs the model already has does not change its top 1 % (dev.51 and dev.52
+both moved calibration, pred/obs 0.975 / 0.972, and nothing else).
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
