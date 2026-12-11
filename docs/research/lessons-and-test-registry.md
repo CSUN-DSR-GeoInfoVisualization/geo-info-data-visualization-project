@@ -1159,6 +1159,12 @@ ml.v4_eval vs dev.31 on the search folds, ml.v4_systems, and D.ax on the (correc
 input EARNS ITS PLACE if removing it loses at least one measure vs dev.31 on the search folds, or loses a finish-line
 item (seven systems or population). If removal loses nothing and wins something, the input is flagged as not earning
 its place; dropping it from the live model is the owner's call. best.npz is restored to dev.31 after each run.
+Amendment (23:13, before any thunder result existed): blanking night_thunder / night_thunder_150 crashed the lightning
+part's fit (an all-blank column); for those two the input is also taken out of the lightning and growth input lists
+(blanking still switches off the outbreak band). The two runs are repeated after the fix.
+
+RESULT D.bp grass_share (23:13): removing it LOSES AUROC (0.84419 vs 0.84625), Brier skill and log loss; seven systems
+unchanged (33 of 35, finish line all won). grass_share earns its place.
 
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
