@@ -18,7 +18,7 @@ def test_render_immediate_alert():
     assert "unsubscribe" in html.lower() or "example.com" in html
     assert "Test Valley" in text
     assert "75" in text
-    assert "View on Map" in text
+    assert "View current perimeters: https://example.com/map" in text
 
 
 def test_render_daily_digest():

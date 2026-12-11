@@ -73,7 +73,7 @@ def main() -> int:
         "elevation_m":  620.0,
     }
 
-    renderer = EmailRenderer(base_url="https://firescope.netlify.app")
+    renderer = EmailRenderer(base_url="https://firescope.dev")
     html, text = renderer.render_immediate_alert(
         area_name=area_name,
         risk_score=risk_score,

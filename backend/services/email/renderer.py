@@ -76,7 +76,7 @@ _SIGNOFF_TEXT = (
     "\n\n"
     "Stay safe,\n"
     "The FireScope Team\n"
-    "https://firescope.netlify.app"
+    "https://firescope.dev"
 )
 
 
@@ -206,14 +206,6 @@ class EmailRenderer:
         return html, text
 
 
-def build_alert_subject(area_name: str, risk_score: float) -> str:
-    """Subject line that matches the tiered body copy."""
-    level = _risk_level_from_score(risk_score)
-    prefix = "⚠ FireScope Alert"
-    if risk_score >= 90: prefix = "🚨 FireScope CRITICAL"
-    elif risk_score >= 80: prefix = "⚠ FireScope SEVERE"
-    elif risk_score >= 70: prefix = "⚠ FireScope HIGH"
-    return f"{prefix}: {area_name} — {level} risk ({round(risk_score)}%)"
 
     def render_daily_digest(
         self,
@@ -283,3 +275,13 @@ def build_alert_subject(area_name: str, risk_score: float) -> str:
         text = "\n".join(text_lines) + _SIGNOFF_TEXT
 
         return html, text
+
+
+def build_alert_subject(area_name: str, risk_score: float) -> str:
+    """Subject line that matches the tiered body copy."""
+    level = _risk_level_from_score(risk_score)
+    prefix = "⚠ FireScope Alert"
+    if risk_score >= 90: prefix = "🚨 FireScope CRITICAL"
+    elif risk_score >= 80: prefix = "⚠ FireScope SEVERE"
+    elif risk_score >= 70: prefix = "⚠ FireScope HIGH"
+    return f"{prefix}: {area_name} — {level} risk ({round(risk_score)}%)"
