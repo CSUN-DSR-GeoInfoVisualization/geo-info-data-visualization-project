@@ -1085,6 +1085,14 @@ mean over all years (unlabelled climatology); blank where no site/sample. dev.53
 falling (drier than normal = more risk). Judged as D.bj (search folds; seven systems; D.ax population). Because the
 source ends 2023-01, 2023-2025 rows are blank: a KEEP would also need a live feed before it could ship (owner scope).
 
+RESULT D.bk 20:52 PST: dev.53 DISCARD by the KEEP rule, but the best candidate yet on this gap. (1) vs dev.31 on the
+search folds: AUROC WIN (0.84739 vs 0.84625), PR-AUC tie, top-1 % tie, Brier skill LOSS (pred/obs 0.970 vs 0.976),
+log loss tie. (2) seven systems 33 of 35, finish line still all won. (3) population sample: Red Flag top-1 % still a
+tie but narrowed most of any candidate, 0.000611 vs 0.000671 (median -0.0000623; dev.31 0.000585 / -0.000081), and
+the Burning Index PR-AUC on the population sample becomes an outright WIN (median +0.00385; was a tie won only by the
+top-rank rule): 33 of 35 outright there. Lesson 38: new information (field-sampled live fuel moisture) moves the
+population top 1 % where derived inputs (lessons 36-37) did not; the warnings' edge is partly fuel state.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
