@@ -1047,6 +1047,12 @@ move the warning-only fires into FireScope's top 1 %. Four candidates on this ga
 D.t warning-as-input) have now failed to close it; lesson 36: neither re-balancing nor a same-day regional signal
 changes the population top 1 %; the warned tile-days that burn are not separable with the inputs FireScope has.
 
+**D.bh diagnostic (19:14 PST 2026-12-10, no model change): is the population Red Flag gap one cluster (as D.be)?** No.
+At the warnings' own alarm share (D.ay preds), FireScope 0.000492 vs warnings 0.000671. Leaving out any one year
+2015-2025 keeps FireScope behind (worst-case closest: 2017 out, 0.000471 vs 0.000657; 2020 out, 0.000313 vs 0.000454);
+leaving out the 2020-08-15..22 siege (127 large fires) keeps it behind (0.000457 vs 0.000590). The gap is broad, about
+27 % of the warnings' precision in every year: it is a real skill difference on this design, not a single-event tie.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
