@@ -20,14 +20,14 @@ This file only routes. Every folder named here explains itself in its own README
 ## Rules that hold everywhere
 
 - Production code never imports `backend/ml/research/`; `python scripts/ml_index.py` checks this and rebuilds the index.
-- Tests: `pytest` from the repo root runs `backend/tests/`; `tests/` holds monitoring and frontend checks.
+- Tests: `python -m pytest backend/tests` from the repo root (it picks up `backend/pytest.ini`); `tests/` holds monitoring and frontend checks.
 - Every model test is registered before it is scored, and its result goes in the research registry, win or lose.
 - Secrets live only in environment variables (`.env.example` lists them); never commit a key.
 
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
-This project is indexed by GitNexus as **geo-info-data-visualization-project** (6415 symbols, 14637 relationships, 300 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
+This project is indexed by GitNexus as **geo-info-data-visualization-project** (6477 symbols, 14875 relationships, 300 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
 
 > Index stale? Run `node .gitnexus/run.cjs analyze` from the project root — it auto-selects an available runner. No `.gitnexus/run.cjs` yet? `npx gitnexus analyze` (npm 11 crash → `npm i -g gitnexus`; #1939).
 

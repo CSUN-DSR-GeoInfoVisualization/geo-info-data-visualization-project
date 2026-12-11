@@ -8,7 +8,7 @@ from backend.services.email.tracker import DeliveryTracker
 from backend.services.email.retry import RetryHandler
 from backend.services.email.config import EmailConfig
 from backend.services.email.models import UserAlertPreference, UserMonitoredArea
-from backend.tests.conftest import User
+from backend.services.email.models import User  # the table the email fixture creates
 
 
 @pytest.fixture

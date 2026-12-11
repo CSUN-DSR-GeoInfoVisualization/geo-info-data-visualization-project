@@ -4,7 +4,7 @@ import pytest
 from datetime import datetime, timedelta
 from backend.services.email.tracker import DeliveryTracker
 from backend.services.email.models import AlertActivity
-from backend.tests.conftest import User
+from backend.services.email.models import User  # the table the email fixture creates
 
 
 def test_is_duplicate_false(session_factory):
