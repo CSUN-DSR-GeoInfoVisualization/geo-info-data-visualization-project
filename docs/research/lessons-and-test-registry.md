@@ -1116,6 +1116,20 @@ RESULT D.bm 21:30 PST: dev.55 DISCARD. (1) vs dev.31: AUROC win (0.84742), Brier
 -0.0000777), further from the warnings than dev.53 (0.000611); Burning Index population PR-AUC a win (+0.00423).
 Live fuel moisture helps as a DAY signal (dev.53); in the place part it dilutes the top 1 %.
 
+**D.bn diagnostic + DATA FAULT (21:34 PST 2026-12-10).** A classifier on FireScope's inputs separates the 199
+warning-only large fires from FireScope's 354 top-1 % false alarms at 5-fold AUROC 0.966, too high to be real. Cause:
+grass_share and shrub_share (dev.31 fuel type, all three parts) are blank on 99.9 % of the 15,881 population rows in
+every year (0 % blank on fire and every other control type): ml.v314 looks them up by (lat, lon, year) in
+x_fuel_type_v2.csv, which was fetched for training rows only; the D.av build never fetched them (the same class of
+fault as lesson 34, thunder inputs). Single-input AUROC 0.88 / 0.86 for the two blank columns confirms it. EVERY
+population-sample result since D.av (D.av, D.ax, D.ay, D.az, D.bd, D.bh, D.bi and the population judgement of dev.49 to
+dev.55) scored FireScope with its fuel-type inputs missing; the D.av 06:00 and dev search-fold results do not use
+population rows and are unaffected. Fix: fetch fuel type for the population rows with the training definition
+(scripts_local/fuel_type_fetch.py + fuel_evc_fetch.py, FUEL_ROWS=popctl_fuelrows.csv -> x_fuel_type_pc.csv /
+x_fuel_evc_pc.csv), add them to the lookup, rebuild the population rows, assert coverage, re-score D.ax for dev.31
+and dev.53. Lesson 39: before any population-sample judgement, assert every model input's blank rate on population rows
+matches the fire rows (not only the inputs named in the last fault).
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
