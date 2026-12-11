@@ -140,7 +140,7 @@ California's station folders on 2026-12-05. The audit, the live model and the li
 California stations only (the audit still wins 35 of 35; its PR-AUC fell from 0.0084 to 0.0058, still above every
 official system). Station data is now kept in one folder per state.
 
-**Open:** on random places and days at 6 AM, the Burning Index PR-AUC is a tie (FireScope wins its precision at the riskiest 1 %); on 2008–2014 its probabilities ran about 25 %
+**Open:** against every large fire 2001-2025 at 6 AM, the Burning Index PR-AUC is a tie with the index's estimate higher, so it is not yet won (on random places and days the same comparison is won); on 2008–2014 its probabilities ran about 25 %
 above the observed rate (the other blocks are close to 1.0). The four new inputs each passed a one-by-one removal
 test (2026-12-10): taking out any one of them makes the model worse. The map logs v4.0's score next to each day's Red Flag record, so the morning test keeps
 running on new seasons. v3.18 still scores every tile and serves automatically if v4.0's scoring fails.
