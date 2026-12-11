@@ -1093,6 +1093,12 @@ the Burning Index PR-AUC on the population sample becomes an outright WIN (media
 top-rank rule): 33 of 35 outright there. Lesson 38: new information (field-sampled live fuel moisture) moves the
 population top 1 % where derived inputs (lessons 36-37) did not; the warnings' edge is partly fuel state.
 
+**D.bl pre-registered (20:53 PST 2026-12-10, before scoring): dev.54 = dev.53 + lfmc_level in the day part.** Fire
+agencies call fuels critical from the ABSOLUTE live fuel moisture (e.g. chamise near 60 %), not from the departure
+from normal that dev.53 used. lfmc_level = mean over sites within 60 km of the latest sample per site-species in the
+35 days before the day (same window and sites as lfmc_anom), falling. Everything else as dev.53. Same three
+judgements; a KEEP still needs a live feed before shipping (owner scope).
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
