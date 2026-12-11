@@ -38,9 +38,12 @@ def test_subscribe_unsubscribe_flow(client):
     assert data['opted_in'] is True
     assert data['unsubscribed_at'] is None
 
-    resp = client.post('/api/notifications/unsubscribe', headers={'Authorization': f'Bearer {token}'})
-    data = resp.get_json()
-    assert resp.status_code == 200
+    # Unsubscribe the way an email recipient does: the token link in every alert email (no login).
+    from routes.internal_alerts import _unsubscribe_token
+    uid = data['user_id']
+    resp = client.post(f'/api/notifications/unsubscribe?u={uid}&c=all&t={_unsubscribe_token(uid, "all")}')
+    assert resp.status_code == 200 and resp.get_json() == {'unsubscribed': True, 'channel': 'all'}
+    data = client.get('/api/me/notifications', headers={'Authorization': f'Bearer {token}'}).get_json()
     assert data['opted_in'] is False
     assert data['unsubscribed_at'] is not None
 

@@ -1,6 +1,15 @@
 """Endpoint tests for /api/predict and /api/predict/batch."""
 from unittest.mock import patch
 
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _fresh_predict_cache():
+    # /api/predict caches results per coordinate for 5 min; without this, one test's live result leaks into the next.
+    from routes import predict
+    predict._PREDICT_CACHE.clear()
+
 
 # --- /api/predict ---
 
