@@ -1025,6 +1025,19 @@ publication time (2,009 large fires, 1,238 events): FireScope 27.7 % vs Red Flag
 at 06:00 over 2006-2025, FireScope's riskiest places held 27.7 % of large fires against 19.1 % for NWS Red Flag
 Warnings published by then, at the warnings' own alarm share; 2015-2025 alone is a tie (D.aq).
 
+**Owner decision 2026-12-10 ("Yes to all"):** the population-sample Red Flag top-1 % tie (D.ax) COUNTS toward the v4
+finish line. Research on it resumes.
+
+**D.bg pre-registered (2026-12-10 18:17 PST, before the input exists or any number): regional fire-weather extent in
+the PLACE part.** D.bd: the warning's remaining edge is area coverage on fire-weather days, which FireScope has no
+input for; lesson 35: re-balancing the day part trades against the within-place test. New input bi_p90_share_150 =
+share of tiles within 150 km whose same-day gridMET Burning Index is at or above that tile's own 2000-2025 90th
+percentile (unlabelled data only; scripts_local/region_bi_share.py). dev.51 = dev.31 + bi_p90_share_150 in the place
+part only (fires vs random spots + same-season controls), rising; the day part is untouched, so same-day controls
+are not affected (lesson 30). Nothing else changes. Judged as D.ba/D.bc: (1) head_to_head vs dev.31 on the search
+folds, KEEP = no loss + one win; (2) seven systems on the search folds, finish line stays all won; (3) D.ax
+population sample, must close the Red Flag top-1 % tie without opening another. Run script written fresh.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
