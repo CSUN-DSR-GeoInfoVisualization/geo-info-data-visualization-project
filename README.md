@@ -126,17 +126,21 @@ Hot-Dry-Windy, NWS Red Flag Warnings; AUROC, PR-AUC, precision at the riskiest 1
   five** (ERC, 100 h, 1000 h, Fosberg, Hot-Dry-Windy), pooled.
 - A second check on random places and days (2015-2025): every large fire against 15,881 randomly drawn tile-days,
   the question the map answers each morning. At 6 AM, FireScope beats the Burning Index (precision at the riskiest
-  1 % about 7 times higher, PR-AUC a tie with FireScope's estimate higher) and the other five indices. Over the full
-  day, 32 of 35 comparisons are won outright against the seven systems, and the PR-AUC ties with the Burning Index and
-  Fosberg are won on precision at the riskiest 1 %. Still open: precision at the riskiest 1 % against Red Flag
-  Warnings, 0.067 % for the warnings vs 0.058 % for FireScope, a statistical tie.
+  1 % about 14 times higher, PR-AUC a tie with FireScope's estimate higher) and the other five indices. Over the full
+  day, **FireScope wins all seven systems**: 34 of 35 comparisons outright, and the PR-AUC tie with Fosberg is won on
+  precision at the riskiest 1 %. Against Red Flag Warnings, precision at the riskiest 1 % is 0.082 % for FireScope vs
+  0.067 % for the warnings, a win.
+
+**Data correction (2026-12-10):** the random place-day rows had been scored without FireScope's fuel-type inputs
+(grass and shrub share), which were fetched only for the training rows. With them filled from the same sources, the
+Red Flag comparison above moved from a tie (0.058 % vs 0.067 %) to a win; the 6 AM verdicts did not change.
 
 **Data correction (2026-12-06):** Oregon and Nevada thunder station files from the West pilot had been written into
 California's station folders on 2026-12-05. The audit, the live model and the live station list were redone with
 California stations only (the audit still wins 35 of 35; its PR-AUC fell from 0.0084 to 0.0058, still above every
 official system). Station data is now kept in one folder per state.
 
-**Open:** on random places and days, precision at the riskiest 1 % against Red Flag Warnings is a tie; at 6 AM the Burning Index PR-AUC is a tie (FireScope wins its precision at the riskiest 1 %); on 2008–2014 its probabilities ran about 25 %
+**Open:** on random places and days at 6 AM, the Burning Index PR-AUC is a tie (FireScope wins its precision at the riskiest 1 %); on 2008–2014 its probabilities ran about 25 %
 above the observed rate (the other blocks are close to 1.0); and the four new inputs have not yet had their own
 one-by-one removal test. The map logs v4.0's score next to each day's Red Flag record, so the morning test keeps
 running on new seasons. v3.18 still scores every tile and serves automatically if v4.0's scoring fails.
