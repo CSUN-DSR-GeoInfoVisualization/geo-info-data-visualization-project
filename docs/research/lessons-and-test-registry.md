@@ -1111,6 +1111,11 @@ Live fuel moisture differs between places on the same day (chaparral vs grass vs
 part ranks (fires vs random spots and same-season controls). Same input as dev.53; only its parts change. Same three
 judgements.
 
+RESULT D.bm 21:30 PST: dev.55 DISCARD. (1) vs dev.31: AUROC win (0.84742), Brier skill LOSS (pred/obs 0.971), rest tie.
+(2) seven systems 33 of 35, finish line all won. (3) population: Red Flag top-1 % tie 0.000596 vs 0.000671 (median
+-0.0000777), further from the warnings than dev.53 (0.000611); Burning Index population PR-AUC a win (+0.00423).
+Live fuel moisture helps as a DAY signal (dev.53); in the place part it dilutes the top 1 %.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
