@@ -1015,6 +1015,16 @@ vs unmatched event checks for 2006-2009, the 2006-09 window and the 2006-2025 po
 until this result exists; whatever it says replaces the caveated claim. FireScope may lose the win: in 2015-2025 the
 same fix turned a pooled win into a tie (D.aq).
 
+**D.bf result (2026-12-10 17:58 PST, scored once): the caveat is removed and the win holds.** 40 office-year files
+fetched (476 events, 100 % with a publication time; 81-89 % published before they took effect). 2006-2009 dev rows:
+459 event checks matched a publication time, 113 unmatched (20 %, D.aq had 18 %: zones added to an event later, old
+rule); large fires warned before 06:00 72 -> 77 of 581; 0 rows lost a warning. 2006-09 GEFS: Red Flag alarm share
+2.0 -> 2.56 %, Red Flag 13.4 % vs FireScope 36.4 %, CI +14.8..+31.4, WIN (D.aw 12.5 vs 33.6). POOLED 2006-2025 by
+publication time (2,009 large fires, 1,238 events): FireScope 27.7 % vs Red Flag 19.1 %, CI +4.7..+12.6, WIN (D.aw
+26.7 vs 18.8 with the caveat). The HRRR windows reproduce D.aq exactly (2015-17 win, 2018-20 tie). Claim, no caveat:
+at 06:00 over 2006-2025, FireScope's riskiest places held 27.7 % of large fires against 19.1 % for NWS Red Flag
+Warnings published by then, at the warnings' own alarm share; 2015-2025 alone is a tie (D.aq).
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
