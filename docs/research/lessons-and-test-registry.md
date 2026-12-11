@@ -1166,6 +1166,15 @@ part's fit (an all-blank column); for those two the input is also taken out of t
 RESULT D.bp grass_share (23:13): removing it LOSES AUROC (0.84419 vs 0.84625), Brier skill and log loss; seven systems
 unchanged (33 of 35, finish line all won). grass_share earns its place.
 
+RESULT D.bp complete (23:46 PST 2026-12-10): **all four of v4.0's new inputs earn their place.** Removing each loses at
+least one measure vs dev.31 on the search folds (seven systems stay 33 of 35 with the finish line won in every case):
+- grass_share: AUROC 0.84419, Brier, log loss LOSS. Population: Red Flag top-1 % still a win (0.000856).
+- shrub_share: AUROC 0.83845, Brier, log loss LOSS. Population: Red Flag top-1 % falls to a TIE (0.000748).
+- night_thunder (50 km): AUROC 0.84580 LOSS (rest tie). Population: Red Flag top-1 % still a win (0.000822).
+- night_thunder_150: AUROC 0.84248, PR-AUC, Brier, log loss LOSS (pred/obs 0.957). Population: Red Flag top-1 % falls
+  to a TIE (0.000770) and only 32 of 35 outright.
+best.npz confirmed dev.31 after the runs. The README's "removal test" open item is closed.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
