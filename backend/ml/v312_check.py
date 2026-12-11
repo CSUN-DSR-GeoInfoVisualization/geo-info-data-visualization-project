@@ -1,7 +1,7 @@
 """v3.12 (pre-registered 2026-12-02 06:55 PST, after v3.11c/d): lightning as its own part, not one more input.
 Lightning starts ~8 % of fires and any lightning column in the shared day model disturbed the which-day ranking of
 the human-caused majority (v3.11c/d all-rows losses). So: P = 1 - (1 - P_v3.10)(1 - P_lightning).
-  P_v3.10: the shipped v3.10 recipe's own out-of-fold blend (v310b1 scores + v3.7 half, as in ml/v310_check.py).
+  P_v3.10: the shipped v3.10 recipe's own out-of-fold blend (v310b1 scores + v3.7 half, as in ml/research/v310_check.py).
   P_lightning: a small monotone model trained ONLY to find large lightning-caused starts (FPA cause 'Natural') vs
   every other row, same 20-year groups out of fold, inputs known by morning: lightning_risk (SPC Day-1 outlook +
   prior-3-day station thunder, ml/thunder_risk.py, v3.11c calibration), day min RH, KBDI, 1000-h fuel, elevation, EVI.

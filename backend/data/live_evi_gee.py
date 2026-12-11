@@ -105,7 +105,7 @@ def get_evi_at(lat: float, lon: float, date_str: str) -> float:
     Needed for matched control rows: a control is the same point on an earlier
     date, and it must carry that date's vegetation state. Note the committed
     2020 base CSV instead stores the SPRING (May 1) composite as a pre-season
-    fuel-load proxy (ml/build_dataset.py), which is a different quantity from
+    fuel-load proxy (ml/research/build_dataset.py), which is a different quantity from
     what this and get_evi_live return.
     """
     as_of = _dt.datetime.strptime(date_str, "%Y-%m-%d").date()
