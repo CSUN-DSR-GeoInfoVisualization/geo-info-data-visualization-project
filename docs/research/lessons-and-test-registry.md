@@ -1038,6 +1038,15 @@ are not affected (lesson 30). Nothing else changes. Judged as D.ba/D.bc: (1) hea
 folds, KEEP = no loss + one win; (2) seven systems on the search folds, finish line stays all won; (3) D.ax
 population sample, must close the Red Flag top-1 % tie without opening another. Run script written fresh.
 
+RESULT D.bg 19:13 PST: dev.51 DISCARD. (1) vs dev.31 on the search folds: AUROC 0.84658 tie, PR-AUC tie, top-1 % tie,
+Brier skill LOSS (pred/obs 0.975), log loss tie. (2) seven systems 33 of 35, finish line still all won (Burning Index
+PR-AUC median +0.000173, dev.31 +0.000162): the first candidate on this gap that does not cost the within-place
+result. (3) population sample: Red Flag top-1 % still a tie, 0.000585 vs 0.000671 (median -0.000085; dev.31
+-0.000081): unchanged. The regional extent input (sane: 87 % of tiles extreme on 2020-09-08, 0 % in January) does not
+move the warning-only fires into FireScope's top 1 %. Four candidates on this gap (dev.49, dev.50, dev.51, plus the
+D.t warning-as-input) have now failed to close it; lesson 36: neither re-balancing nor a same-day regional signal
+changes the population top 1 %; the warned tile-days that burn are not separable with the inputs FireScope has.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
