@@ -1099,6 +1099,18 @@ from normal that dev.53 used. lfmc_level = mean over sites within 60 km of the l
 35 days before the day (same window and sites as lfmc_anom), falling. Everything else as dev.53. Same three
 judgements; a KEEP still needs a live feed before shipping (owner scope).
 
+RESULT D.bl 21:14 PST: dev.54 DISCARD. (1) vs dev.31: AUROC win (0.84732), PR-AUC tie, top-1 % tie, Brier skill LOSS,
+log loss LOSS (pred/obs 0.971). (2) seven systems 33 of 35, finish line all won. (3) population: Red Flag top-1 % tie,
+0.000619 vs 0.000671 (median -0.0000586, a little closer than dev.53) but the Burning Index population PR-AUC falls
+back to a tie (32 outright). The absolute level adds little over the anomaly and costs log loss: dev.53 stays the best
+fuel-moisture form. Note: dev.31 maps its ranking onto the v3.7 probability distribution (BLEND_W 0.75) with fitted
+level constants k / k_out, so there is no single calibration knob to "fix" the Brier loss after the fact.
+
+**D.bm pre-registered (21:14 PST 2026-12-10, before scoring): dev.55 = dev.53 with lfmc_anom in the PLACE and day parts.**
+Live fuel moisture differs between places on the same day (chaparral vs grass vs timber), which is what the place
+part ranks (fires vs random spots and same-season controls). Same input as dev.53; only its parts change. Same three
+judgements.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
