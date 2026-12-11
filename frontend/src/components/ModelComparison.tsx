@@ -113,7 +113,8 @@ function BeatsCell({ sys }: { sys: string }) {
 }
 
 function verdict(i: any) {
-  if (!i.overall) return { text: "Not yet measured", color: "#6b7280" };  // v4.0's new inputs: no one-by-one removal test yet
+  if (!i.overall && i.removal_test) return { text: "Earns its weight", color: GOOD };  // v4.0's new inputs: removal test on v4.0 (D.bp)
+  if (!i.overall) return { text: "Not yet measured", color: "#6b7280" };
   // the v3.9 weights file stores each input's verdict (20 years of unseen fires, overall and which-day)
   if (i.verdict === "earns its weight") return { text: "Earns its weight", color: GOOD };
   if (i.verdict === "over-fitted") return { text: "Over-fitted, under review", color: BAD };

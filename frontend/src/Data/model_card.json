@@ -997,7 +997,15 @@
     "lightning"
    ],
    "description": "Share of thunder-capable airport stations within 50 km that reported thunder in the 24 hours ending 4 am.",
-   "sources": "NOAA ASOS via the Iowa Environmental Mesonet"
+   "sources": "NOAA ASOS via the Iowa Environmental Mesonet",
+   "removal_test": {
+    "date": "2026-12-10",
+    "model": "v4.0",
+    "auroc_loss": 0.00045,
+    "measures_lost": [
+     "AUROC"
+    ]
+   }
   },
   {
    "key": "night_thunder_150",
@@ -1008,7 +1016,18 @@
     "lightning"
    ],
    "description": "The same share within 150 km: how widespread the night's storms were. Half or more marks an outbreak night, which gets its own level because it starts many fires at once.",
-   "sources": "NOAA ASOS via the Iowa Environmental Mesonet"
+   "sources": "NOAA ASOS via the Iowa Environmental Mesonet",
+   "removal_test": {
+    "date": "2026-12-10",
+    "model": "v4.0",
+    "auroc_loss": 0.00377,
+    "measures_lost": [
+     "AUROC",
+     "PR-AUC",
+     "Brier skill",
+     "log loss"
+    ]
+   }
   },
   {
    "key": "grass_share",
@@ -1020,7 +1039,17 @@
     "growth"
    ],
    "description": "Share of grass cover in the tile; grass ignites and spreads fastest.",
-   "sources": "NLCD and LANDFIRE EVC, averaged"
+   "sources": "NLCD and LANDFIRE EVC, averaged",
+   "removal_test": {
+    "date": "2026-12-10",
+    "model": "v4.0",
+    "auroc_loss": 0.00206,
+    "measures_lost": [
+     "AUROC",
+     "Brier skill",
+     "log loss"
+    ]
+   }
   },
   {
    "key": "shrub_share",
@@ -1032,7 +1061,17 @@
     "growth"
    ],
    "description": "Share of shrub and chaparral cover in the tile.",
-   "sources": "NLCD and LANDFIRE EVC, averaged"
+   "sources": "NLCD and LANDFIRE EVC, averaged",
+   "removal_test": {
+    "date": "2026-12-10",
+    "model": "v4.0",
+    "auroc_loss": 0.0078,
+    "measures_lost": [
+     "AUROC",
+     "Brier skill",
+     "log loss"
+    ]
+   }
   }
  ],
  "families": [
@@ -1297,6 +1336,6 @@
    "overall": 0.7956,
    "which_day": 0.8039
   },
-  "model": "v3.18, which shares 27 of v4.0's 31 inputs; v4.0's four new inputs are not yet measured one by one"
+  "model": "v3.18, which shares 27 of v4.0's 31 inputs. v4.0's four new inputs were each removed one by one on v4.0 itself (2026-12-10) and each removal made the model worse, so they earn their weight; their weights are not shown because that test used a different design"
  }
 }
