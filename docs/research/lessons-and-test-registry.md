@@ -1129,6 +1129,26 @@ population rows and are unaffected. Fix: fetch fuel type for the population rows
 x_fuel_evc_pc.csv), add them to the lookup, rebuild the population rows, assert coverage, re-score D.ax for dev.31
 and dev.53. Lesson 39: before any population-sample judgement, assert every model input's blank rate on population rows
 matches the fire rows (not only the inputs named in the last fault).
+Correction (22:51): run_dav_v2.sh also scores the D.av 06:00 tests (D.as / D.at) on the population rows, so those were
+affected too, not only the full-day ones.
+
+**RESULT D.bo, the corrected population re-score (22:51 PST 2026-12-10).** Fuel type fetched for the population rows
+(13,419 location-years; NLCD epoch <= year + LANDFIRE EVC, 1 km; EVC in 300-point batches after 1,500-point Earth
+Engine requests stalled, scripts_local/fuel_evc_fetch_small.py). Checks: 0 % blank; population means (grass 0.143,
+shrub 0.351) match the random-spot controls (0.141 / 0.341); the 10 population keys also in the training file match it
+exactly; dev-row parity 496 rows x 102 columns, no mismatch. Old outputs kept in v4/d_av_v2_nofuel/. dev.31 unchanged:
+- **D.ax full day, 2015-2025, 20,898 rows, 1,543 large fires: 34 of 35 outright; Fosberg PR-AUC tie won by the
+  top-rank rule; still not won: none.** NWS Red Flag top-1 % now a WIN: 0.000820 vs 0.000671 (bootstrap median
+  +0.000137; was a tie 0.000581, median -0.000081). Burning Index PR-AUC now an outright win (+0.00286).
+- D.ay at the warnings' own alarm share (1.49 %, wider than 1 %): FireScope 0.000654 vs warnings 0.000671 (was 0.000492):
+  nearly level, still a hair behind on this diagnostic (not a finish-line measure). Warning-only large fires 168,
+  FireScope-only 159, both 223 (was 199 / 95 / 192).
+- 06:00 (D.as / D.at): verdicts unchanged (BI pooled win by the top-rank rule; 2015-17 tie; 2018-20 top-rank win;
+  2021-23 and 2024-25 wins; all five indices win), with FireScope's top-1 % precision higher in every window
+  (pooled 0.000704; 2018-20 0.000473 -> 0.000842; 2024-25 0.000242 -> 0.000489).
+The population Red Flag "gap" (D.ax / D.ay / D.az / D.bd / D.bh / D.bi) and the population judgements of dev.49-dev.55
+were measured with FireScope's fuel-type inputs missing; lessons 35-38 stand only for the search-fold parts of those
+tests. The population-sample finish line is now met by the incumbent dev.31.
 
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
