@@ -132,24 +132,7 @@ cost-risk — the dataset lives in-repo). Every row is vetted before it can trai
 
 ## Files
 
-```
-ml/
-├── inference.py          # predict_from_features() — loads model, scales features, returns score
-├── build_dataset.py      # Base training pipeline (FIRMS + AppEEARS + Open-Meteo + Open-Elevation)
-├── kbdi.py               # Pure-math Keetch–Byram Drought Index (Keetch & Byram 1968)
-├── build_r_cache.py      # Precompute per-cell mean annual precipitation from NASA POWER
-├── enrich_kbdi.py        # Add KBDI column to the training CSV using r_cache + POWER 30-day windows
-├── restratify_dates.py   # Rebalance no-fire date distribution to remove seasonal bias
-├── retrain.py            # Calibrated RF training, random + spatial CV, chart + summary generation
-├── charts/
-│   ├── RESULTS.md             # Auto-generated metrics summary
-│   ├── confusion_matrix.png
-│   ├── roc_curve.png
-│   ├── metrics_bar.png
-│   ├── feature_distributions.png
-│   └── calibration_curve.png  # Predicted vs observed fire frequency, before/after sigmoid calibration
-└── models/
-    ├── wildfire_model_predictive.pkl    # Current live model: monotonic HGB + isotonic calibration
-    ├── wildfire_scaler_predictive.pkl   # Fitted StandardScaler
-    └── model_metadata.json              # Feature column order + train timestamp
-```
+[INDEX.md](INDEX.md) lists every module with its one-line purpose, grouped into live (loaded by the running app),
+v4 research candidates (`v4_devN.py`, each scored once in the research registry) and research, evaluation and
+data-building scripts. It is generated: run `python scripts/ml_index.py` after adding or removing a module.
+Trained artifacts live in `models/`; the live v4.0 artifact is `models/v4_dev31.pkl` (built by `v4_artifact.py`).
