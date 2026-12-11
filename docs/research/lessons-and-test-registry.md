@@ -1053,6 +1053,21 @@ At the warnings' own alarm share (D.ay preds), FireScope 0.000492 vs warnings 0.
 leaving out the 2020-08-15..22 siege (127 large fires) keeps it behind (0.000457 vs 0.000590). The gap is broad, about
 27 % of the warnings' precision in every year: it is a real skill difference on this design, not a single-event tie.
 
+**D.bi diagnostic (19:16 PST 2026-12-10, no model change): what fills FireScope's population top 1 % instead of fires.**
+(a) Forecast lever rejected before any download: the free NWS forecast-grid archive (NDFD, AWS open data) starts
+2020-04, and the full-day test already gives FireScope the OBSERVED wind and humidity, which a forecast cannot add to.
+(The gap does exist on 2020-05..2025 alone: 0.000637 vs 0.000806.) (b) At equal alarm share, FireScope's top-1 %
+non-fire rows have median humidity 25.5 and fm100 5.6 (drier air than the warnings' non-fire rows, 34.1 / 7.5) but
+KBDI 286, against 476 on FireScope's top-1 % fire rows and 339 on warned non-fire rows; 48 of its 354 false alarms
+fall in Jan-Mar (warnings: 10 of 502). FireScope over-ranks dry-air days whose fuels are not in drought.
+
+**D.bj pre-registered (19:16 PST 2026-12-10, before scoring): dev.52 = dev.31 + dry_x_drought in the day part.**
+dry_x_drought = clip((40 - humidity) / 40, 0, 1) x kbdi / 800: air drier than 40 % RH counts only in proportion to
+deep drought. Day part only, rising; every other input and part unchanged. Chosen from D.bi (b), not from scores of
+the input. Same three judgements as D.bg: (1) head_to_head vs dev.31 on the search folds, KEEP = no loss + one win;
+(2) seven systems on the search folds, finish line all won; (3) D.ax population sample, must close the Red Flag top-1 %
+tie without opening another. Run script written fresh.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
