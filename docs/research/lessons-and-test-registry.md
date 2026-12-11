@@ -1005,6 +1005,16 @@ and 4 of its top 7 rows are large fires (the index: 1 of 8). Same mechanism as l
 PR-AUC at this fire rate); the window stays a tie and is reported as one, and the pooled result (top-rank rule) is
 unaffected. No candidate: optimising for one row would be tuning to the test.
 
+**D.bf pre-registered (2026-12-10 17:45 PST, owner "Can we beat this caveat?", before any fetch or score): remove the
+D.aw Red Flag caveat.** D.aw counted pre-2015 Red Flag warnings by the in-effect rule because no publication times
+had been fetched before 2015. Fetch IEM json/vtec_events.py publication times for the same 10 offices, 2006-2009 only
+(40 requests, IEM gate; 2010-2014 stays locked and is not fetched), into rfw_pub/ exactly as D.aq. Then re-run, once,
+the D.aw Red Flag scoring unchanged except for those files: ml.v4_morning (FS_RFW_PUB=1, dev.31 frozen, the same six
+windows) as tag dev.31gefspub, and ml.v4_morning_pooled over 2006-09 GEFS + the four HRRR windows. Reported: matched
+vs unmatched event checks for 2006-2009, the 2006-09 window and the 2006-2025 pool. The D.aw numbers stay published
+until this result exists; whatever it says replaces the caveated claim. FireScope may lose the win: in 2015-2025 the
+same fix turned a pooled win into a tie (D.aq).
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
