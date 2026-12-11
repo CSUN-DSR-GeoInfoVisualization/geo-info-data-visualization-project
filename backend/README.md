@@ -252,11 +252,9 @@ backend/
 │   ├── backfill_matched.py # 2001 → present backfill: fill, regrade, raw/event readings, merge, labels
 │   ├── weather_skill.py    # Weekly skill check of each weather source vs ASOS + USCRN stations
 │   ├── station_truth.py    # QC'd daily truth from every CA ASOS/AWOS station (Iowa Environmental Mesonet)
-│   ├── event_skill.py      # Skill weights for the event-day inputs (gust, offshore, min RH, VPD, rain)
 │   ├── train_ab.py         # Models A (fire start) and B (fire growth) evaluation (in development)
 │   ├── enrich_kbdi.py      # KBDI spin-up from NASA POWER
-│   ├── build_dataset.py    # Original 2020 training-data pipeline (legacy)
-│   ├── retrain.py          # Training + evaluation (legacy)
+│   ├── research/           # v4 candidates, diagnostics, retired pipelines (event_skill, build_dataset, retrain); see ml/INDEX.md
 │   ├── training_data/      # In-repo datasets (weather_app_plan/california_weatherapp.csv is the live set)
 │   └── models/
 │       ├── wildfire_model_predictive.pkl

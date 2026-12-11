@@ -50,7 +50,7 @@ locked test + beats the live model; after that, all gates. Gate 12 is the post-d
 - **In progress (not live):** Models A (fire start: same-place, wet-season and random-spot controls) and B
   (growth to ≥ 1,000 acres from each mapped fire's first detection), with event-day inputs (peak gust,
   offshore push, min RH, max VPD, 7-day rain) stored raw per source. Tools: `ml.backfill_matched raw /
-  spatial / growth-set / label-size / merge`, `ml.event_skill`, `ml.train_ab`, `ml.station_truth`.
+  spatial / growth-set / label-size / merge`, `ml.research.event_skill`, `ml.train_ab`, `ml.station_truth`.
   RTMA gusts start 2014-02; gust is blank (not filled) before its two-source era.
 - Tile pre-warm covers California land only; NASA POWER lookups are single-flight.
 - **Promotion path:** `gh workflow run daily-retrain.yml -f promote=true`, then run the

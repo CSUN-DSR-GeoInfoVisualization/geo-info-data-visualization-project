@@ -132,7 +132,8 @@ cost-risk — the dataset lives in-repo). Every row is vetted before it can trai
 
 ## Files
 
-[INDEX.md](INDEX.md) lists every module with its one-line purpose, grouped into live (loaded by the running app),
-v4 research candidates (`v4_devN.py`, each scored once in the research registry) and research, evaluation and
-data-building scripts. It is generated: run `python scripts/ml_index.py` after adding or removing a module.
+Production code (the app, scheduled jobs, the v4.0 model and its scorer) sits directly in `ml/`; candidates,
+diagnostics and past experiments sit in [research/](research/) and are run as `python -m ml.research.<name>`.
+Production never imports `research/` (`scripts/ml_index.py` checks this). [INDEX.md](INDEX.md) lists every module with
+its one-line purpose; it is generated: run `python scripts/ml_index.py` after adding, moving or removing a module.
 Trained artifacts live in `models/`; the live v4.0 artifact is `models/v4_dev31.pkl` (built by `v4_artifact.py`).

@@ -1,4 +1,4 @@
-"""Station thunder (LTG3, 2026-12-02): the second lightning source before 2018, next to NEXRAD (ml/nexrad.py).
+"""Station thunder (LTG3, 2026-12-02): the second lightning source before 2018, next to NEXRAD (ml/research/nexrad.py).
 
 Source: Iowa Environmental Mesonet ASOS present-weather codes, 161 California stations, 2001-2026, daily summaries
 in thunder_daily/ (scripts_local/thunder_backfill.py). A station counts only if it has ever reported thunder on at
