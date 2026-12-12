@@ -1260,6 +1260,20 @@ above 0.5, size is partly predictable and a model targeting it is the next candi
 CIs include 0.5). So the official indices carry no within-day size signal; FireScope does, and by the pre-registered reading
 a candidate that separates large from small ignitions on extreme days better is the next step (plan before any build).
 
+**D.bs diagnosis (2026-12-12 06:14 PST, descriptive).** Within-day large-vs-small pair-AUC of single inputs (606 groups): greener than
+normal vegetation 0.65 (veg_anom), slope 0.64, distance to road 0.64, NDVI anomaly 0.63-0.65, tree stress 0.62, grass share
+0.61, distance to power line 0.60; built-up / population 0.39-0.41 (small fires sit in built areas); wind 0.43-0.45. Remote,
+steep, fuel-rich ignitions grow: an initial-attack-and-fuel signal FireScope has as inputs but is not trained on directly.
+
+**D.bt pre-registered (2026-12-12 06:14 PST, before any build): dev.32 = dev.31 x a size head.** Size head: the same gradient-boosting
+family and inputs as dev.31, trained ONLY on fire rows to separate large from small fires, out of fold by the same 5-year
+blocks (audit block 402 and 2026 untouched). dev.32 score = dev.31 score x (q / mean q)^a, q = size-head probability, a fit
+on training folds only by maximising within-day pair-AUC (grid 0, 0.25, ..., 2). No other change; dev.31 stays live.
+Scored once on the frozen D.br rows with the unchanged scorers (D.as / D.at / D.ax) and the D.bs and fragility checks.
+KEEP only if all hold: (1) every outright win in D.br still a win; (2) BI 06:00 and Fosberg full-day PR-AUC verdicts survive
+the fragility check (more than 3 rows needed to flip); (3) within-day pair-AUC higher than 0.717. Otherwise dev.32 is
+recorded as a failure with its numbers, and the open items stay undecided.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
