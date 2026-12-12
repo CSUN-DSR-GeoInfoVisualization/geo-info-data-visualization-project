@@ -1404,6 +1404,15 @@ The D.bu/D.bv/D.by Brier "regressions" exist only under the flat rate lesson 27 
 the same probability rule; the finish-line scorer had kept the pre-lesson-27 rate since it was written.
 
 ### D.ca dev.34 on the 06:00 tests (pre-registered 2026-12-12 09:39 PST): same commands as D.bu items 2 and 3, tag dev.34gefspub, once.
+First run crashed on its third window (a year fold left one 5-year block; dev.31's grouped calibration cannot fit),
+fixed by skipping such a fold (5bd9e82; search and population results unaffected: no fold failed there), rerun once.
+**Result (2026-12-12 10:08 PST).** Red Flag at equal alarm budget, 2006-2025 pooled: 27.0 % vs 19.1 %, CI +5.0..+11.3 points, WIN.
+ERC, 100 h, 1000 h, Fosberg, HDW: outright wins. Burning Index (t-1): PR-AUC 0.002089 vs 0.001538, CI -0.001397..0.003873,
+FS higher in 73.6 % of draws, top 1 % 0.000725 vs 0.000117 (win): scorer verdict "win (top-rank rule)". Fragility: 2 rows
+(2021-07-03 41.4,-122.3 and 2023-12-10 34.3,-119.1, both large fires) flip it to 0.001358 vs 0.001539: UNDECIDED.
+Across dev.31 (index ahead, 1 row), dev.32 (index ahead, 1 row), the gate-free ceiling (FS ahead, 3 rows) and dev.34 (FS
+ahead, 2 rows) the sign of this comparison is set by 1-3 rows: the measure cannot separate these models from the index on
+these rows, whichever way its point estimate falls.
 
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
