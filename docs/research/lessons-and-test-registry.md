@@ -1306,6 +1306,19 @@ Flag on block 402 (2008-2014), every measure a win. Against dev.31 on the same b
 log loss (real rate 0.000504 vs 0.000518) wins, PR-AUC and top 1 % precision ties. Predicted/observed at the real rate 0.67
 (dev.31 1.25): dev.32 under-predicts the level by a third; ranking and both probability scores are still better.
 
+### D.bu dev.32 on the three items still open for dev.31 (pre-registered 2026-12-12 07:28 PST, before any number)
+Owner: "We still have to beat all official systems, prove to me that our system can't beat it". dev.32 was scored on the
+population rows (D.bt) and the audit block only. The open items in the README are on the fire-vs-matched-control rows:
+1. Search folds vs the seven systems (`ml.v4_eval --tag dev.32` then `ml.research.v4_systems --tag dev.32`); dev.31: 33/35,
+   BI and Fosberg PR-AUC ties (won only by the top-rank rule).
+2. 06:00 vs Burning Index known then (t-1), six windows pooled (`ml.research.v4_morning --tag dev.32gefspub` with
+   FS_RFW_PUB=1, then `d_as_bi_morning.py`, `d_at_morning.py`); dev.31: PR-AUC tie, index's estimate higher.
+3. 06:00 vs NWS Red Flag at equal alarm budget (`ml.research.v4_morning_pooled`, same five windows as D.bf); dev.31: pooled
+   2006-2025 win, 2015-2025 tie.
+Same commands, rows, scorers and rules as dev.31's runs. Run once each. Verdict per item: win, top-rank-rule win, tie or
+loss as the scorers print it; any tie is then followed by the D.bq fragility search and a power check (what PR-AUC gap
+the bootstrap could detect at these counts) before anything is called impossible.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
