@@ -75,7 +75,10 @@ class Model:
             if y[tr].min() == y[tr].max():
                 continue
             te = dev_f == g
-            inner = base.fit(dev[~te].copy(), b[b_f != g].copy())
+            try:  # D.ca: a year fold can leave one 5-year block in a small window; dev.31's grouped calibration then
+                inner = base.fit(dev[~te].copy(), b[b_f != g].copy())  # cannot fit -> that fold is skipped (>= 2 required below)
+            except ValueError:
+                continue
             p_all[te] = inner.predict(dev[te].copy())
             q_all[te] = _head().fit(_X(fires[tr], self.cols), y[tr]).predict_proba(_X(dev[te], self.cols))[:, 1]
         p_f, q_oof = p_all[is_f], q_all[is_f]
