@@ -1279,6 +1279,10 @@ comparing dev.31's IN-SAMPLE scores on the training fires (within-day pair-AUC 0
 scores, so a = 0 won in all six windows and dev.32 equalled dev.31: the test could not answer its question. Fix: dev.31 is
 refitted with each training block left out too, so both sides of the exponent choice are held out. Re-run unchanged
 otherwise (same rows, scorers and keep rule). Lesson 42: when tuning a blend, every component must be scored out of fold.
+Second fix (2026-12-12 06:36 PST, still before any verdict): held-out dev.31 by 5-year block is impossible inside these windows (with
+the test and audit blocks out, one more block leaves dev.31's grouped calibration a single group: no fold fitted). The
+exponent's inner folds are therefore 3 DATE folds of the training rows (a fire and its same-day controls together); every
+inner fit keeps all its year blocks. Outer test rows unchanged.
 
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
