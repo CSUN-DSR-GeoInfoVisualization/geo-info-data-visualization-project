@@ -1380,6 +1380,21 @@ sat in several folds; the "held-out" scores had seen the same fire, so the expon
 over-sharp scores. dev.34 folds by year (a fire's days stay together; crc32(year) % 3). KEEP if: search folds vs the seven
 systems 35/35 with the top-rank rule AND the population full-day test (d_ax) 35/35. Same commands as D.bu / D.bt.
 
+**D.by result (2026-12-12 09:36 PST): DISCARD as pre-registered.** Search folds AUROC 0.85307; vs the seven systems 28/35: Brier skill
+-0.000729 (loss vs BI, Fosberg, HDW; tie vs ERC, Red Flag); PR-AUC vs BI and Fosberg ties won by the top-rank rule.
+Population full day (d_ax): 35/35 outright. The year-fold diagnosis did not fix the Brier verdict.
+
+### D.bz The finish-line scorer judges probability at the flat average rate (pre-registered 2026-12-12 09:36 PST, before re-scoring)
+Found while breaking the D.by Brier loss down by block: under the evaluator's own weights (ml.v4_eval summary, per-year real
+rate, lesson 27) dev.34's held-out Brier skill is HIGHER than dev.31's in 4 of 5 blocks and overall (0.000392 vs 0.000200;
+dev.32 0.000276). `ml/research/v4_systems.py` (and scripts_local/d_ax_systems.py) still weight at ONE flat average rate,
+the rule lesson 27 replaced. Fix: switch FS_PER_YEAR=1 (years= passed to real_rate_weights), output systems_<tag>_py.json;
+the default is unchanged and must reproduce dev.31's recorded systems_dev.31.json exactly (regression check). Re-score
+from saved scores (no refit): dev.31, dev.32, dev.33, dev.34. Every result is reported under BOTH rates. The per-year
+verdict is what lesson 27 already requires; because this was found after seeing dev.32-34 lose under the flat rate,
+switching the finish line to it is put to the owner and not assumed. Ranking measures do not change (weights only touch
+Brier and log loss).
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
