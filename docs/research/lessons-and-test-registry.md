@@ -1301,6 +1301,11 @@ non-audit block, score block 402 once), then `ml.research.v4_systems --tag audit
 measures, each system calibrated on the search blocks). Run once, never re-run. Reading fixed now: dev.32 passes the audit
 if it wins all 35 measures (dev.31: 35 of 35); any tie or loss is recorded as dev.32's audit result and stands.
 
+**Audit of dev.32 result (2026-12-12 07:23 PST, run once): PASSED, 35 of 35** vs ERC, BI, 100 h, 1000 h, Fosberg, Hot-Dry-Windy and Red
+Flag on block 402 (2008-2014), every measure a win. Against dev.31 on the same block: AUROC 0.880 vs 0.869 (win), Brier and
+log loss (real rate 0.000504 vs 0.000518) wins, PR-AUC and top 1 % precision ties. Predicted/observed at the real rate 0.67
+(dev.31 1.25): dev.32 under-predicts the level by a third; ranking and both probability scores are still better.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
