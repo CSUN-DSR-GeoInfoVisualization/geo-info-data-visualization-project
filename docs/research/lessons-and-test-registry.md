@@ -1194,6 +1194,19 @@ between 0.2 and 0.8, the point verdict is declared set by sampling (not decidabl
 is made for it (lesson 31), and the claim rests on the denser population test (D.av, won). Otherwise the index's lead is
 treated as real skill and a new pre-registered candidate is required.
 
+**D.bq result (2026-12-11 18:20 PST; `scripts_local/d_bq_proof.py`, `v4/d_bq.json`).** Parity with D.as first: same
+34,835 rows, PR-AUC FireScope 0.000837 vs previous-day index 0.001538. (1) The same index on the same day scores 0.000338.
+(2) FireScope's PR-AUC is higher in 36.3 % of the 1,000 bootstrap draws (90 % CI of the gap -0.0022..+0.0012). (3)
+Removing ONE row of 34,835 reverses the point estimate: FireScope 0.001606 vs the index 0.001538. The row is a
+case-crossover control, tile 34.3,-119.1 (Santa Paula) on 2019-10-24, an extreme Santa Ana day; the same tile burned on
+2019-10-31. Its weight is 1.357, about 2,200 times a fire row's 0.0006. (4) FireScope ranks it 3rd, after two fires; the
+index's first heavy control (2004-09-04, tile 39.1,-123.1) is 7th, after six fires. Under these weights the verdict is the
+number of fires ranked before the first heavy control, and the gap between the two systems is that one Santa Ana day.
+**Decision (pre-registered rule): the point verdict is set by sampling, not decidable at this sample size.** No model
+change is made for it (lesson 31). The claim rests on the denser population test (D.av, won by the top-rank rule).
+Lesson 40: when a weighted PR-AUC verdict reverses after removing one row, report it as undecided, and settle it with a
+denser sample, not with a model change.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
