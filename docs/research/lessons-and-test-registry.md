@@ -1354,6 +1354,13 @@ Rows: dev.32's 06:00 scores (dev.33 ranks identically), 34,835 rows, 2,393 large
   (two fires). Each further fire costs ranking above physically more extreme fire-free days (above), so it means guessing
   ignition, which no input measures.
 
+### D.bx Gate-free ceiling at 06:00 (pre-registered 2026-12-12 08:07 PST, before any number; owner asked whether more physics gates help)
+`ml/research/v4_ceiling.py` = dev.32 with every monotone physics constraint off; leakage gate kept (no bench_, rfw, firms_,
+frp, ta_ inputs). Scored once with the D.bu 06:00 commands (`v4_morning` FS_RFW_PUB=1, six windows, then
+`d_as_bi_morning.py`). Reading fixed now: if the ceiling's pooled 06:00 PR-AUC vs BI (t-1) is still a tie or below, the
+physics gates are not what keeps the tie open (the information is not in the allowed inputs); if it wins, the gates cost
+the win and the next step is finding which constraint. Diagnostic only, never a ship candidate (it breaks gate 2).
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
