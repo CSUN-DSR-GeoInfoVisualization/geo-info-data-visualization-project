@@ -1224,6 +1224,22 @@ check, and if 3 or fewer rows reverse it, it is reported as undecided. Results s
 model change, no re-run; any loss or undecided item is a new open item. The original case-crossover result (D.as/D.aw) is
 kept and published beside it.
 
+**D.br result (2026-12-12 05:45 PST, scored once as pre-registered).** 12,801 random 2001-2009 tile-days kept of 13,100 (2.3 %
+rejected by the standard quality gate), pooled with D.av: 37,222 rows / 2,410 large fires at 06:00, 38,906 / 2,508 full day.
+Build parity 496 rows x 102 columns, 0 mismatches; forecasts for every row. Blank-rate gap: station gust (gust_event)
+blank on 15.7 % more population rows than fires (stations within 25 km; random tiles sit farther away).
+- 06:00 vs ERC, 100 h, 1000 h, Fosberg, Hot-Dry-Windy (previous day): outright WIN on every pooled PR-AUC (CI above 0).
+- 06:00 vs Burning Index: PR-AUC 0.001502 vs 0.000065 (CI -0.000292..0.00259, FS higher in 90.6 % of draws), top 1 %
+  precision win: top-rank-rule win, but the fragility check flips the point after 3 rows -> UNDECIDED.
+- Full day vs the seven systems: 34 of 35 measures won outright; Fosberg PR-AUC 0.00205 vs 0.000157 tie, top-rank-rule
+  win, fragility flips it after 2 rows -> UNDECIDED.
+Why (measured on the full-day rows): one population control weighs 2,148 fires (weighted prevalence 4e-5), so weighted
+PR-AUC is set mainly by how many fires a system ranks above its first sampled control. FireScope ranks 2 fires there,
+every official system 0; above FireScope's top 1 % of fires sit 5 controls (systems 65-814). A 2-vs-0 count flips when
+those rows are removed, and more controls cannot raise the count. Lesson 41: at real-rate weighting PR-AUC is a top-of-
+ranking count; a sample cannot settle a 2-vs-0 lead. What settles it is a model whose ranking holds more fires above its
+first false alarm, on the same frozen rows (next: diagnose FireScope's top-ranked controls).
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
