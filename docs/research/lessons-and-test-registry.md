@@ -1395,6 +1395,16 @@ verdict is what lesson 27 already requires; because this was found after seeing 
 switching the finish line to it is put to the owner and not assumed. Ranking measures do not change (weights only touch
 Brier and log loss).
 
+**D.bz result (2026-12-12 09:39 PST).** Regression: default (flat) scorer re-run on dev.31 gives identical FireScope values and verdicts
+(two systems' calibrated Brier moved in the 4th digit, e.g. -6.438e-05 -> -6.435e-05, from the reference calibration fit).
+Per-year rate (lesson 27), search folds vs the seven systems, Brier skill FS / verdict:
+dev.31 0.000200, 33/35, finish line all won | dev.32 0.000276, 33/35, all won | dev.33 0.000188, 31/35 (4 Brier ties) |
+dev.34 0.000391, 33/35, all won. (Flat rate, as recorded: dev.31 all won; dev.32 28/35; dev.33 30/35; dev.34 28/35.)
+The D.bu/D.bv/D.by Brier "regressions" exist only under the flat rate lesson 27 retired. Lesson 44: every scorer must apply
+the same probability rule; the finish-line scorer had kept the pre-lesson-27 rate since it was written.
+
+### D.ca dev.34 on the 06:00 tests (pre-registered 2026-12-12 09:39 PST): same commands as D.bu items 2 and 3, tag dev.34gefspub, once.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and

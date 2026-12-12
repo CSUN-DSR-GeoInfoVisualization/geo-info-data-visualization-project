@@ -19,12 +19,15 @@ from ml import gates, train_ab as T  # noqa: E402
 from ml.measure_audit import HIGHER_BETTER, PROBABILITY, paired, population_rows, real_rate_weights  # noqa: E402
 from ml.v4_eval import AUDIT, D, _ev  # noqa: E402
 
+PER_YEAR = os.environ.get("FS_PER_YEAR") == "1"
+
 
 def main(tag, audit=False):
     full = pd.read_pickle(f"{D}/cache_dev.pkl")
     s = (full["_grp"] == AUDIT).values if audit else (full["_grp"] != AUDIT).values
     dev = full[s].copy(); p = np.load(f"{D}/runs_{tag}.npz")["p"][s]
     y, w, ct, ev, g = dev["large_start"].values, T._population_weights(dev), dev["control_type"].fillna("").values, _ev(dev), dev["_grp"].values
+    yrs = dev["acq_date"].astype(str).str[:4].astype(int).values
     pop = population_rows(ct)
     names = list(T._refs(dev)); cal = {n: np.full(len(dev), np.nan) for n in names}
     for grp in [] if audit else sorted(np.unique(g)):
@@ -40,7 +43,10 @@ def main(tag, audit=False):
     refs, out, open_ = T._refs(dev), {}, []
     for n in names:
         sc = np.asarray(refs[n], float); ok = ~np.isnan(p) & ~np.isnan(sc) & ~np.isnan(cal[n]); res = {}
-        wr = w.copy(); wr[ok & pop] = real_rate_weights(y[ok & pop], w[ok & pop], None)
+        wr = w.copy(); m_ = ok & pop
+        # FS_PER_YEAR=1 (registry D.bz, 2026-12-12): each year at its own real rate, as lesson 27 set and ml.v4_eval already
+        # does; default stays the flat average so every earlier verdict reproduces. Output gets the _py suffix.
+        wr[m_] = real_rate_weights(y[m_], w[m_], None, years=yrs[m_] if PER_YEAR else None)
         for rows, keep, ww in ((ok, lambda k: k not in PROBABILITY, w), (ok & pop, lambda k: k in PROBABILITY, wr)):
             r = paired(p[rows], sc[rows], cal[n][rows], y[rows], ww[rows], n_boot=300, events=ev[rows])
             res.update({k: (v["verdict"], v["FireScope"], v["system"], v["diff_median"]) for k, v in r.items() if k in HIGHER_BETTER and keep(k)})
@@ -58,8 +64,8 @@ def main(tag, audit=False):
     still = [x for x in open_ if not (x.endswith("PR-AUC tie") and top_rank.get(x.split(": PR-AUC")[0]))]
     out["finish_line"] = {"rule": "PR-AUC tie counts as won when top-1% precision wins and the bootstrap median PR-AUC difference is > 0 (owner 2026-12-04, median 2026-12-07)",
                           "PR-AUC ties won by the top-rank rule": [n for n, v in top_rank.items() if v], "still not won": still}
-    json.dump(out, open(f"{D}/systems_{tag}.json", "w"), indent=1, default=str)
-    print("SYSTEMS", tag, wins, "of", out["summary"]["of"], "| not won:", open_, "| finish line, still not won:", still, flush=True)
+    json.dump(out, open(f"{D}/systems_{tag}{'_py' if PER_YEAR else ''}.json", "w"), indent=1, default=str)
+    print("SYSTEMS" + (" (per-year rate)" if PER_YEAR else ""), tag, wins, "of", out["summary"]["of"], "| not won:", open_, "| finish line, still not won:", still, flush=True)
 
 
 if __name__ == "__main__":
