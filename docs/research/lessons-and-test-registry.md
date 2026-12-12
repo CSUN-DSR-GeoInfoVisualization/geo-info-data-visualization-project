@@ -1414,6 +1414,17 @@ Across dev.31 (index ahead, 1 row), dev.32 (index ahead, 1 row), the gate-free c
 ahead, 2 rows) the sign of this comparison is set by 1-3 rows: the measure cannot separate these models from the index on
 these rows, whichever way its point estimate falls.
 
+### D.cb dev.34 on the random place-day 06:00 test (run once, 2026-12-12 10:44 PST; same commands as D.bt)
+Exponent per window 2.0, 1.75, 0.75, 0.5, 2.0, 2.0 (2001-05 and 2018-20 used 2 of 3 year folds). Pooled 06:00, 37,222 rows,
+2,410 large fires: vs Burning Index (t-1) PR-AUC 0.003361 vs 0.000065, CI +0.000865..+0.008912, top 1 % 0.000732 vs
+0.000036: WIN; FS higher in 98.8 % of draws; fragility 5 rows (rule: more than 3): STANDS. ERC, 100 h, 1000 h, Fosberg, HDW:
+outright wins (CIs above 0).
+
+**dev.34 scoreboard (2026-12-12).** Search folds vs seven systems: all won at the per-year rate (lesson 27; 28/35 at the flat
+rate, owner decision pending). Population full day: 35/35 outright. Population 06:00: all six indices outright, BI stands
+(5 rows). Fire rows 06:00: Red Flag win, five indices win, BI top-rank-rule win UNDECIDED (2 rows; D.ca/D.bw: undecidable on
+these rows for every model tried). Locked audit: not scored for dev.34 (a further look at block 402; owner decision).
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
