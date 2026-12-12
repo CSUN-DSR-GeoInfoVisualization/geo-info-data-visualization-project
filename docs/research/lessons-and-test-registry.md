@@ -1274,6 +1274,12 @@ KEEP only if all hold: (1) every outright win in D.br still a win; (2) BI 06:00 
 the fragility check (more than 3 rows needed to flip); (3) within-day pair-AUC higher than 0.717. Otherwise dev.32 is
 recorded as a failure with its numbers, and the open items stay undecided.
 
+**DEFECT in the first D.bt run (found 2026-12-12 06:24 PST, before any verdict was scored; stopped).** The exponent was chosen by
+comparing dev.31's IN-SAMPLE scores on the training fires (within-day pair-AUC 0.92-0.95) with the size head's held-out
+scores, so a = 0 won in all six windows and dev.32 equalled dev.31: the test could not answer its question. Fix: dev.31 is
+refitted with each training block left out too, so both sides of the exponent choice are held out. Re-run unchanged
+otherwise (same rows, scorers and keep rule). Lesson 42: when tuning a blend, every component must be scored out of fold.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
