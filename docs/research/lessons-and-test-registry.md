@@ -1207,6 +1207,23 @@ change is made for it (lesson 31). The claim rests on the denser population test
 Lesson 40: when a weighted PR-AUC verdict reverses after removing one row, report it as undecided, and settle it with a
 denser sample, not with a model change.
 
+**D.br pre-registered (2026-12-11 19:45 PST, owner "we need to win fully across", before any row exists): the random place-day test
+extended to 2001-2009, then every comparison pooled over 2001-2025.** Why: D.bq showed the large-fire 06:00 Burning Index
+verdict turns on one case-crossover row; the denser population design (D.av) is the fair version of that comparison but
+covers 2015-2025 only. Design, unchanged from D.av except the years: 13,100 random FireScope tile-days (the same density as
+D.av, about 4 per day), uniform over the 4,142 tiles and every date 2001-01-01 to 2009-12-31, `backfill_matched population`
+with its fixed seed 7, test-only (never trained on); built with every D.av fix (thunder inputs, fuel type, blank-rate check
+vs the fire rows, parity rebuild). 06:00 forecasts: GEFSv12 reforecast 00Z, the same cache builder and correction as D.aw.
+The locked audit block (block 402, fire years 2010-2014) is not touched: no population row is dated after 2009 and its fires
+stay out, as in every 06:00 window. dev.31 frozen, out of fold as in D.av. Scored once:
+1. 06:00 vs the Burning Index (D.as scorer) and ERC, 100 h, 1000 h, Fosberg, Hot-Dry-Windy (D.at scorer), each as known at
+   06:00 (previous day), on windows 2001-05 and 2006-09 GEFS, pooled with the four D.av windows (rows reused unchanged).
+2. Full day vs the seven official systems (D.ax scorer, years widened to 2001-2025) on the same pooled population rows.
+Verdicts: the usual win / tie / loss with the top-rank rule; any win by that rule or any tie also gets the D.bq fragility
+check, and if 3 or fewer rows reverse it, it is reported as undecided. Results stand whatever they show: no second seed, no
+model change, no re-run; any loss or undecided item is a new open item. The original case-crossover result (D.as/D.aw) is
+kept and published beside it.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
