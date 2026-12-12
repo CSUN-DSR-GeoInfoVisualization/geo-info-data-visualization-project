@@ -1284,6 +1284,17 @@ the test and audit blocks out, one more block leaves dev.31's grouped calibratio
 exponent's inner folds are therefore 3 DATE folds of the training rows (a fire and its same-day controls together); every
 inner fit keeps all its year blocks. Outer test rows unchanged.
 
+**D.bt result (2026-12-12 07:17 PST, scored once on the frozen D.br rows): dev.32 KEPT (all three pre-registered conditions met).**
+Exponent per window (inner date folds, held-out within-day pair-AUC): 1.0, 1.0, 2.0, 2.0, 1.25, 1.25.
+- 06:00 pooled vs Burning Index: PR-AUC 0.001814 vs 0.000065, 90 % CI 0.000113..0.005995 (above 0): outright WIN (was a
+  top-rank-rule win with CI across 0); FireScope higher in 96.3 % of draws; fragility: 4 rows to flip (rule: more than 3),
+  so it STANDS, by one row. Top 1 % precision 0.000527 vs 0.000036 (dev.31 had 0.000666).
+- 06:00 pooled vs ERC, 100 h, 1000 h, Fosberg, Hot-Dry-Windy: outright wins (as dev.31).
+- Full day vs the seven systems: 35 of 35 outright (dev.31: 34 + 1 top-rank). Fosberg PR-AUC 0.009981 vs 0.000157; fragility:
+  still 0.006362 vs 0.002055 after the search limit of 10 rows removed, STANDS.
+- Within-day large-vs-small pair-AUC 0.729 (90 % CI 0.692-0.751), dev.31 0.717.
+Not yet done: the locked audit block (2008-2014) has not been scored with dev.32; dev.31 stays live.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
