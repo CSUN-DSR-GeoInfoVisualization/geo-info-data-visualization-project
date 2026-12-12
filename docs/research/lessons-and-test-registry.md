@@ -1240,6 +1240,20 @@ those rows are removed, and more controls cannot raise the count. Lesson 41: at 
 ranking count; a sample cannot settle a 2-vs-0 lead. What settles it is a model whose ranking holds more fires above its
 first false alarm, on the same frozen rows (next: diagnose FireScope's top-ranked controls).
 
+**D.br diagnosis (2026-12-12 05:45 PST, descriptive, same frozen rows).** Negatives in the full-day test are 28,671 fire-free days
+(weight 1.35) and 7,727 small fires (weight 0.034, 55 large fires each). FireScope ranks 17 large fires above its first
+fire-free day (rank 20); Fosberg 5; ERC, BI, 100 h, 1000 h, Hot-Dry-Windy 0 (Red Flag ties are not rankable). The only
+negatives above FireScope's top large fires are 2 small fires on the most extreme days (2019-10-31, 173 acres; 2017-10-09,
+150 acres); the Fosberg flip turns on one of them. So both undecided items rest on which ignitions on extreme days stayed small.
+
+**D.bs pre-registered (2026-12-12 05:45 PST, before scoring): is fire size predictable within a day?** On the D.br full-day rows, for
+every (date, region) group with at least one large and one small fire, every (large, small) pair: the share where the score
+ranks the large fire higher (pair-AUC; 0.5 = coin flip), for FireScope and each of the seven systems, with a
+1,000-draw bootstrap over groups (seed 0). Reading, fixed now: if FireScope's within-day pair-AUC 90 % CI includes 0.5, the
+size of a fire that starts on a given day is not predictable from the information any of these systems use, and the
+undecided PR-AUC items rest on that unpredictable part (evidence that no model on these inputs can settle them). If it is
+above 0.5, size is partly predictable and a model targeting it is the next candidate. No model change before this scores.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
