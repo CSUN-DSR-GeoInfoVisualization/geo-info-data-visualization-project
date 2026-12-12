@@ -1361,6 +1361,25 @@ frp, ta_ inputs). Scored once with the D.bu 06:00 commands (`v4_morning` FS_RFW_
 physics gates are not what keeps the tie open (the information is not in the allowed inputs); if it wins, the gates cost
 the win and the next step is finding which constraint. Diagnostic only, never a ship candidate (it breaks gate 2).
 
+**D.bx result (2026-12-12 09:09 PST).** Gate-free ceiling at 06:00 vs BI (t-1): PR-AUC 0.002155 vs 0.001538, CI -0.001165..0.00326,
+FS higher in 82.3 % of draws, top 1 % 0.00056 vs 0.000117: scorer verdict "win (top-rank rule)". Fragility (D.bq rule):
+3 rows flip it (2023-12-10 34.3,-119.1; 2020-08-18 40.1,-122.7; 2020-08-17 39.6,-122.6 -> 0.001306 vs 0.00154): UNDECIDED.
+Large fires above the first fire-free row: 7 (dev.32: 4; index: 6); that fire-free row is again 2019-10-24 34.3,-119.1
+(rank 8). Reading: the physics constraints cost some of the point estimate, but removing every one of them still does not
+give a decided win; the item stays decided by 3 or fewer rows with or without gates.
+
+**D.bv result (2026-12-12 09:09 PST): INVALID as pre-registered.** Parity failed: search-fold AUROC 0.85834 vs dev.32 0.8608. The premise
+was wrong: each outer fold fits its own calibration curve, so pooling five monotone maps reorders rows across folds (dev.32's
+per-fold constant does too, less). Numbers kept for the record: PR-AUC 0.004709 (outright wins vs ERC, BI, Fosberg), Brier
+skill still negative (-0.000298), systems 30/35 (5 Brier skill ties). The population half did not run (a script edit of
+mine deleted its opening line). Lesson 43: a per-fold monotone map is not rank-preserving across pooled folds.
+
+### D.by dev.34 = dev.33 with inner folds by YEAR (pre-registered 2026-12-12 09:09 PST, before any number)
+Diagnosis of the Brier loss in dev.32/33: the 3 inner folds were by date, so a multi-day fire (Camp Fire 2018-11-08/09/12)
+sat in several folds; the "held-out" scores had seen the same fire, so the exponent and the calibration were fitted on
+over-sharp scores. dev.34 folds by year (a fire's days stay together; crc32(year) % 3). KEEP if: search folds vs the seven
+systems 35/35 with the top-rank rule AND the population full-day test (d_ax) 35/35. Same commands as D.bu / D.bt.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
