@@ -1425,6 +1425,9 @@ rate, owner decision pending). Population full day: 35/35 outright. Population 0
 (5 rows). Fire rows 06:00: Red Flag win, five indices win, BI top-rank-rule win UNDECIDED (2 rows; D.ca/D.bw: undecidable on
 these rows for every model tried). Locked audit: not scored for dev.34 (a further look at block 402; owner decision).
 
+### D.cc dev.34 population full day at the per-year rate (2026-12-12 13:20 PST; scripts_local/d_ax_systems.py FS_PER_YEAR=1, lesson 44)
+35/35 outright, identical verdicts to the flat rate (D.by). The per-year rule changes no population verdict for dev.34.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
