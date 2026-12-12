@@ -1,152 +1,111 @@
-"""v4.0-dev.33 RESEARCH (2026-12-06, owner: "yes run the red flag input test"): dev.31 + one input, rfw_prior = an NWS
-Red Flag Warning covering the tile was issued before 06:00 Pacific on the scored day (ml.rfw_gap.rfw_prior, the same
-definition the 06:00 benchmark uses; blank before the 2006 archive). Day part only, rising. Everything else is dev.31.
-Registry D.t. Research only: shipping it is the owner's call (it uses the system FireScope is judged against)."""
-"""v4.0 autoresearch CANDIDATE: the ONE file the loop edits (Karpathy's train.py role).
+"""v4.0-dev.33 (registry D.bv, 2026-12-12): dev.32 with its level constant replaced by a monotone calibration.
 
-Must provide fit(dev_train, growth_train) -> object with .predict(rows) -> probability of a large-fire start.
-Everything below is fair game: which inputs, which model part each goes in, the lightning part, settings.
-Rules: inputs must be known by 06:00 on the scored day (lesson 21) and come from >= 2 sources; no labels from
-the rows being predicted; simpler beats equal.
+D.bu: dev.32 more than doubled search-fold PR-AUC but its Brier skill went negative: (q / mean q)^a with a up to 2 stretches
+the top of the scale and one constant only fixes the mean. dev.33 = sigmoid(c0 + c1 * log(dev.32 raw)), c0/c1 fitted on
+OUT-OF-FOLD raw scores of every training row (same 3 date folds) at the real rate. Monotone, so every ranking measure
+(AUROC, PR-AUC, top 1 %, pair-AUC) equals dev.32's exactly; only Brier and log loss can change. dev.32 notes follow.
 
-v4.0-dev.1 (baseline) = the live v3.18 recipe + fuel type (F1):
-  main part: case-crossover (place, day, growth) on INPUTS minus DROP, mapped to the v3.7 recipe's probability
-  level and averaged 50/50 with it; lightning part: monotone HistGB on large lightning-caused starts;
-  P = 1 - (1 - P_main)(1 - P_lightning), then a level constant fitted on the training rows.
+
+D.bs found FireScope's only top-ranked misses are small fires on extreme days, and that within a day the fires that grow
+large are the remote, steep, fuel-rich ones (pair-AUC 0.64-0.65 per input). The size head is trained ONLY on fire rows to
+separate large from small fires; the score becomes  p = dev.31 x (q / mean q)^a,  q = size-head probability, a chosen on
+the training folds only (out-of-fold q) by within-day large-vs-small pair-AUC. The level constant is refitted exactly as
+dev.31 fits its own. dev.31 itself is unchanged (frozen live artifact).
 """
-import os
+import zlib
 
-os.environ.setdefault("V317", "1")  # lightning part includes the dry-thunder inputs (set before ml.v314 is imported)
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.linear_model import LogisticRegression
 
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
+import ml.v4_dev31 as base
+from ml import gates, train_ab as T
+from ml.measure_audit import population_rows, real_rate_weights
 
-from ml import train_ab as T, v39  # noqa: E402
-from ml.v314 import light_model, LIGHT  # noqa: E402
-from ml.measure_audit import population_rows, real_rate_weights  # noqa: E402
-
-DROP = ("road_m", "air_temp_encoded", "temp_anom", "vpd_max_event")  # v3.10 road + v3.16 heat family
-EXTRA = [("years_since_fire", 0), ("rh_max_overnight", -1), ("wet_pct", 0), ("tree_stress", 0),
-         ("grass_share", 0), ("shrub_share", 0),  # v3.9 four + F1 fuel type
-         ("night_thunder_150", 1), ("rfw_prior", 1)]  # dev.30: outbreak extent in the GROWTH part only (many starts at once strain crews)
-PARTS = {"years_since_fire": ("place", "growth"), "rh_max_overnight": ("place", "day", "growth"),
-         "wet_pct": ("place", "growth"), "tree_stress": ("place", "growth"),
-         "grass_share": ("place", "day", "growth"), "shrub_share": ("place", "day", "growth"),  # dev.8 (= dev.6 re-run clean)
-         "night_thunder_150": ("growth",), "rfw_prior": ("day",)}  # dev.30 (dev.25 day+growth and dev.26 day-only cut PR-AUC below BI)
-GROWTH_W = 2.0  # dev.31 (dev.30 + growth weight 2.0: outbreak growth signal). dev.11 was 1.5: weight of log(growth) in the case-crossover score (v3.9 used 1): top-rank precision (PR-AUC ties vs BI, Fosberg)
-BLEND_W = 0.75  # dev.9 (= dev.4 re-run clean on dev.8)
-# dev.22 (2026-12-05): overnight thunder, known before 06:00 (ml/night_lightning.station_night: share of thunder-capable
-# ASOS stations within 50 km reporting thunder in the 24 h ending 12:00 UTC, 2001+). Lesson 21 had moved every lightning
-# input to earlier UTC days; the night itself was never used. Enters the lightning part only, rising (+1).
-import ml.v314 as _V314  # noqa: E402
-_V314.LIGHT = list(_V314.LIGHT) + [("night_thunder", 1), ("night_thunder_150", 1)]
-# dev.24 (2026-12-05): + night_thunder_150 = the same share within 150 km (outbreak EXTENT). 29 % of lightning-caused large
-# starts (186 of 637) fall on 16 outbreak days; among dry-thunder days (2014-2022, 2023 excluded so the 2023-08-15 miss
-# did not shape it) the 150 km share separates outbreak days at AUROC 0.776 vs 0.575 for 50 km.
-_NIGHT = {}
-_RFW = {}
-# The leakage gate forbids every "rfw*" column. dev.33 is the owner-approved test of exactly one: rfw_prior, a warning
-# issued BEFORE 06:00 (known at scoring time, not a label). Same scoped exception as ml/rfw_gap.py; only this research
-# module installs it, and only that column is let through.
-_leak0 = T.gates.leakage_failures
-T.gates.leakage_failures = lambda cols: [f for f in _leak0(cols) if not f.startswith("rfw_prior ")]
+ALPHAS = np.arange(0, 2.01, 0.25)
 
 
-def with_night(rows):
-    """rows + night_thunder (memoised by place and day: the evaluator passes slices and morning copies)."""
-    from ml.night_lightning import station_night
-    k = list(zip(rows["lat"].astype(float).round(4), rows["lon"].astype(float).round(4), rows["acq_date"].astype(str).str[:10]))
-    new = [i for i, x in enumerate(k) if x not in _NIGHT]
-    if new:
-        v, v150 = station_night(rows.iloc[new]), station_night(rows.iloc[new], km=150.0)
-        _NIGHT.update({k[i]: (v[j], v150[j]) for j, i in enumerate(new)})
-    rows = rows.assign(night_thunder=[_NIGHT[x][0] for x in k], night_thunder_150=[_NIGHT[x][1] for x in k])
-    new = [i for i, x in enumerate(k) if x not in _RFW]  # dev.33: Red Flag issued before 06:00, memoised the same way
-    if new:
-        from ml.rfw_gap import rfw_prior
-        v = rfw_prior(rows.iloc[new], "/home/cohedo/firescope_backfill/rfw")
-        _RFW.update({k[i]: v[j] for j, i in enumerate(new)})
-    return rows.assign(rfw_prior=[_RFW[x] for x in k])
+def _head():
+    return HistGradientBoostingClassifier(max_iter=300, learning_rate=0.05, max_leaf_nodes=15, min_samples_leaf=40,
+                                          l2_regularization=1.0, random_state=0)
+
+
+def _X(rows, cols):
+    rows = base.with_night(rows)  # dev.31's inputs include the overnight-thunder columns it adds at predict time
+    return rows[cols].apply(pd.to_numeric, errors="coerce").values
+
+
+def pair_auc(score, y, group):
+    """Share of (large, small) pairs within the same group where the large fire scores higher (ties 0.5)."""
+    w = n = 0.0
+    for g in np.unique(group):
+        m = group == g
+        L, S = score[m & (y == 1)], score[m & (y == 0)]
+        if len(L) and len(S):
+            d = L[:, None] - S[None, :]
+            w += (d > 0).sum() + 0.5 * (d == 0).sum(); n += d.size
+    return w / n if n else np.nan
+
+
+def day_region(rows):
+    return (rows.acq_date.astype(str).str[:10] + "|" + gates.region_of(
+        rows.lat.astype(float).values, pd.to_numeric(rows.elevation).fillna(0).values)).values
 
 
 class Model:
     def __init__(self, dev, b):
-        dev, b = with_night(dev), with_night(b)  # dev.30: the growth part needs night_thunder_150
-        cols = [c for c in T.COLS if c not in DROP] + [c for c, _ in EXTRA]
-        cst = [k for c, k in zip(T.COLS, T.CST) if c not in DROP] + [k for _, k in EXTRA]
-        v39.PARTS = PARTS
-        self.cc = v39.CaseCrossover(dev, b, cols, cst)
-        cc, X_ = self.cc, None
+        self.base = base.fit(dev, b)
+        self.cols = self.base.cols
+        fires = dev[dev.fire == 1]
+        # inner folds by DATE (3 folds; a fire and its same-day controls stay together). Not by 5-year block: with the test
+        # and audit blocks held out, dropping one more block leaves dev.31's grouped calibration a single group (it fails).
+        fold = lambda d: d.acq_date.astype(str).str[:10].map(lambda s: zlib.crc32(s.encode()) % 3).values
+        dev_f, b_f = fold(dev), fold(b)
+        y, grp = fires.large_start.values, fold(fires)
+        # out-of-fold q AND out-of-fold dev.31 on the training fires (3 date folds), so the exponent is chosen on
+        # held-out scores for both (fix 2026-12-12: the first D.bt run compared in-sample dev.31 with held-out q; a = 0 everywhere)
+        # dev.33: every held-out training row is scored (not only fires), for the calibration below; the fires' scores
+        # are the same numbers dev.32 computed, so the exponent is identical
+        is_f = dev.fire.values == 1
+        p_all, q_all = np.full(len(dev), np.nan), np.full(len(dev), np.nan)
+        for g in np.unique(grp):
+            tr = grp != g
+            if y[tr].min() == y[tr].max():
+                continue
+            te = dev_f == g
+            inner = base.fit(dev[~te].copy(), b[b_f != g].copy())
+            p_all[te] = inner.predict(dev[te].copy())
+            q_all[te] = _head().fit(_X(fires[tr], self.cols), y[tr]).predict_proba(_X(dev[te], self.cols))[:, 1]
+        p_f, q_oof = p_all[is_f], q_all[is_f]
+        dr = day_region(fires)
+        ok = ~np.isnan(q_oof) & ~np.isnan(p_f)
+        self.folds_used = sorted(int(g) for g in np.unique(grp[ok]))  # date folds with held-out scores
+        if len(self.folds_used) < 2:
+            raise ValueError(f"dev.33: only {len(self.folds_used)} held-out training block(s) usable for the exponent")
+        mq = float(np.mean(q_oof[ok]))
+        scores = {a: pair_auc(p_f[ok] * (q_oof[ok] / mq) ** a, y[ok], dr[ok]) for a in ALPHAS}
+        self.alpha = float(max(scores, key=lambda a: (scores[a], -a)))  # ties -> smaller exponent (simpler)
+        self.alpha_scores = {float(a): round(float(v), 4) for a, v in scores.items()}
+        self.head = _head().fit(_X(fires, self.cols), y)
+        self.mq = float(np.mean(self.head.predict_proba(_X(fires, self.cols))[:, 1]))
+        # monotone calibration on out-of-fold raw scores (training fires + random spots at the real rate, as dev.31's level)
+        raw = p_all * (q_all / mq) ** self.alpha
+        w, yd = T._population_weights(dev), dev["large_start"].values
+        pop = population_rows(dev["control_type"].fillna("").values) & ~np.isnan(raw)
+        wr = real_rate_weights(yd[pop], w[pop], None)
+        lr = LogisticRegression(C=1e6).fit(np.log(np.clip(raw[pop], 1e-12, None)).reshape(-1, 1), yd[pop], sample_weight=wr)
+        self.c0, self.c1 = float(lr.intercept_[0]), float(lr.coef_[0, 0])
+        assert self.c1 > 0, f"dev.33 calibration slope {self.c1} not positive: ranking would flip"
 
-        def raw(X, cc=cc):  # same as v39.CaseCrossover.raw, with GROWTH_W on the growth part
-            Xd = pd.DataFrame(np.asarray(X, float), columns=cc.cols)
-            clip = lambda q: np.clip(q, 1e-9, 1 - 1e-9)
-            part = lambda f: clip(f[0].predict_proba(f[1].transform(Xd[f[2]].values))[:, 1])
-            return v39._logit(part(cc.p)) + v39.BETA * v39._logit(part(cc.d)) + GROWTH_W * np.log(part(cc.b))
-        self.cc.raw = raw
-        self.m37 = T.fit_combined(dev, b)
-        self.ref_s = np.sort(self.cc.raw(dev[cols].values))
-        self.ref_p37 = np.sort(self._p37(dev))
-        self.light = light_model(with_night(dev))  # dev.22: + night_thunder
-        # dev.2 (best): level constant fitted on training fires + random spots at the real tile-day rate
-        p = self._combine(dev)
-        w, y = T._population_weights(dev), dev["large_start"].values
-        pop = population_rows(dev["control_type"].fillna("").values)
-        wr = real_rate_weights(y[pop], w[pop], None)  # dev.2 exactly: one real rate (per-year here lost ranking: dev.7)
-        self.k = float(np.average(y[pop], weights=wr) / np.average(p[pop], weights=wr))
-        # dev.28 (2026-12-05): outbreak nights (regional overnight thunder share >= 0.5) get their own level constant,
-        # fitted the same way on the same training rows. dev.25/27 put the outbreak signal in the main model and won
-        # Red Flag at 06:00 but cut weighted PR-AUC 0.00139 -> 0.00105 (below Burning Index); this leaves the ranking of
-        # ordinary days untouched. Needs >= 20 training large fires on outbreak nights, else the global constant.
-        ob = _band(dev)[pop] == 2  # dev.29's moderate band fitted ~1.0-1.1x the global constant: dropped
-        yo, po, wo = y[pop][ob], p[pop][ob], wr[ob]
-        self.k_out = float(np.average(yo, weights=wo) / np.average(po, weights=wo)) if yo.sum() >= 20 else self.k
-        self.cols = cols
-
-    def _p37(self, rows):
-        return self.m37.predict_proba(rows[self.m37.cols].values, pi=T._row_pi(rows))[:, 1]
-
-    def _combine(self, rows):
-        rows = with_night(rows)
-        s = self.cc.raw(rows[[c for c in self.cc.cols]].values.astype(float))
-        q = np.clip(np.searchsorted(self.ref_s, s) / len(self.ref_s), 0, 1)
-        pm = BLEND_W * np.quantile(self.ref_p37, q) + (1 - BLEND_W) * self._p37(rows)
-        return 1 - (1 - pm) * (1 - self.light(with_night(rows)))
+    def _raw(self, rows):
+        q = self.head.predict_proba(_X(rows, self.cols))[:, 1]
+        return self.base.predict(rows.copy()) * (q / self.mq) ** self.alpha
 
     def predict(self, rows):
-        return self._combine(rows) * np.where(_band(rows) == 2, self.k_out, self.k)
-
-
-def _band(rows):
-    """0 ordinary, 1 moderate (regional overnight thunder share 0.25-0.5), 2 outbreak (>= 0.5)."""
-    v = np.nan_to_num(with_night(rows)["night_thunder_150"].values.astype(float))
-    return np.where(v >= 0.5, 2, np.where(v >= 0.25, 1, 0))
-
-
-assert any(c == "own_dry_thunder" for c, _ in LIGHT), "lightning part must include the dry-thunder inputs"
+        z = self.c0 + self.c1 * np.log(np.clip(self._raw(rows), 1e-12, None))
+        return 1 / (1 + np.exp(-z))
 
 
 def fit(dev_train, growth_train):
     return Model(dev_train, growth_train)
-
-
-# ---- live artifact (2026-12-05): picklable stand-ins for the two closures Model.__init__ creates. ml.v4_artifact swaps
-# them in after fitting and asserts identical predictions; behaviour is unchanged.
-class _Raw:
-    def __init__(self, cc):
-        self.cc = cc
-
-    def __call__(self, X):
-        cc = self.cc
-        Xd = pd.DataFrame(np.asarray(X, float), columns=cc.cols)
-        clip = lambda q: np.clip(q, 1e-9, 1 - 1e-9)
-        part = lambda f: clip(f[0].predict_proba(f[1].transform(Xd[f[2]].values))[:, 1])
-        return v39._logit(part(cc.p)) + v39.BETA * v39._logit(part(cc.d)) + GROWTH_W * np.log(part(cc.b))
-
-
-class _Light:
-    def __init__(self, model, cols):
-        self.model, self.cols = model, cols
-
-    def __call__(self, t):
-        return self.model.predict_proba(t[self.cols].apply(pd.to_numeric, errors="coerce").values)[:, 1]

@@ -1319,6 +1319,21 @@ Same commands, rows, scorers and rules as dev.31's runs. Run once each. Verdict 
 loss as the scorers print it; any tie is then followed by the D.bq fragility search and a power check (what PR-AUC gap
 the bootstrap could detect at these counts) before anything is called impossible.
 
+**D.bu result (2026-12-12 07:56 PST).** (1) Search folds: dev.32 AUROC 0.8608 (dev.31 0.846), PR-AUC 0.00313 vs dev.31 0.00142, but
+Brier skill NEGATIVE (-0.000257; dev.31 +0.000122): vs the seven systems 28/35 (dev.31 35/35 with the top-rank rule);
+BI and Fosberg PR-AUC still ties won by the top-rank rule; 5 new Brier skill ties (ERC, BI, Fosberg, HDW, Red Flag).
+(2) 06:00 vs BI known then: PR-AUC 0.001301 vs 0.001538 (dev.31 0.000837), CI -0.001506..0.001436, tie, index estimate still
+higher; top 1 % 0.000558 vs 0.000117 (win). ERC, 100 h, 1000 h, Fosberg, HDW: wins. (3) Red Flag at equal alarm budget,
+2006-2025 pooled: 28.0 % vs 19.0 %, CI +5.5..+12.0 points, win. Cause of (1): (q / mean q)^a with a up to 2 stretches the
+top of the scale; one level constant fixes only the mean, so top-ranked fire-free rows get probabilities far too high.
+
+### D.bv dev.33 = dev.32 with a monotone calibration (pre-registered 2026-12-12 07:56 PST, before any number)
+`ml/research/v4_dev33.py`: sigmoid(c0 + c1 log raw) fitted on out-of-fold raw scores of every training row (same 3 date
+folds, real-rate weights), replacing the single constant. Monotone, so parity check first: every ranking measure on the
+search folds must equal dev.32's (AUROC 0.8608); otherwise the run is invalid. KEEP if: search folds vs the seven systems
+35/35 with the top-rank rule, and the population full-day test (d_ax) stays 35/35. Same commands as D.bu / D.bt. The
+locked audit block is NOT re-scored without the owner's decision (it is a second look at block 402).
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
