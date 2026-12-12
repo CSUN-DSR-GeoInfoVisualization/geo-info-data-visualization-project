@@ -1254,6 +1254,12 @@ size of a fire that starts on a given day is not predictable from the informatio
 undecided PR-AUC items rest on that unpredictable part (evidence that no model on these inputs can settle them). If it is
 above 0.5, size is partly predictable and a model targeting it is the next candidate. No model change before this scores.
 
+**D.bs result (2026-12-12 05:46 PST, scored once): size is partly predictable within a day, and only FireScope does it.** 606
+(date, region) groups, 1,028 large and 1,134 small fires, 4,071 pairs. Within-day pair-AUC: FireScope 0.717 (90 % CI
+0.673-0.741); Red Flag 0.578 (0.525-0.604); ERC 0.515, 1000 h 0.506, 100 h 0.494, BI 0.487, HDW 0.484, Fosberg 0.473 (all
+CIs include 0.5). So the official indices carry no within-day size signal; FireScope does, and by the pre-registered reading
+a candidate that separates large from small ignitions on extreme days better is the next step (plan before any build).
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
