@@ -1295,6 +1295,12 @@ Exponent per window (inner date folds, held-out within-day pair-AUC): 1.0, 1.0, 
 - Within-day large-vs-small pair-AUC 0.729 (90 % CI 0.692-0.751), dev.31 0.717.
 Not yet done: the locked audit block (2008-2014) has not been scored with dev.32; dev.31 stays live.
 
+**Audit of dev.32 pre-registered (2026-12-12 07:19 PST, owner approved "yes run the locked audit on dev.32").** Identical procedure to
+audit.dev31 (2026-12-05): `ml.v4_eval --audit --tag audit.dev32 --candidate ml.research.v4_dev32` (fit on every
+non-audit block, score block 402 once), then `ml.research.v4_systems --tag audit.dev32 --audit` (seven systems, five
+measures, each system calibrated on the search blocks). Run once, never re-run. Reading fixed now: dev.32 passes the audit
+if it wins all 35 measures (dev.31: 35 of 35); any tie or loss is recorded as dev.32's audit result and stands.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
