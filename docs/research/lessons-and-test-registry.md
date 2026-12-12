@@ -1334,6 +1334,26 @@ search folds must equal dev.32's (AUROC 0.8608); otherwise the run is invalid. K
 35/35 with the top-rank rule, and the population full-day test (d_ax) stays 35/35. Same commands as D.bu / D.bt. The
 locked audit block is NOT re-scored without the owner's decision (it is a second look at block 402).
 
+### D.bw Why the 06:00 Burning Index PR-AUC tie stays open (2026-12-12 08:00 PST; D.bq fragility pre-registered, the rest post hoc diagnostics)
+Rows: dev.32's 06:00 scores (dev.33 ranks identically), 34,835 rows, 2,393 large fires, 1,549 fire events
+(`scripts_local/d_bq_proof.py`, `d_bw_proof.py`, `d_bw_starts.py`; v4/d_bu_fragility_bi.json, d_bw_proof.json, d_bw_starts.json).
+- Fragility (pre-registered): FS 0.001301 vs BI 0.001538, FS higher in 43.6 % of draws; removing ONE row (2018-11-12,
+  39.8,-121.4, Camp Fire) flips it to 0.001302 vs 0.001298. Verdict: undecided.
+- The index's PR-AUC is its top 6 rows: Camp Fire 2018-11-09 and 11-12, North Complex 2020-09-09 (x4). FireScope ranks them
+  28, 2,879, 7, 152, 271, 233. The 11-09 and 11-12 rows are FIRMS detections of the Camp Fire (started 11-08, FPA FOD row)
+  still burning; on 11-12 wind was 4.4 (11-08: 6.4).
+- The index cannot be told from itself: previous-day BI 0.001538 vs same-day BI 0.000338, CI -0.000333..0.002836.
+- FireScope's first top-ranked fire-free row (2019-10-24, 34.3,-119.1, rank 5) is more extreme than 98.9 % of all large-fire
+  days on minimum humidity (5.8 %), 98.9 % on wind, 96.7 % on 100 h fuel moisture, 97 % on Hot-Dry-Windy (15.9, vs 9.3
+  on the fire day a week later at the same tile). No weather and fuel model can rank it safe.
+- Split by row kind (diagnostic, not a verdict): ignition rows (FPA FOD, 934 fires) FS PR-AUC 0.000608 vs BI 0.000037, AUROC
+  0.737 vs 0.571; satellite detections of burning fires (FIRMS, 1,459) FS 0.001633 vs BI 0.002670, AUROC 0.890 vs 0.640.
+  The index's PR-AUC edge is persistence on fires already burning, which is also why yesterday's index beats today's.
+- Power: the test CAN detect a real win. Lifting 1 % of large fires (24) above every fire-free row gives FS 0.0113, CI
+  +0.0058..+0.0145. A win therefore needs about 24 large fires ranked above every fire-free row; FireScope has 4, the index 6
+  (two fires). Each further fire costs ranking above physically more extreme fire-free days (above), so it means guessing
+  ignition, which no input measures.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
