@@ -1175,6 +1175,25 @@ least one measure vs dev.31 on the search folds (seven systems stay 33 of 35 wit
   to a TIE (0.000770) and only 32 of 35 outright.
 best.npz confirmed dev.31 after the runs. The README's "removal test" open item is closed.
 
+**D.bq pre-registered (2026-12-11 18:05 PST, owner "prove to me that our system can't beat it", before any number below
+is computed): is the 06:00 large-fire Burning Index PR-AUC verdict (D.aw/D.as pooled 2001-2025: FireScope 0.000837 vs
+previous-day index 0.001538, CI -0.0022..+0.0012, tie with the index's point higher) a property of the index's skill or
+of a handful of sampled rows?** Diagnostic only, dev.31 frozen, same 34,835 rows and scores as D.as (`d_as_dev.31gefs`).
+Official indices stay out of the model (gate 3), so "add the index as an input" is not an available fix.
+Measures, all on those rows:
+1. Paradox check (already computed in D.as, restated): the same index on the same day (strictly more information) scores
+   PR-AUC 0.000338; real ranking skill does not fall when information is added.
+2. Bootstrap: in the same 1,000 event-clustered draws as D.as (seed 0), the share in which FireScope's PR-AUC is higher.
+3. Fragility: the smallest number of rows, removed from both rankings at once (greedy by effect on the gap), that makes
+   FireScope's point estimate higher; and the dates, tiles, row type (fire, case-crossover control, spatial control) and
+   weights of those rows.
+4. The rows above each system's leading fires: date, tile, row type, weight, and whether the control is the same place
+   as a fire.
+Decision rule: if 3 or fewer of the 34,835 rows (<= 0.01 %) reverse the point estimate AND the bootstrap share is
+between 0.2 and 0.8, the point verdict is declared set by sampling (not decidable at this sample size); no model change
+is made for it (lesson 31), and the claim rests on the denser population test (D.av, won). Otherwise the index's lead is
+treated as real skill and a new pre-registered candidate is required.
+
 ### D.x IEM blocked us; one gate and NOAA/NWS fallbacks (2026-12-06, 11:30-12:45 PST)
 What happened: on 12-06 four of our jobs hit IEM at once (station-history fills for OR/NV, the daily station steps, a
 full-year Nevada refresh test, California's refresh); IEM answered "429 Too Many Requests" 15 times between 09:33 and
