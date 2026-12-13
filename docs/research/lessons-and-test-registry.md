@@ -1577,3 +1577,11 @@ One-time look at locked block 402 (2008-2014) with dev.34 (`ml.research.v4_dev34
 Pass rule, fixed before scoring: no loss on any of the 35 metric-system cells vs the seven official systems at the
 per-year real fire rate (lesson 27, `FS_PER_YEAR=1`, now the finish-line rule by owner decision 2026-12-13); the flat-rate
 result is reported alongside. The 06:00 fire-row Burning Index item stays "undecided" (fragility 2 rows, D.cc), by owner decision.
+
+### audit.dev34 result (2026-12-13 15:00 PST): PASSED
+Locked block 402 (2008-2014), dev.34 trained on all search blocks: AUROC 0.8809, log loss 0.000502, pred/obs 0.842.
+- vs the seven official systems: 35/35 at the per-year rate and 35/35 at the flat rate. Pre-registered pass rule met.
+- vs live dev.31 (audit.dev31ca): AUROC, Brier skill, log loss win; PR-AUC, top 1% tie. No loss.
+- vs dev.32 (audit.dev32): Brier skill LOSS (0.000258 vs 0.000435), the rest tie. dev.32 vs dev.34 is a split: dev.34 has the
+  better Brier on the search folds (0.000391 vs 0.000276, D.cb), dev.32 on the audit block. Calibration pred/obs: dev.34 0.84, dev.32 0.67.
+Block 402 has now been looked at three times (dev.31, dev.32, dev.34); it is no longer an untouched holdout for choosing between them.
