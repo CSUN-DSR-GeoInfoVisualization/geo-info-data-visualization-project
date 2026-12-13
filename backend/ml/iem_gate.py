@@ -23,7 +23,7 @@ from zoneinfo import ZoneInfo
 
 HOST = "mesonet.agron.iastate.edu"
 DIR = os.path.expanduser("~/firescope_backfill/iem_gate")
-MIN_GAP, DAILY_MAX, MAX_FAILS = 5.0, 2000, 3
+MIN_GAP, DAILY_MAX, MAX_FAILS = 15.0, 2000, 3  # 15 s since 2026-12-13: IEM 429s on 12-11, 12-12, 12-13 at 5 s
 PACIFIC = ZoneInfo("America/Los_Angeles")
 
 
