@@ -1571,3 +1571,9 @@ was OOM-killed at 2 GiB (Render event 2026-12-04 05:48:30Z, back in 10 s). Root 
 evicted and served entries kept parsed JSON. Fixes: capped cache (512 MB, bytes only for served entries), at most two
 uncached perimeter computes at a time. Rule: browser tests that load many records use recorded fixtures, never the
 live API (same principle as mocking Open-Meteo).
+
+### audit.dev34 pre-registration (2026-12-13 14:30 PST, owner approved)
+One-time look at locked block 402 (2008-2014) with dev.34 (`ml.research.v4_dev34`), trained on all search blocks.
+Pass rule, fixed before scoring: no loss on any of the 35 metric-system cells vs the seven official systems at the
+per-year real fire rate (lesson 27, `FS_PER_YEAR=1`, now the finish-line rule by owner decision 2026-12-13); the flat-rate
+result is reported alongside. The 06:00 fire-row Burning Index item stays "undecided" (fragility 2 rows, D.cc), by owner decision.
