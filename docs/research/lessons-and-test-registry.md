@@ -1585,3 +1585,9 @@ Locked block 402 (2008-2014), dev.34 trained on all search blocks: AUROC 0.8809,
 - vs dev.32 (audit.dev32): Brier skill LOSS (0.000258 vs 0.000435), the rest tie. dev.32 vs dev.34 is a split: dev.34 has the
   better Brier on the search folds (0.000391 vs 0.000276, D.cb), dev.32 on the audit block. Calibration pred/obs: dev.34 0.84, dev.32 0.67.
 Block 402 has now been looked at three times (dev.31, dev.32, dev.34); it is no longer an untouched holdout for choosing between them.
+
+### dev.34 goes live (2026-12-13 17:15 PST, owner)
+dev.34 refit on all 45,982 development rows (ml/v4_dev34.py, production copy of the research module; artifact
+ml/models/v4_dev34.pkl): exponent 1.25, all 3 year folds used, calibration slope 1.075. Percentile climatology from its own
+out-of-fold runs (runs_dev.34 + runs_audit.dev34). On 2,000 development rows its ranking correlates 0.92 with dev.31 and its mean
+is 1.31x dev.31's (dev.31 under-predicted: audit pred/obs 0.67 for dev.32-family, dev.34 0.84). dev.31 kept as the rollback.
