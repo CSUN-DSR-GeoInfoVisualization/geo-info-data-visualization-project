@@ -135,6 +135,7 @@ def test_what_if_route_validates_and_scores(client):
     # every input of the model serving the map: 28 for v3.9 (live switch), 24 for the v3.7 artifact
     if v35.v4_serves(dt.date.today()):  # v4.0: its inputs that have a slider
         m = v35._v4_artifact()["model"]
+        m = getattr(m, "base", m)  # dev.34 wraps a dev.31 model
         expect = len({k for k, *_ in v35.WHAT_IF_INPUTS} & (set(m.cc.cols) | set(m.light.cols)))
     elif v35.live_model(dt.date.today()) in v35.CASE_CROSSOVER:
         from ml import v39
