@@ -178,6 +178,7 @@ def what_if_meta():
     if v4_serves(dt.date.today()):
         from ml import v4_dev31
         m = _v4_artifact()["model"]
+        m = getattr(m, "base", m)  # dev.34 (live 2026-12-13) wraps a dev.31 model; its size head uses the same inputs
         cols = set(m.cc.cols) | set(m.light.cols)
         extra = {**dict(v4_dev31.EXTRA), "lightning_risk": 1, "spc_dry_thunder": 1, "own_dry_thunder": 1, "night_thunder": 1}
     elif live_model(dt.date.today()) in CASE_CROSSOVER:
@@ -237,7 +238,8 @@ def what_if(lat, inputs, date=None):
         from ml import v4_dev31
         a4 = _v4_artifact()
         m = a4["model"]
-        need = set(m.cc.cols) | set(m.light.cols) | set(m.m37.cols)
+        b31 = getattr(m, "base", m)  # dev.34 wraps a dev.31 model; its size head uses the same inputs
+        need = set(b31.cc.cols) | set(b31.light.cols) | set(b31.m37.cols)
         # lon 0.0 is outside California, so this key never collides with a map tile's overnight-thunder entry
         row = pd.DataFrame([{**{c: inputs.get(c, np.nan) for c in need}, "lat": float(lat), "lon": 0.0, "acq_date": day}])
         row["elevation"] = pd.to_numeric(row.get("elevation"), errors="coerce").fillna(0.0)
