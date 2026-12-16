@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import logging
+import threading
 from decimal import Decimal
 
 logger = logging.getLogger(__name__)
@@ -22,6 +23,9 @@ _TTL_HOURS = 24
 
 
 _STALE_OK_HOURS = 72  # if the live fetch fails, a recent value beats IDW
+# one live fetch per 0.25° cell at a time: ~6 grid tiles share a cell, and parallel grid/prewarm workers asked NASA
+# POWER for the same cell at once (triage 2026-12-16); the others wait and then read the cache
+_CELL_LOCKS: dict = {}
 
 
 def _tile(lat: float, lon: float) -> tuple[Decimal, Decimal]:
@@ -34,9 +38,14 @@ def get_kbdi_cached(lat: float, lon: float) -> float:
     Order: DB tile cache (if <24h old) → live NASA POWER fetch → cache
     write-through. Raises only if upstream fails and no cache entry exists.
     """
+    tlat, tlon = _tile(lat, lon)
+    with _CELL_LOCKS.setdefault((tlat, tlon), threading.Lock()):
+        return _get_kbdi_cell(lat, lon, tlat, tlon)
+
+
+def _get_kbdi_cell(lat, lon, tlat, tlon) -> float:
     from models import db, FeatureCacheKbdi
 
-    tlat, tlon = _tile(lat, lon)
     cutoff = _dt.datetime.now(_dt.timezone.utc) - _dt.timedelta(hours=_TTL_HOURS)
 
     cached = FeatureCacheKbdi.query.filter_by(tile_lat=tlat, tile_lon=tlon).first()

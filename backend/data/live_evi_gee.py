@@ -46,6 +46,13 @@ def _ensure_ee_initialized() -> None:
     _EE_INIT_DONE = True
 
 
+class NoValidEvi(RuntimeError):
+    """Every composite in the window is masked at this pixel (water, permanent cloud/snow): not a transient error."""
+
+
+NO_VALID = "gee_no_valid"  # feature_cache_evi.source for a tile known to have no pixel; re-checked after the cache TTL
+
+
 def _tile(lat: float, lon: float) -> tuple[Decimal, Decimal]:
     return Decimal(f"{round(lat, 2):.4f}"), Decimal(f"{round(lon, 2):.4f}")
 
@@ -81,7 +88,7 @@ def _evi_composite(lat: float, lon: float, as_of: "_dt.date",
             # mask at edge pixels (lakes, coast); only then read the native pixel.
             info = merged.reduceRegion(reducer=ee.Reducer.first(), geometry=point).getInfo() or {}
         if info.get("EVI_first") is None or info.get("t_first") is None:
-            raise RuntimeError(f"GEE returned no valid EVI for {lat},{lon} in the 64 days to {as_of}")
+            raise NoValidEvi(f"GEE returned no valid EVI for {lat},{lon} in the 64 days to {as_of}")
         return float(info["EVI_first"]) * 0.0001, _dt.datetime.utcfromtimestamp(info["t_first"] / 1000.0).date()
     img = col.first()
     info = img.reduceRegion(reducer=ee.Reducer.first(), geometry=point, scale=250).getInfo()
@@ -128,10 +135,22 @@ def get_evi_live(lat: float, lon: float) -> float:
 
     cached = FeatureCacheEvi.query.filter_by(tile_lat=tlat, tile_lon=tlon).first()
     if cached is not None and cached.composite_date >= cutoff:
+        if cached.source == NO_VALID:  # same exception as a live miss, so callers fall back exactly as before
+            raise NoValidEvi(f"no valid EVI at {lat},{lon} (known masked tile, checked {cached.composite_date})")
         return float(cached.evi)
 
     db.session.commit()  # release the pool connection before the slow network call
-    scaled, composite_date = _evi_composite(lat, lon, today, newest_valid=True)
+    try:
+        scaled, composite_date = _evi_composite(lat, lon, today, newest_valid=True)
+    except NoValidEvi:
+        # remember the empty pixel for the cache TTL instead of asking Earth Engine again on every request
+        try:
+            from models import merge_commit
+            merge_commit(FeatureCacheEvi(tile_lat=tlat, tile_lon=tlon, evi=0.0, source=NO_VALID, composite_date=today))
+        except Exception as e:
+            logger.warning("EVI no-data cache write failed at %s,%s: %s", lat, lon, e)
+            db.session.rollback()
+        raise
     try:
         from models import merge_commit
         merge_commit(FeatureCacheEvi(tile_lat=tlat, tile_lon=tlon, evi=scaled,

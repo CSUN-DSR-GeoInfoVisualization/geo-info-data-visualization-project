@@ -55,7 +55,7 @@ FIRE_TERMS = (
     "burn scar",
     "prescribed burn",
     "smoke",
-    "ember",
+    " ember",  # leading space: "ember" alone matches November and December
     "defensible space",
     "structure fire",
     "rescue fire",
@@ -67,17 +67,10 @@ FIRE_TERMS = (
     "extreme fire",
 )
 
-# Non–fire NWS products to exclude when no fire context
-NWS_EXCLUDE_IF_NO_FIRE = (
-    "heat advisory",
-    "frost advisory",
-    "freeze warning",
-    "small craft",
-    "marine",
-    "rip current",
-    "beach hazards",
-    "dense fog",
-)
+# NWS alerts are judged by their event type, never by words in the text ("December" contains "ember").
+# The fire-related types in api.weather.gov/alerts/types (checked 2026-12-16).
+NWS_FIRE_EVENTS = ("Red Flag Warning", "Fire Weather Watch", "Fire Warning", "Extreme Fire Danger",
+                   "Evacuation Immediate", "Dense Smoke Advisory")
 
 
 def clear_cache_for_tests() -> None:
@@ -170,17 +163,10 @@ def is_fire_related(title: str, summary: str, extra: str = "") -> bool:
 
 def nws_entry_is_fire_related(entry: dict[str, Any]) -> bool:
     ed = entry if isinstance(entry, dict) else dict(entry)
-    title = ed.get("title", "") or ""
-    summary = _best_entry_summary(ed)
-    b = _blob(title, summary)
-    if "red flag" in b or "fire weather" in b or "wildfire" in b:
-        return True
-    if is_fire_related(title, summary):
-        return True
-    for ex in NWS_EXCLUDE_IF_NO_FIRE:
-        if ex in b and "fire" not in b:
-            return False
-    return False
+    if (ed.get("cap_status") or "Actual") != "Actual" or ed.get("cap_msgtype") == "Cancel":
+        return False  # tests, exercises and cancellations are not news
+    event = ed.get("cap_event") or ed.get("title") or ""  # titles start with the event name
+    return event.startswith(NWS_FIRE_EVENTS)
 
 
 def assign_category(
@@ -337,6 +323,34 @@ def _fetch_cal_fire_incidents() -> list[dict[str, Any]]:
     return out
 
 
+def _nws_link(ed: dict[str, Any]) -> str | None:
+    link = ed.get("link")
+    if not link:
+        links = ed.get("links")
+        if isinstance(links, list):
+            for L in links:
+                if isinstance(L, dict) and L.get("rel") == "alternate" and L.get("href"):
+                    link = L["href"]
+                    break
+    # Prefer informational HTML page if id is API urn
+    if link and "api.weather.gov/alerts/" in link and link.endswith(".cap"):
+        link = ed.get("id", link)
+    return link.strip() if link else None  # stored article urls are stripped; the active-feed match must agree
+
+
+def active_nws_links() -> set[str] | None:
+    """Links of the CA alerts in force right now (the active feed drops expired, cancelled and replaced alerts);
+    None when the feed can't be read, so a caller can hold NWS items instead of sending stale ones."""
+    try:
+        r = requests.get(NWS_CA_ALERTS_ATOM, timeout=_REQUEST_TIMEOUT,
+                         headers={"User-Agent": "(FireScopeNews/1.0, contact@localhost)"})
+        r.raise_for_status()
+        return {_nws_link(dict(e)) for e in feedparser.parse(r.content).entries} - {None}
+    except Exception as e:
+        logger.warning("NWS active feed unavailable, NWS items held: %s", e)
+        return None
+
+
 def _fetch_nws_atom() -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     try:
@@ -356,19 +370,9 @@ def _fetch_nws_atom() -> list[dict[str, Any]]:
             continue
         title = ed.get("title", "") or ""
         summary = _best_entry_summary(ed)
-        link = ed.get("link")
-        if not link:
-            links = ed.get("links")
-            if isinstance(links, list):
-                for L in links:
-                    if isinstance(L, dict) and L.get("rel") == "alternate" and L.get("href"):
-                        link = L["href"]
-                        break
+        link = _nws_link(ed)
         if not link:
             continue
-        # Prefer informational HTML page if id is API urn
-        if "api.weather.gov/alerts/" in link and link.endswith(".cap"):
-            link = ed.get("id", link)
         published = _parse_dt(ed.get("published") or ed.get("updated"))
         art = _normalize_article(
             title=title,
