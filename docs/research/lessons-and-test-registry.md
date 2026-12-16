@@ -1591,3 +1591,29 @@ dev.34 refit on all 45,982 development rows (ml/v4_dev34.py, production copy of 
 ml/models/v4_dev34.pkl): exponent 1.25, all 3 year folds used, calibration slope 1.075. Percentile climatology from its own
 out-of-fold runs (runs_dev.34 + runs_audit.dev34). On 2,000 development rows its ranking correlates 0.92 with dev.31 and its mean
 is 1.31x dev.31's (dev.31 under-predicted: audit pred/obs 0.67 for dev.32-family, dev.34 0.84). dev.31 kept as the rollback.
+
+### D.w2 Weekly ingest gate: every input cross-checked (2026-12-16, owner decision)
+Owner: accept out-of-range values that other weather sources confirm, for all inputs. The 12-14 run rejected all three
+states' winter week (2026-11-30..12-07) on wind, gusts, solar radiation, temperature normals and RH minimums, which had no
+partner source, and on station-gust blanks (2 Nevada rows, 100 % blank vs a 90 % history). Changes
+(scripts_local/ingest_health.py; the replay now imports that gate, so the two cannot drift apart):
+1. Partner groups for every input with an independent source: temperature, wind, gust, RH minimum, VPD, rain, offshore
+   (RTMA/ERA5/MERRA-2 and station), fuel moisture, soil, RH and temperature normals, Terra/Aqua NDVI. Solar radiation is
+   checked against top-of-atmosphere sunshine computed from date and latitude (FAO-56 eq. 21): measured must be 2-85 % of it.
+2. A partner confirms only on the same rows: it must sit in the outer quarter of its own history on the same side, the
+   reading must stay within 2.5x of the history range (signed inputs: half a range past it), and the two sources' difference
+   must match their usual difference within 3 interquartile ranges. A unit fault moves one source only, so it breaks this.
+3. Extra blanks fail only when unlikely by chance (one-sided binomial p < 0.01 against history + 5 points); the values
+   that are present still get the range check (a first draft skipped it and missed 2 injected faults; fixed before use).
+Replay, 60 real past weeks per state (NV 22), whole-year rule:
+| | real weeks rejected, old -> new | injected faults caught, new (10 kinds) |
+|---|---|---|
+| CA | 17/60 (28 %) -> 8/60 (13 %) | all, except wind in knots 48/52 |
+| OR | 6/60 (10 %) -> 1/60 (2 %) | all 59/59 each |
+| NV | 0/22 -> 0/22 | all 22/22 each |
+New faults added to the replay: knots, RTMA wind and gust in km/h, solar x10, ERA5 temperature in K. The 4 knots misses are
+calm weeks where x1.94 stays inside history; no range rule (old or new) sees them. Kept weeks re-gated: CA 11-23 and 11-30,
+NV 11-23 and 11-30, OR 11-22 and 11-23 PASS (CA +56 rows, NV +4 rows to live_rows; OR rows were already in). Still FAIL:
+OR 11-30 (Aqua NDVI -0.5 to -0.67 on 4 rows, Terra near normal, so not confirmed) and CA 11-17, the first test run, whose
+power-line inputs are 100 % blank. Its 40 rows were appended under the 12-01 gate and are still in live_rows_2026.csv
+(not removed; flagged for whoever reads live_rows). Known limit unchanged: a slow 10 % drift is caught by no rule.
