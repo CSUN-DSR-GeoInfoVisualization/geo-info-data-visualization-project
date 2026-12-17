@@ -1,4 +1,4 @@
-"""Grid weather fetch (triage 2026-12-17): one Open-Meteo 502 failed a whole grid build. 5xx is retried twice."""
+"""Grid weather fetch (triage 2026-12-17): one Open-Meteo 502 failed a whole grid build. 5xx is retried up to 4 times."""
 import pytest
 import requests
 
@@ -30,9 +30,14 @@ def test_one_502_is_retried(monkeypatch):
     assert out == {"ok": True} and len(calls) == 2
 
 
+def test_four_5xx_then_ok(monkeypatch):
+    out, calls = _run(monkeypatch, [502, 503, 502, 502, 200])
+    assert out == {"ok": True} and len(calls) == 5
+
+
 def test_persistent_5xx_still_fails(monkeypatch):
     with pytest.raises(requests.HTTPError):
-        _run(monkeypatch, [502, 503, 502, 200])
+        _run(monkeypatch, [502, 503, 502, 502, 502, 200])
 
 
 def test_4xx_is_not_retried(monkeypatch):

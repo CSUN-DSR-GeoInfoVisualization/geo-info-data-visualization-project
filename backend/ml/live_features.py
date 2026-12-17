@@ -233,8 +233,9 @@ def _paced_get(params, weight, state, url=FORECAST):
             time.sleep(65 * (attempt + 1))
             state.update(t0=time.time(), used=0)
             continue
-        if r.status_code >= 500 and attempt < 2:
-            # 2026-12-17: single 502s failed the 06:00 build twice; the same batch answered 200 a minute later
+        if r.status_code >= 500 and attempt < 4:
+            # 2026-12-17: ~25% of historical-forecast batches answered 502 (2 of 8 replays), failing 3 grid builds in a
+            # row; ~73 batches per build, so 4 retries (100 s worst case) keep a build at ~93% success at that rate
             time.sleep(10 * (attempt + 1))
             continue
         r.raise_for_status()
