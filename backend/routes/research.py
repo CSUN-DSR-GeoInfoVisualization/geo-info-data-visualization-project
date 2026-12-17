@@ -1094,7 +1094,10 @@ def prewarm_tiles():
 
     wrote = 0
     failed = 0
-    feat_executor = ThreadPoolExecutor(max_workers=24)
+    # 2026-12-16: runs in-process from services/job_timers (no request timeout), so it gets minutes, not the old 70 s
+    # that stopped it at ~318 of 4,122 tiles; 4 workers, not 24: Earth Engine's restricted mode rejected the bursts.
+    # shortcut: a manual HTTP call (daily-prewarm.yml) can now outlive Render's proxy; use the timer, not the workflow
+    feat_executor = ThreadPoolExecutor(max_workers=4)
     try:
         def _warm(args):
             lat_, lon_ = args
@@ -1108,7 +1111,7 @@ def prewarm_tiles():
                     return False
         futures = [feat_executor.submit(_warm, p) for p in points]
         try:
-            for fut in as_completed(futures, timeout=70):
+            for fut in as_completed(futures, timeout=1500):
                 try:
                     if fut.result():
                         wrote += 1
@@ -1123,7 +1126,7 @@ def prewarm_tiles():
                 if not fut.done():
                     fut.cancel()
     finally:
-        feat_executor.shutdown(wait=False)
+        feat_executor.shutdown(wait=True, cancel_futures=True)  # no Earth Engine calls left running after the job ends
 
     elapsed = round(_time.time() - start, 1)
     logger.info("prewarm-tiles: wrote=%d failed=%d total=%d elapsed=%ss",
