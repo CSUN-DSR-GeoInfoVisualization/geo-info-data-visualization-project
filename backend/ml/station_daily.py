@@ -226,7 +226,13 @@ def collect(day, networks=NETWORKS + ("RAWS",)):
         counts[net] = len(got)
         time.sleep(60)  # IEM rate-limits quick successive requests
     if "RAWS" in networks:
-        got = fems_raws(day)
+        try:
+            got = fems_raws(day)
+        except RuntimeError as e:
+            # 2026-12-17: FEMS 504s threw away the day's IEM rows too (2 failed runs). Keep them; the archive merge
+            # keeps the larger version per network, and the 3-days-ago re-fetch fills RAWS (FEMS keeps 14 days)
+            print(f"::warning::RAWS (FEMS) unavailable for {day}, saved without it: {str(e)[:200]}")
+            got = []
         rows += got
         counts["RAWS"] = len(got)
     qc_daily(rows)
