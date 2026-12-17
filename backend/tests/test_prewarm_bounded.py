@@ -1,0 +1,28 @@
+"""Tile prewarm (triage 2026-12-16): it stopped at ~318 of 4,122 tiles every day under a 70 s cap sized for a request
+timeout it no longer has, with 24 parallel Earth Engine calls. It must finish the grid with a bounded pool."""
+import threading
+import time
+
+import routes.research as R
+
+TOKEN = "test-token"
+
+
+def test_prewarm_finishes_all_tiles_with_bounded_concurrency(client, monkeypatch):
+    monkeypatch.setenv("INTERNAL_CRON_TOKEN", TOKEN)
+    lock, live, peak = threading.Lock(), [0], [0]
+
+    def slow_feature(lat, lon, key):
+        with lock:
+            live[0] += 1
+            peak[0] = max(peak[0], live[0])
+        time.sleep(0.0005)
+        with lock:
+            live[0] -= 1
+        return 1.0
+    monkeypatch.setattr(R, "get_feature", slow_feature)
+    r = client.post("/api/research/admin/prewarm-tiles", headers={"X-Internal-Token": TOKEN})
+    d = r.get_json()
+    assert r.status_code == 200 and d["total"] > 3000
+    assert d["wrote"] == d["total"] and d["failed"] == 0
+    assert peak[0] <= 4

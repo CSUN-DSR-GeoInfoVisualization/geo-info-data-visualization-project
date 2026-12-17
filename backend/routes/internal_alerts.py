@@ -539,6 +539,8 @@ def _last_alert_signature(session, user_id):
         .filter(
             AlertActivity.user_id == user_id,
             AlertActivity.delivery_status == "sent",
+            # only high-risk sends: a news/fire/evac send in between must not reset this dedup (triage 2026-12-16)
+            AlertActivity.reason.like("high_risk_cron%"),
         )
         .order_by(AlertActivity.created_at.desc())
         .first()
@@ -1216,6 +1218,13 @@ def run_breaking_news_alerts():
     # Two-pass dedupe across sources: exact (source, title) duplicates +
     # cross-source same-fire duplicates. Newest of each group wins.
     candidates_global = _dedupe_news_articles(raw_candidates)
+    # NWS items: only fire event types (rows saved before 2026-12-16 include cold/fog/surf advisories), and only
+    # while the alert is still in force; if the active feed can't be read, hold them rather than send stale ones
+    if any(a.source_bucket == "nws" for a in candidates_global):
+        from services.fire_news.aggregator import NWS_FIRE_EVENTS, active_nws_links
+        active = active_nws_links()
+        candidates_global = [a for a in candidates_global if a.source_bucket != "nws" or (
+            (a.title or "").startswith(NWS_FIRE_EVENTS) and active is not None and a.url in active)]
     article_counties = {
         a.id: _extract_ca_counties(f"{a.title or ''}\n{a.summary or ''}")
         for a in candidates_global
