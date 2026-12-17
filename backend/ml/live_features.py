@@ -233,6 +233,10 @@ def _paced_get(params, weight, state, url=FORECAST):
             time.sleep(65 * (attempt + 1))
             state.update(t0=time.time(), used=0)
             continue
+        if r.status_code >= 500 and attempt < 2:
+            # 2026-12-17: single 502s failed the 06:00 build twice; the same batch answered 200 a minute later
+            time.sleep(10 * (attempt + 1))
+            continue
         r.raise_for_status()
         state["used"] += weight
         return r.json()
