@@ -127,11 +127,20 @@ function pageFromUrl(): Page {
   return (p && valid.has(p) ? p : "dashboard") as Page;
 }
 
+// `?guest=1` does what "Continue as guest" does, so a shared link opens straight on the app.
+// A signed-in visitor keeps their account.
+function guestFromStorage(): boolean {
+  if (new URLSearchParams(window.location.search).get("guest") === "1" && !localStorage.getItem("token")) {
+    localStorage.setItem(GUEST_FLAG_KEY, "1");
+  }
+  return localStorage.getItem(GUEST_FLAG_KEY) === "1";
+}
+
 export default function App() {
   const [currentPage, setCurrentPage] = useState<Page>(() => pageFromUrl());
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [authToken, setAuthToken] = useState<string | null>(() => localStorage.getItem("token"));
-  const [isGuest, setIsGuest] = useState<boolean>(() => localStorage.getItem(GUEST_FLAG_KEY) === "1");
+  const [isGuest, setIsGuest] = useState<boolean>(() => guestFromStorage());
   // When set, the AuthPage takes over the screen even if the user is in guest
   // mode — used to ferry guests through sign-up and back to whatever page they
   // were trying to access (e.g. submitting a researcher request).
