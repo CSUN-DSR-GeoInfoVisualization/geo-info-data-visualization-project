@@ -29,13 +29,26 @@ def _ee():
     return ee
 
 
+def _terrain(ee):
+    return ee.Terrain.products(ee.ImageCollection("USGS/3DEP/10m_collection").mosaic().setDefaultProjection("EPSG:4269", None, 10))
+
+
+def terrain_at(points):
+    """points: [(key, lat, lon)] -> {key: {slope, aspect}}. Static terrain on its own, for days gridMET
+    has not published (2026-12-21: gridMET 4 days late blanked slope and aspect with it)."""
+    ee = _ee()
+    fc = ee.FeatureCollection([ee.Feature(ee.Geometry.Point(lon, lat), {"k": str(k)}) for k, lat, lon in points])
+    feats = _terrain(ee).select(["slope", "aspect"]).reduceRegions(fc, ee.Reducer.first(), 30).getInfo()["features"]
+    return {f["properties"]["k"]: {"slope": f["properties"].get("slope"), "aspect": f["properties"].get("aspect")} for f in feats}
+
+
 def gridmet_at(date_str, points):
     """points: [(key, lat, lon)] sharing one date -> {key: {col: value}} (gridMET + terrain),
     one Earth Engine call for all of them."""
     ee = _ee()
     t = dt.date.fromisoformat(date_str)
     gm = ee.ImageCollection("IDAHO_EPSCOR/GRIDMET").filterDate(date_str, str(t + dt.timedelta(days=1))).first()
-    terrain = ee.Terrain.products(ee.ImageCollection("USGS/3DEP/10m_collection").mosaic().setDefaultProjection("EPSG:4269", None, 10))
+    terrain = _terrain(ee)
     img = gm.select(list(GRIDMET_BANDS) + ["erc", "bi"]).addBands(terrain.select(["slope", "aspect"]))
     fc = ee.FeatureCollection([ee.Feature(ee.Geometry.Point(lon, lat), {"k": str(k)}) for k, lat, lon in points])
     out = {}

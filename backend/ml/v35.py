@@ -308,6 +308,21 @@ def _latest(fn, date, back=3):
     return {}
 
 
+def _gridmet_or_terrain(date, pts):
+    """gridMET (+ terrain) for the newest published day; when gridMET is late past the lookback,
+    still return the static slope/aspect so terrain inputs never go blank with it (2026-12-21)."""
+    from ml import fire_danger as fd
+    gm = _latest(lambda s: _chunked(lambda p: fd.gridmet_at(s, p), pts), date)
+    if gm:
+        return gm
+    logger.warning("v35 grid: gridMET not published for %s or the 3 days before; terrain only", date)
+    try:
+        return _chunked(fd.terrain_at, pts)
+    except Exception as e:
+        logger.warning("v35 grid: terrain unavailable: %s", e)
+        return {}
+
+
 def _chunked(fn, points):
     out = {}
     for c0 in range(0, len(points), 500):
@@ -378,7 +393,7 @@ def raw_grid(date, get_feature, fuel=None, power=None):
     for k in L.CORRECTED:
         df[k] = [e.get(k, np.nan) for e in era]
 
-    gm = _latest(lambda s: _chunked(lambda p: fd.gridmet_at(s, p), pts), date)
+    gm = _gridmet_or_terrain(date, pts)
     # soil sources publish with different lags (SMAP ~3 days, ERA5-Land ~5-7): each column takes
     # its own newest day, up to 10 days back, so the blend keeps >= 2 sources (2026-11-28)
     soil, need = {}, {"era5l_sm1", "era5l_sm2", "smap_sm"}
