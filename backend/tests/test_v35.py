@@ -475,3 +475,17 @@ def test_serve_v4_swaps_scored_tiles_and_keeps_the_previous_values():
     assert payload["model"] == "v4.0" and payload["rollback"] == "v3.18" and payload["v4_shadow"]["tiles_served"] == 1
     src = inspect.getsource(v35.build_grid)
     assert "v4_serves(date)" in src and "serve_v4(tiles, payload)" in src and "v4_live(date)" not in src
+
+
+def test_late_gridmet_keeps_terrain(monkeypatch):
+    # 2026-12-21: gridMET 4 days late blanked slope/aspect (17% of inputs) because terrain rode on the gridMET call
+    import datetime as dt
+    from ml import fire_danger as fd, v35
+    def no_gridmet(s, p):
+        raise RuntimeError("no gridMET image")
+    monkeypatch.setattr(fd, "gridmet_at", no_gridmet)
+    monkeypatch.setattr(fd, "terrain_at", lambda p: {str(k): {"slope": 12.0, "aspect": 180.0} for k, _, _ in p})
+    out = v35._gridmet_or_terrain(dt.date(2026, 12, 21), [(0, 37.0, -120.0), (1, 38.0, -121.0)])
+    assert out == {"0": {"slope": 12.0, "aspect": 180.0}, "1": {"slope": 12.0, "aspect": 180.0}}
+    monkeypatch.setattr(fd, "gridmet_at", lambda s, p: {str(k): {"gridmet_fm100": 9.0, "slope": 5.0} for k, _, _ in p})
+    assert v35._gridmet_or_terrain(dt.date(2026, 12, 21), [(0, 37.0, -120.0)])["0"]["gridmet_fm100"] == 9.0
