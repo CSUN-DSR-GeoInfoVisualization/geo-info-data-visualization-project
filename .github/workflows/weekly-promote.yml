@@ -42,18 +42,7 @@ jobs:
           curl -s -X POST --max-time 60 -H "X-Internal-Token: $TOKEN" \
             "https://firescope-api.onrender.com/api/internal/ml/data-health?digest=1" || true
 
-      - name: Training-data quality gate (weather-source skill vs stations + recent pairs)
-        # Scores RTMA / ERA5 / MERRA-2 and the production blend against 22 stations,
-        # the way forecast blends re-check their inputs, and checks that recent
-        # training rows are complete fire/control pairs. The endpoint emails the
-        # details on any problem; this step then fails so the run goes red too.
-        env:
-          TOKEN: ${{ secrets.INTERNAL_CRON_TOKEN }}
-        run: |
-          curl -s -X POST --max-time 300 -H "X-Internal-Token: $TOKEN" \
-            https://firescope-api.onrender.com/api/internal/ml/weather-skill -o /tmp/skill.json
-          python3 -c "import json;r=json.load(open('/tmp/skill.json'));print(json.dumps({k:r[k] for k in ('healthy',)},indent=1));[print('PROBLEM:',p) for p in r['weather']['problems']+r['dataset']['problems']];print('blend MAE:',r['weather']['mae'].get('blend'));raise SystemExit(0 if r['healthy'] else 1)"
-
+      # Check the serving model even when training data will block the candidate.
       - name: Backtest the live model on recent real fires (#5)
         env:
           TOKEN: ${{ secrets.INTERNAL_CRON_TOKEN }}
@@ -79,6 +68,33 @@ jobs:
           # Emails only on a cached-feature mismatch. Non-blocking.
           curl -s -X POST --max-time 90 -H "X-Internal-Token: $TOKEN" \
             https://firescope-api.onrender.com/api/internal/ml/feature-audit || true
+
+      - name: Training-data quality gate (weather-source skill vs stations + recent pairs)
+        # Scores RTMA / ERA5 / MERRA-2 and the production blend against 22 stations,
+        # the way forecast blends re-check their inputs, and checks that recent
+        # training rows are complete fire/control pairs. The endpoint emails the
+        # details on any problem; this step then fails so the run goes red too.
+        env:
+          TOKEN: ${{ secrets.INTERNAL_CRON_TOKEN }}
+        run: |
+          curl -fsS -X POST --max-time 300 -H "X-Internal-Token: $TOKEN" \
+            https://firescope-api.onrender.com/api/internal/ml/weather-skill -o /tmp/skill.json
+          python3 - <<'PY'
+          import json
+          with open('/tmp/skill.json') as f:
+              report = json.load(f)
+          weather = report['weather']
+          problems = weather['problems'] + report['dataset']['problems']
+          print('healthy:', report['healthy'])
+          for problem in problems:
+              print('PROBLEM:', problem)
+          print('blend MAE:', weather['mae']['blend'])
+          for key in ('date', 'sites', 'answered', 'truth_unavailable', 'blend_dropped',
+                      'blend_temperature_error_c_by_site'):
+              if key in weather:
+                  print(key, json.dumps(weather[key], sort_keys=True))
+          raise SystemExit(0 if report['healthy'] is True and not problems else 1)
+          PY
 
       - name: Gated promote (ships only if the candidate clears physics + metrics)
         id: gate

@@ -100,12 +100,15 @@ def skill_report(date_str):
     errs = {name: {k: [] for k in _KEYS} for name in (*fetch, "blend")}
     answered = defaultdict(int)
     n_sites = 0
-    for _, get_truth in sites:
+    unavailable, dropped, temperature_errors = {}, {}, {}
+    for site, get_truth in sites:
         try:
             truth, lat, lon = get_truth()
-        except Exception:
+        except Exception as exc:
+            unavailable[site] = type(exc).__name__
             continue
         if not truth:
+            unavailable[site] = "insufficient observations"
             continue
         n_sites += 1
         srcs = {}
@@ -118,6 +121,10 @@ def skill_report(date_str):
             blend, _ = mi._blend_weather(srcs) if srcs else (None, None)
         except mi.CrossSourceMismatch:
             blend = None
+        if blend:
+            temperature_errors[site] = round(blend["temperature_celsius"] - truth["temperature_celsius"], 4)
+        else:
+            dropped[site] = "source mismatch" if srcs else "no sources"
         for name, v in (*srcs.items(), ("blend", blend)):
             if v:
                 for k in truth:
@@ -145,6 +152,8 @@ def skill_report(date_str):
     if n_sites < 10:
         problems.append(f"only {n_sites} stations had usable truth")
     return {"date": date_str, "sites": n_sites, "mae": mae, "answered": dict(answered),
+            "truth_unavailable": unavailable, "blend_dropped": dropped,
+            "blend_temperature_error_c_by_site": temperature_errors,
             "suggested_weights": suggested, "baseline": BASELINE, "problems": problems, "healthy": not problems}
 
 
