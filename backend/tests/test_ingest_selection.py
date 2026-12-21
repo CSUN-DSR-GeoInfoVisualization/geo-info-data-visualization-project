@@ -55,3 +55,48 @@ def test_dataset_gate_flags_unpaired_recent_fires(tmp_path):
     p.write_text("\n".join(lines) + "\n")
     r = dataset_report(str(p))
     assert r["recent_fires"] == 5 and r["unpaired_fires"] == 4 and r["problems"]
+
+
+def test_weather_report_accounts_for_every_station(monkeypatch):
+    from ml import weather_skill as ws
+
+    monkeypatch.setattr(ws, "ASOS", {"GOOD": (1, 0), "EMPTY": (2, 0), "OFF": (3, 0), "BAD": (4, 0)})
+    monkeypatch.setattr(ws, "USCRN", ["timeout"])
+    truth = {"temperature_celsius": 20, "humidity": 40, "wind_speed": 3}
+    monkeypatch.setattr(ws, "asos_truth", lambda sid, d: None if sid == "EMPTY" else truth)
+
+    def timeout(site, date):
+        raise TimeoutError("private request details")
+
+    monkeypatch.setattr(ws, "uscrn_truth", timeout)
+    monkeypatch.setattr(mi, "_weather_for_date", lambda *args: None)
+    monkeypatch.setattr(mi, "_rtma_weather_for_date",
+                        lambda lat, *_: None if lat == 3 else dict(truth, temperature_celsius=19))
+    monkeypatch.setattr(mi, "_power_weather_for_date",
+                        lambda lat, *_: dict(truth, wind_speed=12) if lat == 4 else None)
+
+    report = ws.skill_report("2026-12-14")
+    assert report["sites"] == 3
+    assert report["truth_unavailable"] == {"asos:EMPTY": "insufficient observations", "uscrn:timeout": "TimeoutError"}
+    assert report["blend_dropped"] == {"asos:OFF": "no sources", "asos:BAD": "source mismatch"}
+    assert report["blend_temperature_error_c_by_site"] == {"asos:GOOD": -1}
+    assert report["mae"]["blend"]["temperature_celsius"] == 1
+
+
+def test_weather_temperature_cutoff_with_four_missing_stations(monkeypatch):
+    from ml import weather_skill as ws
+
+    truth = {"temperature_celsius": 20, "humidity": 40, "wind_speed": 3}
+    monkeypatch.setattr(ws, "asos_truth", lambda *_: truth)
+    monkeypatch.setattr(ws, "uscrn_truth",
+                        lambda site, _: (truth if site in ws.USCRN[:3] else None, 35, -119))
+    monkeypatch.setattr(mi, "_power_weather_for_date", lambda *_: dict(truth, temperature_celsius=22))
+    monkeypatch.setattr(mi, "_weather_for_date",
+                        lambda *_: {"air_temp_encoded": (21 + 273.15) / .02, "humidity": 40, "wind": 3})
+    for error, healthy in [(0.884, True), (0.885, True), (0.886, False), (0.921, False)]:
+        monkeypatch.setattr(mi, "_rtma_weather_for_date", lambda *_: dict(truth, temperature_celsius=20 + error))
+        report = ws.skill_report("2026-12-14")
+        assert report["sites"] == len(report["blend_temperature_error_c_by_site"]) == 18
+        assert len(report["truth_unavailable"]) == 4 and report["blend_dropped"] == {}
+        assert report["mae"]["blend"]["temperature_celsius"] == error
+        assert report["healthy"] is healthy
