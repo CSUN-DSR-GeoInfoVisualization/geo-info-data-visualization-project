@@ -13,8 +13,8 @@ def test_concurrent_tiles_in_one_cell_fetch_once(app, monkeypatch):
     def slow_power(lat, lon):
         calls.append((lat, lon))
         time.sleep(0.2)
-        return 123.0
-    monkeypatch.setattr(K, "get_kbdi", slow_power)
+        return 123.0, "nasa_power"
+    monkeypatch.setattr(K, "get_kbdi_with_source", slow_power)
     out = []
 
     def worker(lat, lon):
@@ -26,3 +26,21 @@ def test_concurrent_tiles_in_one_cell_fetch_once(app, monkeypatch):
     [t.join() for t in ts]
     assert out == [123.0] * 6
     assert len(calls) == 1
+
+
+def test_rate_limit_waits_only_between_attempts(monkeypatch):
+    import pytest
+    from types import SimpleNamespace
+
+    calls, waits = [], []
+
+    def limited(*args, **kwargs):
+        calls.append(kwargs["params"])
+        return SimpleNamespace(status_code=429)
+
+    monkeypatch.setattr(K.requests, "get", limited)
+    monkeypatch.setattr(K.time, "sleep", waits.append)
+    with pytest.raises(RuntimeError, match="429 rate limited"):
+        K._fetch_30day_weather(37.25, -122.5)
+    assert len(calls) == 3 and calls[0] == calls[1] == calls[2]
+    assert waits == [5, 10]

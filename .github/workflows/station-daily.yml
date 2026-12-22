@@ -62,17 +62,26 @@ jobs:
            for st in $states; do
             if [ "$st" = ca ]; then f="stations_$d"; n="$nets"; else S=$(echo $st | tr a-z A-Z); f="stations_${st}_$d"; n="${S}_ASOS,${S}_RWIS,${S}_DCP,${S}_COOP"; fi
             (cd backend && PYTHONPATH=. python -W ignore -m ml.station_daily --date "$d" ${n:+--networks "$n"} --out "../$f.csv") || { echo "::error::station fetch failed for $st $d"; fail=1; continue; }
+            if [ "$(wc -l < "$f.csv")" -le 1 ]; then
+              echo "::error::no station rows for $st $d, preserving any existing archive"
+              fail=1
+              continue
+            fi
             gzip -f "$f.csv"
             tag="stations-${d:0:7}"
             gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --prerelease --title "Station truth ${d:0:7}" \
               --notes "Daily California station observations (IEM ASOS, RWIS, HADS, COOP; USFS FEMS RAWS) in FireScope's daily definitions (D13b)."
             # never lose data: merge with any existing file for the day, keeping for each network the
             # version with more stations (a re-fetch after FEMS's 14-day window must not drop RAWS)
-            if gh release download "$tag" -p "$f.csv.gz" -O old.csv.gz --clobber 2>/dev/null; then
+            # Distinguish a missing asset from a failed download before replacing the archive.
+            existing=$(gh release view "$tag" --json assets -q '.assets[].name')
+            if grep -Fxq "$f.csv.gz" <<< "$existing"; then
+              gh release download "$tag" -p "$f.csv.gz" -O old.csv.gz --clobber
               python3 - "$f" <<'PY'
           import sys, pandas as pd
           f = sys.argv[1]
-          new, old = pd.read_csv(f"{f}.csv.gz"), pd.read_csv("old.csv.gz")
+          new = pd.read_csv(f"{f}.csv.gz", dtype=str, keep_default_na=False)
+          old = pd.read_csv("old.csv.gz", dtype=str, keep_default_na=False)
           keep = []
           for net in sorted(set(new.network) | set(old.network)):
               a, b = new[new.network == net], old[old.network == net]

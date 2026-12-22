@@ -129,7 +129,8 @@ def _fetch_30day_weather(lat: float, lon: float) -> list[tuple[float, float]]:
             resp = requests.get(_POWER_DAILY_URL, params=params, timeout=20)
             if resp.status_code == 429:
                 last_err = RuntimeError("429 rate limited")
-                time.sleep(5 * (attempt + 1))
+                if attempt < 2:
+                    time.sleep(5 * (attempt + 1))
                 continue
             resp.raise_for_status()
             payload = resp.json() or {}
@@ -170,20 +171,22 @@ def _fetch_30day_weather(lat: float, lon: float) -> list[tuple[float, float]]:
 # ---------------------------------------------------------------------------
 
 def get_kbdi(lat: float, lon: float) -> float:
-    """
-    Return the current Keetch-Byram Drought Index (0-800) for the given
-    coordinates. Raises on network/data failure -- caller is expected to
-    fall back to a sample-location value, matching the pattern used by
-    get_weather / get_elevation / get_evi.
-    """
+    """Current Keetch-Byram Drought Index (0-800)."""
+    return get_kbdi_with_source(lat, lon)[0]
+
+
+def get_kbdi_with_source(lat: float, lon: float) -> tuple[float, str]:
+    """Return the index and the provider of its 30-day weather window."""
     try:
-        series = _fetch_30day_weather(lat, lon)                  # NASA POWER
+        series = _fetch_30day_weather(lat, lon)
+        source = "nasa_power"
     except Exception as e:
         # Same backup as get_kbdi_at; a measured value beats IDW from sample points.
         logger.warning("POWER 30-day fetch failed @ %.3f,%.3f, using Open-Meteo archive: %s", lat, lon, e)
         series = _spinup_open_meteo(lat, lon, datetime.utcnow().strftime("%Y-%m-%d"))
-    r      = _r_for(lat, lon)
-    return float(kbdi_final(series, r_annual_in=r, initial_kbdi=100.0))
+        source = "open_meteo"
+    r = _r_for(lat, lon)
+    return float(kbdi_final(series, r_annual_in=r, initial_kbdi=100.0)), source
 
 
 def get_kbdi_at(lat: float, lon: float, date_str: str) -> float:

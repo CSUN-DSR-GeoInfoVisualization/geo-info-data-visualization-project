@@ -58,9 +58,9 @@ def _get_kbdi_cell(lat, lon, tlat, tlon) -> float:
     db.session.commit()  # release the pool connection before the slow network call
 
     # Live fetch (slow — that's why we cache), at the cell centre so the cell has one value
-    from data.live_kbdi import get_kbdi as _live_get_kbdi
+    from data.live_kbdi import get_kbdi_with_source
     try:
-        value = float(_live_get_kbdi(float(tlat), float(tlon)))
+        value, source = get_kbdi_with_source(float(tlat), float(tlon))
     except Exception as e:
         if stale and stale[1] > cutoff - _dt.timedelta(hours=_STALE_OK_HOURS - _TTL_HOURS):
             logger.warning("KBDI live fetch failed at %s,%s (%s); using cached value from %s", lat, lon, e, stale[1])
@@ -69,7 +69,7 @@ def _get_kbdi_cell(lat, lon, tlat, tlon) -> float:
 
     try:
         from models import merge_commit
-        merge_commit(FeatureCacheKbdi(tile_lat=tlat, tile_lon=tlon, kbdi=value, source="nasa_power"))
+        merge_commit(FeatureCacheKbdi(tile_lat=tlat, tile_lon=tlon, kbdi=value, source=source))
     except Exception as e:
         logger.warning("KBDI cache write failed at %s,%s: %s", lat, lon, e)
         db.session.rollback()
