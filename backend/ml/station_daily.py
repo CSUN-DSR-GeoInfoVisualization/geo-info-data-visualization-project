@@ -170,7 +170,9 @@ def fems_raws(day, batch=50):
         text = _get(FEMS, {"dataset": "observation", "dataIncrement": "hourly", "stationtypes": "RAWS(SATNFDRS)",
                            "stationIds": ",".join(ids[i:i + batch]), "startDate": start, "endDate": end,
                            "dataFormat": "csv"})
-        rows += [r for r in csv.DictReader(io.StringIO(text)) if r.get("StationId")]
+        # FEMS includes both endpoints. Count midnight only in the Pacific day it starts.
+        rows += [r for r in csv.DictReader(io.StringIO(text))
+                 if r.get("StationId") and start <= r["DateTime"] < end]
         time.sleep(2)
     out = raws_daily(rows, day)
     elev = {s["station_id"]: _f(s["elevation"]) for s in stations}
