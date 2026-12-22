@@ -33,6 +33,12 @@ jobs:
       - name: Install deps
         run: pip install -r backend/requirements.txt pandas
 
+      - name: Check published v4 grid coverage and freshness
+        continue-on-error: true
+        run: |
+          curl -fsS --max-time 30 https://firescope-api.onrender.com/api/research/admin/v35-status |
+            python3 scripts/check_v4_grid.py
+
       - name: Data-health digest (Layer 2 — outliers + drift + row sample)
         env:
           TOKEN: ${{ secrets.INTERNAL_CRON_TOKEN }}
@@ -43,7 +49,7 @@ jobs:
             "https://firescope-api.onrender.com/api/internal/ml/data-health?digest=1" || true
 
       # Check the serving model even when training data will block the candidate.
-      - name: Backtest the live model on recent real fires (#5)
+      - name: Backtest the legacy point model on recent real fires (#5)
         env:
           TOKEN: ${{ secrets.INTERNAL_CRON_TOKEN }}
         run: |
@@ -51,7 +57,7 @@ jobs:
           curl -s -X POST --max-time 120 -H "X-Internal-Token: $TOKEN" \
             "https://firescope-api.onrender.com/api/internal/ml/backtest?days=3" || true
 
-      - name: Model staleness — is the gate actually shipping anything? (#7)
+      - name: Legacy point model staleness — is the gate actually shipping anything? (#7)
         env:
           TOKEN: ${{ secrets.INTERNAL_CRON_TOKEN }}
         run: |

@@ -108,3 +108,18 @@ jobs:
           gh release upload "$tag" "$name" --clobber
           echo "archived $name ($(($(wc -l < tiles.csv)-1)) tiles) to $tag"
 
+      # Run after archiving, including on backstop builds. Keep the exported CSV outside checkout.
+      - uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          path: monitor
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            scripts/check_v4_grid.py
+            backend/ml/models/v4_shadow.json
+      - name: Compare published v4 scores with the archived grid
+        continue-on-error: true
+        run: |
+          curl -fsS --max-time 30 "$API_BASE/admin/v35-status" |
+            python3 monitor/scripts/check_v4_grid.py tiles.csv

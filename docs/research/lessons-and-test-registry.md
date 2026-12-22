@@ -1617,3 +1617,56 @@ NV 11-23 and 11-30, OR 11-22 and 11-23 PASS (CA +56 rows, NV +4 rows to live_row
 OR 11-30 (Aqua NDVI -0.5 to -0.67 on 4 rows, Terra near normal, so not confirmed) and CA 11-17, the first test run, whose
 power-line inputs are 100 % blank. Its 40 rows were appended under the 12-01 gate and are still in live_rows_2026.csv
 (not removed; flagged for whoever reads live_rows). Known limit unchanged: a slow 10 % drift is caught by no rule.
+
+### D.reg34 — regional and seasonal diagnostic, registered 2026-12-21 before scoring
+
+Use only the saved dev.34 out-of-fold search predictions, excluding block 402 and 2026. No fit or selection.
+Compare against all seven raw references on identical finite rows per pair, with the existing search design
+weights. Report weighted AUROC and average precision by six gates.region_of regions, four meteorological
+seasons and the top decile of finite gust_event across search rows. Show missingness, sample counts and
+positive counts. Withhold comparisons below 200 matched rows or either class absent. Estimate descriptive
+90% intervals for AUROC differences by resampling calendar dates together within each comparison (300 draws,
+seed 34). These exploratory slices overlap. No multiplicity adjustment or change to the official pass rule.
+
+**D.reg34 results (2026-12-21).** The first inventory found five populated regions. The revised output includes
+the sixth as empty. The 38,142 development search rows reproduce AUROC 0.85307. All 70 available paired AUROC
+point differences favor FireScope. 69 date-bootstrap intervals exclude zero. North-low vs Hot-Dry-Windy is
+uncertain (0.741 vs 0.705, difference interval −0.019 to +0.109). Average precision is higher in 67/70.
+It trails Burning Index in north-high and south-mid and Fosberg in south-mid. South-high was held out and
+has no estimate. The upper gust decile starts at 13.807 m/s among observed rows, with 13,004 missing gusts.
+These are retrospective diagnostics, not independent wins.
+
+### D.west34 — frozen geographic transfer diagnostic registered 2026-12-21 before scoring
+
+Apply the frozen CA dev.34 artifact to pre-2026 West development inputs with state-specific thunder and corrected
+station gusts. Exclude exact CA development place-day matches (coordinates rounded to four decimals).
+Split by existing West state_of convention. Use the same paired AUROC and average precision protocol as D.reg34
+including CA design weights as a common convention, not a local prevalence estimate. No retraining, calibration,
+production use or official pass claim. Report each reference's missing rows. The pilot excludes some terrain,
+uses FPA controls and lacks equivalent tree mortality coverage. It cannot validate statewide deployment.
+
+**D.west34 results (2026-12-21).** All three source shards finished (27,254 data rows). The corrected per-state
+gust table changed 20 station values on 27,224 merged rows, affecting 11 final gust inputs. No exact place-day
+overlap with CA development rows. The frozen artifact scored 15,970 Oregon and 10,983 Nevada pilot rows through
+2024. Higher AUROC in 14/14 comparisons, all 90% date-bootstrap difference intervals above zero. Average
+precision higher in 13/14, trailing Fosberg in Oregon (0.003006 vs 0.004158). For the four complete references,
+FireScope AUROC was 0.797 Oregon and 0.753 Nevada. ERC and BI each lacked 12,139 Oregon and 7,924 Nevada
+rows. Red Flag lacked 3,681 and 2,843 respectively. These are historical ranking diagnostics on a selected
+sample. They do not establish probability calibration, forecast-time reliability or statewide performance.
+
+### D.reg34a — first-ranked errors, registered 2026-12-22 before scoring
+
+On the four D.reg34 and D.west34 slices where FireScope had lower average precision, reproduce the
+original weighted estimates. Compare the top ten rows, then remove each of the union of both top tens'
+calendar dates in turn from both systems. Report sign reversals and dates with the largest change.
+Also compare precision at the existing weighted 1% threshold. Break top-ten diagnostic ties in stable
+input order. This is a sensitivity check selected after seeing the results, with no model changes.
+
+**D.reg34a result (2026-12-22).** All four average precision deficits reproduced. Removing one date
+reversed the northern high-elevation Burning Index comparison in 2/9 trials (largest change Sep 9, 2020)
+and Oregon Fosberg in 1/10 (Sep 8, 2020). Neither southern mid-elevation deficit reversed (0/16 against BI,
+0/13 against Fosberg). Of the first ten southern rows FireScope ranked three large starts, three smaller
+fires and four controls, versus six large starts for BI and eight for Fosberg. On the broader weighted top
+1%, FireScope precision was higher in all four comparisons. Southern mid-elevation precision at that budget
+was 0.000802 vs 0.000166 for BI and 0.000247 for Fosberg. The weakness is concentrated at the head of the
+ranking. This exploratory result does not justify a threshold change or identify a causal feature.
