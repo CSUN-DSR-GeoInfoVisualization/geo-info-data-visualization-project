@@ -1070,21 +1070,9 @@ def prewarm_tiles():
     start = _time.time()
     app_obj = current_app._get_current_object()
 
-    # 0.1° grid before the land mask.
-    lat_start, lat_end, lat_step = 32.5, 42.0, 0.1
-    lon_start, lon_end, lon_step = -124.0, -114.0, 0.1
-    points = []
-    lat = lat_start
-    while lat <= lat_end:
-        lon = lon_start
-        while lon <= lon_end:
-            points.append((round(lat, 2), round(lon, 2)))
-            lon += lon_step
-        lat += lat_step
-    # Only tiles on California land: the bbox is ~60% ocean/NV/AZ/Mexico, where EVI
-    # never exists, so those tiles were re-fetched (and failed) on every run.
-    from ml.geo_checks import on_ca_land
-    points = [p for p in points if on_ca_land(*p)]
+    # Use the same land mask and inclusive northern edge as the served grid.
+    from ml.live_features import land_tiles
+    points = land_tiles()
 
     wrote = 0
     failed = 0
