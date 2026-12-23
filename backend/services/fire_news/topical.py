@@ -247,7 +247,8 @@ COOLDOWN_S = 6 * 3600
 
 def _run(src):
     key, fn = src
-    if time.time() < _cooldown.get(key, 0):  # rate-limited earlier: serve its last good items, don't ask again yet
+    provider = key.split(":", 1)[0] if key.startswith(("openalex:", "crossref:")) else key
+    if time.time() < _cooldown.get(provider, 0):  # rate-limited earlier: serve its last good items, don't ask again yet
         return _last_good.get(key, []), key
     for attempt in (1, 2):
         try:
@@ -256,13 +257,13 @@ def _run(src):
             return items, None
         except Exception as e:
             code = getattr(getattr(e, "response", None), "status_code", None)
-            if attempt == 1 and code in (429, 500, 502, 503, 504):  # rate limit / gateway blip: one retry
+            if attempt == 1 and code in (500, 502, 503, 504):  # retry transient gateway failures once
                 time.sleep(3)
                 continue
             # the status code says whether it is a rate limit (429), a block (403) or an outage (5xx): 2026-12-01
             # OpenAlex failed from the server only and the log could not tell which
             if code == 429:
-                _cooldown[key] = time.time() + COOLDOWN_S
+                _cooldown[provider] = time.time() + COOLDOWN_S
             logger.warning("topical news source %s failed: %s%s (serving its last good items%s)", key, type(e).__name__,
                            f" {code}" if code else "", "; paused 6 h" if code == 429 else "")
             return _last_good.get(key, []), key

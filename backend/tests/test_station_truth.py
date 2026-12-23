@@ -19,3 +19,47 @@ def test_daily_means_spike_and_flatline():
 def test_daily_needs_enough_readings():
     d = daily(_rows("2020-07-01", [60.0 + h for h in range(10)]))["2020-07-01"]
     assert d["temperature_celsius"] == "" and d["n_temp"] == 10
+
+
+def test_iem_stop_mid_refresh_switches_once_without_overwriting(tmp_path, monkeypatch):
+    import csv
+    import datetime as dt
+    import sys
+    from ml import ghcnh, iem_gate, station_truth as truth
+
+    year = str(dt.date.today().year)
+    day = (dt.date.today() - dt.timedelta(days=2)).isoformat()
+    out = tmp_path / "weather.csv"
+    with out.open("w") as f:
+        writer = csv.DictWriter(f, truth.COLS)
+        writer.writeheader()
+        writer.writerow(dict(station="B", date=day, n_temp=19))
+    stations = [dict(station=k, lat=35, lon=-120, elevation=1, county="", wfo="", begin=year, end=year)
+                for k in "ABC"]
+    calls = []
+
+    def fetch(sid, *args):
+        calls.append(sid)
+        if sid == "B":
+            raise SystemExit("IEM gate: IEM answered 429")
+        return _rows(day, [60] * 24)
+
+    monkeypatch.setattr(sys, "argv", ["truth", "--refresh", "--start", year, "--out", str(out)])
+    monkeypatch.setattr(truth, "stations", lambda: stations)
+    monkeypatch.setattr(truth, "fetch_year", fetch)
+    monkeypatch.setattr(iem_gate, "stopped", lambda: ("until", "429") if "B" in calls else None)
+    monkeypatch.setattr(ghcnh, "rows", lambda sid, *_: _rows(day, [55] * 24) + _rows("2000-01-02", [55] * 12))
+    truth.main()
+    assert calls == ["A", "B"]
+    with out.open() as f:
+        assert [(r["station"], r["n_temp"]) for r in csv.DictReader(f)] == [("B", "19"), ("A", "24"), ("C", "24")]
+
+
+def test_unrelated_exit_and_historical_fetch_still_stop(monkeypatch):
+    import pytest
+    from ml import iem_gate, station_truth as truth
+
+    monkeypatch.setattr(iem_gate, "stopped", lambda: ("until", "429"))
+    for message, refresh in [("other exit", True), ("IEM gate: stopped", False)]:
+        with pytest.raises(SystemExit, match=message):
+            truth._refresh_stop(SystemExit(message), refresh)
