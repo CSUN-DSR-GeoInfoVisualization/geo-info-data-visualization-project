@@ -11,14 +11,20 @@ TOKEN = "test-token"
 def test_prewarm_finishes_all_tiles_with_bounded_concurrency(client, monkeypatch):
     monkeypatch.setenv("INTERNAL_CRON_TOKEN", TOKEN)
     lock, live, peak = threading.Lock(), [0], [0]
+    evi_live, evi_peak = [0], [0]
 
     def slow_feature(lat, lon, key):
         with lock:
             live[0] += 1
+            if key == "evi":
+                evi_live[0] += 1
+                evi_peak[0] = max(evi_peak[0], evi_live[0])
             peak[0] = max(peak[0], live[0])
         time.sleep(0.0005)
         with lock:
             live[0] -= 1
+            if key == "evi":
+                evi_live[0] -= 1
         return 1.0
     monkeypatch.setattr(R, "get_feature", slow_feature)
     r = client.post("/api/research/admin/prewarm-tiles", headers={"X-Internal-Token": TOKEN})
@@ -26,3 +32,4 @@ def test_prewarm_finishes_all_tiles_with_bounded_concurrency(client, monkeypatch
     assert r.status_code == 200 and d["total"] > 3000
     assert d["wrote"] == d["total"] and d["failed"] == 0
     assert peak[0] <= 4
+    assert evi_peak[0] == 1

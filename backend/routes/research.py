@@ -1061,13 +1061,7 @@ def v35_status():
 def prewarm_tiles():
     """Backfill feature_cache_elevation/_evi/_kbdi for a coarse CA grid.
 
-    Called by .github/workflows/daily-prewarm.yml. Keeps the per-tile caches
-    populated so cold zone-risk computes never hit live USGS/GEE/NASA-POWER.
-
-    Grid was originally 0.05° (~4000 tiles) but that consistently exceeded
-    gunicorn's 90s worker timeout. Now 0.1° (~1000 tiles) which fits under
-    75s with 24 parallel workers. The cron can simply call this repeatedly
-    to progressively warm more tiles — each call only fetches misses.
+    Scheduled in-process by services.job_timers. Each call fetches only cache misses.
     """
     import hmac, os
     if not hmac.compare_digest(request.headers.get('X-Internal-Token', ''), os.getenv('INTERNAL_CRON_TOKEN') or '\0'):
@@ -1076,7 +1070,7 @@ def prewarm_tiles():
     start = _time.time()
     app_obj = current_app._get_current_object()
 
-    # 0.1° grid (~1000 tiles) — fits under gunicorn 90s with 24 workers.
+    # 0.1° grid before the land mask.
     lat_start, lat_end, lat_step = 32.5, 42.0, 0.1
     lon_start, lon_end, lon_step = -124.0, -114.0, 0.1
     points = []
@@ -1094,24 +1088,26 @@ def prewarm_tiles():
 
     wrote = 0
     failed = 0
-    # 2026-12-16: runs in-process from services/job_timers (no request timeout), so it gets minutes, not the old 70 s
-    # that stopped it at ~318 of 4,122 tiles; 4 workers, not 24: Earth Engine's restricted mode rejected the bursts.
-    # shortcut: a manual HTTP call (daily-prewarm.yml) can now outlive Render's proxy; use the timer, not the workflow
-    feat_executor = ThreadPoolExecutor(max_workers=4)
+    # ~700 cold POWER cells at 4 s per request need ~47 min before retries
+    # and other providers. Keep the four-worker Earth Engine limit.
+    from data.live_kbdi import prewarm_initializer
+    evi_slot = threading.Lock()  # serialize background Earth Engine reads in restricted mode
+    feat_executor = ThreadPoolExecutor(max_workers=4, initializer=prewarm_initializer())
     try:
         def _warm(args):
             lat_, lon_ = args
             with app_obj.app_context():
                 try:
                     get_feature(lat_, lon_, "elevation")
-                    get_feature(lat_, lon_, "evi")
+                    with evi_slot:
+                        get_feature(lat_, lon_, "evi")
                     get_feature(lat_, lon_, "kbdi")
                     return True
                 except Exception:
                     return False
         futures = [feat_executor.submit(_warm, p) for p in points]
         try:
-            for fut in as_completed(futures, timeout=1500):
+            for fut in as_completed(futures, timeout=90 * 60):
                 try:
                     if fut.result():
                         wrote += 1

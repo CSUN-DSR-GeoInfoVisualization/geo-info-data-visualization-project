@@ -368,3 +368,24 @@ def _fresh_news_cache():
     N._NEWS_MEM.update(t=0.0, merged=None)
     yield
     N._NEWS_MEM.update(t=0.0, merged=None)
+
+
+@pytest.mark.parametrize("codes", [(502, 200), (503, 503), (429,)])
+def test_nws_news_retries_gateway_once(monkeypatch, codes):
+    import requests
+
+    calls = []
+    waits = []
+
+    def get(*args, **kwargs):
+        response = requests.Response()
+        response.status_code = codes[len(calls)]
+        response._content = b"<feed/>"
+        calls.append(response.status_code)
+        return response
+
+    monkeypatch.setattr(agg_mod.requests, "get", get)
+    monkeypatch.setattr(agg_mod.time, "sleep", waits.append)
+    assert agg_mod._fetch_nws_atom() == []
+    assert tuple(calls) == codes
+    assert waits == [1] * (len(codes) - 1)

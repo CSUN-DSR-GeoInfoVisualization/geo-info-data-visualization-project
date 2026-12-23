@@ -212,7 +212,11 @@ def test_a_429_source_is_paused_not_hammered(monkeypatch):
         calls["n"] += 1
         e = requests.HTTPError("429"); e.response = R429(); raise e
     monkeypatch.setattr(topical.time, "sleep", lambda s: None)
-    topical._cooldown.clear()
-    topical._run(("openalex:x", fn)); n = calls["n"]
+    monkeypatch.setattr(topical, "_cooldown", {})
+    monkeypatch.setattr(topical, "_last_good", {"openalex:y": ["saved"]})
     topical._run(("openalex:x", fn))
-    assert n == 2 and calls["n"] == 2  # one retry the first time, then paused
+    assert topical._run(("openalex:y", fn)) == (["saved"], "openalex:y")
+    assert calls["n"] == 1
+    assert topical._run(("crossref:y", lambda: ["new"])) == (["new"], None)
+    topical._cooldown["openalex"] = 0
+    assert topical._run(("openalex:y", lambda: ["fresh"])) == (["fresh"], None)

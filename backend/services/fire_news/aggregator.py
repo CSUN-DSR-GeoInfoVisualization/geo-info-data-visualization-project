@@ -354,11 +354,15 @@ def active_nws_links() -> set[str] | None:
 def _fetch_nws_atom() -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     try:
-        r = requests.get(
-            NWS_CA_ALERTS_ATOM,
-            timeout=_REQUEST_TIMEOUT,
-            headers={"User-Agent": "(FireScopeNews/1.0, contact@localhost)"},
-        )
+        for attempt in range(2):
+            r = requests.get(
+                NWS_CA_ALERTS_ATOM,
+                timeout=_REQUEST_TIMEOUT,
+                headers={"User-Agent": "(FireScopeNews/1.0, contact@localhost)"},
+            )
+            if attempt or r.status_code not in (502, 503, 504):
+                break
+            time.sleep(1)
         r.raise_for_status()
         parsed = feedparser.parse(r.content)
     except Exception as e:

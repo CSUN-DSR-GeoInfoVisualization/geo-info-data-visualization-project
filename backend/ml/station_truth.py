@@ -132,6 +132,15 @@ def fetch_year(sid, year, since=None):
             time.sleep(30 * (attempt + 1))
 
 
+def _refresh_stop(exc, refresh):
+    """Only a confirmed IEM stop can switch a daily refresh to NOAA."""
+    from ml import iem_gate
+    stopped = iem_gate.stopped() if refresh and str(exc).startswith("IEM gate:") else None
+    if not stopped:
+        raise exc
+    return stopped
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", type=int, default=2001)
@@ -156,25 +165,37 @@ def main():
         w.writeheader()
     from ml import iem_gate
     noaa = a.refresh and iem_gate.stopped()  # IEM stopped (2026-12-06): NOAA GHCN-hourly, the same METARs, ~4 days behind
+    if not noaa:
+        try:
+            sts = stations()
+        except SystemExit as exc:
+            noaa = _refresh_stop(exc, a.refresh)
     if noaa:
         print(f"IEM stopped ({noaa[1]}); refreshing from NOAA GHCN-hourly, complete days only", flush=True)
         with open(a.out, newline="") as g:  # the station list we already hold (the IEM network list is IEM too)
             known = {r["station"]: r for r in csv.DictReader(g)}
+        if not known:
+            raise SystemExit("No stored stations available for NOAA fallback")
         sts = [{**{k: r[k] for k in ("station", "lat", "lon", "elevation", "county", "wfo")}, "begin": this_year, "end": this_year}
                for r in known.values()]
-    for s in (sts if noaa else stations()):
+    for s in sts:
         for year in range(max(a.start, int(s["begin"])), min(a.end, int(s["end"])) + 1):
             fresh = a.refresh and str(year) == this_year
-            if (s["station"], str(year)) in done and not fresh:
+            if not fresh and (noaa or (s["station"], str(year)) in done):
                 continue
             try:
                 since = dt.date.today() - dt.timedelta(days=14) if fresh else None
+                if not noaa:
+                    try:
+                        days = daily(fetch_year(s["station"], year, since))
+                    except SystemExit as exc:
+                        # A block may start mid-refresh. Never retry the blocked host.
+                        noaa = _refresh_stop(exc, fresh)
+                        print(f"{exc}. Switching to NOAA for complete days only", flush=True)
                 if noaa:
                     from ml import ghcnh
                     hourly = ghcnh.rows(s["station"], year, since)
                     days = {d: r for d, r in daily(hourly).items() if d in ghcnh.complete_days(hourly)}
-                else:
-                    days = daily(fetch_year(s["station"], year, since))
             except Exception as e:
                 print(f"{s['station']} {year} failed: {e}", file=sys.stderr, flush=True)
                 continue

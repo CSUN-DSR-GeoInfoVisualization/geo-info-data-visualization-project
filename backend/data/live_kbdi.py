@@ -100,6 +100,28 @@ def _r_for(lat: float, lon: float) -> float:
 # 30-day weather window
 # ---------------------------------------------------------------------------
 
+_worker = threading.local()
+
+
+def prewarm_initializer():
+    """One POWER schedule shared only by workers in this background pool."""
+    lock = threading.Lock()
+    next_start = 0.0
+
+    def pace():
+        nonlocal next_start
+        with lock:
+            delay = next_start - time.monotonic()
+            if delay > 0:
+                time.sleep(delay)
+            next_start = time.monotonic() + 4.0
+
+    def initialize():
+        _worker.pace = pace
+
+    return initialize
+
+
 def _fetch_30day_weather(lat: float, lon: float) -> list[tuple[float, float]]:
     """
     Fetch the past _KBDI_SPINUP_DAYS days of daily max temperature and
@@ -126,6 +148,8 @@ def _fetch_30day_weather(lat: float, lon: float) -> list[tuple[float, float]]:
     last_err: Exception | None = None
     for attempt in range(3):
         try:
+            if pace := getattr(_worker, "pace", None):
+                pace()
             resp = requests.get(_POWER_DAILY_URL, params=params, timeout=20)
             if resp.status_code == 429:
                 last_err = RuntimeError("429 rate limited")
