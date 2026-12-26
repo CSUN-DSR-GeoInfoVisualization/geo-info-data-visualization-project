@@ -100,7 +100,7 @@ def get_evi(lat: float, lon: float) -> float:
     return float(best_value) * 0.0001
 
 
-def get_evi_at_ornl(lat: float, lon: float, date_str: str) -> float:
+def get_evi_at_ornl(lat: float, lon: float, date_str: str, *, quick=False) -> float:
     """Newest MOD13Q1 EVI composite at or before `date_str`, from ORNL DAAC.
 
     Backup for data.live_evi_gee.get_evi_at (Earth Engine): same product, same
@@ -112,17 +112,32 @@ def get_evi_at_ornl(lat: float, lon: float, date_str: str) -> float:
         "startDate": _modis_date(target - timedelta(days=32)), "endDate": _modis_date(target),
         "kmAboveBelow": 0, "kmLeftRight": 0,
     }
-    for attempt in range(3):
+    attempts = 2 if quick else 3
+    for attempt in range(attempts):
         try:
-            response = requests.get(_ORNL_DAAC_URL, params=params, timeout=20)
+            response = requests.get(_ORNL_DAAC_URL, params=params, timeout=2 if quick else 20)
             response.raise_for_status()
             break
-        except Exception:
-            if attempt == 2:
+        except requests.RequestException as exc:
+            status = getattr(exc.response, "status_code", None)
+            if attempt == attempts - 1 or (status is not None and status not in (500, 502, 503, 504)):
                 raise
-            time.sleep(2 * (attempt + 1))
-    valid = [(e["calendar_date"], e["data"][0]) for e in response.json().get("subset", [])
-             if e.get("data") and _EVI_MIN <= e["data"][0] <= _EVI_MAX and e["calendar_date"] <= date_str]
+            time.sleep(0.5 if quick else 2 * (attempt + 1))
+    valid = []
+    for entry in response.json().get("subset", []):
+        values = entry.get("data")
+        day = entry.get("calendar_date")
+        if not values or not isinstance(day, str):
+            continue
+        try:
+            stamp = datetime.strptime(day, "%Y-%m-%d")
+        except ValueError:
+            continue
+        value = values[0]
+        if (isinstance(value, (int, float)) and not isinstance(value, bool)
+                and _EVI_MIN <= value <= _EVI_MAX
+                and target - timedelta(days=32) <= stamp <= target):
+            valid.append((stamp, value))
     if not valid:
         raise ValueError(f"no valid ORNL EVI composite at or before {date_str}")
     return float(max(valid)[1]) * 0.0001

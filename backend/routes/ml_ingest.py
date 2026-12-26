@@ -18,6 +18,8 @@ import time
 import csv
 import random
 import logging
+import threading
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 
 import requests
 from datetime import datetime, timedelta
@@ -474,7 +476,51 @@ def _event_sources(lat, lon, date_str):
     return out
 
 
-def _features_for_historical(lat, lon, date_str, raw=None, elevation=None):
+# A timed-out thread can still be in the provider SDK. Keep at most two
+# outstanding calls per provider per process, even across overlapping requests.
+_EVI_POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="ingest-evi")
+_EVI_SLOTS = {name: threading.BoundedSemaphore(2) for name in ("Earth Engine", "ORNL")}
+_EVI_WAIT = 5.0
+
+
+class VegetationUnavailable(RuntimeError):
+    """Provider categories safe for the ingest alert."""
+
+
+def _ingest_evi(lat, lon, day, deadline):
+    from data.live_evi_gee import get_evi_at
+    from data.live_evi import get_evi_at_ornl
+
+    failures = []
+    for name, fn, kwargs in (("Earth Engine", get_evi_at, {}), ("ORNL", get_evi_at_ornl, {"quick": True})):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            failures.append("class budget exhausted")
+            break
+        slot = _EVI_SLOTS[name]
+        if not slot.acquire(blocking=False):
+            failures.append(f"{name} busy")
+            continue
+        try:
+            task = _EVI_POOL.submit(fn, lat, lon, day, **kwargs)
+        except Exception:
+            slot.release()
+            raise
+        task.add_done_callback(lambda _, lock=slot: lock.release())
+        try:
+            return task.result(timeout=min(_EVI_WAIT, remaining))
+        except (FutureTimeout, requests.Timeout):
+            reason = "timeout"
+        except Exception as exc:
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            reason = f"HTTP {status}" if status else type(exc).__name__
+            if str(exc).startswith(("GEE returned no EVI", "no valid ORNL EVI")):
+                reason = "no valid pixel"
+        failures.append(f"{name} {reason}")
+    raise VegetationUnavailable("Historical EVI unavailable: " + ", ".join(failures))
+
+
+def _features_for_historical(lat, lon, date_str, raw=None, elevation=None, *, deadline=None):
     """EVERY time-varying feature as it was on `date_str` — weather, vegetation
     and drought. Used to build matched control rows a year back, where reusing
     today's EVI or KBDI would pair last year's wind with this year's drought and
@@ -489,8 +535,12 @@ def _features_for_historical(lat, lon, date_str, raw=None, elevation=None):
     from data.live_evi import get_evi_at_ornl
     from data.live_elevation import get_elevation
     from data.live_kbdi import get_kbdi_at
-    from concurrent.futures import ThreadPoolExecutor
     from ml.fire_danger import danger_sources
+    # Check vegetation first so a missing pixel does not consume weather calls.
+    if deadline is not None:
+        evi = _ingest_evi(lat, lon, date_str, deadline)
+        if time.monotonic() >= deadline:
+            raise VegetationUnavailable("Ingest budget exhausted during historical EVI lookup")
     with ThreadPoolExecutor(max_workers=3) as ex:  # event + fire-danger readings in parallel: no added latency
         f_ev = ex.submit(_event_sources, lat, lon, date_str) if raw is not None else None
         f_fd = ex.submit(danger_sources, lat, lon, date_str) if raw is not None else None
@@ -506,11 +556,12 @@ def _features_for_historical(lat, lon, date_str, raw=None, elevation=None):
     wx, notes = _blend_weather(sources)
     if notes:
         logger.warning("weather outlier dropped @ %.3f,%.3f %s: %s", lat, lon, date_str, "; ".join(notes))
-    try:
-        evi = get_evi_at(lat, lon, date_str)                # Earth Engine MOD13Q1
-    except Exception as e:
-        logger.warning("GEE EVI failed @ %.3f,%.3f, using ORNL: %s", lat, lon, e)
-        evi = get_evi_at_ornl(lat, lon, date_str)           # ORNL DAAC, same product
+    if deadline is None:
+        try:
+            evi = get_evi_at(lat, lon, date_str)                # Earth Engine MOD13Q1
+        except Exception as e:
+            logger.warning("GEE EVI failed @ %.3f,%.3f, using ORNL: %s", lat, lon, e)
+            evi = get_evi_at_ornl(lat, lon, date_str)           # ORNL DAAC, same product
     return {
         "evi": float(evi),
         "air_temp_encoded": (wx["temperature_celsius"] + 273.15) / 0.02,
@@ -682,6 +733,7 @@ def ingest():
     dropped = []
     cross_dropped = []
     fetch_failed = []
+    retry_dates = set()
     cross_checked = 0
     single_source = 0
     truncated = False
@@ -703,7 +755,7 @@ def ingest():
                 continue
             try:
                 raw = {}
-                feats, n_sources = _features_for_historical(lat, lon, acq_date, raw=raw)
+                feats, n_sources = _features_for_historical(lat, lon, acq_date, raw=raw, deadline=start + budget)
             except CrossSourceMismatch as e:
                 logger.warning("ingest row cross-source mismatch @ %.3f,%.3f: %s", lat, lon, e)
                 cross_dropped.append({"lat": round(lat, 5), "lon": round(lon, 5), "reason": str(e)})
@@ -711,7 +763,13 @@ def ingest():
             except Exception as e:
                 logger.warning("feature fetch failed @ %.3f,%.3f: %s", lat, lon, e)
                 # Surfaced in the response: these failures were invisible without server logs.
-                fetch_failed.append({"fire": label, "lat": round(lat, 5), "lon": round(lon, 5),
+                if label:
+                    retry_dates.add(acq_date)
+                else:
+                    retry_dates.update(r["acq_date"] for r in rows if r["fire"] == 1 and
+                                       (r["lat"], r["lon"], _prior_year(r["acq_date"])) == (lat, lon, acq_date))
+                fetch_failed.append({"category": str(e) if isinstance(e, VegetationUnavailable) else type(e).__name__,
+                                     "fire": label, "lat": round(lat, 5), "lon": round(lon, 5),
                                      "reason": f"{type(e).__name__}: {e}"[:200]})
                 continue
             row = {
@@ -744,11 +802,11 @@ def ingest():
     # instead of only showing up months later as a class-imbalanced training set.
     # Complete pairs only (as in ml.backfill_matched): a fire whose control failed
     # would otherwise enter training with no matched negative.
-    paired = {(r["lat"], r["lon"]) for r in rows if r["fire"] == 0}
-    rows = [r for r in rows if r["fire"] == 0 or (r["lat"], r["lon"]) in paired]
+    paired = {(r["lat"], r["lon"], r["acq_date"]) for r in rows if r["fire"] == 0}
+    rows = [r for r in rows if r["fire"] == 0 or (r["lat"], r["lon"], _prior_year(r["acq_date"])) in paired]
     n_fire = sum(1 for r in rows if r["fire"] == 1)
     return jsonify({"ok": True, "fires_seen": len(fires),
-                    "fires_off_ca_land": fires_off_land,
+                    "fires_off_ca_land": fires_off_land, "candidates": len(fire_pts),
                     "firms_lowconf_dropped": firms_lowconf, "count": len(rows),
                     "fire_rows": n_fire, "nofire_rows": len(rows) - n_fire,
                     "nofire_target": len(nofire_pts), "nofire_sampled": len(nofire_pts),
@@ -758,6 +816,7 @@ def ingest():
                     "cross_source_dropped": len(cross_dropped),
                     "single_source_weather": single_source,
                     "cross_source_detail": cross_dropped[:20],
+                    "retry_dates": sorted(retry_dates),
                     "fetch_failed": len(fetch_failed), "fetch_failed_detail": fetch_failed[:20],
                     "quality_ok": quality_ok, "truncated": truncated,
                     "columns": WEATHERAPP_COLS, "rows": rows}), 200

@@ -28,7 +28,7 @@ def test_ingest_keeps_complete_pairs_only(monkeypatch):
     monkeypatch.setattr(mi, "_STATIC_SOURCES", set())
     feats = {"evi": 0.3, "air_temp_encoded": 14600.0, "wind": 3.0, "humidity": 40.0, "elevation": 100.0, "kbdi": 50.0}
 
-    def fake(lat, lon, date, raw=None):
+    def fake(lat, lon, date, raw=None, *, deadline=None):
         if lat == 37.2 and date.startswith("2025"):
             raise RuntimeError("control failed")  # this fire's control can't be built
         return dict(feats), 3

@@ -61,112 +61,7 @@ jobs:
           # by 08:00 UTC). A manual run may pass a larger window to backfill gaps.
           INGEST_DAYS: ${{ github.event_name == 'workflow_dispatch' && inputs.days || '2' }}
           INGEST_DATE: ${{ github.event_name == 'workflow_dispatch' && inputs.date || '' }}
-        run: |
-          python - <<'PY'
-          import os, csv, json, urllib.request
-          token = os.environ["INGEST_TOKEN"]
-          days = os.environ.get("INGEST_DAYS", "2")
-          date_q = f"&date={os.environ['INGEST_DATE']}" if os.environ.get("INGEST_DATE") else ""
-          base = "https://firescope-api.onrender.com/api/internal/ml"
-
-          def post(path, body=None):
-              data = json.dumps(body).encode() if body is not None else None
-              req = urllib.request.Request(base + path, data=data, method="POST",
-                  headers={"X-Internal-Token": token, "Content-Type": "application/json"})
-              return json.load(urllib.request.urlopen(req, timeout=300))
-
-          def alert(subject, message):
-              try: post("/alert", {"subject": subject, "message": message})
-              except Exception as e: print("alert send failed:", e)
-
-          # Resilience: FIRMS near-real-time can post late, so a short window may
-          # return empty on a given run. Escalate the look-back until data appears
-          # (bounded to 4 days — larger windows overload the ingest endpoint), so a
-          # transient posting lag self-heals within the run instead of silently
-          # skipping the day. Every attempt passes the SAME server-side quality gate.
-          base_days = int(days)
-          windows = [base_days] + [d for d in (3, 4) if d > base_days]
-          data, rows, cols = None, [], []
-          for d in windows:
-              try:
-                  data = post(f"/ingest?days={d}{date_q}")
-              except Exception as e:
-                  print(f"ingest days={d} failed: {e}")
-                  continue
-              rows, cols = data.get("rows", []), data.get("columns", [])
-              print(f"attempt days={d}: fires_seen={data.get('fires_seen')} rows={len(rows)}")
-              if rows:
-                  break
-          if data is None:
-              alert("daily ingest: all FIRMS attempts errored",
-                    "every /ingest attempt raised; FIRMS or the backend may be down")
-              raise SystemExit(0)
-          dropped = (data.get("dropped_detail") or []) + (data.get("cross_source_detail") or [])
-          print(f"fires_seen={data.get('fires_seen')} new_rows={len(rows)} "
-                f"dropped={data.get('dropped')} cross_dropped={data.get('cross_source_dropped')} "
-                f"lowconf={data.get('firms_lowconf_dropped')} quality_ok={data.get('quality_ok')}")
-          print(f"fire_rows={data.get('fire_rows')} nofire_rows={data.get('nofire_rows')} "
-                f"fetch_failed={data.get('fetch_failed')} single_source_weather={data.get('single_source_weather')} "
-                f"truncated={data.get('truncated')}")
-          for f in data.get("fetch_failed_detail") or []:
-              print(f"  fetch failed fire={f['fire']} @ {f['lat']},{f['lon']}: {f['reason']}")
-          # A run with rows but only one class silently unbalances the training set.
-          if rows and (not data.get("fire_rows") or not data.get("nofire_rows")):
-              print("::warning::ingest returned only one class")
-              alert("daily ingest: only one class returned",
-                    json.dumps({k: data.get(k) for k in ("fire_rows", "nofire_rows", "fetch_failed",
-                                "fetch_failed_detail")}, indent=2))
-
-          # #4 Quarantine: keep a record of every dropped row + reason for review.
-          if dropped:
-              qpath = "backend/ml/training_data/quarantine.csv"
-              exists = os.path.exists(qpath)
-              with open(qpath, "a", newline="") as f:
-                  w = csv.DictWriter(f, fieldnames=["lat", "lon", "reason"])
-                  if not exists: w.writeheader()
-                  for d in dropped:
-                      w.writerow({"lat": d.get("lat"), "lon": d.get("lon"), "reason": d.get("reason")})
-              print(f"quarantined {len(dropped)} rows -> {qpath}")
-
-          # #3 Feed-outage / quality alert.
-          if not rows or data.get("quality_ok") is False:
-              alert("daily ingest produced no usable data" if not rows else "daily ingest quality_ok=false",
-                    json.dumps({k: data.get(k) for k in
-                                ("fires_seen","count","dropped","cross_source_dropped","quality_ok")}, indent=2))
-
-          if not rows:
-              raise SystemExit(0)
-          # Daily rows go to both datasets: the original matched set and the Weather
-          # App Plan set. Each is de-duplicated on its own (lat, lon, acq_date): a
-          # >=2-day FIRMS window re-returns detections already captured.
-          for path in ("backend/ml/training_data/california_matched.csv",
-                       "backend/ml/training_data/weather_app_plan/california_weatherapp.csv"):
-              os.makedirs(os.path.dirname(path), exist_ok=True)
-              exists = os.path.exists(path)
-              seen = set()
-              if exists:
-                  with open(path, newline="") as f:
-                      for r in csv.DictReader(f):
-                          seen.add((r.get("lat"), r.get("lon"), r.get("acq_date")))
-              new_rows = []
-              for r in rows:
-                  key = (str(r.get("lat")), str(r.get("lon")), str(r.get("acq_date")))
-                  if key not in seen:
-                      seen.add(key)
-                      new_rows.append(r)
-              # Each file keeps its own header: the matched set has no provenance columns.
-              fields = cols
-              if exists:
-                  with open(path, newline="") as f:
-                      fields = next(csv.reader(f))
-              with open(path, "a", newline="") as f:
-                  w = csv.DictWriter(f, fieldnames=fields)
-                  if not exists:
-                      w.writeheader()
-                  for r in new_rows:
-                      w.writerow({c: r.get(c) for c in fields})
-              print(f"ingest returned {len(rows)} rows; appended {len(new_rows)} new -> {path}")
-          PY
+        run: python scripts/daily_ingest.py
 
       - name: Gated retrain
         working-directory: backend
@@ -196,6 +91,10 @@ jobs:
                     backend/ml/models/RETRAIN_LOG.md \
                     backend/ml/models/archive || true
           fi
+          # Queue-only changes must not restart the live API.
+          deploy=false
+          git diff --cached --quiet || deploy=true
+          git add .github/ingest-retries.txt
           if git diff --cached --quiet; then
             echo "nothing to commit"
           else
@@ -207,7 +106,7 @@ jobs:
               [ "$i" = 3 ] && exit 1
               sleep $((i * 10))
             done
-            echo "pushed=true" >> "$GITHUB_OUTPUT"
+            echo "pushed=$deploy" >> "$GITHUB_OUTPUT"
           fi
         id: commit
 
