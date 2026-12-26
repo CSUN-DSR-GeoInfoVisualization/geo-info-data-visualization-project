@@ -1057,6 +1057,11 @@ def v35_status():
                     'build': build, 'artifact': os.path.basename(v35.ARTIFACT), 'open_meteo_today': open_meteo.snapshot()})
 
 
+_PREWARM_SECONDS = 90 * 60
+_PREWARM_BATCH = 64
+_PREWARM_KEY = "prewarm_progress"
+
+
 @research_bp.route('/admin/prewarm-tiles', methods=['POST'])
 def prewarm_tiles():
     """Backfill feature_cache_elevation/_evi/_kbdi for a coarse CA grid.
@@ -1066,56 +1071,78 @@ def prewarm_tiles():
     import hmac, os
     if not hmac.compare_digest(request.headers.get('X-Internal-Token', ''), os.getenv('INTERNAL_CRON_TOKEN') or '\0'):
         return jsonify({'error': 'invalid X-Internal-Token'}), 401
-    import time as _time
-    start = _time.time()
-    app_obj = current_app._get_current_object()
-
-    # Use the same land mask and inclusive northern edge as the served grid.
-    from ml.live_features import land_tiles
-    points = land_tiles()
-
-    wrote = 0
-    failed = 0
-    # ~700 cold POWER cells at 4 s per request need ~47 min before retries
-    # and other providers. Keep the four-worker Earth Engine limit.
     from data.live_kbdi import prewarm_initializer
-    evi_slot = threading.Lock()  # serialize background Earth Engine reads in restricted mode
-    feat_executor = ThreadPoolExecutor(max_workers=4, initializer=prewarm_initializer())
-    try:
-        def _warm(args):
-            lat_, lon_ = args
-            with app_obj.app_context():
-                try:
-                    get_feature(lat_, lon_, "elevation")
-                    with evi_slot:
-                        get_feature(lat_, lon_, "evi")
-                    get_feature(lat_, lon_, "kbdi")
-                    return True
-                except Exception:
-                    return False
-        futures = [feat_executor.submit(_warm, p) for p in points]
-        try:
-            for fut in as_completed(futures, timeout=90 * 60):
-                try:
-                    if fut.result():
-                        wrote += 1
-                    else:
-                        failed += 1
-                except Exception:
-                    failed += 1
-        except (TimeoutError, FuturesTimeoutError):
-            logger.warning("prewarm tile cache: timed out after %d/%d tiles",
-                           wrote + failed, len(points))
-            for fut in futures:
-                if not fut.done():
-                    fut.cancel()
-    finally:
-        feat_executor.shutdown(wait=True, cancel_futures=True)  # no Earth Engine calls left running after the job ends
+    from data.prewarm_timing import samples
+    from ml.live_features import land_tiles
 
-    elapsed = round(_time.time() - start, 1)
-    logger.info("prewarm-tiles: wrote=%d failed=%d total=%d elapsed=%ss",
-                wrote, failed, len(points), elapsed)
-    return jsonify({"wrote": wrote, "failed": failed, "total": len(points), "elapsed_s": elapsed})
+    start = time.monotonic()
+    deadline = start + _PREWARM_SECONDS
+    app_obj = current_app._get_current_object()
+    points = land_tiles()
+    if not points:
+        return jsonify(error="empty land grid"), 503
+    previous = (_load_cache_from_db(_PREWARM_KEY) or {}).get("data") or {}
+    db.session.remove()  # avoid holding a connection during provider calls
+    offset = previous.get("next", 0) if previous.get("total") == len(points) else 0
+    points = points[offset:] + points[:offset]
+    evi_slot = threading.Lock()
+
+    def _warm(point):
+        if time.monotonic() >= deadline:
+            return None
+        timings = []
+        token = samples.set(timings)
+        try:
+            with app_obj.app_context():
+                # Wait before opening a DB connection. Only one background
+                # vegetation lookup at a time while Earth Engine is restricted.
+                waiting = time.monotonic()
+                with evi_slot:
+                    timings.append(("evi_queue", time.monotonic() - waiting))
+                    if time.monotonic() >= deadline:
+                        return None
+                    get_feature(*point, "evi")
+                get_feature(*point, "elevation")
+                get_feature(*point, "kbdi")
+            return True, timings
+        except Exception:
+            logger.exception("prewarm tile failed at %s", point)
+            return False, timings
+        finally:
+            samples.reset(token)
+
+    wrote = failed = 0
+    totals = {}
+    # Save only a contiguous prefix. After a restart at most one batch is
+    # repeated. Wrap around so even a resumed pass refreshes older entries.
+    with ThreadPoolExecutor(max_workers=4, initializer=prewarm_initializer()) as pool:
+        for i in range(0, len(points), _PREWARM_BATCH):
+            batch = points[i:i + _PREWARM_BATCH]
+            results = list(pool.map(_warm, batch))
+            for result in results:
+                if result is None:
+                    break
+                ok, timings = result
+                wrote += int(ok)
+                failed += int(not ok)
+                for provider, seconds in timings:
+                    metric = totals.setdefault(provider, {"calls": 0, "seconds": 0.0})
+                    metric["calls"] += 1
+                    metric["seconds"] += seconds
+            done = wrote + failed
+            timed_out = done < len(points) and (None in results or time.monotonic() >= deadline)
+            report = dict(wrote=wrote, failed=failed, total=len(points), start=offset,
+                          next=(offset + done) % len(points) if done < len(points) else 0,
+                          timed_out=timed_out, elapsed_s=round(time.monotonic() - start, 1),
+                          timings={k: dict(calls=v["calls"], seconds=round(v["seconds"], 2))
+                                   for k, v in totals.items()})
+            _save_cache_to_db(_PREWARM_KEY, report)
+            if timed_out:
+                logger.warning("prewarm tile cache: timed out after %d/%d tiles, resume at %d, timings %s",
+                               done, len(points), report["next"], report["timings"])
+                break
+    logger.info("prewarm-tiles: %s", report)
+    return jsonify(report)
 
 
 @research_bp.route('/what-if/inputs', methods=['GET'])
