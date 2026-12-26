@@ -12,6 +12,8 @@ from decimal import Decimal
 
 import requests
 
+from data.prewarm_timing import measured
+
 logger = logging.getLogger(__name__)
 
 _USGS_URL = "https://epqs.nationalmap.gov/v1/json"
@@ -82,12 +84,12 @@ def get_elevation(lat: float, lon: float) -> float:
         return float(cached.elevation_m)
 
     db.session.commit()  # release the pool connection before the slow network call
-    elev = _fetch_usgs(lat, lon)
+    elev = measured("usgs", _fetch_usgs, lat, lon)
     source = "usgs_3dep"
     if elev is None:
-        elev, source = _fetch_ee_3dep(lat, lon), "usgs_3dep_ee"
+        elev, source = measured("ee_3dep", _fetch_ee_3dep, lat, lon), "usgs_3dep_ee"
     if elev is None:
-        elev = _fetch_open_elevation(lat, lon)
+        elev = measured("open_elevation", _fetch_open_elevation, lat, lon)
         source = "open_elevation"
     if elev is None:
         raise RuntimeError(f"USGS, Earth Engine 3DEP and Open-Elevation all failed at {lat},{lon}")

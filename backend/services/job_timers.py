@@ -54,12 +54,18 @@ def _run(app, name, reqs, token):
         LAST[name]["stage"] = "running"
         try:
             client, t0, ok = app.test_client(), time.time(), True
+            details = {}
             for method, path in reqs:
                 r = client.open(path, method=method, headers={"X-Internal-Token": token})
+                if path == "/api/research/admin/prewarm-tiles" and r.status_code == 200:
+                    tiles = r.get_json()
+                    details["tiles"] = tiles
+                    if tiles.get("timed_out") or tiles.get("failed"):
+                        ok = False
                 if r.status_code >= 500 or (method == "POST" and r.status_code != 200):
                     ok = False
                     logger.warning("job %s: %s %s -> %s %s", name, method, path, r.status_code, r.get_data(as_text=True)[:200])
-            LAST[name] = {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t0)), "s": round(time.time() - t0, 1), "ok": ok}
+            LAST[name] = {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t0)), "s": round(time.time() - t0, 1), "ok": ok, **details}
             logger.info("job %s done in %.1fs", name, time.time() - t0)
         finally:
             if pg:

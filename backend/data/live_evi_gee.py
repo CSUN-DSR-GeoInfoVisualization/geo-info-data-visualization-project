@@ -1,6 +1,6 @@
 """Live MODIS EVI via Google Earth Engine with DB tile cache.
 
-This serves CURRENT EVI conditions (last 32 days). Separate from data/live_evi.py
+This serves live EVI from the newest valid pixel within 64 days. Separate from data/live_evi.py
 which pulls the training-year spring composite for model-consistency lookups.
 
 Authentication uses OAuth user credentials supplied via the
@@ -15,6 +15,8 @@ import logging
 import os
 from decimal import Decimal
 from pathlib import Path
+
+from data.prewarm_timing import measured
 
 logger = logging.getLogger(__name__)
 
@@ -123,7 +125,7 @@ def get_evi_at(lat: float, lon: float, date_str: str) -> float:
 def get_evi_live(lat: float, lon: float) -> float:
     """Return current scaled EVI at (lat, lon) from MOD13Q1 (250 m).
 
-    Order: DB tile cache (if composite_date within 16 days) → GEE live →
+    Order: DB tile cache (recent image or recently checked older image) → GEE live →
     cache write-through. EVI is returned scaled (raw * 0.0001) matching the
     training data encoding.
     """
@@ -134,19 +136,30 @@ def get_evi_live(lat: float, lon: float) -> float:
     cutoff = today - _dt.timedelta(days=_COMPOSITE_TTL_DAYS)
 
     cached = FeatureCacheEvi.query.filter_by(tile_lat=tlat, tile_lon=tlon).first()
-    if cached is not None and cached.composite_date >= cutoff:
+    if cached is not None and cutoff <= cached.composite_date <= today:
         if cached.source == NO_VALID:  # same exception as a live miss, so callers fall back exactly as before
             raise NoValidEvi(f"no valid EVI at {lat},{lon} (known masked tile, checked {cached.composite_date})")
         return float(cached.evi)
 
+    # Publication can lag the 16-day cadence. A successful read of an older
+    # image is reusable for one day, never beyond the live collection window.
+    if (cached is not None and cached.source == "gee_mod13q1" and cached.fetched_at
+            and today - _dt.timedelta(days=64) <= cached.composite_date < cutoff):
+        checked = cached.fetched_at
+        if checked.tzinfo is None:  # SQLite timestamps are naive UTC
+            checked = checked.replace(tzinfo=_dt.timezone.utc)
+        if _dt.timedelta(0) <= _dt.datetime.now(_dt.timezone.utc) - checked < _dt.timedelta(hours=24):
+            return float(cached.evi)
+
     db.session.commit()  # release the pool connection before the slow network call
     try:
-        scaled, composite_date = _evi_composite(lat, lon, today, newest_valid=True)
+        scaled, composite_date = measured("ee_evi", _evi_composite, lat, lon, today, newest_valid=True)
     except NoValidEvi:
         # remember the empty pixel for the cache TTL instead of asking Earth Engine again on every request
         try:
             from models import merge_commit
-            merge_commit(FeatureCacheEvi(tile_lat=tlat, tile_lon=tlon, evi=0.0, source=NO_VALID, composite_date=today))
+            merge_commit(FeatureCacheEvi(tile_lat=tlat, tile_lon=tlon, evi=0.0, source=NO_VALID, composite_date=today,
+                                         fetched_at=_dt.datetime.now(_dt.timezone.utc)))
         except Exception as e:
             logger.warning("EVI no-data cache write failed at %s,%s: %s", lat, lon, e)
             db.session.rollback()
@@ -154,7 +167,8 @@ def get_evi_live(lat: float, lon: float) -> float:
     try:
         from models import merge_commit
         merge_commit(FeatureCacheEvi(tile_lat=tlat, tile_lon=tlon, evi=scaled,
-                                     source="gee_mod13q1", composite_date=composite_date))
+                                     source="gee_mod13q1", composite_date=composite_date,
+                                     fetched_at=_dt.datetime.now(_dt.timezone.utc)))
     except Exception as e:
         logger.warning("EVI cache write failed at %s,%s: %s", lat, lon, e)
         db.session.rollback()

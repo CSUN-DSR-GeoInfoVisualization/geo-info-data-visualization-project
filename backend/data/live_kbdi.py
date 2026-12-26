@@ -29,6 +29,8 @@ import requests
 from ml.kbdi import kbdi_final, c_to_f, mm_to_in
 from ml.build_r_cache import fetch_30yr_precip_inches, _key as r_key
 
+from data.prewarm_timing import measured
+
 logger = logging.getLogger(__name__)
 
 
@@ -202,12 +204,16 @@ def get_kbdi(lat: float, lon: float) -> float:
 def get_kbdi_with_source(lat: float, lon: float) -> tuple[float, str]:
     """Return the index and the provider of its 30-day weather window."""
     try:
-        series = _fetch_30day_weather(lat, lon)
+        series = measured("power_window", _fetch_30day_weather, lat, lon)
         source = "nasa_power"
     except Exception as e:
         # Same backup as get_kbdi_at; a measured value beats IDW from sample points.
-        logger.warning("POWER 30-day fetch failed @ %.3f,%.3f, using Open-Meteo archive: %s", lat, lon, e)
-        series = _spinup_open_meteo(lat, lon, datetime.utcnow().strftime("%Y-%m-%d"))
+        try:
+            series = measured("open_meteo_archive", _spinup_open_meteo, lat, lon, datetime.utcnow().strftime("%Y-%m-%d"))
+        except Exception:
+            logger.warning("POWER 30-day fetch failed @ %.3f,%.3f, archive also failed: %s", lat, lon, e)
+            raise
+        logger.warning("POWER 30-day fetch failed @ %.3f,%.3f, recovered via Open-Meteo archive: %s", lat, lon, e)
         source = "open_meteo"
     r = _r_for(lat, lon)
     return float(kbdi_final(series, r_annual_in=r, initial_kbdi=100.0)), source

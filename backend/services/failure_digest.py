@@ -72,6 +72,21 @@ class _Collector(logging.Handler):
             _log_samples.setdefault(key, msg[:500])
 
 
+def _section(key):
+    if key.startswith("ERROR ") or key.startswith("CRITICAL "):
+        return "Failures and timeouts"
+    if "recovered via Open-Meteo archive" in key:
+        return "Confirmed backup retrievals"
+    if "grid backstop:" in key or "using ORNL" in key or "using Open-Meteo archive" in key:
+        return "Recovery started (outcome unconfirmed)"
+    if any(term in key for term in ("falling back to IDW", "using cached value", "serving its last good",
+                                    "terrain only", "known masked tile")):
+        return "Degraded or cached inputs"
+    if any(term in key for term in ("failed", "timed out", "unavailable")):
+        return "Failures and timeouts"
+    return "Other warnings"
+
+
 def flush():
     """Send whatever has been collected; no-op when nothing failed."""
     with _lock:
@@ -82,9 +97,18 @@ def flush():
     if not items:
         return
     total = sum(n for _, n in items)
-    body = "\n\n".join(f"x{n}  {k}\n    e.g. {samples[k]}" for k, n in items[:60])
-    if len(items) > 60:
-        body += f"\n\n... and {len(items) - 60} more kinds"
+    groups = collections.defaultdict(list)
+    for key, count in items:
+        groups[_section(key)].append((key, count))
+    sections = []
+    for title in ("Failures and timeouts", "Degraded or cached inputs", "Recovery started (outcome unconfirmed)",
+                  "Confirmed backup retrievals", "Other warnings"):
+        group = groups.get(title)
+        if group:
+            count = sum(n for _, n in group)
+            lines = [f"x{n}  {k}\n    e.g. {samples[k]}" for k, n in group]
+            sections.append(f"{title} ({count})\n" + "\n\n".join(lines))
+    body = "\n\n".join(sections)
     from routes.ml_ingest import _send_alert_email
     _, err = _send_alert_email(f"{total} failures/fallbacks ({len(items)} kinds) since the last report", body)
     if err:
