@@ -8,6 +8,7 @@ import hashlib
 import logging
 import os
 import re
+import threading
 import time
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
@@ -16,6 +17,8 @@ from urllib.parse import urlparse
 
 import feedparser
 import requests
+
+from . import provider_state
 
 from data.fire_news_feeds import (
     CAL_FIRE_INCIDENTS_JSON,
@@ -338,14 +341,32 @@ def _nws_link(ed: dict[str, Any]) -> str | None:
     return link.strip() if link else None  # stored article urls are stripped; the active-feed match must agree
 
 
+def _live_nws_entries():
+    """One retry using NWS content negotiation. Never substitute a saved feed for live verification."""
+    headers = {"User-Agent": "FireScope/1.0 (https://firescope.dev)", "Accept": "application/atom+xml"}
+    for attempt, url in enumerate((NWS_CA_ALERTS_ATOM, NWS_CA_ALERTS_ATOM.replace(".atom?", "?"))):
+        try:
+            response = requests.get(url, timeout=12, headers=headers)
+            response.raise_for_status()
+            feed = feedparser.parse(response.content)
+            if feed.bozo or not feed.version.startswith("atom"):
+                raise ValueError("invalid NWS Atom feed")
+        except (requests.Timeout, requests.ConnectionError, requests.HTTPError, ValueError) as exc:
+            if attempt or (isinstance(exc, requests.HTTPError) and
+                           getattr(exc.response, "status_code", None) not in (500, 502, 503, 504)):
+                raise
+            time.sleep(1)
+            continue
+        now = datetime.now(timezone.utc)
+        return [e for e in feed.entries
+                if not e.get("cap_expires") or (_parse_dt(e["cap_expires"]) or now) > now]
+
+
 def active_nws_links() -> set[str] | None:
-    """Links of the CA alerts in force right now (the active feed drops expired, cancelled and replaced alerts);
+    """Links of the CA fire alerts in force right now (the active feed drops expired, cancelled and replaced alerts);
     None when the feed can't be read, so a caller can hold NWS items instead of sending stale ones."""
     try:
-        r = requests.get(NWS_CA_ALERTS_ATOM, timeout=_REQUEST_TIMEOUT,
-                         headers={"User-Agent": "(FireScopeNews/1.0, contact@localhost)"})
-        r.raise_for_status()
-        return {_nws_link(dict(e)) for e in feedparser.parse(r.content).entries} - {None}
+        return {_nws_link(e) for e in _live_nws_entries() if nws_entry_is_fire_related(e)} - {None}
     except Exception as e:
         logger.warning("NWS active feed unavailable, NWS items held: %s", e)
         return None
@@ -354,21 +375,11 @@ def active_nws_links() -> set[str] | None:
 def _fetch_nws_atom() -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     try:
-        for attempt in range(2):
-            r = requests.get(
-                NWS_CA_ALERTS_ATOM,
-                timeout=_REQUEST_TIMEOUT,
-                headers={"User-Agent": "(FireScopeNews/1.0, contact@localhost)"},
-            )
-            if attempt or r.status_code not in (502, 503, 504):
-                break
-            time.sleep(1)
-        r.raise_for_status()
-        parsed = feedparser.parse(r.content)
+        entries = _live_nws_entries()
     except Exception as e:
         logger.warning("NWS atom fetch failed: %s", e)
         return out
-    for entry in parsed.entries:
+    for entry in entries:
         ed = entry if isinstance(entry, dict) else dict(entry)
         if not nws_entry_is_fire_related(ed):
             continue
@@ -466,6 +477,7 @@ def _dedupe_by_url(articles: list[dict[str, Any]]) -> list[dict[str, Any]]:
 # every restart) exceeded it. GNews is called at most hourly and its last results
 # reused in between; a failed call (e.g. 429) also waits an hour before retrying.
 GNEWS_MIN_INTERVAL_SEC = 3600
+_gnews_lock = threading.Lock()
 _gnews: dict[str, Any] = {"at": 0.0, "items": []}
 
 
@@ -474,7 +486,16 @@ def _fetch_gnews() -> list[dict[str, Any]]:
     api_key = os.getenv("GNEWS_API_KEY", "")
     if not api_key:
         return []
-    if time.time() - _gnews["at"] < GNEWS_MIN_INTERVAL_SEC:
+    with _gnews_lock:
+        return _gnews_request(api_key)
+
+
+def _gnews_request(api_key):
+    if not _gnews["at"]:
+        saved = provider_state.read("gnews")
+        if isinstance(saved.get("at"), (int, float)) and isinstance(saved.get("items"), list):
+            _gnews.update(at=saved["at"], items=saved["items"])
+    if 0 <= time.time() - _gnews["at"] < GNEWS_MIN_INTERVAL_SEC:
         return list(_gnews["items"])
     _gnews["at"] = time.time()
     out: list[dict[str, Any]] = []
@@ -493,6 +514,7 @@ def _fetch_gnews() -> list[dict[str, Any]]:
         r.raise_for_status()
         data = r.json()
     except Exception as e:
+        provider_state.save("gnews", _gnews, GNEWS_MIN_INTERVAL_SEC)
         # Log the status only: the exception text includes the URL with the API key.
         status = getattr(getattr(e, "response", None), "status_code", type(e).__name__)
         logger.warning("GNews fetch failed: %s (next attempt in %d min)", status, GNEWS_MIN_INTERVAL_SEC // 60)
@@ -516,6 +538,7 @@ def _fetch_gnews() -> list[dict[str, Any]]:
         if art:
             out.append(art)
     _gnews["items"] = out
+    provider_state.save("gnews", _gnews, GNEWS_MIN_INTERVAL_SEC)
     return out
 
 

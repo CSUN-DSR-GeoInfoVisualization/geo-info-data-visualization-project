@@ -21,8 +21,11 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from flask import current_app, has_app_context
 import feedparser
 import requests
+
+from . import provider_state
 
 logger = logging.getLogger(__name__)
 
@@ -246,15 +249,15 @@ _cooldown: dict = {}  # provider -> epoch until which a rate-limited source is n
 COOLDOWN_S = 6 * 3600
 
 
-def _run(src):
+def _run(src, app=None):
     key, fn = src
     provider = key.split(":", 1)[0]
     # Check the cooldown after the previous request to this provider has finished.
     with _provider_locks[provider]:
-        return _fetch_source(provider, key, fn)
+        return _fetch_source(provider, key, fn, app)
 
 
-def _fetch_source(provider, key, fn):
+def _fetch_source(provider, key, fn, app):
     if time.time() < _cooldown.get(provider, 0):  # rate-limited earlier: serve its last good items, don't ask again yet
         return _last_good.get(key, []), key
     for attempt in (1, 2):
@@ -271,6 +274,7 @@ def _fetch_source(provider, key, fn):
             # OpenAlex failed from the server only and the log could not tell which
             if code == 429:
                 _cooldown[provider] = time.time() + COOLDOWN_S
+                provider_state.save("pause_" + provider, {"until": _cooldown[provider]}, COOLDOWN_S, app)
             state = "serving its last good items" if _last_good.get(key) else "no saved items for this query"
             logger.warning("topical news source %s failed: %s%s (%s%s)", key, type(e).__name__,
                            f" {code}" if code else "", state, "; paused 6 h" if code == 429 else "")
@@ -290,8 +294,16 @@ def get_topical(category: str, force: bool = False) -> list[dict]:
         if c and not force and time.time() - c["at"] < CACHE_TTL_S:
             return c["items"]
         try:
-            with ThreadPoolExecutor(max_workers=2) as pool:  # no bursts from the shared server IP (429s, 2026-12-01)
-                results = list(pool.map(_run, _sources(category)))
+            # Read even if the previous refresh had no articles. Persist a 429 in its worker
+            # immediately, so a slow sibling or a restart cannot discard the pause.
+            app = current_app._get_current_object() if has_app_context() else None
+            now = time.time()
+            for provider in _provider_locks:
+                until = provider_state.read("pause_" + provider).get("until")
+                if isinstance(until, (float, int)) and now < until <= now + COOLDOWN_S:
+                    _cooldown[provider] = max(until, _cooldown.get(provider, 0))
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(lambda src: _run(src, app), _sources(category)))
             raw = [a for items, _ in results for a in items] + (_evergreen() if category == "safety" else [])
             failed = [k for _, k in results if k]
             items = rank(raw, category)
