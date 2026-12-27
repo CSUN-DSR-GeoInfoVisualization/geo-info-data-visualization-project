@@ -96,6 +96,9 @@ jobs:
           deploy=false
           git diff --cached --quiet || deploy=true
           git add .github/ingest-retries.txt
+          if [ -f .github/ingest-retry-status.json ]; then
+            git add .github/ingest-retry-status.json
+          fi
           if git diff --cached --quiet; then
             echo "nothing to commit"
           else

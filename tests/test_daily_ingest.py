@@ -158,12 +158,15 @@ def test_real_commit_step_saves_pending_queue_without_deploy(tmp_path):
     git("-c", "user.name=Offline", "-c", "user.email=offline@example.org", "commit", "-qm", "fixture")
     git("push", "-qu", "origin", "main")
     queue.write_text(DAY + "\n")
+    status = work / job.STATUS
+    status.write_text('{"2026-12-20": "imagery_unavailable"}')
     output = tmp_path / "outputs"
     import os
     env = dict(os.environ, GITHUB_OUTPUT=str(output), GIT_ALLOW_PROTOCOL="file")
     subprocess.run(["bash", "-ec", command], cwd=work, env=env, check=True)
     assert git("show", "origin/main:" + str(job.QUEUE)) == DAY
     assert output.read_text() == "pushed=false\n"
+    assert git("show", "origin/main:" + str(job.STATUS)) == status.read_text()
     dataset.write_text("lat,lon\n37,-120\n")
     subprocess.run(["bash", "-ec", command], cwd=work, env=env, check=True)
     assert output.read_text().endswith("pushed=true\n")
@@ -250,3 +253,55 @@ python() { test "$1" = scripts/daily_ingest.py && test "$2" = --report && test "
     assert ("stalled=true" in outputs.read_text()) == expected
     if expected:
         assert subprocess.run(["bash", "-ec", check["run"]], cwd=tmp_path).returncode == 1
+
+
+def test_retry_reasons_survive_and_clear_with_recovery(schedule):
+    import json
+
+    calls, responses = schedule
+    second = "2026-12-21"
+    responses.extend([dict(rows=[], fetch_failed=1, blocked_dates=[second], latest_terra="2026-11-18",
+                           retry_dates=[DAY, second], fetch_failed_detail=[dict(category=CAUSE, reason="private")])] * 3)
+    job.run()
+    status = Path(".github/ingest-retry-status.json")
+    assert json.loads(status.read_text()) == {DAY: "fetch_failed", second: "imagery_unavailable"}
+    responses.extend([pair("2026-12-22"), TimeoutError("private")])
+    job.run()
+    assert json.loads(status.read_text()) == {DAY: "transport_error", second: "imagery_unavailable"}
+    responses.extend([pair(DAY), pair(second)])
+    job.run()
+    assert json.loads(status.read_text()) == {}
+    assert not job.QUEUE.read_text()
+
+
+def test_blocked_queue_reason_is_refreshed_without_extra_fetch(schedule):
+    import json
+
+    calls, responses = schedule
+    job.QUEUE.write_text(DAY + "\n")
+    result = pair("2026-12-19")
+    result["latest_terra"] = "2026-11-17"
+    responses.append(result)
+    job.run()
+    assert len(calls) == 1
+    assert json.loads(Path(".github/ingest-retry-status.json").read_text()) == {DAY: "imagery_unavailable"}
+
+
+def test_retry_status_when_catalog_advances_during_provider_outage(schedule):
+    import json
+
+    calls, responses = schedule
+    job.QUEUE.write_text(DAY + "\n")
+    job.STATUS.write_text(json.dumps({DAY: "imagery_unavailable"}))
+    responses.extend([dict(rows=[], fetch_failed=1, latest_terra="2026-12-03",
+                           retry_dates=["2026-12-21"])] * 3)
+    job.run()
+    assert json.loads(job.STATUS.read_text()) == {DAY: "awaiting_retry", "2026-12-21": "fetch_failed"}
+    assert len(calls) == 4
+
+
+def test_status_matches_existing_pending_dates():
+    import json
+
+    root = Path(__file__).parents[1]
+    assert set(json.loads((root / job.STATUS).read_text())) == set((root / job.QUEUE).read_text().splitlines())
