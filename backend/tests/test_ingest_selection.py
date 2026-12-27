@@ -22,6 +22,7 @@ def test_static_source_screen_includes_neighbour_cells(monkeypatch):
 def test_ingest_keeps_complete_pairs_only(monkeypatch):
     monkeypatch.setenv("INTERNAL_CRON_TOKEN", "t")
     fires = [(36.1, -119.1, "2026-11-10"), (37.2, -120.2, "2026-11-10")]
+    monkeypatch.setattr(mi, "_latest_terra", lambda: None)
     monkeypatch.setattr(mi, "_fetch_firms", lambda days, date="": (fires, 0))
     monkeypatch.setattr(mi, "on_ca_land", lambda la, lo: True)
     monkeypatch.setattr(mi, "_county_features", lambda: [1])

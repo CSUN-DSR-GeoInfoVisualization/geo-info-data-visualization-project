@@ -483,6 +483,42 @@ _EVI_SLOTS = {name: threading.BoundedSemaphore(2) for name in ("Earth Engine", "
 _EVI_WAIT = 5.0
 
 
+_CATALOG_SLOT = threading.Lock()
+
+
+def _terra_catalog():
+    """Newest Terra start day across Earth Engine and NASA's California granules."""
+    from ml.fire_danger import _ee
+    ee = _ee()
+    image = ee.ImageCollection("MODIS/061/MOD13Q1").sort("system:time_start", False).first()
+    gee = image.date().format("YYYY-MM-dd").getInfo()
+    response = requests.get("https://cmr.earthdata.nasa.gov/search/granules.json", params={
+        "short_name": "MOD13Q1", "version": "061", "bounding_box": ",".join(map(str, CA_BBOX)),
+        "page_size": 1, "sort_key": "-start_date",
+    }, timeout=3)
+    response.raise_for_status()
+    nasa = response.json()["feed"]["entry"][0]["time_start"][:10]
+    return max(datetime.strptime(day, "%Y-%m-%d") for day in (gee, nasa)).date().isoformat()
+
+
+def _latest_terra():
+    # Unknown availability must leave the normal pixel and fallback path open.
+    # The SDK may continue after a timeout, so allow only one outstanding probe.
+    if not _CATALOG_SLOT.acquire(blocking=False):
+        return None
+    try:
+        task = _EVI_POOL.submit(_terra_catalog)
+    except Exception:
+        _CATALOG_SLOT.release()
+        return None
+    task.add_done_callback(lambda _: _CATALOG_SLOT.release())
+    try:
+        return task.result(timeout=_EVI_WAIT)
+    except Exception as exc:
+        logger.info("Terra catalog unavailable (%s), using pixel checks", type(exc).__name__)
+        return None
+
+
 class VegetationUnavailable(RuntimeError):
     """Provider categories safe for the ingest alert."""
 
@@ -704,8 +740,14 @@ def ingest():
     # daily feed, off-CA => no-fire in the 2020 base). One rule, both classes.
     fires_on_land = [f for f in fires if on_ca_land(f[0], f[1])]
     fires_off_land = len(fires) - len(fires_on_land)
-    fire_pts = _thin_detections([f for f in fires_on_land if not _is_static_source(f[0], f[1])],
-                                MAX_FIRE_PER_RUN, seed=date)
+    eligible = [f for f in fires_on_land if not _is_static_source(f[0], f[1])]
+    latest = _latest_terra() if eligible else None
+    blocked = set()
+    if latest:
+        # Equality is eligible: both providers include the 32-day lower bound.
+        limit = (datetime.fromisoformat(latest) + timedelta(days=32)).date().isoformat()
+        blocked = {day for _, _, day in eligible if day > limit}
+    fire_pts = _thin_detections([f for f in eligible if f[2] not in blocked], MAX_FIRE_PER_RUN, seed=date)
 
     # No-fire rows are MATCHED CONTROLS: the SAME point, one year earlier.
     #
@@ -733,7 +775,7 @@ def ingest():
     dropped = []
     cross_dropped = []
     fetch_failed = []
-    retry_dates = set()
+    retry_dates = set(blocked)
     cross_checked = 0
     single_source = 0
     truncated = False
@@ -816,7 +858,8 @@ def ingest():
                     "cross_source_dropped": len(cross_dropped),
                     "single_source_weather": single_source,
                     "cross_source_detail": cross_dropped[:20],
-                    "retry_dates": sorted(retry_dates),
+                    "retry_dates": sorted(retry_dates), "latest_terra": latest,
+                    "imagery_blocked": bool(blocked and not fire_pts), "blocked_dates": sorted(blocked),
                     "fetch_failed": len(fetch_failed), "fetch_failed_detail": fetch_failed[:20],
                     "quality_ok": quality_ok, "truncated": truncated,
                     "columns": WEATHERAPP_COLS, "rows": rows}), 200

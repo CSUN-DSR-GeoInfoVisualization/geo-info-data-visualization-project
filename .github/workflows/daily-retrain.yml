@@ -56,6 +56,7 @@ jobs:
 
       - name: Ingest recent FIRMS detections + features
         env:
+          INGEST_NOTICE: ${{ runner.temp }}/ingest-notice.jsonl
           INGEST_TOKEN: ${{ secrets.INTERNAL_CRON_TOKEN }}
           # Scheduled runs use a 2-day window (previous UTC day is always posted
           # by 08:00 UTC). A manual run may pass a larger window to backfill gaps.
@@ -130,8 +131,10 @@ jobs:
         # runs in a row (2+ calendar days), email AND fail red — this is the alarm
         # the silent 2026-07-10..07-20 and 2026-11-06..20 freezes lacked.
         if: always()
+        id: watchdog
         env:
-          TOKEN: ${{ secrets.INTERNAL_CRON_TOKEN }}
+          INGEST_NOTICE: ${{ runner.temp }}/ingest-notice.jsonl
+          INGEST_TOKEN: ${{ secrets.INTERNAL_CRON_TOKEN }}
         run: |
           LAST=$(git log -1 --format=%ct -- backend/ml/training_data/california_matched.csv 2>/dev/null || echo 0)
           NOW=$(date -u +%s)
@@ -139,13 +142,13 @@ jobs:
           # a second missed day could land at 47h and floor to 1.
           AGE=$(( ($(date -u -d "$(date -u +%F)" +%s) - $(date -u -d "@${LAST:-0}" +%F | xargs -I{} date -u -d {} +%s)) / 86400 ))
           echo "training data last grew ${AGE} day(s) ago (last commit ts=${LAST})"
-          if [ "${LAST:-0}" -gt 0 ] && [ "$AGE" -ge 2 ]; then
+          if [ "${LAST:-0}" -eq 0 ]; then AGE=0; fi
+          python scripts/daily_ingest.py --report "$AGE"
+          if [ "$AGE" -ge 2 ]; then
             echo "::warning::FireScope training data stalled ${AGE} days"
-            curl -s -X POST --max-time 60 -H "X-Internal-Token: $TOKEN" \
-              -H "Content-Type: application/json" \
-              -d "{\"subject\":\"FireScope: training data stalled ${AGE} days\",\"message\":\"california_matched.csv has not grown in ${AGE} days. The daily ingest/training loop may be silently failing — check the daily-retrain workflow run logs and the FIRMS /ingest endpoint.\"}" \
-              "https://firescope-api.onrender.com/api/internal/ml/alert" || true
-            # Fail red so GitHub's own failure notification fires: the email above
-            # went out daily from 2026-11-08 while the run stayed green and unnoticed.
-            exit 1
+            echo "stalled=true" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Training stall already reported
+        if: always() && steps.watchdog.outputs.stalled == 'true'
+        run: exit 1

@@ -180,3 +180,73 @@ def test_partial_window_keeps_only_the_missing_day(schedule):
     job.run()
     assert job.QUEUE.read_text() == ""
     assert len(calls) == 2
+
+
+def test_older_eligible_date_recovers_during_newer_publication_gap(schedule):
+    calls, responses = schedule
+    job.QUEUE.write_text("2026-12-20\n2026-12-15\n")
+    responses.extend([dict(rows=[], quality_ok=False, imagery_blocked=True, latest_terra="2026-11-17",
+                           retry_dates=["2026-12-22"], candidates=48), pair("2026-12-15")])
+    job.run()
+    assert [p for p, _ in calls if p != "/alert"] == ["/ingest?days=2", "/ingest?days=1&date=2026-12-15"]
+    assert job.QUEUE.read_text() == "2026-12-20\n2026-12-22\n"
+
+
+def test_combined_incident_is_sent_once(schedule, monkeypatch, tmp_path):
+    calls, responses = schedule
+    monkeypatch.setenv("INGEST_NOTICE", str(tmp_path / "notice"))
+    responses.extend([dict(rows=[], quality_ok=False, fetch_failed=1, retry_dates=[DAY])] * 3)
+    job.run()
+    assert not any(p == "/alert" for p, _ in calls)
+    job.report(2)
+    alerts = [body for p, body in calls if p == "/alert"]
+    assert len(alerts) == 1 and "stalled 2 days" in alerts[0]["subject"]
+    assert "fetch_failed" in alerts[0]["message"]
+
+
+def test_skip_duplicate_only_after_confirmed_stall_notice():
+    import subprocess
+    workflow = Path(__file__).parents[1] / ".github/workflows/notify-failure.yml"
+    code = yaml.safe_load(workflow.read_text())["jobs"]["email"]["steps"][0]["run"]
+    guard = code[code.index('if [[ "$WF"'):code.index('tail_log=')]
+    expected = "job: ingest-and-retrain (failure)\n  failed step: Training stall already reported"
+    for failure in [expected, expected + "\n  failed step: other", "failed step: Staleness watchdog"]:
+        check = subprocess.run(["bash", "-ec", guard + "\nexit 12"],
+                               env={"WF": "Daily training ingest + gated retrain", "CONCLUSION": "failure",
+                                    "failed": failure})
+        assert check.returncode == (0 if failure == expected else 12)
+
+
+def test_watchdog_only_and_delivery_failure(schedule, tmp_path, monkeypatch):
+    calls, responses = schedule
+    monkeypatch.setenv("INGEST_NOTICE", str(tmp_path / "notice"))
+    job.report(1)
+    assert calls == []
+    job.report(2)
+    assert calls[0][1]["subject"] == "training data stalled 2 days"
+    monkeypatch.setattr(job, "post", lambda *args: (_ for _ in ()).throw(TimeoutError()))
+    with pytest.raises(TimeoutError):
+        job.report(2)
+
+
+@pytest.mark.parametrize("age, expected", [(0, False), (1, False), (2, True), (7, True)])
+def test_watchdog_still_fails_red_at_two_days(tmp_path, age, expected):
+    import os
+    import subprocess
+
+    workflow = Path(__file__).parents[1] / ".github/workflows/daily-retrain.yml"
+    steps = yaml.safe_load(workflow.read_text())["jobs"]["ingest-and-retrain"]["steps"]
+    watchdog = next(s for s in steps if s.get("id") == "watchdog")
+    check = next(s for s in steps if s.get("name") == "Training stall already reported")
+    assert watchdog["if"] == "always()" and "steps.watchdog.outputs.stalled" in check["if"]
+    outputs = tmp_path / "out"
+    outputs.touch()
+    stubs = """
+git() { date -u -d "$AGE_DAYS days ago" +%s; }
+python() { test "$1" = scripts/daily_ingest.py && test "$2" = --report && test "$3" = "$AGE_DAYS"; }
+"""
+    subprocess.run(["bash", "-ec", stubs + watchdog["run"]], cwd=tmp_path, check=True,
+                   env=dict(os.environ, AGE_DAYS=str(age), GITHUB_OUTPUT=str(outputs)))
+    assert ("stalled=true" in outputs.read_text()) == expected
+    if expected:
+        assert subprocess.run(["bash", "-ec", check["run"]], cwd=tmp_path).returncode == 1

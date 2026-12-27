@@ -68,6 +68,7 @@ def test_first_pixel_outage_still_allows_a_complete_pair(monkeypatch):
     release = threading.Event()
     monkeypatch.setenv("INTERNAL_CRON_TOKEN", "test")
     fires = [(36., -119., DAY), (37., -120., DAY)]
+    monkeypatch.setattr(mi, "_latest_terra", lambda: None)
     monkeypatch.setattr(mi, "_fetch_firms", lambda *a: (fires, 0))
     monkeypatch.setattr(mi, "_thin_detections", lambda *a, **kw: fires)
     monkeypatch.setattr(mi, "_county_features", lambda: [1])
