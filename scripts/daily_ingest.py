@@ -3,6 +3,7 @@ import csv
 import datetime as dt
 import json
 import os
+import sys
 from pathlib import Path
 import urllib.request
 
@@ -17,10 +18,30 @@ def post(path, body=None):
 
 
 def alert(subject, details):
+    if os.environ.get("INGEST_NOTICE"):
+        with Path(os.environ["INGEST_NOTICE"]).open("a") as f:
+            print(json.dumps({"subject": subject, "details": details}), file=f)
+        return
     try:
         post("/alert", {"subject": subject, "message": json.dumps(details, indent=2)})
     except Exception as exc:
         print("alert send failed", type(exc).__name__)
+
+
+def report(age):
+    """Send one incident after the dataset commit, including any staleness alarm."""
+    path = Path(os.environ["INGEST_NOTICE"])
+    notices = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+    if age >= 2:
+        notices.insert(0, {"subject": f"training data stalled {age} days",
+                           "details": f"california_matched.csv has not grown in {age} calendar days."})
+    if not notices:
+        return
+    details = {"incidents": notices, "pending_dates": QUEUE.read_text().splitlines()}
+    if os.environ.get("GITHUB_RUN_ID"):
+        details["run"] = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+    # A send failure must fail this step so the separate failure notifier takes over.
+    post("/alert", {"subject": notices[0]["subject"], "message": json.dumps(details, indent=2)})
 
 
 def describe(data):
@@ -28,7 +49,11 @@ def describe(data):
     summary = {k: data.get(k) for k in ("fires_seen", "count", "candidates", "dropped",
                "cross_source_dropped", "quality_ok", "fetch_failed", "truncated")}
     failures = data.get("fetch_failed_detail") or []
-    if failures:
+    if data.get("blocked_dates"):
+        summary.update(latest_terra=data["latest_terra"], blocked_dates=data["blocked_dates"])
+    if data.get("imagery_blocked"):
+        summary["reason"] = "No Terra composite within 32 days in either catalog. Dates queued for retry."
+    elif failures:
         summary["reason"] = next((f["category"] for f in failures if f.get("category")), "feature fetch failed")
     elif not data.get("rows"):
         summary["reason"] = ("no detections" if not data.get("fires_seen") else
@@ -120,7 +145,7 @@ def run():
             continue
         attempts.append({"days": days, **describe(data)})
         missed.update(data.get("retry_dates", []))
-        if data.get("rows"):
+        if data.get("rows") or data.get("imagery_blocked"):
             break
 
     print("Ingest attempts", json.dumps(attempts))
@@ -142,8 +167,12 @@ def run():
     pending = [d for d in QUEUE.read_text().splitlines() if d and d not in recovered]
     # Retry one earlier date. Rotate failures so a persistent gap cannot block later ones.
     providers_available = data is not None and (data.get("rows") or not data.get("fetch_failed"))
-    if pending and providers_available:
-        day = pending.pop(0)
+    # Older dates may be ready even while today's whole window is unavailable.
+    latest = (data or {}).get("latest_terra")
+    limit = dt.date.fromisoformat(latest) + dt.timedelta(days=32) if latest else None
+    day = next((d for d in pending if limit is None or dt.date.fromisoformat(d) <= limit), None)
+    if day and providers_available:
+        pending.remove(day)
         try:
             retry = post(f"/ingest?days=1&date={dt.date.fromisoformat(day)}")
         except Exception as exc:
@@ -161,4 +190,7 @@ def run():
 
 
 if __name__ == "__main__":
-    run()
+    if sys.argv[1:2] == ["--report"]:
+        report(int(sys.argv[2]))
+    else:
+        run()

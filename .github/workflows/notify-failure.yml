@@ -41,6 +41,13 @@ jobs:
         run: |
           failed=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN_ID/jobs" \
             -q '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | "job: \(.name) (\(.conclusion))\n" + ([.steps[] | select(.conclusion == "failure") | "  failed step: \(.name)"] | join("\n"))')
+          # This deliberate failure runs only after the combined alert was sent.
+          # Keep the fallback for any other failed step, including a failed send.
+          if [[ "$WF" == "Daily training ingest + gated retrain" && "$CONCLUSION" == "failure" &&
+                "$failed" == $'job: ingest-and-retrain (failure)\n  failed step: Training stall already reported' ]]; then
+            echo "Training incident already reported"
+            exit 0
+          fi
           tail_log=$(gh run view "$RUN_ID" -R "${{ github.repository }}" --log-failed 2>/dev/null | cut -f3- | tail -40)
           # Passed via env, not interpolated, so log text can't break the script.
           FAILED="$failed" TAIL="$tail_log" python3 - <<'PY'

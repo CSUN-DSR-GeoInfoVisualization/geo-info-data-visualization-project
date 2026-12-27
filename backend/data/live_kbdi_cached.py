@@ -69,7 +69,8 @@ def _get_kbdi_cell(lat, lon, tlat, tlon) -> float:
 
     try:
         from models import merge_commit
-        merge_commit(FeatureCacheKbdi(tile_lat=tlat, tile_lon=tlon, kbdi=value, source=source))
+        merge_commit(FeatureCacheKbdi(tile_lat=tlat, tile_lon=tlon, kbdi=value, source=source,
+                                      fetched_at=_dt.datetime.now(_dt.timezone.utc)))
     except Exception as e:
         logger.warning("KBDI cache write failed at %s,%s: %s", lat, lon, e)
         db.session.rollback()
