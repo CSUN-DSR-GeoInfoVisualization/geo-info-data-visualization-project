@@ -277,7 +277,15 @@ def _glm_list(since: datetime, now: datetime) -> list:
         token = None
         while True:
             params = {'list-type': 2, 'prefix': prefix, **({'continuation-token': token} if token else {})}
-            text = _get(GLM_BUCKET, params=params).text
+            try:
+                text = _get(GLM_BUCKET, params=params).text
+            except http_requests.HTTPError as exc:
+                code = getattr(exc.response, 'status_code', None)
+                if code not in (500, 502, 503, 504):
+                    raise
+                time.sleep(1)
+                text = _get(GLM_BUCKET, params=params, timeout=5).text
+                logger.warning('GLM listing recovered on retry after HTTP %s', code)
             keys += re.findall(r'<Key>([^<]+\.nc)</Key>', text)
             m = re.search(r'<NextContinuationToken>([^<]+)</NextContinuationToken>', text)
             if not m:

@@ -60,7 +60,7 @@ def _run(app, name, reqs, token):
                 if path == "/api/research/admin/prewarm-tiles" and r.status_code == 200:
                     tiles = r.get_json()
                     details["tiles"] = tiles
-                    if tiles.get("timed_out") or tiles.get("failed"):
+                    if tiles.get("timed_out") or tiles.get("power_paused") or tiles.get("failed"):
                         ok = False
                 if r.status_code >= 500 or (method == "POST" and r.status_code != 200):
                     ok = False

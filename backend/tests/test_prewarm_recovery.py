@@ -70,8 +70,9 @@ def test_partial_warmup_persists_cursor_and_wraps_on_next_pass(client, monkeypat
     assert second["wrote"] == 3 and visits == [35, 36, 37, 35]
 
 
-def test_partial_http_success_visible_in_health(app, monkeypatch):
-    report = {"timed_out": True, "wrote": 1350, "total": 4142}
+@pytest.mark.parametrize("reason", ["timed_out", "power_paused"])
+def test_partial_http_success_visible_in_health(app, monkeypatch, reason):
+    report = {reason: True, "wrote": 1350, "total": 4142}
     reply = SimpleNamespace(status_code=200, get_json=lambda: report)
     monkeypatch.setattr(app, "test_client", lambda: SimpleNamespace(open=lambda *a, **kw: reply))
     monkeypatch.setattr(job_timers, "LAST", {})

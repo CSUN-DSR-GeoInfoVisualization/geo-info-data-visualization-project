@@ -105,21 +105,36 @@ def _r_for(lat: float, lon: float) -> float:
 _worker = threading.local()
 
 
-def prewarm_initializer():
+def prewarm_initializer(stop=None):
     """One POWER schedule shared only by workers in this background pool."""
     lock = threading.Lock()
     next_start = 0.0
+    stop = stop or threading.Event()
 
     def pace():
         nonlocal next_start
+        while True:
+            with lock:
+                if stop.is_set():
+                    return False
+                now = time.monotonic()
+                delay = next_start - now
+                if delay <= 0:
+                    next_start = now + 4.0
+                    return True
+            time.sleep(delay)  # another worker may extend the pause while we wait
+
+    def pause(seconds):
+        nonlocal next_start
         with lock:
-            delay = next_start - time.monotonic()
-            if delay > 0:
-                time.sleep(delay)
-            next_start = time.monotonic() + 4.0
+            if seconds > 30:  # avoid blocking the pool or moving the whole grid to the paid backup
+                stop.set()
+            else:
+                next_start = max(next_start, time.monotonic() + seconds)
 
     def initialize():
         _worker.pace = pace
+        _worker.pause = pause
 
     return initialize
 
@@ -150,13 +165,21 @@ def _fetch_30day_weather(lat: float, lon: float) -> list[tuple[float, float]]:
     last_err: Exception | None = None
     for attempt in range(3):
         try:
-            if pace := getattr(_worker, "pace", None):
-                pace()
+            pace = getattr(_worker, "pace", None)
+            if pace and not pace():
+                last_err = RuntimeError("429 rate limited, prewarm paused")
+                break
             resp = requests.get(_POWER_DAILY_URL, params=params, timeout=20)
             if resp.status_code == 429:
                 last_err = RuntimeError("429 rate limited")
-                if attempt < 2:
-                    time.sleep(5 * (attempt + 1))
+                delay = 5 * min(attempt + 1, 2)
+                if pace:
+                    hint = getattr(resp, "headers", {}).get("Retry-After", "")
+                    if hint.isdecimal() and len(hint) <= 9:
+                        delay = max(delay, int(hint))
+                    _worker.pause(delay)
+                elif attempt < 2:
+                    time.sleep(delay)
                 continue
             resp.raise_for_status()
             payload = resp.json() or {}

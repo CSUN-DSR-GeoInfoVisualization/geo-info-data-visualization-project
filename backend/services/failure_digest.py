@@ -10,6 +10,7 @@ single worker with threads), so one flusher.
 import atexit
 import collections
 import logging
+import os
 import re
 import threading
 import time
@@ -21,6 +22,8 @@ RETAIN_DAYS = 30
 _lock = threading.Lock()
 _counts = collections.Counter()
 _samples = {}
+_ranges = {}
+_since = time.time()
 _log = collections.Counter()   # same records, drained into the failure_log table
 _log_samples = {}
 _installed = False
@@ -66,6 +69,8 @@ class _Collector(logging.Handler):
         msg = redact(msg)
         key = f"{record.levelname} [{record.name}] " + re.sub(r"-?\d+(\.\d+)?", "N", msg)[:180]
         with _lock:
+            first, last = _ranges.get(key, (record.created, record.created))
+            _ranges[key] = min(first, record.created), max(last, record.created)
             _counts[key] += 1
             _samples.setdefault(key, msg[:500])
             _log[key] += 1
@@ -75,6 +80,8 @@ class _Collector(logging.Handler):
 def _section(key):
     if key.startswith("ERROR ") or key.startswith("CRITICAL "):
         return "Failures and timeouts"
+    if "GLM listing recovered" in key:
+        return "Confirmed retry recoveries"
     if "recovered via Open-Meteo archive" in key:
         return "Confirmed backup retrievals"
     if "grid backstop:" in key or "using ORNL" in key or "using Open-Meteo archive" in key:
@@ -82,14 +89,23 @@ def _section(key):
     if any(term in key for term in ("falling back to IDW", "using cached value", "serving its last good",
                                     "terrain only", "known masked tile")):
         return "Degraded or cached inputs"
-    if any(term in key for term in ("failed", "timed out", "unavailable")):
+    if any(term in key for term in ("failed", "timed out", "unavailable", "POWER rate limited")):
         return "Failures and timeouts"
     return "Other warnings"
 
 
-def flush():
+def _utc(timestamp):
+    return time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(timestamp))
+
+
+def flush(shutdown=False):
     """Send whatever has been collected; no-op when nothing failed."""
+    global _since
     with _lock:
+        start, end = _since, time.time()
+        _since = end
+        ranges = dict(_ranges)
+        _ranges.clear()
         items = _counts.most_common()
         samples = dict(_samples)
         _counts.clear()
@@ -100,17 +116,28 @@ def flush():
     groups = collections.defaultdict(list)
     for key, count in items:
         groups[_section(key)].append((key, count))
-    sections = []
+    commit = os.getenv("RENDER_GIT_COMMIT", "")
+    release = commit[:8] if re.fullmatch("[0-9a-fA-F]{7,40}", commit) else "unknown"
+    reason = "worker shutdown" if shutdown else "scheduled"
+    sections = [f"Worker report ({reason}) · release {release}\n"
+                f"Reporting period (UTC)  {_utc(start)} to {_utc(end)}\n"
+                "Times below show the first and last events in each group (UTC)."]
+    if shutdown:
+        sections.append("This worker is exiting. These events occurred before it stopped.")
     for title in ("Failures and timeouts", "Degraded or cached inputs", "Recovery started (outcome unconfirmed)",
-                  "Confirmed backup retrievals", "Other warnings"):
+                  "Confirmed backup retrievals", "Confirmed retry recoveries", "Other warnings"):
         group = groups.get(title)
-        if group:
-            count = sum(n for _, n in group)
-            lines = [f"x{n}  {k}\n    e.g. {samples[k]}" for k, n in group]
-            sections.append(f"{title} ({count})\n" + "\n\n".join(lines))
+        if not group:
+            continue
+        count = sum(n for _, n in group)
+        lines = []
+        for k, n in group:
+            first, last = ranges[k]
+            lines.append(f"x{n}  {k}\n    {_utc(first)} to {_utc(last)}\n    e.g. {samples[k]}")
+        sections.append(f"{title} ({count})\n" + "\n\n".join(lines))
     body = "\n\n".join(sections)
     from routes.ml_ingest import _send_alert_email
-    _, err = _send_alert_email(f"{total} failures/fallbacks ({len(items)} kinds) since the last report", body)
+    _, err = _send_alert_email(f"{total} failures/fallbacks ({len(items)} kinds) since the last report ({reason}, {release})", body)
     if err:
         logging.getLogger(__name__).error("failure digest email failed: %s", err)
 
@@ -181,7 +208,7 @@ def install(app=None):
     _app = app
     logging.getLogger().addHandler(_Collector(level=logging.WARNING))
     threading.Thread(target=_loop, daemon=True, name="failure-digest").start()
-    atexit.register(flush)
+    atexit.register(flush, shutdown=True)
     atexit.register(persist)  # LIFO: the shutdown buffer is written to failure_log, then emailed
     atexit.register(save_open_meteo_budget)
     if app is not None:  # a redeploy continues today's Open-Meteo count instead of starting at 0
