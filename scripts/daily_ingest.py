@@ -8,6 +8,7 @@ from pathlib import Path
 import urllib.request
 
 QUEUE = Path(".github/ingest-retries.txt")
+STATUS = QUEUE.with_name("ingest-retry-status.json")
 BASE = "https://firescope-api.onrender.com/api/internal/ml"
 
 
@@ -129,6 +130,16 @@ def complete_days(data):
     return days
 
 
+def retry_status(data, day):
+    if day in data.get("blocked_dates", []) or data.get("imagery_blocked"):
+        return "imagery_unavailable"
+    if data.get("fetch_failed"):
+        return "fetch_failed"
+    if data.get("truncated"):
+        return "budget_exhausted"
+    return "incomplete"
+
+
 def run():
     scheduled = os.environ.get("GITHUB_EVENT_NAME") == "schedule"
     start = os.environ.get("INGEST_DATE", "")
@@ -136,7 +147,8 @@ def run():
     suffix = f"&date={dt.date.fromisoformat(start)}" if start else ""
     attempts = []
     data = None
-    missed = set()
+    # Store controlled categories only. Upstream exception text can contain URLs and keys.
+    missed = {}
     for days in [base] + [d for d in (3, 4) if d > base]:
         try:
             data = post(f"/ingest?days={days}{suffix}")
@@ -144,7 +156,8 @@ def run():
             attempts.append({"days": days, "error": type(exc).__name__, "status": getattr(exc, "code", None)})
             continue
         attempts.append({"days": days, **describe(data)})
-        missed.update(data.get("retry_dates", []))
+        for day in data.get("retry_dates", []):
+            missed[day] = retry_status(data, day)
         if data.get("rows") or data.get("imagery_blocked"):
             break
 
@@ -152,7 +165,7 @@ def run():
     if data is None:
         alert("daily ingest: all FIRMS attempts errored", attempts)
         # Same six-day observation lag as routes.ml_ingest.INGEST_LAG_DAYS.
-        missed.add(str(dt.datetime.now(dt.timezone.utc).date() - dt.timedelta(days=6)))
+        missed[str(dt.datetime.now(dt.timezone.utc).date() - dt.timedelta(days=6))] = "transport_error"
     else:
         rows = data.get("rows", [])
         if rows and (not data.get("fire_rows") or not data.get("nofire_rows")):
@@ -165,11 +178,19 @@ def run():
         return
     recovered = complete_days(data or {})
     pending = [d for d in QUEUE.read_text().splitlines() if d and d not in recovered]
+    status = json.loads(STATUS.read_text()) if STATUS.exists() else {}
+    status.update(missed)
     # Retry one earlier date. Rotate failures so a persistent gap cannot block later ones.
     providers_available = data is not None and (data.get("rows") or not data.get("fetch_failed"))
     # Older dates may be ready even while today's whole window is unavailable.
     latest = (data or {}).get("latest_terra")
     limit = dt.date.fromisoformat(latest) + dt.timedelta(days=32) if latest else None
+    if limit is not None:
+        for d in pending:
+            if dt.date.fromisoformat(d) > limit:
+                status[d] = "imagery_unavailable"
+            elif status.get(d) == "imagery_unavailable" and d not in missed:
+                status[d] = "awaiting_retry"
     day = next((d for d in pending if limit is None or dt.date.fromisoformat(d) <= limit), None)
     if day and providers_available:
         pending.remove(day)
@@ -178,6 +199,9 @@ def run():
         except Exception as exc:
             print("::warning::Ingest retry failed", day, type(exc).__name__)
             retry = {}
+            status[day] = "transport_error"
+        else:
+            status[day] = retry_status(retry, day)
         if complete_days(retry) == {day} and retry.get("fire_rows") == retry.get("nofire_rows"):
             store(retry)
             recovered.add(day)
@@ -185,7 +209,10 @@ def run():
         else:
             print("::warning::Still pending", day, json.dumps(describe(retry)))
             pending.append(day)
-    pending.extend(sorted(missed - recovered - set(pending)))
+    pending.extend(sorted(missed.keys() - recovered - set(pending)))
+    backlog = {d: status.get(d, "awaiting_retry") for d in pending}
+    STATUS.write_text(json.dumps(backlog, indent=2, sort_keys=True) + "\n")
+    print("Pending ingest dates", json.dumps(backlog))
     QUEUE.write_text("".join(day + "\n" for day in pending))
 
 
