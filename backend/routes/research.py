@@ -1086,9 +1086,10 @@ def prewarm_tiles():
     offset = previous.get("next", 0) if previous.get("total") == len(points) else 0
     points = points[offset:] + points[:offset]
     evi_slot = threading.Lock()
+    power_paused = threading.Event()
 
     def _warm(point):
-        if time.monotonic() >= deadline:
+        if power_paused.is_set() or time.monotonic() >= deadline:
             return None
         timings = []
         token = samples.set(timings)
@@ -1115,7 +1116,7 @@ def prewarm_tiles():
     totals = {}
     # Save only a contiguous prefix. After a restart at most one batch is
     # repeated. Wrap around so even a resumed pass refreshes older entries.
-    with ThreadPoolExecutor(max_workers=4, initializer=prewarm_initializer()) as pool:
+    with ThreadPoolExecutor(max_workers=4, initializer=prewarm_initializer(power_paused)) as pool:
         for i in range(0, len(points), _PREWARM_BATCH):
             batch = points[i:i + _PREWARM_BATCH]
             results = list(pool.map(_warm, batch))
@@ -1130,13 +1131,17 @@ def prewarm_tiles():
                     metric["calls"] += 1
                     metric["seconds"] += seconds
             done = wrote + failed
-            timed_out = done < len(points) and (None in results or time.monotonic() >= deadline)
+            timed_out = done < len(points) and time.monotonic() >= deadline
             report = dict(wrote=wrote, failed=failed, total=len(points), start=offset,
                           next=(offset + done) % len(points) if done < len(points) else 0,
-                          timed_out=timed_out, elapsed_s=round(time.monotonic() - start, 1),
+                          timed_out=timed_out, power_paused=power_paused.is_set(), elapsed_s=round(time.monotonic() - start, 1),
                           timings={k: dict(calls=v["calls"], seconds=round(v["seconds"], 2))
                                    for k, v in totals.items()})
             _save_cache_to_db(_PREWARM_KEY, report)
+            if power_paused.is_set():
+                logger.warning("prewarm tile cache: POWER rate limited after %d/%d tiles, resume at %d",
+                               done, len(points), report["next"])
+                break
             if timed_out:
                 logger.warning("prewarm tile cache: timed out after %d/%d tiles, resume at %d, timings %s",
                                done, len(points), report["next"], report["timings"])

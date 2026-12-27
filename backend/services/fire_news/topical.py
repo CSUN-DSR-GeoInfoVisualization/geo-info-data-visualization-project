@@ -241,13 +241,20 @@ def rank(items: list[dict], category: str, now: datetime | None = None, always: 
     return [a for _, _, a in scored[:MAX_ITEMS]]
 
 
-_cooldown: dict = {}  # source key -> epoch until which a rate-limited source is not asked again
+_provider_locks = {name: threading.Lock() for name in ("gnews", "openalex", "crossref")}
+_cooldown: dict = {}  # provider -> epoch until which a rate-limited source is not asked again
 COOLDOWN_S = 6 * 3600
 
 
 def _run(src):
     key, fn = src
-    provider = key.split(":", 1)[0] if key.startswith(("openalex:", "crossref:")) else key
+    provider = key.split(":", 1)[0]
+    # Check the cooldown after the previous request to this provider has finished.
+    with _provider_locks[provider]:
+        return _fetch_source(provider, key, fn)
+
+
+def _fetch_source(provider, key, fn):
     if time.time() < _cooldown.get(provider, 0):  # rate-limited earlier: serve its last good items, don't ask again yet
         return _last_good.get(key, []), key
     for attempt in (1, 2):
@@ -264,8 +271,9 @@ def _run(src):
             # OpenAlex failed from the server only and the log could not tell which
             if code == 429:
                 _cooldown[provider] = time.time() + COOLDOWN_S
-            logger.warning("topical news source %s failed: %s%s (serving its last good items%s)", key, type(e).__name__,
-                           f" {code}" if code else "", "; paused 6 h" if code == 429 else "")
+            state = "serving its last good items" if _last_good.get(key) else "no saved items for this query"
+            logger.warning("topical news source %s failed: %s%s (%s%s)", key, type(e).__name__,
+                           f" {code}" if code else "", state, "; paused 6 h" if code == 429 else "")
             return _last_good.get(key, []), key
 
 
@@ -293,6 +301,8 @@ def get_topical(category: str, force: bool = False) -> list[dict]:
         # all sources down: retry in 10 min; some down (e.g. OpenAlex 429): retry in 30 min, not 6 h (2026-12-01: a
         # partial list saved to the DB was pinned for 6 h)
         all_down = failed and len(failed) == len(_sources(category))
+        if all_down and c and c.get("items"):
+            items = rank(c["items"], category)  # after restart only the ranked list survives
         # back-date so the warmer (refreshes at age > TTL - 1800) retries all-down lists in 10 min and partial ones in
         # 30 min. 2026-12-01: back-dating by TTL - 1800 made the list look due at once and the warmer re-fetched every 90 s.
         at = time.time() - (CACHE_TTL_S - 2400 if all_down else CACHE_TTL_S - 3600 if failed else 0)
