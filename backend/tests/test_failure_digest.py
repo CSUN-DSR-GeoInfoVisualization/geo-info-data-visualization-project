@@ -176,3 +176,50 @@ def test_testing_app_collects_without_background_delivery(app, monkeypatch):
     failure_digest.install(app)
     assert len(handlers) == 1 and isinstance(handlers[0], failure_digest._Collector)
     assert hooks == []
+
+
+def test_request_restarts_missing_digest_once_per_worker(monkeypatch):
+    from types import SimpleNamespace
+    from flask import Flask
+    app = Flask(__name__)
+    starts = []
+    pid = [10]
+    active = [True]
+    monkeypatch.setattr(failure_digest, "_installed", False)
+    monkeypatch.setattr(failure_digest, "_app", None)
+    monkeypatch.setattr(failure_digest, "_worker", None, raising=False)
+    monkeypatch.setattr(failure_digest, "os", SimpleNamespace(getpid=lambda: pid[0]))
+    monkeypatch.setattr(failure_digest.atexit, "register", lambda *a, **k: None)
+    monkeypatch.setattr(logging.getLogger(), "addHandler", lambda h: None)
+
+    def thread(**kw):
+        assert kw["target"] is failure_digest._loop
+        def start():
+            active[0] = True
+            starts.append(pid[0])
+        return SimpleNamespace(start=start, is_alive=lambda: active[0])
+
+    monkeypatch.setattr(failure_digest.threading, "Thread", thread)
+    failure_digest.install(app)
+    with app.test_request_context():
+        app.preprocess_request()
+        app.preprocess_request()
+        assert starts == [10]
+        pid[0] = 11
+        app.preprocess_request()
+        app.preprocess_request()
+        assert starts == [10, 11]
+        active[0] = False
+        app.preprocess_request()
+        assert starts == [10, 11, 11]
+
+
+def test_worker_start_failure_does_not_break_requests(monkeypatch, caplog):
+    monkeypatch.setattr(failure_digest, "_worker", None)
+
+    def unavailable(**kwargs):
+        raise RuntimeError("unable to start thread")
+
+    monkeypatch.setattr(failure_digest.threading, "Thread", unavailable)
+    assert failure_digest._ensure_worker() is None
+    assert failure_digest._worker is None and "digest worker" in caplog.text

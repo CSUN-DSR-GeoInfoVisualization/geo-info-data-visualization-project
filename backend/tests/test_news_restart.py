@@ -149,3 +149,25 @@ def test_test_or_cancelled_entry_cannot_confirm_a_stored_warning(monkeypatch, ca
     r._content = FEED.replace(b"<entry>", b'<entry xmlns:cap="urn:oasis:names:tc:emergency:cap:1.2">' + cap.encode())
     monkeypatch.setattr(news.requests, "get", lambda *a, **kw: r)
     assert news.active_nws_links() == set()
+
+
+def test_partial_refresh_restores_specific_query_after_restart(monkeypatch, caplog):
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc)
+    def article(n):
+        return topical._item("research", f"California wildfire prediction machine learning study {n}",
+                             f"https://example.org/{n}", now, "Journal", "", "openalex")
+    key = "openalex:satellite active fire detection"
+    monkeypatch.setattr(topical, "_sources", lambda cat: [(key, lambda: [article(1)])])
+    assert topical.get_topical("research") == [article(1)]
+    topical.clear_cache_for_tests()
+
+    def limited():
+        raise requests.HTTPError(response=SimpleNamespace(status_code=429))
+
+    monkeypatch.setattr(topical, "_sources", lambda cat: [(key, limited), ("crossref:other", lambda: [article(2)])])
+    items = topical.get_topical("research", force=True)
+    assert {i["id"] for i in items} == {article(1)["id"], article(2)["id"]}
+    assert "serving its last good items" in caplog.text
+    assert topical._last_good[key] == [article(1)]
+    assert topical._last_good["crossref:other"] == [article(2)]
