@@ -331,6 +331,11 @@ def _from_db(category):
         e = _load_from_db(f"topical_v2_{category}")
         d = (e or {}).get("data")
         if d and d.get("items"):
+            # Restore only this category's queries. Older rows have only the ranked list.
+            for key, _ in _sources(category):
+                saved = d.get("queries", {}).get(key)
+                if saved:
+                    _last_good.setdefault(key, rank(saved, category))
             _cache[category] = {"at": float(d["at"]), "items": d["items"]}
             return _cache[category]
     except Exception:  # no app context (tests, scripts) or DB down: fetch as before
@@ -341,7 +346,8 @@ def _from_db(category):
 def _to_db(category, entry):
     try:
         from services.cache import _make_entry, _save_to_db
-        _save_to_db(f"topical_v2_{category}", _make_entry(entry, CACHE_TTL_S))
+        queries = {key: _last_good[key] for key, _ in _sources(category) if _last_good.get(key)}
+        _save_to_db(f"topical_v2_{category}", _make_entry(dict(entry, queries=queries), CACHE_TTL_S))
     except Exception:
         pass
 

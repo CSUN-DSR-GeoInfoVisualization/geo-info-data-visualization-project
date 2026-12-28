@@ -37,6 +37,7 @@ _since = time.time()
 _log = collections.Counter()   # same records, drained into the failure_log table
 _log_samples = {}
 _installed = False
+_worker = None
 _app = None
 
 
@@ -238,6 +239,23 @@ def _loop():
             logging.getLogger(__name__).error("failure digest flush crashed: %s", e)
 
 
+def _ensure_worker():
+    """A fork inherits the installed handler but loses background threads."""
+    global _worker
+    pid = os.getpid()
+    try:
+        with _lock:
+            if _worker and _worker[0] == pid and _worker[1].is_alive():
+                return
+            thread = threading.Thread(target=_loop, daemon=True, name="failure-digest")
+            thread.start()
+            _worker = pid, thread
+    except RuntimeError:
+        logging.getLogger(__name__).exception("could not start digest worker")
+        return
+    logging.getLogger(__name__).info("failure digest running in worker %s", pid)
+
+
 def install(app=None):
     global _installed, _app
     if _installed:
@@ -247,7 +265,10 @@ def install(app=None):
     logging.getLogger().addHandler(_Collector(level=logging.WARNING))
     if app is not None and app.testing:
         return  # Tests collect warnings and explicitly flush to a stubbed sender.
-    threading.Thread(target=_loop, daemon=True, name="failure-digest").start()
+    if app is None:
+        _ensure_worker()
+    else:
+        app.before_request(_ensure_worker)
     atexit.register(flush, shutdown=True)
     atexit.register(persist)  # LIFO: the shutdown buffer is written to failure_log, then emailed
     atexit.register(save_open_meteo_budget)
