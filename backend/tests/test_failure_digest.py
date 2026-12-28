@@ -93,3 +93,86 @@ def test_redaction_strips_credentials_before_storage():
                  "tok A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7")
     for leak in ("hunter2", "abc.def", "eyJhbGciOi", "ido@example.com", "SECRET123", "0123456789abcdef0123456789abcdef", "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7"):
         assert leak not in out, leak
+
+
+def _capture_evi_digest(monkeypatch):
+    from collections import Counter
+    from data import features
+    from routes import ml_ingest
+
+    sent = []
+    monkeypatch.setattr(ml_ingest, "_send_alert_email", lambda s, b: (sent.append((s, b)), None))
+    for field in ("_counts", "_samples", "_ranges", "_log", "_log_samples"):
+        monkeypatch.setattr(failure_digest, field, Counter() if field in ("_counts", "_log") else {})
+    monkeypatch.setattr(failure_digest, "_masked_tiles", set())
+    monkeypatch.setattr(failure_digest, "_mask_checks", set())
+    handler = failure_digest._Collector()
+    monkeypatch.setattr(features.logger, "propagate", False)
+    monkeypatch.setattr(features.logger, "handlers", [handler])
+    return sent
+
+
+def test_cached_evi_counts_tiles_and_keeps_fresh_failures(monkeypatch):
+    from data import features, live_evi_gee
+
+    sent = _capture_evi_digest(monkeypatch)
+
+    def lookup(lat, lon):
+        if lat == 35:
+            raise TimeoutError("provider timeout")
+        checked = "2026-12-17" if lat < 33 else "2026-12-20"
+        raise live_evi_gee.NoValidEvi(f"no valid EVI at {lat},{lon} (known masked tile, checked {checked})")
+
+    monkeypatch.setattr(live_evi_gee, "get_evi_live", lookup)
+    for lat in [32.6] * 29 + [32.601, 34.1, 35]:
+        assert features.get_feature(lat, -117.1, "evi") == features._idw(lat, -117.1, "evi")
+    failure_digest.flush()
+    subject, body = sent.pop()
+    assert "31 cached EVI fallbacks" in subject
+    assert "Cached EVI fallbacks (31)" in body
+    assert "2 distinct tiles" in body and "2026-12-17 to 2026-12-20" in body
+    assert "Fresh EVI lookup failures (1)" in body and "provider timeout" in body
+    assert sum(failure_digest._log.values()) == 32
+
+    features.get_feature(32.6, -117.1, "evi")
+    failure_digest.flush(shutdown=True)
+    subject, body = sent.pop()
+    assert subject.startswith("1 cached EVI fallback (worker shutdown")
+    assert "1 distinct tile" in body and "2026-12-20" not in body
+    assert "no new provider request" in body
+
+
+def test_cached_digest_matches_real_cache_and_preserves_errors(monkeypatch):
+    from data import features, live_evi_gee
+
+    sent = _capture_evi_digest(monkeypatch)
+    calls = []
+
+    def masked(*args, **kwargs):
+        calls.append(1)
+        raise live_evi_gee.NoValidEvi("no valid EVI")
+
+    monkeypatch.setattr(live_evi_gee, "_evi_composite", masked)
+    for _ in range(3):
+        features.get_feature(32.6, -117.1, "evi")
+    features.logger.error("live evi lookup failed at 32.6,-117.1: known masked tile api_key=hidden")
+    failure_digest.flush()
+    subject, body = sent.pop()
+    assert calls == [1]
+    assert "2 cached EVI fallbacks" in subject and "Fresh EVI lookup failures (1)" in body
+    assert "Failures and timeouts (1)" in body and "hidden" not in body
+    assert any("known masked tile" in key and n == 2 for key, n in failure_digest._log.items())
+
+
+def test_testing_app_collects_without_background_delivery(app, monkeypatch):
+    from types import SimpleNamespace
+
+    hooks = []
+    handlers = []
+    monkeypatch.setattr(failure_digest, "_installed", False)
+    monkeypatch.setattr(logging.getLogger(), "addHandler", handlers.append)
+    monkeypatch.setattr(failure_digest.atexit, "register", lambda fn, **kw: hooks.append(fn))
+    monkeypatch.setattr(failure_digest.threading, "Thread", lambda **kw: SimpleNamespace(start=lambda: hooks.append("thread")))
+    failure_digest.install(app)
+    assert len(handlers) == 1 and isinstance(handlers[0], failure_digest._Collector)
+    assert hooks == []

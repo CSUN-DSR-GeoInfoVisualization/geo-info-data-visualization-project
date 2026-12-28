@@ -23,6 +23,16 @@ _lock = threading.Lock()
 _counts = collections.Counter()
 _samples = {}
 _ranges = {}
+_masked_tiles = set()
+_mask_checks = set()
+_MASK_KEY = "WARNING [data.features] cached EVI mask — falling back to IDW"
+_MASKED = "Cached EVI fallbacks"
+_FRESH = "Fresh EVI lookup failures"
+# Only the negative-cache message carries a check date. Match before number normalization.
+_MASK_HIT = re.compile(
+    r"live evi lookup failed at (-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?): "
+    r"no valid EVI at \1,\2 \(known masked tile, checked (\d{4}-\d{2}-\d{2})\) — falling back to IDW"
+)
 _since = time.time()
 _log = collections.Counter()   # same records, drained into the failure_log table
 _log_samples = {}
@@ -68,18 +78,31 @@ class _Collector(logging.Handler):
             msg += f" ({type(record.exc_info[1]).__name__}: {record.exc_info[1]})"
         msg = redact(msg)
         key = f"{record.levelname} [{record.name}] " + re.sub(r"-?\d+(\.\d+)?", "N", msg)[:180]
+        hit = (record.name == "data.features" and record.levelno == logging.WARNING
+               and _MASK_HIT.fullmatch(msg))
+        if hit:
+            from data.live_evi_gee import _tile
+            tile = _tile(float(hit[1]), float(hit[2]))
         with _lock:
+            _log[key] += 1
+            _log_samples.setdefault(key, msg[:500])
+            if hit:
+                _masked_tiles.add(tile)
+                _mask_checks.add(hit[3])
+                key = _MASK_KEY
             first, last = _ranges.get(key, (record.created, record.created))
             _ranges[key] = min(first, record.created), max(last, record.created)
             _counts[key] += 1
             _samples.setdefault(key, msg[:500])
-            _log[key] += 1
-            _log_samples.setdefault(key, msg[:500])
 
 
 def _section(key):
     if key.startswith("ERROR ") or key.startswith("CRITICAL "):
         return "Failures and timeouts"
+    if key == _MASK_KEY:
+        return _MASKED
+    if key.startswith("WARNING [data.features] live evi lookup failed") and "known masked tile" not in key:
+        return _FRESH
     if "GLM listing recovered" in key:
         return "Confirmed retry recoveries"
     if "recovered via Open-Meteo archive" in key:
@@ -106,6 +129,10 @@ def flush(shutdown=False):
         _since = end
         ranges = dict(_ranges)
         _ranges.clear()
+        tiles = len(_masked_tiles)
+        checks = sorted(_mask_checks)
+        _masked_tiles.clear()
+        _mask_checks.clear()
         items = _counts.most_common()
         samples = dict(_samples)
         _counts.clear()
@@ -124,20 +151,31 @@ def flush(shutdown=False):
                 "Times below show the first and last events in each group (UTC)."]
     if shutdown:
         sections.append("This worker is exiting. These events occurred before it stopped.")
-    for title in ("Failures and timeouts", "Degraded or cached inputs", "Recovery started (outcome unconfirmed)",
+    for title in ("Failures and timeouts", _FRESH, _MASKED, "Degraded or cached inputs", "Recovery started (outcome unconfirmed)",
                   "Confirmed backup retrievals", "Confirmed retry recoveries", "Other warnings"):
         group = groups.get(title)
         if not group:
             continue
         count = sum(n for _, n in group)
         lines = []
+        if title == _MASKED and checks:
+            dates = checks[0] if len(checks) == 1 else f"{checks[0]} to {checks[-1]}"
+            lines.append(f"{tiles} distinct tile{'s' if tiles != 1 else ''} · checked {dates}\n"
+                         "Each fallback reused a cached empty pixel with no new provider request.")
         for k, n in group:
             first, last = ranges[k]
             lines.append(f"x{n}  {k}\n    {_utc(first)} to {_utc(last)}\n    e.g. {samples[k]}")
         sections.append(f"{title} ({count})\n" + "\n\n".join(lines))
     body = "\n\n".join(sections)
     from routes.ml_ingest import _send_alert_email
-    _, err = _send_alert_email(f"{total} failures/fallbacks ({len(items)} kinds) since the last report ({reason}, {release})", body)
+    cached = sum(n for _, n in groups.get(_MASKED, ()))
+    subject = f"{total} failures/fallbacks ({len(items)} kinds) since the last report"
+    if cached:
+        subject = f"{cached} cached EVI fallback{'s' if cached != 1 else ''}"
+        if total > cached:
+            other = total - cached
+            subject = f"{other} failure/fallback{'s' if other != 1 else ''}, {subject}"
+    _, err = _send_alert_email(f"{subject} ({reason}, {release})", body)
     if err:
         logging.getLogger(__name__).error("failure digest email failed: %s", err)
 
@@ -207,6 +245,8 @@ def install(app=None):
     _installed = True
     _app = app
     logging.getLogger().addHandler(_Collector(level=logging.WARNING))
+    if app is not None and app.testing:
+        return  # Tests collect warnings and explicitly flush to a stubbed sender.
     threading.Thread(target=_loop, daemon=True, name="failure-digest").start()
     atexit.register(flush, shutdown=True)
     atexit.register(persist)  # LIFO: the shutdown buffer is written to failure_log, then emailed
