@@ -2134,19 +2134,21 @@ def _norm_county(name: str) -> str:
 def _fetch_active_fires() -> list:
     """Return the cached list of active CAL FIRE incidents (in-process)."""
     from services.cache import get_cached_data
+    from routes.predict import CalFireUnavailable, _compute_calfire
     try:
-        from routes.predict import _compute_calfire
-        cached = get_cached_data("calfire_incidents:false", 300, lambda: _compute_calfire("false"),
-                                 db_freshness_seconds=600)  # same settings as /api/calfire-incidents
-        if cached and isinstance(cached, list):
+        cached = get_cached_data("calfire_incidents:v2:false", 300, lambda: _compute_calfire("false"),
+                                 db_freshness_seconds=600)
+        if isinstance(cached, list):
             return cached
+    except CalFireUnavailable:
+        # The cache already attempted a live fetch. Skip this alert pass.
+        return []
     except Exception as e:
         logger.warning("calfire cache read failed: %s", e)
     # Fallback: live compute. Slower but keeps the cron functional even
     # if the cache hasn't been warmed yet on a fresh deploy.
     try:
-        from routes.predict import _compute_calfire
-        return _compute_calfire("false") or []
+        return _compute_calfire("false")
     except Exception as e:
         logger.warning("calfire live compute fallback failed: %s", e)
         return []

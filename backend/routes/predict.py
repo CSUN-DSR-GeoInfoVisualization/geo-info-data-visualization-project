@@ -219,6 +219,10 @@ def predict_batch():
     return jsonify({'results': results})
 
 
+class CalFireUnavailable(RuntimeError):
+    """The provider failed to return an incident list."""
+
+
 def _compute_calfire(inactive: str):
     try:
         r = http_requests.get(
@@ -227,10 +231,14 @@ def _compute_calfire(inactive: str):
             headers={'User-Agent': 'FireScopeProxy/1.0'},
         )
         r.raise_for_status()
-        return r.json()
-    except Exception as e:
-        logger.warning('CAL FIRE proxy failed: %s', e)
-        return []
+        incidents = r.json()
+        if not isinstance(incidents, list) or not all(isinstance(i, dict) for i in incidents):
+            raise ValueError("invalid incident list")
+        return incidents
+    except (http_requests.RequestException, ValueError) as exc:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        logger.warning("CAL FIRE proxy failed: %s status=%s", type(exc).__name__, status)
+        raise CalFireUnavailable from exc
 
 
 @predict_bp.route('/calfire/incidents', methods=['GET'])
@@ -238,12 +246,15 @@ def calfire_incidents():
     """Proxy CAL FIRE incidents API — DB-cached so repeat hits are <100ms."""
     inactive = request.args.get('inactive', 'false').lower()
     from services.cache import serve_cached
-    return serve_cached(
-        cache_key=f'calfire_incidents:{inactive}',
-        ttl_seconds=300,                 # 5min in-memory
-        compute_fn=lambda: _compute_calfire(inactive),
-        db_freshness_seconds=600,        # 10min DB
-    )
+    try:
+        return serve_cached(
+            cache_key=f'calfire_incidents:v2:{inactive}',
+            ttl_seconds=300,
+            compute_fn=lambda: _compute_calfire(inactive),
+            db_freshness_seconds=600,
+        )
+    except CalFireUnavailable:
+        return jsonify({"error": "CAL FIRE incidents unavailable"}), 503, {"Cache-Control": "no-store"}
 
 
 @predict_bp.route('/predict-custom', methods=['POST'])
