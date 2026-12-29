@@ -956,7 +956,7 @@ def promotion_email():
 def _send_data_health_email(report: dict):
     """Email a Layer-2 data-health alert. Distinguishes a feed-corruption signal
     (high outlier rate — urgent) from distribution drift (usually seasonal —
-    informational, the weekly retrain adapts to it)."""
+    informational)."""
     try:
         import resend
     except ImportError:
@@ -1000,7 +1000,7 @@ def _send_data_health_email(report: dict):
             f'These features have shifted vs earlier ingest (PSI &gt; {report.get("psi_threshold", 0.25)}):</p>'
             f'<table role="presentation" style="border-collapse:collapse;margin:0 0 10px;">{rows_html}</table>'
             f'<p style="margin:0 0 10px;font-size:13px;color:#6b7280;">Drift is often just seasonal change. '
-            f'The weekly gated retrain adapts to it automatically; only dig in if a single feature spikes '
+            f'The scheduled weekly check is a dry-run. Investigate if a feature shifts '
             f'unexpectedly or alongside the feed-quality warning above.</p>'
         )
     # A few random recent rows to eyeball (#4).
@@ -1023,7 +1023,7 @@ def _send_data_health_email(report: dict):
         f'<div style="font-family:Arial,Helvetica,sans-serif;color:#111827;max-width:680px;">'
         f'<h2 style="margin:0 0 6px;font-size:18px;">FireScope training-data health</h2>'
         f'<p style="margin:0 0 12px;font-size:13px;color:#6b7280;">Layer-2 statistical check on the '
-        f'rolling ingest ({report.get("recent_rows","?")} recent rows vs '
+        f'rolling ingest from {html_escape(report.get("monitors", "unknown"))} ({report.get("recent_rows","?")} recent rows vs '
         f'{report.get("earlier_rows","?")} earlier; outliers vs '
         f'{report.get("base_rows",0)+report.get("daily_rows",0)} training rows).</p>'
         f'{"".join(parts)}'
@@ -1034,6 +1034,10 @@ def _send_data_health_email(report: dict):
     )
     try:
         flags = []
+        if report.get("recent_rows") == 0:
+            flags.append("no usable rows")
+        if report.get("class_balance_ok") is False:
+            flags.append("class imbalance")
         if dead:
             flags.append(f"dead:{'/'.join(dead)}")
         if o_rate > o_thresh:
@@ -1278,16 +1282,16 @@ def model_staleness():
     if request.args.get("notify", "1") != "0" and not report["healthy"]:
         bits = []
         if report["model_too_old"]:
-            bits.append(f"The serving model is {report['age_days']} days old "
+            bits.append(f"The legacy point model is {report['age_days']} days old "
                         f"(trained {report['trained_at']}); the threshold is "
                         f"{MODEL_MAX_AGE_DAYS} days.")
         if report["gate_stuck"]:
-            bits.append(f"The retrain gate has shipped nothing for "
+            bits.append(f"The legacy point model log shows no promotion for "
                         f"{report['consecutive_non_promotions']} runs in a row "
                         f"({', '.join(report['gate_decisions'])}).")
-        bits.append("The weekly retrain is running but not replacing the model. "
-                    "Check the holdout size and the gate reasons in RETRAIN_LOG.md.")
-        _id, _ = _send_alert_email("model staleness: live model is not being replaced",
+        bits.append("The scheduled weekly check is a dry-run. It cannot promote a candidate. "
+                    "This report measures the legacy point model, not the v4 risk grid. Check the weekly workflow log for dry-run decisions.")
+        _id, _ = _send_alert_email("Legacy point model staleness",
                                    json.dumps(report, indent=2) + "\n\n" + " ".join(bits))
         emailed = _id is not None
     return jsonify({"ok": True, "healthy": report["healthy"],

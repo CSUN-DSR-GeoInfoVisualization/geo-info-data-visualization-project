@@ -11,7 +11,7 @@ per-row range check can't catch:
     training baseline (robust z-score on median/MAD). Partial mitigation for
     "wrong but still in range" values.
   * Distribution drift — PSI (Population Stability Index) per feature, recent
-    window vs the frozen 2020 baseline. Catches the data slowly shifting over
+    fire rows vs earlier fire rows. Catches the data slowly shifting over
     time. Drift is INFORMATIONAL (it can be real seasonal change), so the caller
     alerts rather than silently dropping.
 
@@ -30,7 +30,7 @@ FEATURE_COLS = ["evi", "air_temp_encoded", "wind", "humidity", "elevation", "kbd
 
 _DIR = os.path.dirname(os.path.abspath(__file__))
 _BASE = os.path.join(_DIR, "training_data", "california_2020_kbdi.csv")
-_DAILY = os.path.join(_DIR, "training_data", "california_daily.csv")
+_DAILY = os.path.join(_DIR, "training_data", "california_matched.csv")
 
 # PSI convention: <0.1 stable, 0.1–0.25 moderate shift, >0.25 significant shift.
 PSI_THRESHOLD = 0.25
@@ -173,10 +173,10 @@ def sample_recent_rows(n: int = 5, window: int = RECENT_WINDOW, daily_path: str 
 def health_report(recent_window: int = RECENT_WINDOW,
                   base_path: str = _BASE, daily_path: str = _DAILY) -> dict:
     """Statistical health of the recent ingest. Returns a JSON-able report;
-    `healthy` is False if the outlier rate is high or a feature has drifted.
+    Outliers, constant features and class imbalance affect health. Drift is informational.
 
     - Outliers are measured against the FULL training distribution (base + daily)
-      — the data the live model actually learned from.
+      as a reference for detecting unusual inputs.
     - Drift is measured RECENT daily vs EARLIER daily (temporal change in the
       feed itself), which is what "data shifting over months" means.
     """
@@ -188,7 +188,8 @@ def health_report(recent_window: int = RECENT_WINDOW,
                           else (np.empty((0, len(FEATURE_COLS))), np.empty((0,), dtype=int)))
 
     if recent.size == 0:
-        return {"healthy": True, "note": "no ingest data yet",
+        return {"healthy": True, "note": "no usable ingest rows",
+                "monitors": os.path.basename(daily_path),
                 "base_rows": int(len(base)), "recent_rows": 0,
                 "outlier_rate": 0.0, "drift": {}, "drifted_features": [],
                 "drift_evaluated": False}
@@ -238,15 +239,11 @@ def health_report(recent_window: int = RECENT_WINDOW,
         "outlier_rate_threshold": OUTLIER_RATE_THRESHOLD,
         "psi_threshold": PSI_THRESHOLD,
         "drift_evaluated": drift_evaluated,
-        # This watches the daily INGEST FEED, which is not the same population the
-        # trainer reads (that is california_matched.csv). The feed is still worth
-        # monitoring — it is where new fire observations come from — but a clean
-        # bill of health here does not by itself mean the training set is healthy.
-        "drift_basis": "fire rows only, wind>0 and CA-land, from the daily ingest feed",
-        "monitors": "daily ingest feed (not the matched training set)",
+        "drift_basis": "fire rows only, wind>0 and CA-land",
+        "monitors": os.path.basename(daily_path),
         "drift_rows": {"earlier_fire": int(len(e_fire)), "recent_fire": int(len(r_fire))},
         "drift": drift,
         "drifted_features": drifted,
         "dead_features": dead,
-        "sample": sample_recent_rows(),
+        "sample": sample_recent_rows(window=recent_window, daily_path=daily_path),
     }
