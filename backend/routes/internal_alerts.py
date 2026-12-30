@@ -12,6 +12,7 @@ Slice 1C: /evacuation    (every 10 min)    — per-user/per-zone dedup
 import os
 import math
 import hashlib
+import json
 import logging
 from datetime import datetime, timedelta, timezone
 
@@ -22,6 +23,7 @@ from models import db, User, UserLocation, NotificationPreference, AlertActivity
 from data.zone_resolver import _feature_contains
 from data.zone_resolver import resolve_all
 from routes.research import get_cached_zone_risk
+from services import evacuation_notice as evac
 
 
 _ZONE_LABEL = {"county": "County", "zip": "ZIP", "neighborhood": "City / neighborhood", "census_tract": "Census tract"}
@@ -1442,19 +1444,19 @@ def _evac_already_alerted(session, user_id, zone_id):
     ).first() is not None, sig
 
 
-def _evac_bundle_signature(sorted_zone_ids: list) -> str:
-    """SHA-256 of the sorted zone-id set that triggered this bundled email.
-    Same set of zones => same signature => dedup => no duplicate email."""
-    joined = "|".join(str(z) for z in sorted_zone_ids)
-    return hashlib.sha256(f"evac_bundle:{joined}".encode("utf-8")).hexdigest()[:32]
+def _evac_bundle_signature(hits: list) -> str:
+    states = sorted((h["zone_id"], h["severity"], h["match"], h["location_id"],
+                     h["phase"], h["when"]) for h in hits)
+    return hashlib.sha256(json.dumps(states).encode()).hexdigest()[:32]
 
 
 def _evac_bundle_already_alerted(session, user_id, sig: str) -> bool:
-    return session.query(AlertActivity).filter(
+    latest = session.query(AlertActivity).filter(
         AlertActivity.user_id == user_id,
         AlertActivity.delivery_status == "sent",
-        AlertActivity.state_signature == sig,
-    ).first() is not None
+        AlertActivity.reason.startswith("evac_bundle:", autoescape=True),
+    ).order_by(AlertActivity.created_at.desc(), AlertActivity.id.desc()).first()
+    return latest is not None and latest.state_signature == sig
 
 
 def _send_multizone_evac_email(
@@ -1464,7 +1466,7 @@ def _send_multizone_evac_email(
     location_lat: float,
     location_lon: float,
     county_name: str,
-    zone_hits: list,           # [{"props":..., "feature":..., "match":"polygon|county"}]
+    zone_hits: list,           # normalized notices with source geometry
     nearest_shelters: list,
     user_id: int | None = None,
 ) -> tuple[str | None, str | None]:
@@ -1516,50 +1518,14 @@ def _send_multizone_evac_email(
         zoom=10,
     )
 
-    # Per-zone card: order vs warning, zone name, event, match reason.
-    def _zone_card(zh):
-        p = zh.get("props") or {}
-        is_order = "ORDER" in str(p.get("STATUS", "")).upper()
-        banner = "#7f1d1d" if is_order else "#d97706"
-        label = "EVACUATION ORDER" if is_order else "EVACUATION WARNING"
-        zone_name = p.get("ZONE_NAME") or p.get("ZONE_ID") or "Zone"
-        event = p.get("EVENT") or p.get("HEADLINE") or ""
-        match_text = ("contains your saved location (polygon match)"
-                      if zh.get("match") == "polygon"
-                      else f"adjacent zone in {county_name} County")
-        return (
-            '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" '
-            f'style="margin:0 0 12px 0;border:1px solid #eeeeee;border-left:4px solid {banner};">'
-            '<tr><td style="padding:10px 14px;font-family:Arial,Helvetica,sans-serif;">'
-            f'<p style="margin:0;font-size:11px;font-weight:bold;color:{banner};letter-spacing:1px;text-transform:uppercase">{label}</p>'
-            f'<p style="margin:4px 0 0;font-size:15px;font-weight:bold;color:#222222">{html_escape(zone_name)}</p>'
-            f'<p style="margin:2px 0 0;font-size:13px;color:#555555">{html_escape(event)}</p>'
-            f'<p style="margin:6px 0 0;font-size:12px;color:#888888">{html_escape(match_text)}</p>'
-            '</td></tr></table>'
-        )
-
-    # Order: polygon matches first (most urgent), then county matches; orders before warnings.
-    def _zone_sort_key(zh):
-        p = zh.get("props") or {}
-        polygon_first = 0 if zh.get("match") == "polygon" else 1
-        order_first = 0 if "ORDER" in str(p.get("STATUS", "")).upper() else 1
-        return (polygon_first, order_first)
-    zone_hits = sorted(zone_hits, key=_zone_sort_key)
-    zone_cards = "".join(_zone_card(zh) for zh in zone_hits)
-
-    n_orders = sum(1 for zh in zone_hits if "ORDER" in str((zh.get("props") or {}).get("STATUS", "")).upper())
-    n_warnings = len(zone_hits) - n_orders
-    zone_count_summary = (
-        f"{n_orders} order{'s' if n_orders != 1 else ''}, "
-        f"{n_warnings} warning{'s' if n_warnings != 1 else ''}"
-    )
-    has_polygon_match = any(zh.get("match") == "polygon" for zh in zone_hits)
-
-    critical = (
-        "LEAVE NOW. Take pets, medications, and important documents. Do not return until evacuation orders are lifted."
-        if has_polygon_match else
-        "Active evacuation orders in your county. Stay alert — be prepared to evacuate if conditions change."
-    )
+    summary = evac.summary(zone_hits)
+    critical = evac.guidance(zone_hits)
+    official = "https://genasysprotect.com/"
+    subject = f"FireScope evacuation — {county_name}: {summary}"
+    if len(subject) > 240:
+        subject = f"FireScope evacuation: {summary.split(' | ')[0]} | more zones and times inside"
+    lines = [f"{h['severity'].upper()} — {h['detail']} — {h['when']}" for h in zone_hits]
+    zone_cards = "".join(f'<li style="margin-bottom:10px">{html_escape(line)}</li>' for line in lines)
 
     # Shelter rows
     shelter_rows = "".join(
@@ -1572,39 +1538,19 @@ def _send_multizone_evac_email(
         for s in nearest_shelters
     ) or '<tr><td colspan="3" style="padding:10px;color:#888888;font-size:12px;font-family:Arial,Helvetica,sans-serif">No open shelters reported nearby right now &mdash; check CalOES.</td></tr>'
 
-    intro_line = (
-        f'<strong>{len(zone_hits)} evacuation zones</strong> active around your saved location '
-        f'<strong>{html_escape(location_name)}</strong> ({zone_count_summary}).'
-    ) if len(zone_hits) > 1 else (
-        f'An <strong>evacuation zone</strong> is active around your saved location '
-        f'<strong>{html_escape(location_name)}</strong> ({zone_count_summary}).'
-    )
+    intro_line = html_escape(summary)
 
     body_inner = (
         f'<p style="margin:0 0 12px;font-size:14px;">Hi {html_escape(name)},</p>'
         f'<p style="margin:0 0 14px;font-size:15px;line-height:1.45;">{intro_line}</p>'
 
-        # Map → links to live dashboard
-        '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" '
-        'style="margin:0 0 14px 0;border:1px solid #eeeeee;">'
-        '<tr><td align="center" style="padding:0;line-height:0;">'
-        '<a href="https://firescope.dev" style="text-decoration:none;display:block;">'
-        f'<img src="{map_url}" alt="Live map: your location + evacuation zones — click to open dashboard" '
-        f'width="600" height="300" style="display:block;width:100%;max-width:600px;height:auto;border:0;" />'
-        '</a></td></tr>'
-        '<tr><td style="padding:6px 12px;font-size:11px;color:#888888;background-color:#fafafa;font-family:Arial,Helvetica,sans-serif">'
-        'Red marker = your saved location &middot; red shaded areas = active evacuation zones &middot; '
-        '<a href="https://firescope.dev" style="color:#dc2626;text-decoration:underline">tap to open the live dashboard</a>'
-        '</td></tr></table>'
-
-        # Critical callout
-        '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" '
-        'style="margin:0 0 14px 0;background-color:#fef2f2;border-left:3px solid #dc2626">'
-        '<tr><td style="padding:10px 14px;font-size:13px;color:#7f1d1d;font-family:Arial,Helvetica,sans-serif">'
-        f'{html_escape(critical)}</td></tr></table>'
-
-        '<p style="margin:8px 0 8px;font-size:13px;font-weight:bold;color:#555555;font-family:Arial,Helvetica,sans-serif">Active evacuation zones</p>'
-        f'{zone_cards}'
+        f'<p><strong>{html_escape(critical)}</strong> '
+        f'<a href="{official}">Official zone map</a></p>'
+        f'<a href="https://firescope.dev"><img src="{html_escape(map_url)}" width="100%" '
+        f'alt="Reported zones and map center" /></a>'
+        f'<p>Map centered on {html_escape(location_name or "a saved location")}. '
+        'Shading shows reported boundaries. Check times below.</p>'
+        f'<ul>{zone_cards}</ul>'
 
         '<p style="margin:18px 0 6px;font-size:13px;font-weight:bold;color:#555555;font-family:Arial,Helvetica,sans-serif">Nearest open shelters</p>'
         '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" '
@@ -1613,29 +1559,17 @@ def _send_multizone_evac_email(
         '</table>'
     )
 
-    header_label = (f"{len(zone_hits)} EVACUATION ZONES" if len(zone_hits) > 1
-                    else ("EVACUATION ORDER" if n_orders else "EVACUATION WARNING"))
-    header_bg = "#7f1d1d" if n_orders else "#d97706"
-
     html = _email_shell(
-        header_bg=header_bg,
-        header_label=header_label,
-        header_title=f"{html_escape(county_name)} County",
-        header_subtitle=zone_count_summary,
+        header_bg="#7f1d1d" if any(h["severity"] == "order" for h in zone_hits) else "#d97706",
+        header_label="EVACUATION NOTICES",
+        header_title=html_escape(county_name),
         body_inner_html=body_inner,
         footer_text="Manage the Evacuation channel at firescope.dev &rarr; Alerts.",
         unsubscribe_html=(_unsubscribe_footer_html(user_id, "evacuation") if user_id else ""),
     )
 
     # Plain-text fallback
-    text_lines = [f"{len(zone_hits)} evacuation zone(s) active near {location_name} ({county_name} County).", ""]
-    for zh in zone_hits:
-        p = zh.get("props") or {}
-        is_order = "ORDER" in str(p.get("STATUS", "")).upper()
-        text_lines.append(f"  [{('ORDER' if is_order else 'WARNING')}] {p.get('ZONE_NAME','Zone')} — {p.get('EVENT','')}")
-    text_lines.append("")
-    text_lines.append(critical)
-    text_lines.append("")
+    text_lines = [summary, critical, "Official zone map: " + official, "", *lines, ""]
     text_lines.append("Nearest open shelters:")
     if nearest_shelters:
         for s in nearest_shelters:
@@ -1645,12 +1579,6 @@ def _send_multizone_evac_email(
     text_lines.append("")
     text_lines.append("Live map: https://firescope.dev")
     text = "\n".join(text_lines)
-
-    subject_zone_name = (zone_hits[0].get("props") or {}).get("ZONE_NAME") or "your area"
-    if len(zone_hits) > 1:
-        subject = f"FireScope: {len(zone_hits)} evacuation zones in {county_name} County ({zone_count_summary})"
-    else:
-        subject = f"FireScope: {('EVACUATION ORDER' if n_orders else 'EVACUATION WARNING')} — {subject_zone_name}"
 
     try:
         resp = resend.Emails.send({
@@ -1664,110 +1592,6 @@ def _send_multizone_evac_email(
         return resp.get("id"), None
     except Exception as e:
         logger.warning("resend send (multizone evac) failed: %s", e)
-        return None, str(e)
-
-
-# Kept as a thin alias for any external callers — production code uses the
-# multizone path directly via run_evacuation_alerts.
-def _send_evacuation_email(to_email, contact_name, location_name, zone_props, nearest_shelters, match_kind: str = "polygon", user_id: int | None = None) -> tuple[str | None, str | None]:
-    try:
-        import resend
-    except ImportError:
-        return None, "resend SDK missing"
-    api_key = os.getenv("RESEND_API_KEY", "")
-    sender_email = os.getenv("SENDER_EMAIL", "alerts@firescope.dev")
-    sender_name = os.getenv("SENDER_NAME", "FireScope Alerts")
-    if not api_key:
-        return None, "RESEND_API_KEY not set"
-    resend.api_key = api_key
-
-    name = (contact_name or "").strip() or to_email.split("@", 1)[0]
-    status = (zone_props.get("STATUS") or "").upper()
-    event = zone_props.get("EVENT_TYPE") or "Evacuation"
-    zone_name = zone_props.get("ZONE_NAME") or zone_props.get("ZONE_ID") or "Affected zone"
-    county = zone_props.get("COUNTY") or ""
-    critical = (zone_props.get("CRITICAL_INFO") or "").strip()
-    public = (zone_props.get("PUBLIC_INFO") or "").strip()
-    is_order = "ORDER" in status
-    # County matches are broader awareness, not "you're in the polygon" —
-    # word the body accordingly so the user knows the difference.
-    in_polygon = match_kind == "polygon"
-    proximity_line = (
-        f"Your saved location <strong>{html_escape(location_name)}</strong> sits inside an active "
-        f"{('evacuation order' if is_order else 'evacuation warning')} for <strong>{html_escape(zone_name)}</strong>."
-        if in_polygon else
-        f"An active {('evacuation order' if is_order else 'evacuation warning')} has been issued in "
-        f"<strong>{html_escape(county)} County</strong>, which contains your saved location "
-        f"<strong>{html_escape(location_name)}</strong>. The zone polygon doesn't overlap your saved point — "
-        f"this is a heads-up so you know what's happening nearby."
-    )
-
-    shelter_rows = "".join(
-        f'<tr>'
-        f'<td style="padding:8px 12px;border-bottom:1px solid #eeeeee;font-family:Arial,Helvetica,sans-serif">{html_escape(s.get("shelter_name",""))}</td>'
-        f'<td style="padding:8px 12px;border-bottom:1px solid #eeeeee;font-size:12px;color:#666666;font-family:Arial,Helvetica,sans-serif">'
-        f'{html_escape(s.get("address_1",""))}, {html_escape(s.get("city",""))}</td>'
-        f'<td style="padding:8px 12px;border-bottom:1px solid #eeeeee;text-align:right;font-size:12px;font-family:Arial,Helvetica,sans-serif">{s.get("_km",0):.1f} km</td>'
-        f'</tr>'
-        for s in nearest_shelters
-    ) or '<tr><td colspan="3" style="padding:10px;color:#888888;font-size:12px;font-family:Arial,Helvetica,sans-serif">No open shelters reported nearby right now &mdash; check CalOES.</td></tr>'
-
-    banner_color = "#7f1d1d" if is_order else "#d97706"
-    banner_label = "EVACUATION ORDER" if is_order else "EVACUATION WARNING"
-
-    # Critical-info callout as a table row (not a div) for Gmail compat.
-    critical_row = (
-        f'<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" '
-        f'style="margin:0 0 14px 0;background-color:#fef2f2;border-left:3px solid #dc2626">'
-        f'<tr><td style="padding:10px 14px;font-size:13px;color:#7f1d1d;font-family:Arial,Helvetica,sans-serif">'
-        f'{html_escape(critical)}</td></tr></table>'
-    ) if critical else ''
-    public_row = (
-        f'<p style="margin:0 0 18px 0;font-size:13px;color:#444444;">{html_escape(public)}</p>'
-    ) if public else ''
-
-    body_inner = (
-        f'<p style="margin:0 0 12px;font-size:14px;">Hi {html_escape(name)},</p>'
-        f'<p style="margin:0 0 14px;font-size:15px;">{proximity_line}</p>'
-        f'{critical_row}'
-        f'{public_row}'
-        '<p style="margin:6px 0 6px;font-size:13px;font-weight:bold;color:#555555;">Nearest open shelters</p>'
-        '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" '
-        'style="border-collapse:collapse;border:1px solid #eeeeee;">'
-        f'{shelter_rows}'
-        '</table>'
-    )
-    html = _email_shell(
-        header_bg=banner_color,
-        header_label=banner_label,
-        header_title=f"{html_escape(zone_name)} ({html_escape(county)})",
-        header_subtitle=html_escape(event),
-        body_inner_html=body_inner,
-        footer_text="Manage the Evacuation channel at firescope.dev &rarr; Alerts.",
-        unsubscribe_html=(_unsubscribe_footer_html(user_id, "evacuation") if user_id else ""),
-    )
-    text = (
-        f"{banner_label}\n"
-        f"{zone_name} ({county}) — {event}\n"
-        f"Your saved location \"{location_name}\" is inside this zone.\n\n"
-        + (f"{critical}\n\n" if critical else "")
-        + "Nearest open shelters:\n"
-        + ("\n".join(f"  - {s.get('shelter_name','')} ({s.get('city','')}) — {s.get('_km',0):.1f} km"
-                     for s in nearest_shelters) or "  (none reported nearby)")
-        + "\n\nLive map: https://firescope.dev\n"
-    )
-    try:
-        resp = resend.Emails.send({
-            "from": f"{sender_name} <{sender_email}>",
-            "to": [to_email],
-            "subject": f"FireScope: {banner_label} — {zone_name}",
-            "html": html,
-            "text": text,
-            "headers": {**_anti_gmail_trim_headers(), **(_unsubscribe_headers(user_id, "evacuation") if user_id else {})},
-        })
-        return resp.get("id"), None
-    except Exception as e:
-        logger.warning("resend send (evac) failed: %s", e)
         return None, str(e)
 
 
@@ -2014,16 +1838,19 @@ def run_evacuation_alerts():
             skipped_no_overlap += 1
             continue
 
-        # ── Multi-zone bundling ───────────────────────────────────────────
-        # Pick the primary location for this user's bundle: prefer a
-        # polygon-match location (life-safety), otherwise the first county
-        # match. The static map centers on this location.
-        polygon_hit = next((h for h in per_zone_hits.values() if h[2] == "polygon"), None)
-        primary_loc, _, _ = polygon_hit or list(per_zone_hits.values())[0]
-
-        # Dedup signature is the SORTED set of zone IDs in this bundle. If
-        # the user already got an email for this exact zone set, skip.
-        bundle_sig = _evac_bundle_signature(sorted(per_zone_hits.keys()))
+        # Keep each match tied to its own saved location, including mixed counties.
+        as_of = datetime.now(timezone.utc)
+        zone_hits_payload = []
+        for zid, (loc, feat, match_kind) in per_zone_hits.items():
+            props = feat.get("properties") or {}
+            zone_hits_payload.append({
+                "props": props, "feature": feat, "match": match_kind, "zone_id": zid,
+                "location_id": loc.id, "location": loc,
+                **evac.notice(props, match_kind, loc.name or "Saved location", as_of),
+            })
+        zone_hits_payload.sort(key=lambda h: h["priority"])
+        primary_loc = zone_hits_payload[0]["location"]
+        bundle_sig = _evac_bundle_signature(zone_hits_payload)
         if _evac_bundle_already_alerted(session, user.id, bundle_sig):
             skipped_dedup += 1
             continue
@@ -2040,22 +1867,15 @@ def run_evacuation_alerts():
         ranked.sort(key=lambda r: r["_km"])
         nearest = ranked[:EVAC_NEAREST_SHELTERS]
 
-        # County name for the email header (most common county across hits).
-        from collections import Counter
-        county_name = Counter(
-            str((feat.get("properties") or {}).get("COUNTY", "")).title()
-            for _, feat, _ in per_zone_hits.values()
-        ).most_common(1)[0][0] or "your area"
+        counties = {str(h["props"].get("COUNTY") or "").title() for h in zone_hits_payload}
+        county_name = (next(iter(counties)) + " County" if len(counties) == 1 and "" not in counties
+                       else "Saved locations")
 
         to_email = (pref.contact_email or user.email or "").strip()
         if not to_email:
             errors += 1
             continue
 
-        zone_hits_payload = [
-            {"props": feat.get("properties") or {}, "feature": feat, "match": match_kind}
-            for _loc, feat, match_kind in per_zone_hits.values()
-        ]
         msg_id, send_err = _send_multizone_evac_email(
             to_email=to_email,
             contact_name=getattr(user, "name", None) or "",
@@ -2068,10 +1888,7 @@ def run_evacuation_alerts():
             user_id=user.id,
         )
         status = "sent" if msg_id else "failed"
-        has_order = any(
-            "ORDER" in str((zh.get("props") or {}).get("STATUS", "")).upper()
-            for zh in zone_hits_payload
-        )
+        has_order = any(h["severity"] == "order" for h in zone_hits_payload)
         session.add(AlertActivity(
             user_id=user.id,
             risk_level=99 if has_order else 80,
