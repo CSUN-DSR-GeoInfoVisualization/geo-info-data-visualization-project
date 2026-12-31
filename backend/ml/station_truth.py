@@ -141,6 +141,18 @@ def _refresh_stop(exc, refresh):
     return stopped
 
 
+def _trim_torn_tail(path):
+    """A hard shutdown mid-append leaves NUL bytes or half a row at the end (2026-12-26). Cut back to the last whole row."""
+    with open(path, "rb+") as f:
+        size = f.seek(0, os.SEEK_END)
+        start = max(0, size - 1_000_000)
+        f.seek(start)
+        keep = f.read().rfind(b"\n") + 1
+        if keep and start + keep < size:
+            print(f"cut {size - start - keep} torn bytes from the end of {path}", flush=True)
+            f.truncate(start + keep)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", type=int, default=2001)
@@ -155,6 +167,7 @@ def main():
     done, have = set(), set()
     this_year, today = str(dt.date.today().year), str(dt.date.today())
     if os.path.exists(a.out):
+        _trim_torn_tail(a.out)
         with open(a.out, newline="") as f:
             have = {(r["station"], r["date"]) for r in csv.DictReader(f)}
         done = {(k, d[:4]) for k, d in have}

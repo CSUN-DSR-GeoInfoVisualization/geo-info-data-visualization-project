@@ -1,3 +1,10 @@
+import csv
+import datetime as dt
+import sys
+
+import pytest
+
+from ml import iem_gate, station_truth as truth
 from ml.station_truth import daily
 
 
@@ -63,3 +70,21 @@ def test_unrelated_exit_and_historical_fetch_still_stop(monkeypatch):
     for message, refresh in [("other exit", True), ("IEM gate: stopped", False)]:
         with pytest.raises(SystemExit, match=message):
             truth._refresh_stop(SystemExit(message), refresh)
+
+
+@pytest.mark.parametrize("torn", [b"\0" * 73, b"B,2026-12-2", b"B,2026-12-2\0\0\0"])
+def test_refresh_survives_a_tail_torn_by_a_hard_shutdown(tmp_path, monkeypatch, torn):
+    year = str(dt.date.today().year)
+    day = (dt.date.today() - dt.timedelta(days=2)).isoformat()
+    out = tmp_path / "weather.csv"
+    good = (",".join(truth.COLS) + "\r\n" + f"A,{day}" + "," * (len(truth.COLS) - 2) + "\r\n").encode()
+    out.write_bytes(good + torn)
+    monkeypatch.setattr(sys, "argv", ["truth", "--refresh", "--start", year, "--out", str(out)])
+    monkeypatch.setattr(truth, "stations", lambda: [
+        dict(station=k, lat=35, lon=-120, elevation=1, county="", wfo="", begin=year, end=year) for k in "AB"])
+    monkeypatch.setattr(truth, "fetch_year", lambda *_: _rows(day, [60] * 24))
+    monkeypatch.setattr(iem_gate, "stopped", lambda: None)
+    truth.main()
+    assert out.read_bytes().startswith(good)
+    with out.open(newline="") as f:
+        assert [(r["station"], r["date"]) for r in csv.DictReader(f)] == [("A", day), ("B", day)]
