@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Fire } from "@phosphor-icons/react";
-import { fetchNews, type NewsArticleDTO } from "../services/newsApi";
+import { fetchNews, isCurrentBreaking, type NewsArticleDTO } from "../services/newsApi";
 
 export function NewsTicker() {
   const [articles, setArticles] = useState<NewsArticleDTO[]>([]);
@@ -9,10 +9,11 @@ export function NewsTicker() {
   const trackRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    fetchNews("recent", "breaking", { offset: 0, limit: 3 })
+    fetchNews("recent", "breaking", { offset: 0, limit: 15 })
       .then((data) => {
-        setArticles(data.items);
-        setStatus(data.items.length > 0 ? "done" : "empty");
+        const current = data.items.filter((a) => isCurrentBreaking(a)).slice(0, 3);
+        setArticles(current);
+        setStatus(current.length > 0 ? "done" : "empty");
       })
       .catch(() => setStatus("empty"));
   }, []);

@@ -14,6 +14,7 @@ import {
 } from "./ui/dropdown-menu";
 import {
   fetchNews,
+  isCurrentBreaking,
   EXTERNAL_SOURCE_LINKS,
   SOURCE_BUCKET_COPY,
   TRUSTED_SOURCE_HOME,
@@ -259,7 +260,7 @@ export function FireNews() {
   // Research and Safety are ranked by relevance to FireScope on the server, not by date (2026-12-01)
   const ranked = selectedCategory === "research" || selectedCategory === "safety";
 
-  const breakingNews = filteredArticles.filter((a) => a.is_breaking);
+  const breakingNews = filteredArticles.filter((a) => isCurrentBreaking(a));
 
   const importantRecent = filteredArticles.filter((a) => {
     const age = now - new Date(a.published_at).getTime();
