@@ -486,14 +486,24 @@ _EVI_WAIT = 5.0
 _CATALOG_SLOT = threading.Lock()
 
 
-def _terra_catalog():
-    """Newest Terra start day across Earth Engine and NASA's California granules."""
+# NASA ended Terra science on 2026-12-01: its last composite (2026-11-17) covers fires to 12-19.
+TERRA_LAST_FIRE_DAY = "2026-12-19"
+
+
+def evi_product_for(fire_day):
+    """MODIS product for a fire row AND its controls. One satellite per pair: Terra on one side and Aqua on the
+    other would write the sensor difference into the label."""
+    return "MYD13Q1" if fire_day > TERRA_LAST_FIRE_DAY else "MOD13Q1"
+
+
+def _aqua_catalog():
+    """Newest Aqua start day across Earth Engine and NASA's California granules."""
     from ml.fire_danger import _ee
     ee = _ee()
-    image = ee.ImageCollection("MODIS/061/MOD13Q1").sort("system:time_start", False).first()
+    image = ee.ImageCollection("MODIS/061/MYD13Q1").sort("system:time_start", False).first()
     gee = image.date().format("YYYY-MM-dd").getInfo()
     response = requests.get("https://cmr.earthdata.nasa.gov/search/granules.json", params={
-        "short_name": "MOD13Q1", "version": "061", "bounding_box": ",".join(map(str, CA_BBOX)),
+        "short_name": "MYD13Q1", "version": "061", "bounding_box": ",".join(map(str, CA_BBOX)),
         "page_size": 1, "sort_key": "-start_date",
     }, timeout=3)
     response.raise_for_status()
@@ -501,13 +511,13 @@ def _terra_catalog():
     return max(datetime.strptime(day, "%Y-%m-%d") for day in (gee, nasa)).date().isoformat()
 
 
-def _latest_terra():
+def _latest_aqua():
     # Unknown availability must leave the normal pixel and fallback path open.
     # The SDK may continue after a timeout, so allow only one outstanding probe.
     if not _CATALOG_SLOT.acquire(blocking=False):
         return None
     try:
-        task = _EVI_POOL.submit(_terra_catalog)
+        task = _EVI_POOL.submit(_aqua_catalog)
     except Exception:
         _CATALOG_SLOT.release()
         return None
@@ -515,7 +525,7 @@ def _latest_terra():
     try:
         return task.result(timeout=_EVI_WAIT)
     except Exception as exc:
-        logger.info("Terra catalog unavailable (%s), using pixel checks", type(exc).__name__)
+        logger.info("Aqua catalog unavailable (%s), using pixel checks", type(exc).__name__)
         return None
 
 
@@ -523,7 +533,7 @@ class VegetationUnavailable(RuntimeError):
     """Provider categories safe for the ingest alert."""
 
 
-def _ingest_evi(lat, lon, day, deadline):
+def _ingest_evi(lat, lon, day, deadline, product="MOD13Q1"):
     from data.live_evi_gee import get_evi_at
     from data.live_evi import get_evi_at_ornl
 
@@ -538,7 +548,7 @@ def _ingest_evi(lat, lon, day, deadline):
             failures.append(f"{name} busy")
             continue
         try:
-            task = _EVI_POOL.submit(fn, lat, lon, day, **kwargs)
+            task = _EVI_POOL.submit(fn, lat, lon, day, product=product, **kwargs)
         except Exception:
             slot.release()
             raise
@@ -556,7 +566,7 @@ def _ingest_evi(lat, lon, day, deadline):
     raise VegetationUnavailable("Historical EVI unavailable: " + ", ".join(failures))
 
 
-def _features_for_historical(lat, lon, date_str, raw=None, elevation=None, *, deadline=None):
+def _features_for_historical(lat, lon, date_str, raw=None, elevation=None, *, deadline=None, evi_product="MOD13Q1"):
     """EVERY time-varying feature as it was on `date_str` — weather, vegetation
     and drought. Used to build matched control rows a year back, where reusing
     today's EVI or KBDI would pair last year's wind with this year's drought and
@@ -566,7 +576,8 @@ def _features_for_historical(lat, lon, date_str, raw=None, elevation=None, *, de
     never filled with an interpolated value: if a feature has no source left, this
     raises and the caller drops the point. Weather comes from RTMA, ERA5 and
     MERRA-2 fetched in parallel and combined by _blend_weather (which raises
-    CrossSourceMismatch). Returns (features, number of weather sources used)."""
+    CrossSourceMismatch). `evi_product` is the pair's satellite (evi_product_for(fire day)).
+    Returns (features, number of weather sources used)."""
     from data.live_evi_gee import get_evi_at
     from data.live_evi import get_evi_at_ornl
     from data.live_elevation import get_elevation
@@ -574,7 +585,7 @@ def _features_for_historical(lat, lon, date_str, raw=None, elevation=None, *, de
     from ml.fire_danger import danger_sources
     # Check vegetation first so a missing pixel does not consume weather calls.
     if deadline is not None:
-        evi = _ingest_evi(lat, lon, date_str, deadline)
+        evi = _ingest_evi(lat, lon, date_str, deadline, evi_product)
         if time.monotonic() >= deadline:
             raise VegetationUnavailable("Ingest budget exhausted during historical EVI lookup")
     with ThreadPoolExecutor(max_workers=3) as ex:  # event + fire-danger readings in parallel: no added latency
@@ -594,10 +605,10 @@ def _features_for_historical(lat, lon, date_str, raw=None, elevation=None, *, de
         logger.warning("weather outlier dropped @ %.3f,%.3f %s: %s", lat, lon, date_str, "; ".join(notes))
     if deadline is None:
         try:
-            evi = get_evi_at(lat, lon, date_str)                # Earth Engine MOD13Q1
+            evi = get_evi_at(lat, lon, date_str, product=evi_product)  # Earth Engine
         except Exception as e:
             logger.warning("GEE EVI failed @ %.3f,%.3f, using ORNL: %s", lat, lon, e)
-            evi = get_evi_at_ornl(lat, lon, date_str)           # ORNL DAAC, same product
+            evi = get_evi_at_ornl(lat, lon, date_str, product=evi_product)  # ORNL DAAC, same product
     return {
         "evi": float(evi),
         "air_temp_encoded": (wx["temperature_celsius"] + 273.15) / 0.02,
@@ -741,12 +752,12 @@ def ingest():
     fires_on_land = [f for f in fires if on_ca_land(f[0], f[1])]
     fires_off_land = len(fires) - len(fires_on_land)
     eligible = [f for f in fires_on_land if not _is_static_source(f[0], f[1])]
-    latest = _latest_terra() if eligible else None
+    latest = _latest_aqua() if any(f[2] > TERRA_LAST_FIRE_DAY for f in eligible) else None
     blocked = set()
     if latest:
         # Equality is eligible: both providers include the 32-day lower bound.
         limit = (datetime.fromisoformat(latest) + timedelta(days=32)).date().isoformat()
-        blocked = {day for _, _, day in eligible if day > limit}
+        blocked = {day for _, _, day in eligible if day > max(limit, TERRA_LAST_FIRE_DAY)}
     fire_pts = _thin_detections([f for f in eligible if f[2] not in blocked], MAX_FIRE_PER_RUN, seed=date)
 
     # No-fire rows are MATCHED CONTROLS: the SAME point, one year earlier.
@@ -787,6 +798,8 @@ def ingest():
         if not label:
             nofire_pts = pts
         start = time.monotonic()
+        products = {(r["lat"], r["lon"], _prior_year(r["acq_date"])): evi_product_for(r["acq_date"])
+                    for r in rows if r["fire"] == 1}  # controls: their fire's satellite
         for lat, lon, acq_date in pts:
             if label and sum(r["fire"] for r in rows) >= MAX_FIRE_PER_RUN:
                 break
@@ -797,7 +810,9 @@ def ingest():
                 continue
             try:
                 raw = {}
-                feats, n_sources = _features_for_historical(lat, lon, acq_date, raw=raw, deadline=start + budget)
+                feats, n_sources = _features_for_historical(lat, lon, acq_date, raw=raw, deadline=start + budget,
+                                                           evi_product=evi_product_for(acq_date) if label
+                                                           else products[(lat, lon, acq_date)])
             except CrossSourceMismatch as e:
                 logger.warning("ingest row cross-source mismatch @ %.3f,%.3f: %s", lat, lon, e)
                 cross_dropped.append({"lat": round(lat, 5), "lon": round(lon, 5), "reason": str(e)})
@@ -858,7 +873,7 @@ def ingest():
                     "cross_source_dropped": len(cross_dropped),
                     "single_source_weather": single_source,
                     "cross_source_detail": cross_dropped[:20],
-                    "retry_dates": sorted(retry_dates), "latest_terra": latest,
+                    "retry_dates": sorted(retry_dates), "latest_imagery": latest,
                     "imagery_blocked": bool(blocked and not fire_pts), "blocked_dates": sorted(blocked),
                     "fetch_failed": len(fetch_failed), "fetch_failed_detail": fetch_failed[:20],
                     "quality_ok": quality_ok, "truncated": truncated,

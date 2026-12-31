@@ -22,14 +22,14 @@ def test_static_source_screen_includes_neighbour_cells(monkeypatch):
 def test_ingest_keeps_complete_pairs_only(monkeypatch):
     monkeypatch.setenv("INTERNAL_CRON_TOKEN", "t")
     fires = [(36.1, -119.1, "2026-11-10"), (37.2, -120.2, "2026-11-10")]
-    monkeypatch.setattr(mi, "_latest_terra", lambda: None)
+    monkeypatch.setattr(mi, "_latest_aqua", lambda: None)
     monkeypatch.setattr(mi, "_fetch_firms", lambda days, date="": (fires, 0))
     monkeypatch.setattr(mi, "on_ca_land", lambda la, lo: True)
     monkeypatch.setattr(mi, "_county_features", lambda: [1])
     monkeypatch.setattr(mi, "_STATIC_SOURCES", set())
     feats = {"evi": 0.3, "air_temp_encoded": 14600.0, "wind": 3.0, "humidity": 40.0, "elevation": 100.0, "kbdi": 50.0}
 
-    def fake(lat, lon, date, raw=None, *, deadline=None):
+    def fake(lat, lon, date, raw=None, *, deadline=None, evi_product=None):
         if lat == 37.2 and date.startswith("2025"):
             raise RuntimeError("control failed")  # this fire's control can't be built
         return dict(feats), 3

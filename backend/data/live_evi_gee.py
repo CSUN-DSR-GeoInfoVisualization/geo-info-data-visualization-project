@@ -60,26 +60,32 @@ def _tile(lat: float, lon: float) -> tuple[Decimal, Decimal]:
 
 
 def _evi_composite(lat: float, lon: float, as_of: "_dt.date",
-                   newest_valid: bool = False) -> tuple[float, "_dt.date"]:
-    """Scaled EVI from the newest MOD13Q1 composite at or before `as_of`, plus
+                   newest_valid: bool = False, product: str = "MOD13Q1") -> tuple[float, "_dt.date"]:
+    """Scaled EVI from the newest `product` composite at or before `as_of`, plus
     that composite's date. Shared by the live and historical entry points so
     both compute the same quantity from the same product.
 
     newest_valid (live map only): the newest composite is masked (cloud, no
     data) at some pixels; use the newest one in the last ~4 composites that has
     a value there instead of failing. Training keeps the default until the
-    dataset is rebuilt, so all rows use one definition."""
+    dataset is rebuilt, so all rows use one definition. NASA ended Terra science on
+    2026-12-01, so the live map reads Aqua (MYD13Q1, same 250 m grid) wherever
+    Terra has no value left in the window."""
     _ensure_ee_initialized()
     import ee
 
     point = ee.Geometry.Point([lon, lat])
-    col = (
-        ee.ImageCollection("MODIS/061/MOD13Q1")
-        .filterDate((as_of - _dt.timedelta(days=64 if newest_valid else 32)).isoformat(), as_of.isoformat())
-        .select("EVI")
-        .sort("system:time_start", False)
-    )
+
+    def newest_first(name):
+        return (
+            ee.ImageCollection(f"MODIS/061/{name}")
+            .filterDate((as_of - _dt.timedelta(days=64 if newest_valid else 32)).isoformat(), as_of.isoformat())
+            .select("EVI")
+            .sort("system:time_start", False)
+        )
+    col = newest_first(product)
     if newest_valid:
+        col = col.merge(newest_first("MYD13Q1"))  # firstNonNull below keeps this order: Terra, then Aqua
         stamped = col.map(lambda i: i.addBands(
             ee.Image(ee.Number(i.get("system:time_start"))).toDouble().rename("t").updateMask(i.mask())))
         # reduce() drops the MODIS grid; restore it so we sample the same 250 m pixel as the default path
@@ -106,7 +112,7 @@ def _evi_composite(lat: float, lon: float, as_of: "_dt.date",
     return float(raw) * 0.0001, composite_date
 
 
-def get_evi_at(lat: float, lon: float, date_str: str) -> float:
+def get_evi_at(lat: float, lon: float, date_str: str, product: str = "MOD13Q1") -> float:
     """EVI as it was on a PAST date. Not cached — the tile cache is keyed by
     location only and holds the CURRENT composite, so writing a historical value
     into it would poison live serving.
@@ -118,12 +124,12 @@ def get_evi_at(lat: float, lon: float, date_str: str) -> float:
     what this and get_evi_live return.
     """
     as_of = _dt.datetime.strptime(date_str, "%Y-%m-%d").date()
-    scaled, _ = _evi_composite(lat, lon, as_of)
+    scaled, _ = _evi_composite(lat, lon, as_of, product=product)
     return scaled
 
 
 def get_evi_live(lat: float, lon: float) -> float:
-    """Return current scaled EVI at (lat, lon) from MOD13Q1 (250 m).
+    """Return current scaled EVI at (lat, lon) from MOD13Q1, else MYD13Q1 (250 m).
 
     Order: DB tile cache (recent image or recently checked older image) → GEE live →
     cache write-through. EVI is returned scaled (raw * 0.0001) matching the

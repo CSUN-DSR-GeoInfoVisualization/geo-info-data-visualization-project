@@ -139,7 +139,7 @@ def fill(args):
                 for label, date in ((1, d), (0, mi._prior_year(d))):
                     try:
                         raw = {}
-                        feats, n_src = mi._features_for_historical(lat, lon, date, raw=raw)
+                        feats, n_src = mi._features_for_historical(lat, lon, date, raw=raw, evi_product=mi.evi_product_for(d))
                     except RateLimited:
                         raise SystemExit(f"STOPPED at {wk}: a weather source is rate-limiting us; "
                                          f"no rows written for this week. Rerun to resume.")
@@ -215,7 +215,8 @@ def regrade(args):
                 raw = {}
                 # elevation is static and already on the row: reuse it rather than re-fetch
                 feats, n = mi._features_for_historical(float(r["lat"]), float(r["lon"]), r["acq_date"], raw=raw,
-                                                       elevation=float(r["elevation"]))
+                                                       elevation=float(r["elevation"]),
+                                                       evi_product=mi.evi_product_for(r["acq_date"]))  # EVI unused here
                 r = {**r, "air_temp_encoded": feats["air_temp_encoded"], "wind": feats["wind"], "humidity": feats["humidity"],
                      "n_weather_sources": n, "weather_method": mi.WEATHER_METHOD,
                      **{c: raw.get(c) for c in mi.RAW_WEATHER_COLS}}
@@ -867,7 +868,7 @@ def fpa_set(args):
             for fire, pla, plo, pdate, ctype in plan:
                 try:
                     raw = {}
-                    feats, n_src = mi._features_for_historical(pla, plo, pdate, raw=raw)
+                    feats, n_src = mi._features_for_historical(pla, plo, pdate, raw=raw, evi_product=mi.evi_product_for(date))
                 except RateLimited as e:  # name the source: 2026-12-04 a bare "a weather source" hid a missing-env launch
                     raise SystemExit(f"STOPPED at {key}: a weather source is rate-limiting us ({e}). Rerun to resume.")
                 except Exception:

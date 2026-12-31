@@ -188,7 +188,7 @@ def test_partial_window_keeps_only_the_missing_day(schedule):
 def test_older_eligible_date_recovers_during_newer_publication_gap(schedule):
     calls, responses = schedule
     job.QUEUE.write_text("2026-12-20\n2026-12-15\n")
-    responses.extend([dict(rows=[], quality_ok=False, imagery_blocked=True, latest_terra="2026-11-17",
+    responses.extend([dict(rows=[], quality_ok=False, imagery_blocked=True, latest_imagery="2026-11-17",
                            retry_dates=["2026-12-22"], candidates=48), pair("2026-12-15")])
     job.run()
     assert [p for p, _ in calls if p != "/alert"] == ["/ingest?days=2", "/ingest?days=1&date=2026-12-15"]
@@ -260,7 +260,7 @@ def test_retry_reasons_survive_and_clear_with_recovery(schedule):
 
     calls, responses = schedule
     second = "2026-12-21"
-    responses.extend([dict(rows=[], fetch_failed=1, blocked_dates=[second], latest_terra="2026-11-18",
+    responses.extend([dict(rows=[], fetch_failed=1, blocked_dates=[second], latest_imagery="2026-11-18",
                            retry_dates=[DAY, second], fetch_failed_detail=[dict(category=CAUSE, reason="private")])] * 3)
     job.run()
     status = Path(".github/ingest-retry-status.json")
@@ -280,7 +280,7 @@ def test_blocked_queue_reason_is_refreshed_without_extra_fetch(schedule):
     calls, responses = schedule
     job.QUEUE.write_text(DAY + "\n")
     result = pair("2026-12-19")
-    result["latest_terra"] = "2026-11-17"
+    result["latest_imagery"] = "2026-11-17"
     responses.append(result)
     job.run()
     assert len(calls) == 1
@@ -293,7 +293,7 @@ def test_retry_status_when_catalog_advances_during_provider_outage(schedule):
     calls, responses = schedule
     job.QUEUE.write_text(DAY + "\n")
     job.STATUS.write_text(json.dumps({DAY: "imagery_unavailable"}))
-    responses.extend([dict(rows=[], fetch_failed=1, latest_terra="2026-12-03",
+    responses.extend([dict(rows=[], fetch_failed=1, latest_imagery="2026-12-03",
                            retry_dates=["2026-12-21"])] * 3)
     job.run()
     assert json.loads(job.STATUS.read_text()) == {DAY: "awaiting_retry", "2026-12-21": "fetch_failed"}

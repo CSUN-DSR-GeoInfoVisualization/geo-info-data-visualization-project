@@ -25,7 +25,7 @@ def test_publication_lag_does_not_relabel_image_or_repeat_read(monkeypatch):
     assert row.composite_date == day and len(calls) == 2
     # A historical request never reads a more recent live result.
     evi.get_evi_at(36, -120, "2024-04-01")
-    assert calls == [{"newest_valid": True}, {"newest_valid": True}, {}]
+    assert calls == [{"newest_valid": True}, {"newest_valid": True}, {"product": "MOD13Q1"}]
 
 
 @pytest.mark.parametrize("age", [65, -1])
