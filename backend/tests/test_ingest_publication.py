@@ -1,4 +1,4 @@
-"""Offline regression checks for stale cells and delayed Terra publication."""
+"""Offline regression checks for stale cells and delayed imagery publication."""
 import datetime as dt
 from unittest.mock import Mock
 
@@ -26,7 +26,7 @@ def test_published_gap_skips_pixels_but_keeps_all_dates(client, monkeypatch):
     monkeypatch.setattr(mi, "on_ca_land", lambda *a: True)
     monkeypatch.setattr(mi, "_county_features", lambda: [1])
     monkeypatch.setattr(mi, "_STATIC_SOURCES", set())
-    monkeypatch.setattr(mi, "_latest_terra", lambda *a: "2026-11-17", raising=False)
+    monkeypatch.setattr(mi, "_latest_aqua", lambda *a: "2026-11-17", raising=False)
     provider = Mock(side_effect=RuntimeError("unexpected pixel"))
     monkeypatch.setattr(mi, "_features_for_historical", provider)
     result = client.post("/api/internal/ml/ingest?days=2&date=2026-12-21",
@@ -38,8 +38,8 @@ def test_published_gap_skips_pixels_but_keeps_all_dates(client, monkeypatch):
 
 
 def test_unknown_catalog_does_not_block_pixel_fallback(monkeypatch):
-    monkeypatch.setattr(mi, "_terra_catalog", Mock(side_effect=TimeoutError()))
-    assert mi._latest_terra() is None
+    monkeypatch.setattr(mi, "_aqua_catalog", Mock(side_effect=TimeoutError()))
+    assert mi._latest_aqua() is None
 
 
 def test_newer_catalog_wins(monkeypatch):
@@ -51,9 +51,9 @@ def test_newer_catalog_wins(monkeypatch):
     response.json.return_value = {"feed": {"entry": [{"time_start": "2026-12-03T00:00:00Z"}]}}
     monkeypatch.setattr(mi.requests, "get", Mock(return_value=response))
     image.date.return_value.format.return_value.getInfo.return_value = "2026-11-17"
-    assert mi._latest_terra() == "2026-12-03"
+    assert mi._latest_aqua() == "2026-12-03"
     image.date.return_value.format.return_value.getInfo.return_value = "2026-12-19"
-    assert mi._latest_terra() == "2026-12-19"
+    assert mi._latest_aqua() == "2026-12-19"
 
 
 def test_boundary_day_uses_pixels_and_later_day_is_queued(client, monkeypatch):
@@ -63,7 +63,7 @@ def test_boundary_day_uses_pixels_and_later_day_is_queued(client, monkeypatch):
     monkeypatch.setattr(mi, "on_ca_land", lambda *a: True)
     monkeypatch.setattr(mi, "_county_features", lambda: [1])
     monkeypatch.setattr(mi, "_STATIC_SOURCES", set())
-    monkeypatch.setattr(mi, "_latest_terra", lambda: "2026-11-17")
+    monkeypatch.setattr(mi, "_latest_aqua", lambda: "2026-11-17")
     feats = dict(evi=.25, air_temp_encoded=14600., wind=3., humidity=40., elevation=100., kbdi=50.)
     provider = Mock(return_value=(feats, 3))
     monkeypatch.setattr(mi, "_features_for_historical", provider)
@@ -72,3 +72,21 @@ def test_boundary_day_uses_pixels_and_later_day_is_queued(client, monkeypatch):
     assert [call.args[2] for call in provider.call_args_list] == ["2026-12-19", "2025-12-19"]
     assert result["retry_dates"] == ["2026-12-20"] and result["count"] == 2
     assert result["quality_ok"] and not result["imagery_blocked"]
+
+
+def test_fire_and_control_always_share_one_satellite(client, monkeypatch):
+    """Terra science ended 2026-12-01. A Terra control beside an Aqua fire would teach the sensor difference."""
+    monkeypatch.setenv("INTERNAL_CRON_TOKEN", "test")
+    monkeypatch.setattr(mi, "_fetch_firms", lambda *a: ([(36., -119., "2026-12-19"), (37., -120., "2026-12-20")], 0))
+    monkeypatch.setattr(mi, "on_ca_land", lambda *a: True)
+    monkeypatch.setattr(mi, "_county_features", lambda: [1])
+    monkeypatch.setattr(mi, "_STATIC_SOURCES", set())
+    monkeypatch.setattr(mi, "_latest_aqua", lambda: "2026-11-25")
+    feats = dict(evi=.25, air_temp_encoded=14600., wind=3., humidity=40., elevation=100., kbdi=50.)
+    provider = Mock(return_value=(feats, 3))
+    monkeypatch.setattr(mi, "_features_for_historical", provider)
+    result = client.post("/api/internal/ml/ingest?days=2&date=2026-12-19",
+                         headers={"X-Internal-Token": "test"}).get_json()
+    assert {c.args[2]: c.kwargs["evi_product"] for c in provider.call_args_list} == {
+        "2026-12-19": "MOD13Q1", "2025-12-19": "MOD13Q1", "2026-12-20": "MYD13Q1", "2025-12-20": "MYD13Q1"}
+    assert result["count"] == 4 and not result["blocked_dates"] and not result["retry_dates"]

@@ -51,9 +51,9 @@ def describe(data):
                "cross_source_dropped", "quality_ok", "fetch_failed", "truncated")}
     failures = data.get("fetch_failed_detail") or []
     if data.get("blocked_dates"):
-        summary.update(latest_terra=data["latest_terra"], blocked_dates=data["blocked_dates"])
+        summary.update(latest_imagery=data["latest_imagery"], blocked_dates=data["blocked_dates"])
     if data.get("imagery_blocked"):
-        summary["reason"] = "No Terra composite within 32 days in either catalog. Dates queued for retry."
+        summary["reason"] = "No Aqua composite within 32 days in either catalog. Dates queued for retry."
     elif failures:
         summary["reason"] = next((f["category"] for f in failures if f.get("category")), "feature fetch failed")
     elif not data.get("rows"):
@@ -183,7 +183,7 @@ def run():
     # Retry one earlier date. Rotate failures so a persistent gap cannot block later ones.
     providers_available = data is not None and (data.get("rows") or not data.get("fetch_failed"))
     # Older dates may be ready even while today's whole window is unavailable.
-    latest = (data or {}).get("latest_terra")
+    latest = (data or {}).get("latest_imagery")
     limit = dt.date.fromisoformat(latest) + dt.timedelta(days=32) if latest else None
     if limit is not None:
         for d in pending:

@@ -21,12 +21,12 @@ def test_fetch_firms_appends_backfill_date(monkeypatch):
 
 def _stub_static(monkeypatch, gee_fails=False):
     import data.live_evi_gee as gee, data.live_evi as ornl, data.live_elevation as el, data.live_kbdi as kb
-    def gee_evi(*a):
+    def gee_evi(*a, **kw):
         if gee_fails:
             raise RuntimeError("image is null")
         return 0.30
     monkeypatch.setattr(gee, "get_evi_at", gee_evi)
-    monkeypatch.setattr(ornl, "get_evi_at_ornl", lambda *a: 0.25)
+    monkeypatch.setattr(ornl, "get_evi_at_ornl", lambda *a, **kw: 0.25)
     monkeypatch.setattr(el, "get_elevation", lambda *a: 100.0)
     monkeypatch.setattr(kb, "get_kbdi_at", lambda *a: 50.0)
 

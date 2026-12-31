@@ -100,8 +100,8 @@ def get_evi(lat: float, lon: float) -> float:
     return float(best_value) * 0.0001
 
 
-def get_evi_at_ornl(lat: float, lon: float, date_str: str, *, quick=False) -> float:
-    """Newest MOD13Q1 EVI composite at or before `date_str`, from ORNL DAAC.
+def get_evi_at_ornl(lat: float, lon: float, date_str: str, *, quick=False, product="MOD13Q1") -> float:
+    """Newest `product` EVI composite at or before `date_str`, from ORNL DAAC.
 
     Backup for data.live_evi_gee.get_evi_at (Earth Engine): same product, same
     "newest composite at or before the date" rule, so the value is the same
@@ -115,7 +115,7 @@ def get_evi_at_ornl(lat: float, lon: float, date_str: str, *, quick=False) -> fl
     attempts = 2 if quick else 3
     for attempt in range(attempts):
         try:
-            response = requests.get(_ORNL_DAAC_URL, params=params, timeout=2 if quick else 20)
+            response = requests.get(_ORNL_DAAC_URL.replace("MOD13Q1", product), params=params, timeout=2 if quick else 20)
             response.raise_for_status()
             break
         except requests.RequestException as exc:

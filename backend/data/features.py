@@ -6,7 +6,7 @@ fallback chain so the model never starves:
     1. DB tile cache (where applicable: elevation, EVI)
     2. Live source per feature:
          elevation → USGS 3DEP → Open-Elevation     (data/live_elevation.py)
-         evi       → GEE MODIS MOD13Q1              (data/live_evi_gee.py)
+         evi       → GEE MODIS MOD13Q1, then MYD13Q1 (data/live_evi_gee.py)
          wind, humidity, air_temp_encoded → Open-Meteo (data/live_weather.py)
          kbdi      → live KBDI fetcher              (data/live_kbdi.py — Sania's branch)
     3. IDW interpolation across SAMPLE_LOCATIONS    (the prior default, now last resort)
