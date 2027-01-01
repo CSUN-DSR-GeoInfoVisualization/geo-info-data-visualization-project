@@ -155,3 +155,7 @@ jobs:
       - name: Training stall already reported
         if: always() && steps.watchdog.outputs.stalled == 'true'
         run: exit 1
+
+      - name: Check matched observation dates in both training files
+        if: github.event_name == 'schedule'
+        run: python scripts/daily_ingest.py --freshness

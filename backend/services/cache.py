@@ -182,7 +182,7 @@ def _load_from_db(cache_key: str) -> dict | None:
             'etag': '"' + hashlib.md5(body).hexdigest() + '"',
             'content_type': row.content_type,
             'expires': 0.0,
-            'computed_at': row.computed_at.timestamp() if row.computed_at else 0.0,
+            'computed_at': _ts(row.computed_at),
             'data': data,
         }
     except Exception as e:
@@ -259,10 +259,19 @@ def serve_cached(
     db_freshness = db_freshness_seconds if db_freshness_seconds is not None else ttl_seconds * 5
     now = _time.time()
 
+    ops_layer = cache_key.startswith('ops_')
+
+    def hit(entry):
+        # Cap browser and CDN reuse at the remaining lifetime on the origin.
+        if ops_layer and cache_control and cache_control.startswith('public'):
+            remaining = max(0, int(entry['expires'] - _time.time()))
+            return _respond(entry, f'public, max-age={min(300, remaining)}, must-revalidate')
+        return _respond(entry, cache_control)
+
     # Tier 0
     cached = _mem.get(cache_key)
     if cached and cached['expires'] > now:
-        return _respond(cached, cache_control)
+        return hit(cached)
 
     # Tier 1
     db_entry = _load_from_db(cache_key)
@@ -274,7 +283,12 @@ def serve_cached(
         if age > max(db_freshness * 4, 3600):
             logger.warning('endpoint_cache %s is %.0fs old (freshness=%ds) — forcing recompute',
                            cache_key, age, db_freshness)
-        elif age <= db_freshness:
+        elif (0 <= age < db_freshness if ops_layer else age <= db_freshness):
+            # A database hit must not restart the operations layer's freshness clock.
+            if ops_layer:
+                db_entry['expires'] = min(now + ttl_seconds, db_entry['computed_at'] + db_freshness)
+                _remember(cache_key, db_entry, keep_data=False)
+                return hit(db_entry)
             db_entry['expires'] = now + ttl_seconds
             _remember(cache_key, db_entry, keep_data=False)
             return _respond(db_entry)
@@ -285,7 +299,7 @@ def serve_cached(
         # Re-check both layers — another request may have populated while we waited
         cached = _mem.get(cache_key)
         if cached and cached['expires'] > now:
-            return _respond(cached, cache_control)
+            return hit(cached)
         data = compute_fn()
         entry = _make_entry(data, ttl_seconds, content_type)
         _remember(cache_key, entry, keep_data=False)
@@ -384,7 +398,8 @@ def warm_from_db_on_boot() -> int:
                 # Hot start for recent rows only. 2026-11-30: every row got now+3600, so after a
                 # restart an old row (old response shape, e.g. shelters) was served for an hour no
                 # matter its age. Rows older than 10 min now go through tier 1's per-route freshness.
-                'expires': min(now + 3600, _ts(row.computed_at) + 600),
+                # Operations routes check their individual TTL on first access.
+                'expires': 0 if row.cache_key.startswith('ops_') else min(now + 3600, _ts(row.computed_at) + 600),
                 **({'meta': _status_meta(body)} if row.cache_key.startswith('ops_') else {}),  # /api/ops/sources after a restart
             })
         logger.info('endpoint_cache: %d rows warmed into memory at boot', len(rows))

@@ -305,3 +305,32 @@ def test_status_matches_existing_pending_dates():
 
     root = Path(__file__).parents[1]
     assert set(json.loads((root / job.STATUS).read_text())) == set((root / job.QUEUE).read_text().splitlines())
+
+
+def test_partial_fetch_does_not_clear_retry(schedule):
+    calls, responses = schedule
+    job.QUEUE.write_text(DAY + "\n")
+    responses.append(dict(pair(), fetch_failed=1, retry_dates=[DAY]))
+    job.run()
+    assert job.QUEUE.read_text() == DAY + "\n"
+    assert len(calls) == 1
+
+
+def test_bounded_catchup_after_success(schedule):
+    calls, responses = schedule
+    job.QUEUE.write_text(DAY + "\n2026-12-21\n2026-12-22\n")
+    responses.extend([pair("2026-12-26"), pair(), pair("2026-12-21")])
+    job.run()
+    assert len(calls) == 3
+    assert job.QUEUE.read_text() == "2026-12-22\n"
+
+
+def test_freshness_requires_a_recent_pair_in_both_files(schedule):
+    job.store(pair("2026-12-20"))
+    today = job.dt.date(2026, 12, 28)
+    assert not job.check_freshness(today)
+    job.store(pair("2026-12-22"))
+    assert job.check_freshness(today)
+    weather = Path("backend/ml/training_data/weather_app_plan/california_weatherapp.csv")
+    weather.write_text("\n".join(weather.read_text().splitlines()[:-1]) + "\n")
+    assert not job.check_freshness(today)

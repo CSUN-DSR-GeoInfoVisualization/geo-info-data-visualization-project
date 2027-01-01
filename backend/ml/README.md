@@ -1,9 +1,9 @@
 # ML Module
 
-> **Live model: v3.7** (two-stage A × B, 24 inputs). See `train_ab.py` (training, calibration, gates),
-> `v35.py` (live grid, scoring, what-if API), `gates.py`, and `docs/research/v3.6-v3.7-findings.md`.
-> Everything below describes `inference.py`, the **v3.4 single model**, which now serves only as the
-> fallback when the day's v3.7 grid is missing.
+> **Live grid model v4.0** uses `v4_live.py` within the grid build in `v35.py`. See the
+> [model overview](../../README.md#risk-model) and [4.1 research plan](../../docs/research/app-4.1.md).
+> The application version tracks software changes independently of model promotion.
+> The guide below covers the legacy single-model prediction path in `inference.py`.
 
 Wildfire risk model integrated into the prediction API. The model loads once on the first request and is cached in memory for all subsequent calls.
 

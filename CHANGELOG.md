@@ -1,8 +1,21 @@
 # Changelog
 
 All notable changes to FireScope are documented here. The format is based on
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The authoritative working notes live in
-[`docs/SESSION_HANDOFF.md`](docs/SESSION_HANDOFF.md).
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The [Git workflow](docs/GIT_WORKFLOW.md) tracks application versions separately from model releases.
+
+## App 4.1 — in development
+
+### app-v4.1.0-dev.1 — 2026-12-31
+
+- Added [research results and next tests](docs/research/app-4.1.md) through D.spatial158. The live model remains v4.0.
+- Kept extreme readings in drift calculations and restored the executable pre-commit scanner.
+- Added the Render commit to API health and expiration information to the operations source catalog.
+- Limited cache reuse after restarts and bounded browser and CDN reuse of cached operations data.
+- Added a cross-file observation check to scheduled ingest. Retain failed dates and retry a second queued date only after a successful first recovery.
+
+## Model 4.0 — 2026-12-06
+
+- Released the [v4.0 grid](README.md#risk-model) with overnight station thunder, outbreak timing and fuel type. The previous model remains available for fallback.
 
 ## [3.18] — 2026-12-02 (promoted by the gate ratchet after an independent audit; [`v3.18-stable`](https://github.com/CSUN-DSR-GeoInfoVisualization/geo-info-data-visualization-project/releases/tag/v3.18-stable))
 

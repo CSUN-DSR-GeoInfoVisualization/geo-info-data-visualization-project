@@ -1,15 +1,13 @@
 # FireScope research: lessons and test registry
 
-Companion to [`v3.6-v3.7-findings.md`](v3.6-v3.7-findings.md), which holds every test in full. This
-file has three parts:
-- **A.** Mistakes we made and the rule that now prevents each one.
-- **B.** A registry of every test, with its question, result and decision.
-- **C.** Where every comparison stands.
+Start with the [4.1 research plan](app-4.1.md) for the latest comparisons through D.spatial158.
+The registry includes development replays, exploratory analyses, pre-registrations and holdout results.
+Each entry describes its own scope. Some evidence is retained privately.
 
-Section numbers (§) point to the findings file. Results are in [`results/`](results/). Every number is
-measured on held-out data; nothing here is estimated.
+Earlier sections summarize lessons, experiments and comparisons. Section numbers refer to
+[v3.6 and v3.7 findings](v3.6-v3.7-findings.md). Published artifacts are in [results](results/).
 
-**Status (2026-11-29):**
+**Historical status on 2026-11-29**
 - **v3.7 is live.** The latest grid build, at 19:24 PST, was scored by v3.7.
 - **v3.8 was never promoted.** Its one-model form was retired.
 - **The v3.9 candidate is the case-crossover model** (D30–D34). It has not passed promotion yet.
@@ -1670,3 +1668,1212 @@ fires and four controls, versus six large starts for BI and eight for Fosberg. O
 1%, FireScope precision was higher in all four comparisons. Southern mid-elevation precision at that budget
 was 0.000802 vs 0.000166 for BI and 0.000247 for Fosberg. The weakness is concentrated at the head of the
 ranking. This exploratory result does not justify a threshold change or identify a causal feature.
+
+### D.timing34 — historical EVI sensitivity, registered 2026-12-27 before fitting or scoring
+
+Use the frozen dev.34 recipe on the five original search blocks only. Exclude 402 and 2026 from fitting
+and evaluation. Retain every development and growth row. Primary run removes EVI from the input list
+and its matching monotonic constraint. Secondary diagnostic retains only good Terra pixels from completed
+32-day-lookback composites whose production and catalog insertion precede the target UTC day across all
+five California tiles. Leave other EVI missing, including reprocessed archives with no verified early
+release. Keep all other inputs frozen. No alternative sensors, threshold changes or selection by result.
+
+Compare out-of-fold predictions with stored dev.34 search predictions and the seven references on the
+same eligible rows per comparison. Use the existing five measures, 300 event bootstrap replicates,
+per-year real rates and flat-rate sensitivity. Report strict results and existing top-rank rule separately.
+Reproduce D.reg34 slices for the primary run. No promotion. This tests EVI sensitivity only. Other inputs
+have not been certified as available at issue time. Lockbox and single-use audit stay closed.
+
+**D.timing34 result, 2026-12-27 — hold both refits.** On 38,142 search rows and 10,348 growth rows,
+the frozen / omitted / verified-only strict win counts against the seven systems were 33 / 35 / 28 of 35
+at yearly rates (35 / 35 / 30 under the existing top-rank rule). Flat-rate strict counts were 28 / 30 / 27.
+The original scorer reproduced the omitted yearly scorecard and the paired comparison. Against frozen,
+omitting EVI lost top-1% precision (0.001027 vs 0.001156) and log loss (0.0008347 vs 0.0008261).
+AUROC, PR-AUC and Brier skill were undecided. Flat rates left five Brier ties against references.
+Across scorable slices, AUROC led 70/70 (69 positive lower bounds), average precision 67/70.
+Burning Index led on average precision in north-high and south-mid, Fosberg in south-mid.
+South-high had no rows. These comparisons overlap.
+
+Only 3,751 development and 1,239 growth rows passed Terra timing and QA. Missingness exceeded the
+existing limit. All verified values landed in inner year fold 1. Each strict outer fit used inner folds
+0 and 2 only. Strict lost precision, Brier skill and log loss to frozen at yearly rates. This is a sensitivity
+study on reused folds. Full-day weather and fixed historical normals still need issue-time checks.
+No change to serving, training inputs, gates or the sealed evaluation sets.
+
+In each of the five strict training splits for inner group 1, only EVI was entirely missing in the
+lightning classifier. Its histogram binning raised ValueError. The recipe skips that inner group.
+Removing the empty column restored all five component fits in isolation. No rescoring or recipe change.
+### D.issue34 — morning forecast isolation, registered 2026-12-27 before scoring
+
+Offline diagnostic. Use 2019–20 for initial fitting, expanding through the year before each
+2021–25 test year. Exclude 402 and 2026. Use HRRR 06Z target-day forecasts only, at least
+23 complete local hours, plus elevation, latitude, longitude and annual sine and cosine.
+Forecast features are maximum gust, wind, offshore projection, temperature, VPD and overnight
+humidity, minimum humidity. No vegetation, observed daily weather, retrospectively fitted
+corrections or climatology. Omit unavailable fields by design for all rows. Abstain on incomplete
+required inputs, report coverage and missed positives. A standardized logistic model and all
+reference calibrators fit only earlier population rows with the same annual real-rate weights
+and normalized sample weights. No tuning. Score the seven stored references retrospectively
+and a separate pre-06 Pacific warning using matched publication times only, excluding ambiguities.
+Compare frozen development predictions on the same eligible positions as a sensitivity check.
+Five existing measures with 300 event draws at yearly and flat rates. No promotion or policy change.
+
+**D.issue34 result — HOLD.** Retained 5,300/5,323 test rows, 422/425 large starts and 2,055
+population rows. Three missing starts in 2023. Both rates gave 32 wins and three ties against the
+stored systems. Fosberg PR-AUC, warning top-1% precision and warning Brier skill remain unresolved.
+The additional pre-06 warning test on 5,191 matched rows gave three wins and two ties, with publication
+matched by event times only. Directly against stored dev.34, AUROC fell from 0.8557 to 0.7421 and annual
+log loss rose from 0.0006467 to 0.0006869. Other direct measures tied. The two scorers agreed exactly.
+A forecast-only logistic diagnostic changes the model, period, calibration and inputs. Stored references
+remain retrospective. Neither a causal timing estimate nor evidence of a statewide live sweep.
+
+### D.fuel34 — forecast moisture and prior vegetation, registered 2026-12-27 before scoring
+
+Repeat D.issue34 exactly on the same rows, rate schemes, reference calibrations and expanding
+years. Primary adds min and mean hourly equilibrium moisture from the project's Simard function
+on complete HRRR target-day forecast hours, plus verified 32-day Terra EVI from D.timing34.
+This proxy does not estimate lagged 100h or 1000h fuel moisture. Exclude all unverified EVI.
+Use the prior training population's weighted mean for missing EVI, with no missingness flag.
+Drop EVI when it has no training variation. No observed weather or substitution of land cover.
+Compare separately with forecast-only, forecast plus moisture alone, and frozen predictions.
+Report all five measures with 300 paired draws for annual and flat rates, seven stored systems
+and the additional morning warning. Verify exact baseline replay. No tuning or promotion.
+
+D.fuel34 follow-up diagnostic, registered after the first scorecard. Decompose the observed weighted
+average precision change by individual positive ranks, including tied scores, without removing any
+rows or selecting another model. Summarize EVI support in earlier population fits and scored rows.
+
+**D.fuel34 result — HOLD.** Combined AUROC 0.7540 vs forecast-only 0.7421, Brier skill
+−0.00004316 vs −0.00005080 and log loss 0.0006848 vs 0.0006869 were wins at yearly rates.
+Average precision fell from 0.002671 to 0.0003237, unresolved. A positive moving from rank one
+to two explained 100.9% of that net decline with offsets elsewhere. Adding EVI over moisture alone
+won four measures with top-1% precision tied. All research variants retained 32/35 wins at both
+rates with the same three ties. Combined won 4/5 against the additional morning warning.
+AUROC and log loss lost to frozen predictions. Verified EVI on 3,728 of 5,300 test rows exceeded
+the missingness limit. Only 2,732 predictions used verified EVI because initial fits lacked it.
+Original and accelerated verdicts matched. Aqua date support alone cannot certify replacement.
+
+### D.aqua34 — Terra-first historical fallback, registered 2026-12-27 before scoring
+
+Reuse the D.fuel34 expanding-year model, forecast filters, prior-only weighted imputation, all
+paired rows and both rate schemes. Exclude block 402 and 2026. Keep verified Terra. Fill only
+its gaps with the latest verified Aqua MYD13Q1 pixel under identical quality, observation,
+32-day window and five-tile UTC release rules. No sensor offset, missingness indicator or tuning.
+Compare raw sensor pairs where both qualify, including observation-date gaps and class coverage.
+Report all five measures, seven stored systems, separate morning warning and direct comparisons
+to Terra-only, forecast-only and frozen predictions with 300 paired event draws. Check actual
+training availability separately. Investigate long-duration fuel inputs without scoring unverified
+data. Research only, with no gate or production changes.
+
+**D.aqua34 result — HOLD.** Verified Aqua filled 1,131/1,572 Terra gaps, bringing test support to
+4,859/5,300. The first fit omitted EVI, leaving 812 newly recovered values in direct prediction use.
+Final training support 1,769/3,994 fails coverage. In 2,817 common observations, mean absolute
+EVI difference was 0.033 with a median eight-day gap. AUROC rose from 0.7540 to 0.7568 and PR-AUC
+from 0.0003237 to 0.0003296 versus Terra. Both were paired wins. Top-1% precision tied. Both rates
+retained 32/35 wins and four of five morning warning wins. AUROC and log loss lost to frozen.
+The original paired scorer reproduced every comparison. No current gridMET version in the prior
+30 days passed the 06:00 Pacific timing screen. No long-duration fuel values were substituted.
+
+### D.curve34 — nonlinear morning model, registered 2026-12-27 before scoring
+
+Repeat D.aqua34 with the same training and comparison rows, sensors, cutoffs, weighted imputation
+and rate schemes. Augment standardized forecast, terrain, seasonal, moisture and vegetation inputs
+with quadratic splines (four uniformly spaced knots per feature, constant extrapolation, omit
+bias, standardize the resulting basis with training weights). Fit only on earlier population
+rows. Keep the prior logistic fit and all reference calibrations unchanged as comparators.
+Compare against linear Aqua, frozen development and forecast-only, seven stored systems and
+morning warning with the same five measures and 300 paired event draws. No new historical
+inputs, tuning, holdout access or promotion.
+
+**D.curve34 result — HOLD.** AUROC rose from 0.7568 to 0.7855 and annual log loss fell from
+0.0006845 to 0.0006722 versus the linear Aqua model. Both won the paired comparison.
+Top-1% precision fell from 0.0005665 to 0.0004018, unresolved. Both rates yielded 26/35 wins
+and nine ties, including all seven Brier comparisons. Morning warning 3/5. Lost annual AUROC
+and log loss versus frozen development. Both scorers matched. No operational changes.
+
+### D.calcurve34 — fixed monotone calibration, registered 2026-12-27 before scoring
+
+Use D.curve34 unchanged. Calibrate log odds once on 2019 and 2020 population rows with each
+year predicted by a fit on the other year. Fit a weighted logistic calibration with positive
+slope (bounds 0.1 to 3), using annual real-rate weights and no test labels. Apply the same
+increasing map across 2021–25. Reject a rank change. No test tuning or extra inputs. Compare
+with uncalibrated spline, linear Aqua and frozen scores, seven stored systems and separate
+morning warning with both rates, 300 paired draws and all five measures. Hold 402 and 2026 closed.
+
+### D.shrink34 — supplemental probability shrinkage, registered 2026-12-27
+
+D.calcurve34 hit its slope floor and lost both probability measures against the raw spline.
+As a separate exploratory check, average the unmodified spline probability and the existing
+fixed average tile-day rate with equal weight. No calibration fit, search or rank changes.
+Same rows, comparisons, rates and exclusions. The average is a retrospective project
+constant, not evidence of a prior estimate available in every historical year. No promotion.
+
+**D.calcurve34 and D.shrink34 results — HOLD.** The first calibration reached its slope floor,
+with 19 wins, two ties and 14 losses. The supplementary equal blend scored 33 wins, two ties
+and no losses under both rates. Morning warning 4/5. Both kept all ranks. The equal blend
+improved annual Brier skill from −0.00005664 to 0.00007436 and log loss from 0.0006722 to
+0.0006591. Frozen predictions still led on AUROC. The blend used a retrospective average after
+seeing a failed approach on the same development rows. It needs independent validation. No promotion.
+
+### D.transfer18 — earlier calibration check, registered 2026-12-27 before scoring
+
+Evaluate the fixed equal shrinkage rule on eligible 2018 HRRR forecasts excluded from the
+2019–25 calibration study. Fit the same spline from scratch on July–September 2018 only,
+first three available months with a combined population count above 200. Evaluate October
+through December only. The date screen and counts were seen when checking availability.
+Use no fitted EVI because neither sensor has verified releases. Require identical ranks.
+Use existing annual rate and flat rate and the five measures with the same 300 paired draws.
+Report event counts, sample limitations and both outcomes. No further adjustment. This is
+a temporal transfer diagnostic on previously used project development data. The base rate
+is retrospective. Neither a new sealed audit nor a promotion test. Keep 402 and 2026 closed.
+
+Sentinel-2 geographic check: hold out the remaining 166 of 208 panel sites from the prior
+42-site compatibility study. Repeat all 16 quarterly dates in 2022–25, account for scenes
+missing at generation cutoff and stratify December. Never use these readings as model inputs.
+
+**D.transfer18 result — HOLD.** Fit on 238 July–September population rows. October–December
+contained 226 ranking rows and 85 population rows with 13 large starts. Annual Brier skill rose
+from −0.00001947 to −0.00000804 and log loss fell from 0.0008747 to 0.0008701, both unresolved
+under both rate schemes. AUROC 0.6278, top-1% precision zero. This earlier period was outside the
+calibration study but belongs to the wider development data. No independent confirmation of 33/35.
+Sentinel-2 had readings on 294/398 gaps at 166 additional sites. MAE 0.0433 on 2,086 common
+observations. December 133/156 possible and 50/502 differences above 0.10. No substitution.
+
+### D.prospect34 — registered 2026-12-27 before fitting sensor correction or collecting shadow forecasts
+
+Fit a separate median Sentinel-2 minus MODIS residual per calendar quarter using the original
+42-site screen from 2022–24 only. Evaluate raw and corrected Sentinel-2 EVI on paired records
+from the other 166 sites in 2025. Compare absolute error and signed bias with 1,000 paired
+site resamples (seed 34, central 90%). Existing descriptive summaries were seen. No change
+to serving or training. A win needs lower absolute error with the interval below zero. Report
+December and all quarters regardless. Exclude 2026 satellite data from fitting.
+
+Freeze the D.curve34 spline trained on 2019–25 eligible population rows. Compare its raw and
+D.shrink34 probabilities on the same 4,142 California sites, preserving abstentions. Archive
+before 06:00 Pacific, beginning Dec 28, using the nominal 06Z HRRR, strict prior Terra then
+Aqua and training-only imputation. No later reconstruction counts. Compare against the
+first archived morning dev.34 build separately, retaining both timestamps. Only events after
+the later timestamp qualify for that comparison. Separate 2026 operations checks from the
+2027 calendar-year study. No labels, holdout or block 402 access during collection.
+Freeze coverage before any future outcome join. Use the existing >=1000 acre deduplicated
+incident definition, omit unknown ordering and report all exclusions. For a full census,
+compare Brier skill and log loss without case-control weights, paired by date using 300
+draws (seed 34, central 90%). Require both intervals favorable before recommending the blend.
+Report unchanged ranking as an invariant. No automatic evaluation, deployment or promotion.
+
+D.prospect34 result on Dec 27 — HOLD. Across 560 pairs at 164 reserved sites the
+quarterly adjustment changed mean absolute EVI error by −0.00044 (90% interval
+−0.00106 to +0.00024) and increased signed bias. Only September cleared the rule.
+The late rehearsal had 391 verified pixels of 4,142 and is excluded. Local forward
+collection scheduled. No outcomes evaluated or production change.
+
+### D.marginal34 · Dec 27, 2026 · Satellite agreement only
+Use all 4,142 archived sites and the Nov 25–Dec 10 Aqua composite. No outcomes.
+Before counting flags, define a conservative diagnostic subset of marginal observations
+with valid EVI and day, MODLAND 1, land only, no adjacent or mixed clouds, snow or
+shadow, low or intermediate aerosol and usefulness 0–2. Report the same screen with
+usefulness 4 separately, then climatological aerosol with usefulness up to 4 separately.
+Never promote a flag or tune these screens from this sample.
+
+Compare Aqua against independent Sentinel-2 and Landsat 8/9 surface reflectance EVI
+within the composite dates. Use a 125 m radius, per-pixel temporal median followed by
+mean, clear land only. Require at least half of the footprint valid for each comparator.
+Compare with good Aqua on identical paired reference availability. Report sample sizes,
+absolute differences, signed Aqua minus reference bias and p95. Use common-site
+comparisons with both references and report inter-reference disagreement. Descriptive
+only. One winter composite and different sensor footprints cannot establish equivalence
+or replace the historical publication gate. Keep forecasts, labels and production intact.
+
+D.marginal34 HOLD. Zero of 2,586 marginal observations qualified. At 2,001 sites
+with both references, mean absolute EVI differences were 0.07283 vs Sentinel-2
+and 0.06639 vs Landsat. Good Aqua gave 0.04315 and 0.03910 on 363 other sites.
+Reference disagreement also varied. No causal or performance inference.
+
+### D.season34 · 2026-12-27 · Repeated sites and two-sensor fallback
+Use every tenth archived site starting at zero for four 16-day Aqua windows starting
+2025-02-26, 06-02, 09-06 and 11-25. Require the five-tile catalog rule by start +32 days.
+Reuse D.marginal34 flags, reference footprints, masks and half-area requirement. Use
+only scenes generated before start +32 days. Report reference gaps separately.
+At each site observed in both categories, compare mean absolute Aqua difference vs
+each reference under good and intermediate aerosol (usefulness 4) on common triplets.
+Average by site then bootstrap 1,000 sites with replacement, seed 34, central 90%.
+Different seasons can confound these within-site contrasts.
+
+Screen a fixed equal mean of Sentinel-2 and Landsat if absolute disagreement ≤0.03 EVI.
+Against good Aqua compare mean absolute differences to each sensor on identical rows,
+p95 and signed bias by window. Report availability among all non-good Aqua locations,
+including both dates of adjacent windows only as repeated sites, never as fire pairs.
+Advance only if the blend beats both singles with upper 90% site bootstrap bounds
+below zero overall, no seasonal mean error increase against either and verified
+issue-time provenance. No claim about missing-pixel truth. No prediction benchmark
+without a qualifying source and historical model inputs. No outcome or holdout reads.
+
+D.season34 HOLD. 95 of 260 non-good Aqua site-dates had agreeing alternatives.
+Among 919 good comparison rows the mean differed by 0.03215 vs 0.03114 for Landsat.
+The blend lost to Landsat in each window. Only five sites supported the repeated
+aerosol comparison. Exact historical availability unverified across 4,401 scene
+versions. No model score or production change.
+
+### D.landsat34 and D.wind34 · 2026-12-27 · Pre-analysis
+Repeat Landsat 8/9 alone on 415 fixed sites for Aqua starts 2024-01-09, 04-14,
+07-19, 10-23 and 12-10. No Sentinel agreement filter. Reuse D.season34 masks,
+32-day generation cutoff and area rule. Report coverage for all, cloudy and
+snow/ice Aqua sites, and absolute differences, bias and p95 only on good Aqua.
+Separate difficult sampling conditions by valid Landsat area 50–<90% vs ≥90%.
+No inference of truth in gaps. No scoring historical satellite substitutions.
+
+For a separate development experiment add a single interaction of maximum
+forecast wind speed and maximum forecast vapor pressure deficit to D.shrink34
+before spline expansion. Maxima need not coincide. Use unchanged development
+folds, weighting, imputation, fixed shrinkage, 300 event resamples and 90%
+paired intervals. Test 2021–25 only. Require improvement over D.shrink34 on
+PR-AUC or top-1% precision with no losses on any metric and wins against all
+seven systems across all five metrics under both rate schemes to advance.
+Earlier results were seen. No sealed data, no model release or live changes.
+
+D.landsat34 HOLD. Among 2,075 site-dates, 247 of 516 Aqua gaps had Landsat
+readings, only 3 of 64 in snow or ice. Mean absolute difference 0.03511 on
+1,389 good matches. Local metadata tracking started. D.wind34 HOLD. All five
+comparisons tied against D.shrink34. Both rate schemes gave 33/35 against the
+seven references, with Fosberg PR-AUC and NWS top-1% precision unresolved.
+
+### D.equal34 · 2026-12-27 · Secondary diagnostics only
+Reuse D.shrink34 and D.wind34 development predictions with original population weights.
+On common NWS rows match the exact weighted alert mass from the binary warning. Take
+highest scores first and fractionally allocate the entire boundary tie group uniformly.
+Compare precision using 300 paired event/control draws with seed 0 and 90% intervals,
+recomputing the budget each draw. Report zero-budget draws. Preserve the official score.
+For Fosberg, leave one control out at a time on identical rows and condition the original
+bootstrap on whether each system's top control was sampled. Never use deletion for ranking.
+Check transfer of the single wind interaction against the baseline on the separate 2018
+development period using the previous July–September fit and October–December test.
+Require paired improvement in AP or top-1% precision without losses for further study.
+Previously seen development data cannot certify independent performance.
+
+Collect 32 prior UTC days of Landsat 8/9 surface reflectance EVI at the 415 fixed sites,
+125 m radius and 30 m scale using prior masks and half-footprint rule. Record coverage
+including gaps, exact scene versions and receipt. Finish before 06:00 Pacific, first
+eligible Dec 28. Keep today's rehearsal separate. No outcomes, training change or deployment.
+
+D.equal34 HOLD. NWS weighted coverage 2.30056%, precision 0.04991% vs
+0.04858% for both development models. Both paired intervals crossed zero.
+Exactly one of 4,878 individual control omissions reversed the Fosberg AP
+comparison. All controls retained. Earlier 2018 transfer tied on all five
+measures. Dec 27 Landsat rehearsal 354/415 usable. No benchmark change.
+
+### D.exposure34 · 2026-12-27 · development sensitivity
+Describe large-start misses in D.shrink34 on common NWS rows at exact matched
+warning coverage, including event concentration and separate morning-warning
+availability. Report medians of wind, humidity, vapor pressure deficit, forecast
+equilibrium fuel moisture and stored 100/1000-hour values (diagnostics only).
+
+Compare the previous 14-feature morning spline without vegetation to that same
+fit plus mean hourly wind speed times contemporaneous vapor pressure deficit.
+No reference score, observed fuel or alert feature enters either. Keep fixed
+shrinkage, expanding earlier population training from 2019, held-out year
+scoring 2021–24 and existing weights. Replace development controls, for a
+separate sensitivity check only, with the independently sampled D.av population
+archive after FPA screening, deduplication, removal of matching development
+tile-days and the same 23-hour forecast gate. No new controls in training.
+Use the same fires in both panels. Evaluate all seven reference systems under
+annual and flat rates, 300 paired event resamples, central 90%. Require clear
+improvement over baseline in average precision or top-1% precision without
+losses on either panel, and all 35 wins in both designs and rate schemes.
+Report ties and missing rows. This archive was used previously. No independent
+certification, scoring 2026, block 402, production inputs or threshold changes.
+
+D.exposure34 HOLD. Original and 5,620 random-control panels shared 372 large starts.
+Both scored 33/35 wins at annual and flat rates. NWS top-1% precision changed
+direction across panels. Both it and Fosberg average precision remained ties.
+The pre-06:00 warning was verified for 36 of 57 daily NWS-only large starts in
+the separate 2021–25 diagnostic. No production change.
+
+### D.duration34 · 2026-12-27 · Exploratory development only
+Join the earlier 12 NWS-only 2023 August 15–16 north-mid large starts to
+FPA by FOD_ID and date. Report recorded general cause, never use causes
+as forecast features. Check how atmospheric results change when those two
+region-days are removed. Use D.exposure34 controls, 2019–24 expanding fits,
+2021–24 tests, previous 14-feature comparator and unchanged scoring. Add
+longest consecutive hours of simultaneous wind speed ≥5 m/s and RH ≤20%,
+plus count of 00–06 local hours with RH <30%. Missing weather breaks runs.
+Require complete overnight coverage for the count, otherwise revert to the
+baseline prediction on that row. No threshold search. Require either AP or
+top-one-percent precision win against baseline in both designs, no loss and
+35/35 wins at both rate settings before considering further evaluation.
+
+For a separate warning diagnostic use the archived 06:00 timing indicator,
+never a learned feature or a seven-system entrant. On common rows only,
+compare the baseline score to prioritizing all early warnings then the baseline
+ranking at the same fixed 3% weighted budget. Uniform fractional boundary ties.
+Report unknown timing, paired event/control 90% intervals (300 draws, seed 0),
+sensitivity excluding both north-mid event groups, and full-day vs early alerts.
+3% is exploratory, chosen after the previous 2.30% warning share was seen.
+Revised zone geometry and publication ambiguity preclude certification.
+No outcome access for 2026 or block 402, release or production change.
+
+D.duration34 supplemental sensitivity, after observing repeated identifiers and
+dates. Freeze fitted predictions. In both 2021–24 panels exclude positive rows
+without exact fire_start and acq_date agreement, then retain first matching
+row per nonempty fire_id in original order. Keep negatives unchanged.
+Recompute weights, 300 event resamples, all references and baseline, both rates.
+This tests dependence on the positive sample only. Earlier training and
+reference calibration remain row-based. No assertion of independent ignition,
+pre-ignition timing or unique IDs across sources. Audit the 2021–25 warning
+overlap using the original decisions and this same positive screen.
+
+Supplemental D.duration34 diagnostic after the date screen. Repeat the fixed
+3% early-warning ordering on that same date-screened panel, including cluster
+sensitivity. Keep this exploratory analysis separate from the benchmark.
+
+D.duration34 HOLD and correction. Historical large_start metrics count large-fire
+observations including later detections. Prior references to independent starts
+should be read as rows. Among 372 positives in the 2021–24 panels only 144
+unique IDs with a same-date observation remained. Annual-weighted comparisons
+shifted from 33/35 to 15/35 and 24/35 in the two supplemental panels. Early NWS
+priority helped the same-date sample at 3% coverage but needs independent
+prospective evaluation. Do not use these results to claim ignition superiority.
+
+### D.discovery34 · 2026-12-27 · Exploratory re-fit
+No verified ignition time in the FPA fields. Target large (≥1,000 acres)
+incident discovery after 06:00 using the project's California local HHMM
+interpretation. Never infer actual ignition. Include California FPA records
+only, exact ID, day, position within 0.01 degree, size known and valid time
+06:01–23:59. Exclude VIIRS, repeated FOD IDs and control tile-days matching
+any CA discovery that date, collapse duplicate rounded 0.1° control tile-days.
+Use statewide pre-study 2015–18 discovery counts per 4,142 tile-days/day
+for fixed class weights, re-normalized on each comparison. These are synthetic
+evaluation weights, not observed prevalence in this selected sample.
+
+Refit on 2019 onward, earlier years only, original spatial controls and eligible
+FPA cases. Evaluate 2021–24 on matched controls and separately D.av random
+controls, never train on the latter. Same 14 morning features and fixed 50%
+shrinkage to historical large-discovery rate. Test adding the two D.duration34
+features and nominal 06Z HRRR forecast lightning threat fraction within 150 km.
+Fit on complete candidate inputs, revert to re-fitted baseline when missing.
+Score both against seven stored references and each other on paired rows,
+using 300 event draws and central 90% intervals. Calibrate references on
+earlier years only. Require clear average precision or top-1% gain without
+losses and 35/35 on both panels to advance. Separate early-warning priority
+at 3% weighted budget with and without the two August 2023 groups. Never
+include NWS in learned features. No block 402 or 2026 outcomes. No release.
+
+Supplement D.discovery34b after seeing weak refits. Test whether scaling the
+weighted likelihood relative to the default L2 penalty suppresses ranking
+when positive weight sums to far below one. Multiply training weights by one
+constant so total positive weight equals number of sampled large discoveries.
+Preserve relative class weights, spline basis, shrinkage, fallback and the same
+reference calibration as D.discovery34. No parameter sweep. Report all scores,
+including calibration losses, without replacing the primary result.
+
+Post-hoc attribution for the early-warning result. At the same 3% budget
+compare ordering non-warning rows by the refit against uniform allocation
+across the remaining rows after warning priority. Fractionally allocate ties,
+repeat the same paired draws and exclusions. This isolates incremental
+ranking information beyond early warning status.
+
+D.discovery34 HOLD. 129 large federal discoveries after 06:00, never certified
+ignitions. Original controls 0/35 wins, random controls 2/35. Scaling the
+likelihood improved ranking but left probability losses. Prioritizing early
+warnings helped, yet uniform allocation after warnings beat the primary
+candidate's remainder ordering. Do not apply these experimental scores to
+the live model. Original row benchmark preserved.
+
+### D.recovery34 · Dec 27 2026 · No release
+Recover missing 2020 federal discovery records using exact unique IRWIN identifiers
+from WFIGS. Require one valid nonquarantined WF record, same Pacific date, location
+within 0.01 degree on each axis, no boundary minute, and retain 06:01–23:59 only.
+IRWIN is a shared source, not independent corroboration. Never modify original times.
+Retain D.discovery34 2021–24 test cases, scoring rules and all reference calibrations.
+
+Add training-only 2019–20 controls from one seeded random day per month per year,
+up to ten random locations per project region each day. Exclude archived development
+and population tile-days, and locations within 0.25 degrees on both axes of
+same-day federal fires. Require normal HRRR 06Z weather checks. Post-stratify
+new controls by regional grid share and month length. Use those controls instead
+of the fire-conditioned controls for the new experimental fit. No random-panel
+row enters training. Document support and sparse time coverage.
+
+Fit two weighted logistic spline heads for post-06:00 discovery and conditional
+size ≥1,000 acres. Normalize each binary loss so positive total weight equals
+positive sample count. Use 14 weather/terrain inputs and compare adding duration,
+overnight dryness and forecast lightning. Missing added inputs revert to the
+14-feature fit. Calibrate log product via logistic regression on strictly earlier
+year-out predictions, first on 2020 using a 2019 fit. Report raw and calibrated
+metrics. Keep original fixed discovery rates and panel-specific evaluation
+weights. Compare against D.discovery34, seven references, and an aligned frozen
+dev.34 development score only where available without reusing fitted rows.
+Require clear improvement in AP or top-1% precision without losses and 35/35
+on both panels. No protected holdout, block 402, 2026 outcomes or live calls.
+
+D.recovery34 HOLD. Recovered 69 of 83 missing large discovery times from the
+shared IRWIN source. Added 1,440 training controls over 24 sampled days.
+Calibrated two-stage extended model 24/35 and 32/35, with top-1% losses to
+NWS in both. Better probability scores but lower AUROC versus aligned dev.34
+development predictions. Discovery benchmark only. No deployment.
+
+### D.expand34 · 2026-12-27 · Secondary discovery research, no promotion
+Retain D.recovery34. Add two more distinct random days per month for 2019–20
+(seed 35), six regions and ten controls per region per day. Apply the same
+exclusions, weight each date by a third of monthly mass. Fit the same two-stage
+model, compare against earlier model and seven references on unchanged panels.
+Investigate missing 06Z lightning days via original NOAA GRIB2 fields.
+Require exact cycle, grid, forecasts covering each target local hour, successful
+decode and agreement of positive masks against overlapping known dates before
+any substitution. Test recovery separately, leave the original inputs frozen.
+No guessed zeroes.
+
+For frozen dev.34 use original controls within outer block 404 only, so its
+scores in 2021–22 and 2023–24 come from the same held-out fold. Fit one
+increasing logistic calibration of log probability on 2021–22 only with
+D.discovery34 fixed weights. Check rank invariance and combine by equal
+probability average with the expanded two-stage model. Evaluate 2023–24
+only. Report all five measures and paired comparisons (300 event draws, 90%
+intervals) vs frozen, recalibrated and expanded predictions. Require better
+probability quality with no rank loss for calibration and a ranking win
+without losses against both components for a blend. Require 35/35 to promote.
+No sealed audit, 2026 labels, production mutations or operational claims.
+
+Before scoring, extend GRIB recovery to missing days for every 2019–20 fit
+row (all sampled control dates and all eligible federal incidents). Freeze
+2021–24 inputs unchanged so we can isolate the training differences. No
+class-dependent restoration of test days.
+
+**HOLD.** Adding 48 training dates yielded 29/6/0 and 33/2/0 wins/ties/losses.
+Restoring 1,864 training lightning values gave 19/16/0 and 33/2/0.
+The equal blend won 34/35 on 77 positives in the restricted 2023–24
+sample. NWS top-1% precision tied. A post hoc check at annual warning
+coverage found 13 versus 15 hits in 2023 and 10 versus 13 in 2024.
+Preserve gates and test annual alert budgets on independent data.
+Private evidence in validation_34/dec27/expand/REPORT.md.
+
+### D.budgets34 · 27 December 2026 · Research only
+Freeze D.expand34. On 2023 and 2024 federal discoveries and independent
+population controls, compare restored lightning against a simple 50/50
+average with its weather-only fallback to reduce extreme forecast errors.
+Also test a separate 50/50 morning dev.34 proxy using archived population
+scores, log recalibration on 2021–22 original same-fold incidents only
+if population forecasts unavailable for those years, otherwise on 2021–22
+population panels. Keep the prior original blend as a separate diagnostic.
+Use prior years only for forecast-only fitting. Never use warning as input.
+Report exact weighted precision and equivalent discoveries at each year's
+actual NWS daily flag mass, including tied scores proportionately. Compare
+paired differences using 300 event/control draws and 90% intervals. Also
+fix one coverage fraction from 2021–22 random-panel daily warning flags
+and test both years separately. Report effects of using warnings known
+before 06:00 where available. These retrospective ranking budgets cannot
+be used to issue live alerts. Require annual improvement over NWS and the
+restored model on both years before further consideration. No audit,
+2026 outcomes, production changes or replacement of the seven-system gate.
+
+D.budgets34 supplement after annual comparisons. Before calculating cutoffs,
+freeze the 2021–22 population-panel threshold at the weighted upper fraction
+equal to historical daily warning coverage. Apply it unchanged in 2023 and
+2024 for both forecast-only fits. Report realized volume, large discoveries
+and nonfire controls above threshold. Diagnose disagreement by event using
+actual NWS flag mass. No post hoc retraining or production actions.
+
+**HOLD.** D.budgets34 HOLD. Random controls, morning proxy blend 14/30 and 8/47 vs daily NWS 15/30 and 13/47. Fixed forecast cutoff 19/30 and 8/47. 73 checks passed. The original frozen blend lacks independent control scores. No deployment. See validation_34/dec27/budgets/REPORT.md.
+
+### D.replication34 · 2026-12-27 · Historical research, no promotion
+Reproduce dev.34 outer fold 404 using the original development-only
+rows from D.timing34's filter. Require all original held-out predictions
+to match frozen scores within 1e-10 absolute before scoring population
+controls. Use the original D.expand34 recalibration on 2021–22 and equal
+average with restored predictions. Match 2023–24 block 404 incidents to
+original and separate population controls. Apply D.budgets34 annual
+coverage and repeat all seven reference comparisons with D.expand34
+weights, calibration, five measures and 300 paired draws at 90%.
+Require annual NWS improvement and 35/35, with no promotion from these
+development results. Confirm input coverage and exclude audit and 2026.
+Describe all 47 qualifying 2024 discoveries at daily NWS coverage on
+the random panel. Register a forecast-only variant before scoring.
+
+D.replication34 exploratory variant after 2024 case review. Five of seven
+NWS-only discoveries were in the north. Their median dry-wind duration
+was five hours versus one among joint misses. Test one interaction of
+latitude centered at 37 degrees with dry-wind duration in both stages
+of the extended model. Keep weather fallback, features, training mass,
+earlier-year calibration and all gates. No warning, observed moisture or
+outcome enters the predictors. Evaluate 2023–24 block 404 original and
+population panels, plus 2021–24 full panels as sensitivity. Use the same
+seven references. Treat 2024 as hypothesis-generating and every earlier
+year as reused development evidence.
+
+D.replication34 descriptive check after forecast-only results, before
+the exact replay. The pooled random panel's NWS top 1% score equals
+the base rate. Report actual coverage under the unchanged rule and
+a fractional boundary tie sensitivity for NWS and each competing score
+at exactly 1% on both panels. No revision to registered metrics.
+
+**HOLD.** D.replication34 HOLD. Frozen fold matched 9585 predictions. Blend 34 wins and one tie on both panels. Random daily coverage 17 vs 15 then 10 vs 13. Reject latitude by dry wind. 81 checks passed. NWS precision at exactly 1% remained unresolved on random controls. Forecast variant 14/21/0 and 33/2/0 in 2023–24. See validation_34/dec27/replication/REPORT.md.
+
+### D.wind34 · Northern wind screening and future validation · 27 Dec 2026
+Exploratory only. Use all 47 previously examined federal discoveries in
+2024 and sample 80 previously unused grid locations per distinct date
+and region, seed 36, excluding locations within 0.25 degrees in both
+axes of a same-day federal discovery. Compare weather-only D.expand34
+and its restored version with one earlier-year weather fit adding peak
+wind speed × maximum vapor pressure deficit as a joint daily index.
+Peaks need not coincide. Use the same two-stage fit, weighting and
+calibration. No warnings, later observations or fire attributes in inputs.
+Require equality with prior predictions on unchanged data. For each fire,
+compute fraction of controls beaten with half credit for ties, plus
+top-decile placement. Report the north and the full sample and a stress
+subset of controls with peak wind >=5 m/s and minimum humidity <=20%.
+Use paired calendar-day resampling, 300 draws, seed 36, central 90%.
+Require positive lower bound against restored for northern and overall
+placement and no annual NWS regressions at D.budgets34 daily coverage.
+Keep the existing 35-test gate. Inspect 2023–24 population-panel
+comparisons. No new fit or cutoff from results. No deployment.
+Prepare a separate frozen prospective ranking comparison using the
+same input contract as the existing morning weather archive, with
+no changes to the issued study or collection schedule. Keep all
+2026 labels and sealed audit data excluded.
+### D.wind34 forward protocol
+Freeze the weather-only comparator and exploratory daily peak interaction
+fit through 2024. Use only the 2027 HRRR inputs recorded in D.prospect34
+before 06:00 Pacific. Exclude missing archives, invalid timestamps, input
+drift and abstentions before any outcome join. Replayed scores are
+separate from contemporaneously issued predictions. Compare within-day
+northern ranks on common complete inputs and eligible unique federal
+discoveries after 06:00 with final size at least 1,000 acres, using
+0.1-degree grid matches only. Include every eligible grid control after
+excluding same-day fire tiles and the same 0.25-degree buffer. Preserve
+unknown times and missing matches as exclusions. Use average placement
+and top-decile count, 300 paired date draws, seed 36, central 90%.
+Do not promote either variant from this comparison. Dec 2026 is
+rehearsal only. No outcome join or new scheduled job.
+
+**HOLD.** D.wind34 HOLD. 3520 matched controls, 2067 windy and dry. Northern stress placement 41%. Annual hits 0 and 4. Candidate 31 wins, four ties. 91 checks passed. Forward replay frozen, no live outcomes. See validation_34/dec27/wind/REPORT.md.
+
+### D.concurrent34 · 27 Dec 2026 · Exploratory
+Replace D.wind34's separate peaks with the maximum hourly product of
+10 m speed and vapor pressure deficit on complete 06Z HRRR forecast
+hours, retaining the same weather fit, cohorts, weights and calibration.
+Require agreement with existing peak components and at least 23 valid
+hours. Repeat annual NWS coverage, 35 metrics, overall and northern
+placement against restored lightning and the separate peaks. Retain
+D.wind34 requirements. On the same 47 discoveries and 3,520 matched
+controls, report descriptive within-date and region placement for
+slope, vegetation cover, forecast equilibrium moisture and lightning
+threat before and after noon Pacific at the local forecast cell.
+Use complete pairs only and report gaps. Keep historical vegetation
+and lightning diagnostics out of model inputs. Preserve archives and
+forward freeze, exclude 2026 outcomes and audit. No release.
+
+**HOLD.** D.concurrent34 HOLD. 32 wins, three ties. Same-hour weather caught 0 and 5 vs NWS 15 and 13. Northern shrub and slope signals exploratory. 97 checks passed. See validation_34/dec27/concurrent/REPORT.md.
+
+### D.terrain34 · 27 Dec 2026 · Exploratory development
+Compare restored lightning, restored with slope and shrub fraction,
+and the latter with shrub fraction × peak same-hour wind/VPD product
+divided by (1 + minimum forecast equilibrium moisture in percent).
+Keep D.recovery34 two-stage fit and calibration. For incomplete static
+fields revert to restored, for missing lightning retain weather fallback.
+Confirm unchanged baseline. Use point 3DEP slope and archived 1 km
+LANDFIRE EVC shrub fraction joined at four decimals. Neither is
+certified as available at historical issue time. Report coverage.
+Primary test uses four contiguous latitude bands bounded at 35, 37
+and 39 degrees. Exclude the entire test band plus 0.5 degree on both
+sides from training and calibration. Use earlier years only. Score
+test rows once across bands. Compare the 2023–24 population panel
+against the same seven stored references and earlier-year calibrators
+as D.concurrent34. Geographic exclusions apply to candidates and their
+baseline. Repeat without geographic exclusion for sensitivity. Compare
+annual daily warning coverage, including each band's totals. Evaluate
+2024 discovery placements within the same band, region and date using
+the same dry/windy subset. Use 300 paired draws and 90% intervals.
+Require gains against baseline overall and north, annual detection
+above NWS and 35 wins before consideration. Existing labels were seen.
+No audit, 2026 outcome, 2027 collection change or production action.
+
+D.terrain34 follow-up after observing no pooled 2023 detections and
+unequal extended-feature coverage. Diagnose which bands consume pooled
+coverage. Repeat the three geographically separated fits using the first
+14 weather features in place of the lightning model, with common
+weather fallback where static inputs are missing. No fitting on new
+labels, regional rescaling or gate changes. Retain both studies.
+
+**HOLD.** D.terrain34 HOLD. Geographic exclusion 25/10/0 for both candidates, time only 33/2/0. Pooled coverage concentrated in 35–37 N. 102 checks passed. See validation_34/dec27/terrain/REPORT.md.
+
+### D.regional34 · 27 Dec 2026 · Historical diagnostic
+Use D.terrain34 population rows in 2023–24, prior historical weights and
+reference calibrators, 300 paired event draws and individual 90% intervals.
+Retain unchanged seven-system tests and actual annual NWS coverage.
+Compare earlier-year statewide restored lightning against four locally
+trained models (one per prior latitude band), and the four prior models
+trained outside each band and a half-degree buffer. Diagnose pooled budget
+and regional calibration. Use a fixed empirical odds adjustment per band
+using earlier population observations in 2021–22 only. Estimate each band's
+observed / predicted weighted total with one statewide expected positive
+split equally over bands added to numerator and denominator. Apply only to
+statewide and local scores. Keep the unseen-band test free of local labels.
+Report annual weighted predicted and observed rates and warning allocation.
+Check a separate transfer diagnostic with no destination outcomes by
+removing latitude and longitude from the restored recipe and retraining
+outside each band with the same gap, retaining all other inputs.
+Refit the prior 50/50 blend recipe statewide and with geographic exclusion.
+Use only dev.34 training groups 400,401,403 before 2020 and calibrate
+on 2021–22 original fold 404 rows in the allowed geography. Restrict
+the comparison to fold 404 incidents with the same random controls
+and match other models on that sample. Shared historical reference
+assets and retrospective weather remain limitations. No reuse of
+test labels for adjustment, quotas or threshold tuning. Require annual
+improvement over NWS and 35/35, with no release on development evidence.
+Keep sealed data, 2026 outcomes and 2027 collection untouched.
+
+D.regional34 supplemental check after first local-model results.
+For every model compare weighted precision at NWS annual coverage and
+a separate pre-06:00 publication match on known rows. Use 300 paired
+event/control draws and count distinct calendar dates among detected
+incidents. Describe dependence on August 15–16, 2023 with predictions
+and warning coverage frozen. No selection or adjustment.
+
+D.regional34 supplementary verification after the pooled 35/35.
+Keep all registered results. Repeat original scoring on each reference,
+repeat the prior exact 1% tie check with paired resampling and inspect
+the original control sample for sensitivity. Compare the corresponding
+2023–24 folds and retain both panels even on disagreement. No tuning.
+
+**HOLD.** D.regional34 HOLD. Rebuilt statewide blend 35/35 on two development panels, random exact 1% precision unresolved. Withheld blend 32/35 random. Annual 2024 misses. 115 checks passed. See validation_34/dec27/regional/REPORT.md.
+
+### D.forward35 · 27 December 2026 · Private shadow only
+Rebuild and persist the D.regional34 statewide dev.34 component using
+groups 400,401,403. Verify original and population scores and the
+2021–22 calibration. Preserve the distinct 2023 and 2024 weather fits
+and use the last evaluated 2024 fit without retraining for shadow work.
+Require exact historical blend replay within 1e-10 on both panels.
+Operational inputs must be archived by issue time. Distinguish substitutes
+and missing inputs. Never describe a replay as issued. Collect California
+NWS Red Flag warnings and affected zone geometries with UTC receipts
+before 06:00 Pacific in a separate folder. Keep gaps explicit.
+December 2026 is rehearsal only. Reserve calendar 2027 for untouched
+future comparisons. No outcome joins, audit reads, gate or serving changes.
+Transfer diagnostic: compare a fixed equal probability mix of geographic
+restored predictions with and without coordinates, also mixing the
+result equally with the unchanged geographically excluded dev.34
+component. Compare statewide sensitivity the same way. No destination
+labels, tuning or quotas. Use the previous panel, five measures, 300
+paired event draws, 90% intervals and annual coverage. Require 35 wins
+statewide, improved transfer and annual performance above NWS.
+
+**HOLD.** D.forward35 HOLD. Candidate frozen. Separate local collection scheduled, rehearsal 4142. Mixture statewide 34 wins, transfer 32. 123 checks passed. Later issue time applies. No forward outcomes. See validation_34/dec27/forward35/REPORT.md.
+### D.paircheck35 · 27 December 2026 · Outcome-free readiness checks
+Keep D.forward35 sealed. Treat its pair_status.py as an initial file
+check only. Before any outcome join, independently validate archive
+contents and chronology, reproduce both component scores, require all
+warning geometries and derive a grid mask of warnings overlapping the
+remaining local day after both archives were completed. Use the later
+of effective and onset, earlier of end and expiry, half-open intervals,
+and inclusive grid-point boundaries. Preserve missing, invalid and
+rehearsal dates separately. No change to scoring or alert thresholds,
+existing collection windows, operational routes or release criteria.
+
+**Verification passed.** D.paircheck35 verified. Nightly eligibility audit at 21:10 Pacific. Rehearsal 4142 sites, 135 checks passed. No outcome joins. See validation_34/dec27/pair_audit/REPORT.md.
+
+### D.radar36 • 2026-12-28 • Sentinel-1 and live fuel moisture
+
+Development only. Freeze locations with valid 2020 Chamise or Manzanita records. For each 500 m California Albers square use IW 10 m VV and VH on at least half the area. Before target midnight UTC require processing complete and acquisition in the prior 32 days excluding the latest 72 hours. Within relative orbit and direction take daily median VH minus VV in dB, then latest minus earliest on distinct dates, then median across tracks. Do not use current archive availability as evidence of historical delivery.
+
+For 2021–24 field observations, average replicate station, fuel, variation and date readings. Compare moisture changes since the preceding matching sample 14–35 days earlier. Fit seasonal linear regression with annual sine, cosine and interval length by species on 2021–22, then add one radar term. Evaluate 2023 and 2024 absolute error on identical pairs, overall and by species. Require a negative upper paired 95% bound in both years, resampling station squares 2,000 times. Stratify by majority 2020 natural vegetation as a diagnostic.
+
+Independently test incremental fire prediction with one existing ridge log-odds offset from the median radar change at distinct station squares within 60 km, fixed weather plus both lightning scores and unchanged fallback on missing. Fit only 2021–22. Preserve the prior daily_mix panel, class weights and weighted annual top 1% allocation. Require lower log loss and paired upper 95% bound below zero in both years with no loss of precision or hits. Report Brier. Use 2,000 circular seven-day blocks with seed 362. Both tests must pass for further consideration. No selection, promotion, new outcome sources or operational change.
+
+**Result.** Reject D.radar36. Field MAE change −0.075 points in 2023 and +0.017 in 2024. Weighted top-1% matches stayed 18 and 8. Log loss rose slightly in both years. No deployment. See validation_34/dec28/radar_fuel/REPORT.md.
+
+### D.rank37 • 2026-12-28 • Frozen daily ranking audit
+
+No new model or policy. Use the earlier 2023–24 development grids and original savings decisions. Classify each of 77 discoveries as selected, within the ceiling of three daily allowances but unselected, or below even that ceiling. Separate days without spending and report the share missed below capacity by year. Check rank 205 as an upper bound only. Repeat after removing August 15–16 2023 without recomputing decisions. Report distinct dates and the best single control score versus each discovery on its date. Count sampled controls with prior selections of that site in the preceding 30 days and use the full grid to measure repeated allocations. Compare each year's leading 1% of sites by selection frequency against the next year in one direction only, freezing the set in 2023. Use sites as assigned, stable tie breaking, 24 sampled controls per day, no additional labels. No threshold change or live alert claims.
+
+**Result.** D.rank37 verified. The 205-site upper bound excluded 63 of 69 misses. Four of the remaining six misses occurred August 15–16, 2023. Same-day size ordering varied by year. No scoring or alert changes. See validation_34/dec28/rank_audit/REPORT.md.
+
+### D.size38 • 2026-12-28 • Earlier conditional size seasons
+
+Development diagnostic only. Reuse the frozen California discovery cohort, recovered 2020 times, historical 2015–18 class weights and existing conditional-size logistic spline. Keep one federal incident ID, local discovery after 06:00, large at least 1,000 final acres. Fit only prior seasons starting in 2019. Evaluate 2020, 2021, 2022, 2023 and 2024 in order. Report training counts and forecast fallback. Never use official indices, held-out block 402, production endpoints or new outcomes. No tuning or promotion.
+
+Primary comparison uses archived incident coordinates. On dates with both classes, compare every large discovery to each smaller discovery with half credit at ties. Average within date then equally across dates. Show 95% intervals from 2,000 calendar-week cluster resamples, seed 362. Summarize 2020–22 separately with equal year weight. A repeatable signal requires all three earlier years above 50% and the pooled lower bound above 50%. Report annual all-pairs discrimination and fixed 14-input weather-only reference as diagnostics. Check sensitivity to a single date, excluding linked complexes and excluding recovered 2020 records from evaluation.
+
+Secondary comparison uses preassigned nearest map sites and identical eligible cases for both locations. For earlier years use only complete matching archived weather cells, with original fallback rules. Preserve the prior full 2023–24 map scores. Check agreement with the saved models, separate the August 15–16, 2023 episode, and show effective dates and excluded incidents. No substitution of unavailable forecast cells or changes to operational thresholds.
+
+**Result.** D.size38 passed the earlier-season diagnostic with 69.9% same-day ordering (95% interval 55.8–81.3%). Excluding recovered times from evaluation yielded 60.3% (44.1–75.7%). Post-hoc refits without recovered records showed no consistent gain. Reproduced 2023–24 map results. Hold the model and scoring rules. See validation_34/dec28/size_seasons/REPORT.md.
+
+### D.spatial39 • 2026-12-28 • Paired forecast sampling and lightning availability
+
+Reuse the five prior-year conditional size fits and the exact D.size38 California discovery days with both classes. No new labels. For 2020–24 read each day's archived 06Z HRRR once for the actual incident coordinates, their nearest assigned map sites and the respective quarter-degree cache keys. Compare nearest native 3 km samples against the existing quarter-degree sampling of the same forecast, without interpolation. Keep the site's elevation, coordinates and seasonal terms fixed across weather comparisons.
+
+Primary endpoint is native minus cached same-day large-versus-small ordering at the assigned map site, using the common recovered lightning inventory and the established weather fallback for both arms. Report incident-location results separately. Equal date weight within season, half credit at ties, equal season weight, 2,000 paired calendar-week draws with year seeds 362 through 366. To recommend a full-map test require positive lower 95% bound overall and no negative annual change. Check the earlier three years, omit August 15–16 2023 without refitting, and show sensitivity to single dates. Withhold conclusions on incomplete temporal coverage.
+
+At both locations replay the original lightning availability, the common archive including recovered days, and weather-only fallback. Never encode unavailable lightning as zero. Enforce identical available branch for paired location comparisons. Separate changes in the lightning share from switches between fitted branches. Cross location/elevation, weather sampling point and lightning center to hold both forecast inputs identical in the location comparison. Confirm original results before interpreting variants. No tuning, production activity, locked outcomes or deployment.
+
+**Result.** D.spatial39 verified 515 fires on 120 dates. Native sampling gained 1.75 points (95% interval −4.75 to +9.04), declining in 2022 and 2024. Advancement failed. Preserve current sampling.
+
+### D.ablation40 • Conditional size inputs on identical training incidents • 2026-12-28
+
+Explain the cached map gap from D.spatial39. Freeze all 515 historical discoveries, 120 dates, site assignments, forecasts, recovered evaluation lightning, 2019 onward prior-year fits, class weighting, half-credit ties and equal date then year averaging. Reproduce both prior endpoints. Compare the broad 14-input fit with a 14-input fit restricted to 17-input eligible training rows. Using those same rows and weights, evaluate every subset of dry wind duration, early dry hours and lightning. Attribute the ranking change by averaging each addition across all six orders (Shapley decomposition). Also show each removal from the full model and the corresponding incident-coordinate sensitivity. No tuning or new data.
+
+Report paired 95% intervals with the prior 2,000 calendar-week draws per year (seeds 362–366), seasonal changes and sensitivity to omitting a season. Advance a single removal to further research only if its pooled lower bound exceeds zero with no negative season at the map and no pooled incident loss. Exploratory repeated comparisons cannot authorize deployment. Stop after the nine fixed fits per season. Keep 2026 sealed.
+
+**Result.** D.ablation40 verified 45 fits. Early dry hours contributed −4.01 points on average. Removing them gained 4.36 points but lost 0.25 without 2023. No removal passed. Retain the model.
+
+### D.extension41 • 2026-12-28 • Additional same-day size comparisons
+
+Freeze the existing five year-forward conditional size fits from D.ablation40. Use only California 2020–24 federal discoveries with valid local 06:01–23:59 times plus the same previously verified recoveries. Include every eligible incident on dates with at least one discovery reaching 1,000 acres and one smaller discovery. One record per FOD ID. No new training records, fit choices, calibration or changes to map sampling. Verify the prior 515 map scores for each variant before interpreting results.
+
+Primary comparison is the 17-input ranking on the 32 dates previously absent from the same-day test. Split out the seven dates absent from the earlier incident roster and the 25 where the prior roster already contained incidents. These are additional retrospective comparisons within familiar years. Treat seven dates as descriptive only. Separately compare the full roster on 152 dates, expanded coverage on the original 120, and the earlier 515-fire sample. Check exclusions of linked incidents, previously recovered times, sites more than 10 km away, and pairs assigned the same site. Flag weekly overlap with existing dates.
+
+Use equal seasons, equal dates within seasons and half credit for ties. Use the same 2,000 paired within-year calendar-week draws and seeds 362–366 as before. Report annual changes and leave-one-year-out sensitivity. Freeze the broad 14-input and matched 16-input (without early dry hours) comparisons. Require lower bound above 50% and no below-chance season to claim consistent ordering on added dates. Require positive paired lower bound and no negative season for either alternative to merit more research. Incomplete forecasts block conclusions. No deployment, tuning, 2026 outcomes or official-system claims.
+
+**Result.** D.extension41 verified 5,871 fires across 152 dates. Full size fit scored 76.2% on 32 added dates and 71.1% overall. Dropping early dry hours lost 1.21 points on added dates. Retain full fit.
+
+### D.coverage42 • 2026-12-28 • Statewide budget and seven historical references
+
+Freeze D.extension41 eligibility without requiring smaller fires. Count all California federal discoveries in 2023–24 after 06:00 local with valid times and final size ≥1,000 acres. Only these years have complete archived experimental map scores. Use nearest assigned site on discovery date, reporting distance and old versus additional records. Verify all 77 earlier cases and spending. Preserve the frozen 2021–22 area and trigger, annual reset, even daily allowance and three-allowance savings cap. No parameter adjustment, 2026 outcomes or production actions.
+
+Primary endpoint is discovery recall under the archived savings policy. Compare all seven statewide references at identical site counts on each date. Also compare even spending to remove dependence on FireScope's trigger. For each score give tied sites the fraction of available positions at the cutoff, preserving the archived FireScope order separately. Report daily Red Flag coverage at actual archived volume, and how many FireScope would cover selecting the same number of sites on each date. Binary flag rankings at a fixed budget are hypothetical. Use uncalibrated daily reference fields with project directions and formulas, check grid completeness, compare sampled fields with the independent draw and state mismatches. Never interpret missing values as no warning.
+
+Report paired weekly cluster bootstrap intervals with 5,000 draws stratified by year, seed 420, resampling all calendar weeks, preserving incidents within weeks and recomputing pooled recall. Use simultaneous Bonferroni intervals for the seven primary differences. Audit unique site-days, omit August 15–16 2023, complex links and assignments beyond 10 km separately. Require positive simultaneous lower bounds and no yearly loss to claim consistent advantage. These are retrospective development comparisons of daily coverage only. No promotional or all-metric claims.
+
+**Result.** D.coverage42 verified 8/88 under savings. Three of seven adjusted comparisons passed on statewide grids. NWS daily flags covered 30 versus 12 at identical daily volumes. Preserve model and budget.
+
+### D.diagnostic43 • 2026-12-28 • Why discoveries fell below rank 205
+
+Use D.coverage42's 88 California records from 2023–24 and frozen maps. Rebuild all 57 discovery dates. For the 74 ranked below reach, count how often occurrence and conditional size separately reach the top 205, and whether vegetation and station adjustments move a case across that boundary. Compare the same sites to the final 205 highest ranked each day. Keep separate groups for human, natural and unknown cause when available. These are descriptions, not causal or deployment claims.
+
+Audit the 30 daily flagged discoveries against local discovery time. Require a unique archived publication time matched to the tile event interval. Separate published before discovery, active at discovery and active at 06:00. Keep missing and ambiguous evidence unresolved. Do not infer historical forecast delivery or original polygons.
+
+Trace the four discrepant gridMET fields on the 17,544 controls. Re-extract the same historical points at both original requested scales, check coverage, and repeat the four matched-budget recall calculations on all discovery-day sites if the archive is available. Preserve daily spending and fractional ties. No selection of a preferred scale based on performance. No production calls, refits, locked outcomes or changes to earlier archives.
+
+Exploratory follow-up after seeing the stage ranks. Split the raw log occurrence-times-size gap between each unreachable case and the 205 highest final scores on the same date. Group the fixed model's additive spline terms by coordinates, elevation, season, wind, heat/humidity, dry duration and lightning. Scale each linear-predictor difference to its exact log-probability difference before averaging across selected sites. No use of these groupings for model selection.
+
+**Result.** D.diagnostic43 verified 74 misses before vegetation and station adjustments. Of 30 daily flags, 29 published before discovery and 15 active then. Requested scales reproduced all four field discrepancies. Three adjusted advantages remain.
+
+### D.wind44 • 2026-12-28 • Wind verification on low-ranked discovery dates
+
+Keep all 74 D.diagnostic43 misses. Compare forecast peak gust to independent local-calendar daily ASOS peak winds at the nearest station with at least 18 wind observations, a finite peak, within 30 km and 300 m elevation. Include a stricter 15 km and 150 m check. Separate the 21 wind-led misses. Use station-site instrument gust reports where present as a sensitivity because the QC archive includes sustained winds in its peak. Compare actual sampled map forecasts and forecasts at the station's own map location. Check local slope from USGS terrain where available.
+
+Use same-day high-ranked sites (top 205) with distinct stations, matched on site elevation within 300 m, station distance within 10 km, absolute elevation mismatch within 150 m and local slope within 10 degrees. Take the closest geographic eligible comparison. Use mean forecast minus observed gust and mean absolute error. Give each day equal weight after collapsing repeated stations on the same date. Use 2,000 resamples of calendar weeks (seed 44) for sensitivity. No forecast correction, refit, 2026 outcome or causal claim.
+
+**Result.** D.wind44 verified 19 of 74 missed sites with nearby stations. Mean wind error −2.49 m/s at sites and −0.69 at station cells. No correction. Terra queue still blocked on Dec 20–23.
+
+### D.recovery45 • 2026-12-28 • Independent station and satellite coverage
+
+Extend D.wind44's 74 misses with California DCP stations named RAWS. Use hourly peak UPHRGZZ in mph, converted to m/s. Require 18 distinct local reporting hours, plausible positive daily peak, unique station and nearest qualifying station within 30 km and 300 m elevation. Compare coverage, including missed wind-led cases and locations above 1,000 m. Keep ASOS and RAWS separate. Report paired day errors using existing map gust and strict distance sensitivity. Do not tune.
+
+Compare archived Landsat and Sentinel HLS separately against strict Terra-only MOD13Q1 at 90 fixed sites. For same-calendar-day fire/control analogues in 2024 and 2023, test all 365 aligned dates, excluding leap day. Require both years from the same sensor and the prior 32-day as-of rules. Report agreement on paired changes and coverage where Terra pairs fail. Keep 50% and 90% HLS quality screens separate. No outcomes, replacement, production ingest or gate changes.
+
+**Result.** D.recovery45. Deployed 0e35cd4 with 144 passing tests. CAL FIRE outages stay uncached. Matched balance 60/60, four features shifted. Terra stalled through Dec 23 queue. HLS covered 12255/15680 historical gaps. Station coverage rose to 49/74. No model change.
+### D.pairs46 • December 28, 2026
+
+Use the local VIIRS archive for December 20–23 with the ingest rectangle, confidence, CA land and static masks. Keep one representative per 0.05 degree cell and day, before the run cap. Require the same sensor and point the prior year. Reuse the December HLS 125 m protocol with 50% and 90% valid area and pre-day catalog timestamps. Compare against eligible Terra on the control side only. Count coverage and disagreement separately. Compare the monitor's last 120 filtered rows with earlier rows, earlier December fires and exact prior-year controls, inspecting location and date concentration. No outcome scoring, training changes or operational ingest.
+
+**Result.** D.pairs46. Independent NOAA-20 and archive reconstruction agree on 78 representatives. HLS covered 42 pairs. Cloud-related flags dominated 33 missing controls. Weather replay 120/120 and sample KBDI 12/12 matched. 29 tests passed. Keep production gates and weights unchanged.
+
+### D.fallback47 • December 28, 2026
+
+Test a fixed routing rule on the previously refitted D.timing34 development folds. Use strict Terra predictions for finite eligible EVI and the existing EVI-free model otherwise. Compare with frozen, strict and unconditional omission using identical rows, population weights, weighted top 1% precision, average precision and log loss. Examine missing rows and winter separately. Reject any deterioration in overall top precision or loss against frozen. Leave audit group 402 and 2026 outcomes sealed. Historical development data alone cannot authorize promotion.
+
+At the 78 stalled representatives count same-track radar repeats in both years in 125 m footprints, with a 32-day window, 72-hour buffer, processing before target day and 50% coverage. Track 36 optical misses separately. Archive coverage only.
+
+**Result.** D.fallback47. Rejected EVI switch on 38142 development rows, top precision down 29.1%. Radar shared tracks covered 78/78 including 36 optical misses. PSI tails fixed in isolated worktree, 46 release and 4 research checks passed. No gate changes.
+
+### D.local48 • December 28, 2026
+
+Use D.timing34 group 404 only, giving a single held-out prediction source for 2021–24. Fit one local radar coefficient on 2021–22 against EVI-free log odds, test separately in 2023 and 2024. No changes on rows lacking radar. Compare with EVI-free and frozen on the exact same rows. Population weights for ranking, annual real-rate population weights for loss and fit, normalized to mean one for fitting. Report weighted top-1% precision, average precision and loss. Require top precision and loss to improve against both comparators in both years to justify further validation. Report the pixel-failure subset separately, no claims from sparse events.
+
+Use 125 m buffers at original point coordinates, VH minus VV, >=50% valid area, processing before UTC midnight, acquisitions in [day−32,day−3), daily medians, median of latest minus earliest changes across repeated orbit/direction tracks. Preserve audit group 402 and 2026 outcomes. No publication.
+
+**Result.** D.local48. Rejected local Sentinel-1 offset. Coverage 5157/5159, identical top alerts to EVI-free in 2023 and 2024, tiny loss increases. Zero large-fire labels among 94 failed-pixel evaluation rows. 12 checks passed.
+
+### D.cloud49 • December 28, 2026
+
+Count first, no fit. California FPA FOD 2015–24, at least 1,000 final acres, valid local 06:01–23:59 discovery. One per FOD ID. Use nearest archived map site within 10 km. Collapse repeated case site/dates and report distinct dates, weeks and linked complexes. For each case site use up to five distinct nearest same-date sites 20–75 km away within 300 m elevation, outside 10 km of any CA discovery that day. Do not use model scores or cloud labels in choosing controls. Count unique sites and control reuse. No 2008–14 or 2026 fire outcomes.
+
+Use Terra MOD09GA state_1km at the map site for the seven prior UTC dates, excluding discovery day. Count cloud or mixed (bits 0–1 equal 1 or 2), require at least five known states (0,1,2) and four cloud/mixed days. Sensitivities use cloud state 1 alone or at least 24 cloud/mixed days with 28 known of 32. Report cases with at least one similarly cloudy control. These are archive strata, not EVI failures or evidence of timely receipt. Report 2023–24 fixed experimental map ranks without tuning. Earlier 2015–22 are feasibility only. Withhold fitting regardless of counts.
+
+**Result.** D.cloud49. Matched 16 of 407 case site-days across 14 dates with 61 cloudy nearby backgrounds. Two recent cases, zero under strict cloud rule. Five checks passed. Hold modeling and test paired optical gaps directly.
+
+### D.optical50 • December 28, 2026
+
+Replay Terra and Aqua at all 413 D.cloud49 incident coordinates, on discovery and prior calendar year dates. Separate missing verified publication from failed quality pixels. Require the pre-existing 32-day, five-tile timing and good-pixel rules on each side. Count alternatives only with one product on both sides. Break out 2022–24 because earlier reprocessed archives have timing limitations. Separately tabulate D.asof's 2022–25 weather-app pairs and verify their source hash and alignment. Do not pool samples. For the 88 recent 2023–24 incidents test HLS Sentinel and Landsat using the 125 m, 50% and 90% valid area and strict timing rules from pairs46. Report missing metadata. Include exact-coordinate cloud-stratum checks. No new fits, deployment, ingest or held-out outcome access.
+
+**Result.** D.optical50. Timing implicated in 794/990 missing archived pairs. Aqua adds 508 of 2093 historically but zero beyond HLS for December. HLS covers 87/88 recent large-fire pairs vs 42/78 December detections. 17 tests passed. No promotion.
+
+### D.multi51 • December 28, 2026
+
+Keep operational training files, the 2026 outcomes and block 402 untouched. Build a separate table of 2,093 weather-app pairs in 2022–25 with exact prior-year matching. Prioritize Terra, Aqua, HLS Sentinel S30, HLS Landsat L30. Require one sensor on both dates. Use the unchanged optical50 timing rules and HLS 125 m radius at 50% valid area, sensitivity 90%. Measure coverage, year-on-year EVI change disagreement against common Terra pairs, by fire season (DJF/MAM/JJA/SON) and latitude band below 35, 35–38, at least 38. Preserve missing cases and provenance.
+
+For a separate large-fire comparison use local48's fixed 5,159 group-404 rows from 2021–24. Select a single EVI by same fixed order per point and date, independently of label. Fit one log-odds offset on top of EVI-free predictions using population rows in 2021–22. Retain EVI-free scores for missing inputs. Require improved weighted top-1% precision and lower log loss in both 2023 and 2024 against frozen dev.34 and EVI-free baselines. Report average precision. No test-time tuning, promotion or official-system claims.
+
+**Result.** D.multi51. 1902/2093 complete pairs, 3804 private rows. 2025 paired ordering rose 50.7% to 54.9%. Top precision tied no-EVI in 2023 and fell in 2024. Hold model. 23 checks passed.
+
+### D.change52 • December 28, 2026
+
+Retain all 5,159 D.multi51 group 404 development rows. At identical coordinates subtract prior-calendar-year EVI from current EVI using the first product valid on both dates in order Terra, Aqua, HLS S30, HLS L30. Apply D.multi51 timing, 125 m HLS 50% valid area and 90% sensitivity. No cross-sensor subtraction or imputation. Preserve the no-EVI score wherever a pair is missing. Reuse archived inputs when identical. Do not use labels for acquisition or selection.
+
+Fit the same single ridge log-odds offset on 2021–22 population rows and lock before scoring 2023 and 2024. Compare with frozen dev.34, no EVI, D.multi51 current-only and a same-sensor current-only ablation with identical availability. Require higher weighted top-1% precision and lower population log loss against each in both evaluation years. Report coverage by year, average precision, rank crossings and paired week uncertainty. No official-system, 2026 outcome, audit 402 or production evaluation.
+
+**Result.** D.change52. Hold year-over-year EVI. 2349/2389 evaluation rows covered, only 359 eligible fitting rows all from 2022. Identical top selections and slightly higher loss vs no EVI in both years. 24 tests passed.
+
+### D.extremes53 • December 28, 2026
+
+Correct the earlier label. The no-EVI fit retains NDVI anomaly, tree stress, grass and shrub shares and wildland. Refit group 404 excluding EVI and NDVI anomaly, then also tree stress, grass, shrub and wildland. Keep weather, fuel moisture and all other inputs. Verify the complete model feature sets. Compare with D.change52 no-EVI on identical archived rows. No feature selection using test outcomes.
+
+Use existing dated four-sensor pairs for a rolling expansion to 2022 and 2023 training, with 2024 as the only later replay. Count calendar and location overlap. Separately investigate whether earlier archive metadata permit additional training dates. Never infer availability from generation alone. No 2026 outcomes, block 402, production writes or gate changes.
+
+Define heat, drought and wind as at or above each 90th percentile of encoded temperature, KBDI and gust_event respectively in 2021–22 development rows. Compare the fixed statewide top 1% weighted selections within each subset in 2023 and 2024. No reallocation or local cutoff. Report positive rows selected, sample support, population loss and paired differences. Primary comparison is current multi-product EVI or EVI change versus no EVI. Only consider more testing if a feature adds positive rows and lowers loss in the same subset both years. These event-weather slices are retrospective.
+
+Additional feasibility probe after one 2020 Google Cloud object showed an early creation timestamp. Select one 2021 population row per nonempty month and latitude band by coordinate/date hash. Use matching prior-calendar dates, native Sentinel-2 SR harmonized L2A, 125 m buffers, SCL 4/5 and half-area coverage. Check newest valid scene within 32 days with generation and exact product object timestamps before each day. Require B02/B04/B08 and SCL. Coverage only. No addition to the fitted models.
+
+**Result.** D.extremes53. Hold dev.34 unchanged. No EVI retained NDVI anomaly and cover. Neither satellite adjustment improved detection and loss in the same extreme subset both years. Four extra 2024 rows after dropping NDVI anomaly gave zero net start-date ID gain. Sentinel-2 archive timestamps support 33/34 pilot pairs, one verified at pixel level. 35 checks passed. Dec 28 training stall persists, Terra dates queued.
+
+### D.sentinel54 • December 28, 2026
+
+Verify all 33 archive pairs plus the singleton using original JP2 files and the D.extremes53 coordinates, 125 m radius, SCL 4/5, half-area and strict timestamps. Compare on common dated Terra measurements and count gaps filled. Separate metadata, transport and masking. The leads used modern scene screening. Use them only to test feasibility. Do not substitute model inputs.
+
+Examine recorded start dates with the existing statewide top 1% weighted selections. Count distinct positive IDs with and without start-date observations and compare paired gains and losses within year, including Terra gaps. No new fit or threshold. Keep the audit group and 2026 outcomes sealed. Require genuine out-of-time validation before operational use.
+
+Add a separate availability check using only acquisition identity and timing to choose the newest original before each day. Ignore modern masks and EVI values. Evaluate that one scene without searching backward for clear pixels. Compare against the screened leads and count missing cases across all 34 sites. Require all four files and the unchanged area rule.
+
+Separate archived HLS Sentinel S30 supplement test. Use D.multi51’s frozen Terra adjustment on group 404. Substitute only for missing Terra where the historical S30 record passes D.multi51. Check 50% then 90% area. Keep all other predictions exactly fixed. Compare against Terra alone and no EVI on 2023 and 2024 start dates, statewide precision and population loss. No claim of native Sentinel-2 equivalence. Require more start IDs and lower loss without reducing precision in each year for advancement.
+
+**Result.** D.sentinel54. Hold. Verified 27/33 native archive pairs, 19/34 using only the newest eligible scene. Completed 419 previously unchecked S30 lookups. Harmonized S30 filled 574/628 Terra gaps but added no recorded starts and increased loss both years. 41 tests passed. No production changes.
+
+### D.clear55 • December 28, 2026
+
+Scan original Sentinel-2 acquisitions newest first over the same 32 days until a scene passes D.sentinel54 timing and pixel rules. Search all 68 dates without modern masks. Compare against latest only, measure incremental pairs, age and agreement with Terra. Treat transport errors separately.
+
+Capture receipt times on actual Earth Engine reads of Sentinel-2, HLS S30 and Terra for the 42 previously sampled sites. Use UTC completion as an upper bound on availability, never as first publication. Preserve the first successful evidence and later snapshots. No production changes or outcomes.
+
+For harmonized Sentinel S30, fit one separate standardized ridge log-odds offset on 2021–22 population rows missing eligible Terra. Keep the previous Terra adjustment elsewhere and no-EVI fallback where both are missing. Require additional recorded start IDs, no loss in weighted precision and lower population log loss in 2023 and 2024 versus Terra, raw S30 substitution and no EVI. Keep thresholds, holdouts and production fixed. This is retrospective development with event-day weather.
+
+**Result.** D.clear55. Hold. Original Sentinel-2 search raised complete historical pairs from 19 to 31 of 34 and supplied 45/47 Terra gaps. Two receipt checks matched 517 point records. Calibrated harmonized S30 gained no start IDs versus Terra and had slightly higher loss both years. 49 checks passed. No production change.
+
+### D.satellite56 • December 29, 2026
+
+Collect original Sentinel-2 surface reflectance, harmonized Sentinel S30 and Landsat L30 for the existing 42-site pilot. Freeze the site coordinates. Keep each sensor separate. Target the next UTC date, require retrieval before midnight UTC and acquisition within its preceding 32 days. Enforce 125 m area, half valid and physical EVI bounds. Use newest usable native scene and the prior HLS median of daily medians. Verify observed availability and product timing for each accepted measurement. Retain explicit gaps.
+
+Independently reconstruct selections from raw receipts. Compare coverage and paired absolute disagreement without labels. No calibration, production reads, model updates, training CSV writes, notification changes or claims of forecast skill. Scheduled daily, with an hourly local watchdog.
+
+**Result.** D.satellite56. Private 42-site satellite candidate collector installed with daily capture, conditional retry and hourly local replay. First batch covered 40 sites for Dec 30 UTC. Cron heartbeat verified 03:19 PST. 25 checks passed. Production, alerts and Terra gate unchanged.
+
+### D.extension57 • December 29, 2026
+
+Expand the fixed 4,142-location research sample from every hundredth site to every twenty-fifth site, preserving all 42 pilot sites. Capture only the additional 124 at the same 125 m, 32 day, half-valid-area rules. Validate both archives separately and reject date mismatch, coordinate mismatch, partial sources and duplicates before combining. Report all missing sites.
+
+Check exact location and prior-year pairing requirements against the operational code. Use D.multi51 frozen development pairs to replay physical gates with HLS inputs, preserving dates, labels and all other features. Measure exact coverage, rejection and held-year paired ordering relative to weather alone, where feasible. Do not change model inputs, thresholds, production ingestion or sealed outcomes. Passing a structural check cannot certify skill.
+
+Exploratory after scoring. Freeze the paired model and shuffle 2025 EVI differences within product, calendar month and latitude bands below 35, 35 to below 38 and 38 or above. Compare 2,000 shuffles with correctly matched locations. Also restrict shuffling to the same exact date and product. Report movable support. These checks cannot establish causality or lead time.
+
+**Result.** D.extension57. Hold production. Expanded local research collection to 166 sites, 160 covered. 05:12 PST scheduled replay passed. Zero exact matches with the historical fire grid sample. Separate exact-site HLS replay covered 729/990 Terra gaps. Ordering improved 254 to 298 of 493 but same-date shuffles averaged 295.2. 35 tests passed.
+
+### D.sameday58 • December 29, 2026
+
+Use the fixed cloud49 large-discovery roster and its five preselected same-day background sites. Restrict to 2021–24 and use HLS S30 then L30, requiring the same product on both sides. Use the existing 125 m mean, 50% valid area, daily median then median across days. Require acquisition within 32 days and processing and catalog update before 00:00 UTC on the discovery date, stricter than the morning forecast. No use of 2026 labels, audit 402 or production calls. This is a metadata replay. Historical access receipts are unavailable.
+
+Estimate one symmetric ridge logistic coefficient on 2021–22 paired EVI differences scaled by their case-weighted RMS. Each case has weight one across its available links. Fix C=1, no intercept. Lock before scoring. Add this log-odds difference to the frozen map log odds for 2023 and 2024, hold missing links at the map baseline. Compare case-weighted pair ordering with half credit for ties, and logistic pair loss, both years separately. Include EVI alone on supported links. Require improved ordering and loss in both years and positive lower 95% clustered bound for ordering before considering more model work. Resample dates linked by recorded complexes 2,000 times. Report support, timing exclusions, a 90% valid-area sensitivity with the same coefficient and results at the closest eligible control. No operational or statewide skill claims.
+
+Additional sensitivity before scores. Use actual discovery coordinates instead of map centers for the fire-side imagery in evaluation only. Preserve the original controls and map baseline. This is a spatial diagnostic because discovery coordinates are only known after an event. Also repeat on the original grid excluding links if either location had any reported discovery within 10 km in the previous seven days. No refits.
+
+**Result.** D.sameday58. Hold. Same-day ordering fell from 233/430 to 226/430 with HLS, with higher pair loss in both years. 417 links covered. Extra 24-hour publication margin preserved counts. 31 tests passed and two viewer widths verified. No live changes.
+
+### D.drying59 • December 29, 2026
+
+Keep the D.sameday58 links, case weights, 06:00 Pacific discovery rule, archived maps and paired evaluation. Fit only on 2021–22. Replay 2023 and 2024 separately. No production changes, sealed outcomes, or reallocation of warnings.
+
+1. Use the decline in HLS EVI per week between the first and last eligible daily medians in 32 days, at least seven days apart. Require one product on both sites, Sentinel then Landsat. Eligibility includes the earlier publication and area checks. The decline is a proxy for drying.
+2. For 100-hour dead fuel moisture estimate a local deficit as the gridMET site’s typical moisture minus its archived observation seven calendar days before discovery. Use the median of 2000–20 monthly medians for the lagged month, requiring 15 years with at least 20 valid days each. Repeat with 14-day lag without refitting. Historical revisions and delivery times are unknown.
+3. Use the fraction of 06Z HRRR local forecast hours with simultaneous gust at least the training 90th percentile and relative humidity at most 20%. Test positive dryness times that fraction for each signal, alongside its main effects. Compare with the same main-effects fit on identical links. Require complete local-day forecasts. No observed fire-day weather.
+
+Fit symmetric case-weighted logistic differences, no intercept, training RMS scaling, C=1. Apply fitted log odds to the frozen map difference. Missing comparisons stay unchanged. Before advancing require higher case-weighted ordering and lower logistic loss in each year and a positive lower 95% pooled ordering bound resampling dates grouped by recorded complexes. Interactions must also beat their main effects on both measures in each year. No claims about live lead time.
+
+**Result.** D.drying59. Hold. HLS decline scored 223/430 versus 233/430. Seven-day fuel and weather interaction scored 235/430 (−4 in 2023, +6 in 2024), 95% change interval −3.84 to +6.08 points. Fourteen-day fuel scored 219/430. Collect prospective receipt times before further tests. 16 tests passed.
+
+**December 29, 2026.** D.winter67. Hold. Radar failed to improve both winters across 505 field pairs. Screening small vegetation changes altered 233 scores and zero large discoveries. Combined model retained 34/35 historical wins with NWS top-1% precision inconclusive and lost three direct measures to baseline. No production changes.
+
+**December 29, 2026.** D.misses68. Hold. 32 of 47 large discoveries missed by both in 2024. Nearby extremes and overnight recovery each added Bridge and Hancock at annual exposure, but pooled top-1% precision remained inconclusive versus NWS. At exactly 1% fractional exposure recovery and baseline scored 0.1244% versus NWS 0.1342%. Nine checks passed.
+
+**December 29, 2026.** D.shared69. Hold. None of the 32 shared misses recovered. Relief added Bridge, remained at 34/35 wins and scored 0.1292% versus NWS 0.1342% under exact 1% fractional exposure. All three matched contrasts crossed zero. 14 checks passed.
+
+**December 29, 2026.** D.stages70. Growth contributed the larger penalty on 53/72 lost local comparisons, both stages outside top 205 for 28/32. Same-day size ordering 60.2% over 30 eligible shared misses, 95% interval 49.3–71.4%. Verified 28 maps and four tests. Hold.
+
+**December 29, 2026.** D.humidity71. HOLD. Overnight peak RH bias −11.37 points across 10 airports in 2024, 2,525 station-days. Only one terrain pair. Correcting two growth durations from 2023 reduced conditional loss 0.63547 to 0.62662 but kept the same 8/47 large hits and 0/32 shared misses recovered. Eight tests passed. No production change.
+
+**December 29, 2026.** D.terrain73. HOLD. Six paired airports, 1691 station-days, no consistent elevation effect. In a secondary 12-airport comparison with 240 station-days, sampling at unrounded map centers cut mean overnight RH error from 17.18 to 13.66 points. Fire detection untested. Offline replay matched.
+
+**December 29, 2026.** D.sampling74. HOLD. Unrounded HRRR humidity and all-field variants each raised 2023 grid hits from 16 to 17/30 at fixed annual warning exposure. Both stayed at 8/47 in 2024. All fields cut fixed-day 2024 hits to 5. All versions 34/35, NWS top-1% precision unresolved. 15 tests passed. Validate wind before revisiting.
+
+**December 29, 2026.** D.wind75. HOLD. 906 station-days at 30 airports. Hourly wind MAE fell from 1.816 to 1.584 m/s, gust improvement unresolved. Maximum ranking added South, Post and Boise at annual exposure with no lost hits, none at fixed daily exposure, lost Hancock at 1% in 2023. Wind 34/35, maximum 20/21 ranking only. 20 checks passed.
+
+**December 29, 2026.** D.allocation76. HOLD. Full 731-day grid replay. At 49,523 site-days original savings matched 8/77, same timing with maximum 7, maximum trigger 6. South already covered, Post and Boise ranked 99 and 96 for 68 slots. School lost on rank and Hill on timing. 26 tests passed. No production change.
+
+**December 29, 2026.** D.priority77. HOLD. Fixed 49,523 site-days. Wind kept all 8/77 nearest-site hits, nearby 14 to 19, background 310 to 298. Spread gained 7 but lost 4 and regressed outside Aug 15–16. Exploratory rank sum gained two but lost Corral. 32 tests passed. No production change.
+
+**December 29, 2026.** D.prospective78. Priority77 wind ranking frozen for 2027. Private collection at 05:25 and 05:53 Pacific. Two December rehearsals reproduced 4,142 sites each with 21 and 18 swaps among 68. 41 checks passed. Zero independent mornings due, no performance result. No outcome access or production change.
+
+**December 29, 2026.** D.watch79. Four inconsistent metadata fixtures were accepted by the original audit. Separate read-only monitor rejects them and verifies both unchanged rehearsals. 52 checks passed. Local checks at 06:10 and 18:10 Pacific during 2027. No eligible results yet, no production change.
+
+**December 29, 2026.** D.scoring80. Offline scoring matched priority77 on 731 development dates. Both rankings caught the same 8/77 large fires at the nearest site. Within 10 km counts rose from 14 to 19. No advancement. Annual review requires verified pairs and complete released coverage. 61 tests passed.
+
+**December 29, 2026.** D.bridge81. Offline forecast writer, receipt audit and scoring handoff passed, including missing mornings, tampering and both Pacific clock changes. 66 checks passed. Synthetic exercise only. No change to frozen rules or live model.
+
+**December 29, 2026.** D.timing82. A baseline issued at 05:56 missed both wind checks. Added a conditional 05:57 Pacific retry for 2027 to local cron. 8 schedule fixtures and 66 upstream checks passed. No performance evidence or production change.
+
+**December 29, 2026.** D.resume83. Added conditional 05:35 Pacific collection in 2027 for missing satellite files after missed early runs. Preserves null selections. 83 checks passed. No host power or production changes.
+
+**December 29, 2026.** D.reflect84. Two timely Aqua eight-day composites yielded experimental EVI estimates for 2242/4142 sites on the same Dec 28 and 29 windows. NOAA-20 catalog only. No operational change or outcome access.
+
+**December 29, 2026.** D.cross85. Four 2024 windows yielded 12565 Aqua matches with MAE 0.0183 and 259/2138 additional estimates beyond both standard products. Ten NOAA-20 files required Earthdata Login. Research only.
+
+**December 29, 2026.** D.sentinel86. Sentinel-2 matched 208 of 259 incremental Aqua estimates. Mean absolute difference 0.0297. April discrepancies over 0.10 rose from 1.7% to 9.4% across observation date separation groups. NOAA-20 access pending. Research only.
+
+**December 29, 2026.** D.screen87. Reject two-half consistency filter. It missed all 31 large differences among 363 independent-date gap comparisons. Original 12 showed higher within-square variation. Research only.
+
+**December 29, 2026.** D.spatial88. Same-image variation flagged 28/31 large differences and 125 smaller ones. Prior-year variation flagged 17/31, with 8 unknown. Keep for research only. 21 checks passed.
+
+**December 29, 2026.** D.history89. Wider history increased variation coverage from 172 to 192 of 228. One additional large flag and twelve smaller flags. All three prior misses remained below threshold. No automatic exclusions. 27 checks passed.
+
+**D.science90 registered before scoring.** Test prior-year spatial EVI spread as a confidence indicator for the locked sameday58 adjustment. Preserve the baseline on missing or high-spread links. Require improved ordering and loss and a positive lower 95% clustered ordering bound in both development years. See private science90/protocol.md.
+
+**December 29, 2026.** D.science90. Hold. Confidence-screened vegetation gave 232/430 correct versus 233/430 with higher loss both years. Winter 213/294 compared, 7/8 large discrepancies lacked sufficient history. Verified a one-hour GOES-18 and MRMS join. Physics review and 7 checks complete.
+
+**D.storm91 registered before scoring.** Test sampled lightning alone, hourly radar rainfall weighting and subsequent drying on the frozen sameday58 pairs. Primary window 48–144 hours before 11 UTC. Require improved ordering, loss and positive lower ordering bound in both years. Private storm91/protocol.md records rules.
+
+**December 29, 2026.** D.storm91. Hold. Older lightning with rainfall and drying tied 233/430, four gains and four losses. Exploratory recent lightning alone reached 247/430, but 2024 interval includes no change. Sample coverage limited. Seven tests passed.
+D.storm92. December 29 2026. Independent dates for the recent lightning hypothesis. Use cloud49 matches 2019-02-15 through 2022-12-31 (GOES-17), five controls per case, same 10 km and [11 UTC minus 48 hours, 11 UTC) before issue. Require all three complete stride-10 archives. Check every apparent positive against native files, exact time/coordinates, quality zero and object last modified before cutoff. Drop unresolved dates. No hit means no verified sample. Compare case-only vs control-only hits, ties half credit, annual counts and paired day bootstrap 95% interval with 10000 draws seed 92. No archived comparable scores assumed, no inference about a doubling weight. Check leave-one-date-out and sampling loss separately on all map cells on the two complete native UTC dates available, no outcomes. No tuning, production or protected data.
+
+Secondary physics screen on storm91 development pairs only. Require three complete consecutive local forecast days and a rank-two elevation gradient from neighbors within 17 km at both sites. Compare lower minimum 10 h exponential response to equilibrium moisture vs lower minimum instantaneous equilibrium moisture and larger peak wind projected uphill vs peak wind speed on target day. Use signed projection and meteorological from direction. Half credit exact ties. Report date bootstrap paired differences. No fitted coefficient.
+Audit storm91 recent-only on original 430 with exact slots and pre-cutoff object timestamps. Revert to frozen scores on invalid dates. No weight change.
+
+**December 29, 2026.** D.storm92. Hold. Exact NOAA timing leaves 19 earlier dates and 125 matched pairs, 18 fire-only hits vs 3 control-only and 104 ties. Four informative weekly blocks. Rechecked 2023–24 scored 248/430 against 233. Drying and uphill wind intervals include zero. No model changes.
+
+D.storm93. December 29, 2026. Freeze 2023–24 schedule and daily count from scoring80 base. Apply storm91 double odds within 10 km of a sampled flash during 48 hours before 11 UTC on storm92 timestamp-verified dates only. Keep map elsewhere. Count after-06 large discoveries at nearest site and within 10 km, plus changes among the frozen background controls. This selects dates with known discoveries and cannot establish operational precision. Assess site count and latitude-weighted area separately. For cadence, collect the most active sampled hour per year across eligible windows and first quiet hour per year with complete source listings, using no outcomes. Separately compare forecast minimum equilibrium vs lagged moisture to daytime station observations if available.
+Sensitivity keeps count within every latitude row. Both use sampled positions without per-flash QA, so treat as screening only. Station test uses RAWS nearest grid within 10 km and 300 m elevation, 12–17 local inclusive all six hours, MM 1–100%, minimum vs forecast minima over those hours, report MAE and bias, split years.
+
+**December 29, 2026.** D.storm93. Hold. Nearest hits 8 to 11 at fixed count, 10 holding latitude counts. Both gain intervals include zero. Only 32 audited dates. Moisture lag worsened station MAE from 1.65 to 2.14. No production change.
+
+D.storm94. Calendar replay registered before scoring. June 1 through August 31 inclusive in both 2023 and 2024, every day irrespective of fire or lightning. Use frozen scoring80 schedules and storm93 rules. Primary fixed latitude row counts, secondary fixed statewide count. Keep reference outside these seasons and whenever 48 hours of stride-ten samples fail exact timestamp, archive availability or cache checks. Report eligible windows, all after-six large cases, nearest-site gains and losses, 10 km and background selections. Seven-day paired intervals within seasons. No tuning or promotion. Separately collect native 20-second GOES-18 from July 1 2024 11 UTC through July 3 11 UTC exclusive, check source times, quality, publication and quantify effects of sampling on map selections. No protected outcomes.
+Native coverage contingency before scoring. Retain July 1–3 gap audit. Choose the nearest earlier complete 48-hour sequence ending at 11 UTC based solely on object timestamps, starting with July 2 and moving backward. Report full archived observations and compare matched native and stride-ten streams with a common two-minute publication buffer, rejecting late or missing slots. This sensitivity does not replace the seasonal test.
+Secondary recovery after primary results. For every failed window require the same 864 exact slots and original publication checks, matching cache positions by native object start. Fetch every missing available slot from NOAA and rerun the same map rules. Preserve fallback for absent or late observations. No outcome-based filters.
+
+**December 29, 2026.** D.storm94. Hold. Two development summers, 184 calendar days. Fixed latitude nearest hits 4 to 6 initially, 8 after recovering 25 windows. All gains August 2023, 10 km lost one. Native 48h sample found 12 of 39 exposed centers. No model change.
+
+D.storm95. December 29 2026. Development diagnosis only. In each storm94 summer choose the date with most sampled exposed grid centers (earliest tie), requiring every native 20 s slot for 48 h ending 11 UTC and modification after observation end and before cutoff for all but final two minutes. Select by sensor information alone. Compare quality-zero native vs every tenth on same buffered windows and frozen daily budgets. Include previous July 2 2024 as lower-activity comparator. Separately replay recovered storm94 seasons. For every after-six discovery report coverage, nearby sampled signal, baseline, latitude budget, rank before and after, and statewide comparison. Diagnose missing gains without changing scores, weights, thresholds or holdout.
+Station audit. On the frozen 750 storm93 station-days check raw six-hour noon sensor availability, stratify moisture errors by measured wood probe temperature minus air (median split), for diagnosis only. Verify SHEF codes and paired hours. Never include target-time observations in predictions.
+Supplemental roster audit. Replay all coverage42 summer 2023–24 after-six discoveries including previously omitted records. Verify previous site and day counts. Report both years and remove Aug 15–16 as a sensitivity. Check native-window changes at all eligible cases. Keep the frozen cohort separate.
+
+**December 29, 2026.** D.storm95. Hold. Audit found 35 grid inputs vs 31 what-if keys. Expanded summer roster 71, fixed latitude 8 vs baseline 4, 2024 both 3. Two new 48-hour native windows improved flash coverage without added nearest detections. Prioritize input parity, fuel heating and terrain winds.
+
+D.fuel97. December 29 2026. Compare Fire Lab NFDRS4 default Nelson 10-hour dead fuel stick median radial moisture with instantaneous equilibrium and simple 10 h lag, on identical hourly HRRR station inputs. Fixed windows 2024 July 12–16 and July 26–30 from parity96. Independently repeat for Aug 17–21 2023 and June 17–21 2024 chosen for station coverage before scoring. Use two complete initialization days per station and window, score remaining three. Primary MAE in percentage points of minimum observed wood moisture 12–17 Pacific on complete station-days from storm93. Report signed bias, paired changes by window and station, date-block uncertainty, sensitivity to a 24-hour warm-up and zeroing radiation or rain. No observed initialization or parameter fitting. No advancement unless MAE falls in each window and paired uncertainty excludes zero. No wildfire score, production, or protected outcomes.
+Secondary after library-default results. Replay NFDRS4 CLI ten-hour option defaults from pinned NFDRSInitConfig and compare. Diagnostic only, substitute station air temperature and RH on complete matching hourly records for the entire 66-hour window, holding radiation and precipitation forecasts fixed. Never use observed weather in forecast scores.
+Additional robustness check. Since RAWS observations can fall late in an hour, round the reporting timestamp to its nearest clock hour and recompute observed six-hour minima. Compare locked predictions on complete matches. No new parameter selection.
+
+**December 29, 2026.** D.fuel97. Hold. Matched 107 station-days at 21 stations across four development windows. Wood moisture MAE 1.397 instantaneous, 1.942 lag, 2.224 Nelson, 2.216 with CLI parameters. Nelson higher error in each window. No score or production change.
+
+D.wind98. December 29 2026. Replay wind75 hourly sustained wind at direct airport coordinates (primary) and unrounded map cells (replication). Use static Terrarium zoom 11 maximum terrain angle at 250, 500, 1000, 1500, 2000, 3000 and 5000 m averaged over five rays spaced 10 degrees around nearest 10-degree forecast wind origin. Compare raw speed, scaled speed, scale plus all-direction mean angle times speed and scale plus directional angle times speed. Station-balanced least squares without intercept, clip negative predictions. Train January–June 2024 outside 75 km of target airport, test July–December only. Primary station-balanced hourly absolute error, paired 95% station bootstrap (10000, seed 98). Require directional improvement against all three controls with intervals excluding zero at both coordinates and no regression in either half split at median airport mean angle or observed speeds >=5 m/s. Prior aggregate results known. Development only. No protected outcomes or live changes.
+Post-score diagnostic only. Count hourly hits, misses and false alarms at 5 m/s, signed error when observed wind reaches threshold, zero clipping and sensitivity excluding KO54 from score summaries. Fixed predictions.
+
+**December 30, 2026.** D.wind98. Hold. Directional terrain correction over 10,896 test hours at 30 airports reduced mean absolute error from 1.427 to 1.348 m/s but raised error at observed speeds >=5 m/s from 1.745 to 2.083 and missed 273 additional fast hours. Map cells replicated the penalty. No production change.
+
+D.wind99. December 30 2026. Independent station network transfer diagnostic. Use July 12–16 and 26–30 2024 from fuel97. All archived July CA_DCP RAWS at elevation >=250 m, split at 1000 m. Require hourly cadence (exclude quarter-hour ORRC1), DEM within 100 m, sustained wind 0–60 m/s and no greater than reported peak when available. Interpret USIRGZZ in mph. Round to nearest Pacific hour, require >=18 unique observations with variation per station-day. Repeat within 15 minutes and without height conversion. Refit locked wind98 direct algorithm on January–June airport observations >=75 km away per site. Divide both 10 m predictions by 1.15 to approximate nominal 20 ft wind. Compare station-balanced MAE, paired station bootstrap 10000 draws seed 99, observed >=5 m/s errors, hits, misses and false alarms. Require lower error with intervals excluding zero overall and no regression on fast hours or misses in either altitude band. Diagnostic only given station-specific metadata uncertainty. No changes to deployment or protected data.
+Post-score diagnostics only. Check clipping, station concentration and timing using linear interpolation between adjacent forecast speeds at the nominal end of the observation and five minutes earlier. Within-day brackets only. Compare original locked forecasts on the same hours.
+
+**December 30, 2026.** D.wind99. Hold. On 3759 hours from 16 remote stations the airport terrain correction lowered overall MAE 1.561 to 1.111 m/s but raised fast-hour MAE 1.144 to 2.325. Hits fell from 137 to 20 of 222. No deployment.
+
+D.wind100. December 30 2026. Test terrain channel alignment on July 1–11 and 17–25 2024 at wind99 sites. July 12–16 and 26–30 are separate prior checks. No station selection from outcomes. Use wind99 observation QC, height convention and DEM. Find the least obstructed opposing pair of five-ray mean horizons at 10 degree steps. Require both perpendicular sides at least 2 degrees above the mean along axis. Aligned forecast within 30 degrees of either end, cross at least 60 degrees, omit intermediate. Primary paired mean observed minus baseline speed contrast (aligned minus cross) within station, 1 m/s forecast bin and 6-hour local block, >=3 hours per group. Weight matched strata by smaller count, stations equally. 10000 paired station resamples seed 100. Require positive interval with at least five stations, same sign after excluding catalog disagreements (>1 km or >50 m), Five Mile removal and prior dates. Report observed direction agreement for speeds >=2 m/s and baseline versus frozen adjustment hits at >=5 m/s by alignment. No optimization, EVI, production or holdout.
+Post-score diagnostics. Count lost threshold hits by observed alignment and station. Verify prior baseline and examine catalog sensitivity. Missing wind direction stays unknown.
+
+**December 30, 2026.** D.wind100. Hold. 7655 additional station-hours. At six sites with a terrain opening the matched speed contrast was +0.042 m/s (95% interval -0.210 to +0.385). Five Mile accounted for 181 of 195 lost hits at these sites. Verify site histories before fitting a correction.
+
+D.wind101. December 30 2026. Check NOAA MADIS RAWS IDs and coordinates July 1, 15, 30 2024 at 12 UTC plus one previously missed wind per site (earliest wind100 loss on new days). Compare time and speed against HADS. First midmonth sample viewed for feasibility. If consistent with repository station table to 20 m horizontal and 1 m vertical, replay July 1–30 using those coordinates, otherwise flag differences. Keep observation times, QC, 75 km exclusion, airport training dates, height conversion, 5 m/s threshold and directional algorithm. Verify equal HRRR grid cells, apply longitude rotation difference. Compare per-site fast hits, lost hits, new hits, and MAE on wind100 additional and earlier days separately. This selected diagnostic cannot authorize promotion. No EVI or protected outcomes.
+
+**December 30, 2026.** D.wind101. Hold. 18 NOAA MADIS reports support project station coordinates. Updating the three locations recovered only two net Five Mile hits and changed the Fremont Canyon channel classification. Baseline 236 versus adjusted 51 of 337 on the 20 additional July dates.
+
+D.wind102. December 30 2026. At Five Mile, Fremont Canyon and Pinnacles, use wind101 coordinates and observation QC. July outcomes already seen. Test whether 80 m winds, surface sensible heat flux and planetary boundary layer height add predictive information beyond 10 m speed and time of day. These proxies do not establish static stability. Reproduce 06 UTC HRRR 10 m speed to 0.006 m/s before scoring. Keep wind101 baseline (10 m divided by 1.15). Fit separate station OLS residuals with intercept, baseline speed and sine/cosine of local hour. Add 80 minus 10 m speed for profile model. Then add flux, log(1+PBL height), and interactions of each with that speed difference. Floor predictions at zero. Fit July 1–15 and evaluate July 16–30. No tuning. Compare station-equal hourly MAE and observed >=5 m/s MAE, hits, misses and false alarms. Report paired day bootstrap (10000 seed 102), resampling dates jointly across stations. Also summarize speed errors for positive vs nonpositive heat flux. Require full model to beat raw, time and profile controls with 95% intervals below zero, no station regression vs raw in faster-hour error, misses or false alarms. Diagnostic only. No holdout, fire outcome, EVI, deployment or alert change.
+Post-score diagnostic. Train one shared model on the other two sites in the first half and predict the excluded site in the second. Keep features and scoring unchanged. Also count how many days contributed stronger-wind hits, and check timing at Fremont Canyon with ±15 minute station clock alignment.
+
+**December 30, 2026.** D.wind102. Hold. July 16–30 2024 local atmospheric calibration detected 171 of 228 faster hours versus 146 baseline, but zero of nine at Pinnacles. Training on the other two sites yielded only 50 hits. No demonstrated advantage over time and speed calibration in overall MAE.
+
+D.wind103. December 30 2026. Use wind102 station roster, observations and 06 UTC HRRR. July 1–15 2024 train, July 16–30 score. Outcomes previously seen. Compare baseline, wind102 time and mixing controls, time plus pressure, time plus temperature, time plus both. Pressure predictors are magnitude of centered mean-sea-level pressure decline across 60 km on HRRR grid and projection onto 10 m flow (zero projection in calm air). Temperature predictors are dry potential-temperature differences from 2 m per km to 850 and 700 hPa using surface pressure for 2 m. Require levels ordered and above model ground, no zero filling. Flag bulk inversions when 850 hPa is warmer than 2 m. Station-specific OLS and training on other two stations only. Use wind102 clipping and error definitions. Require combined model lower station-equal MAE than raw, time and mixing controls in both designs with paired 95% day bootstrap intervals below zero (10000 seed 103), and no worse per-site >=5 m/s error, missed hours or false alarms than raw. Report hits and inversion support. Diagnostic only. Preserve frozen experiments, protected data and deployment.
+Post-score diagnostics. Compare bulk inversion and non-inversion misses, the 850 hPa layer depth and training support at excluded stations. Perturb later observations to check prediction independence.
+Follow-up sensitivity after finding very different 850 hPa heights. Interpolate potential temperature linearly in height between 850 and 700 hPa to a common 1500 m AGL. Replace both thermal predictors with the common-depth slope. Retain pressure predictors and both splits. Exploratory only.
+
+**December 30, 2026.** D.wind103. Hold. July local pressure and thermal calibration detected 173 of 228 faster hours versus 146 baseline but missed all nine at Pinnacles. Excluded-site transfer detected 56, common-depth sensitivity 57. No operational changes.
+
+D.wind104. December 30 2026. External transfer test. Use NOAA MADIS California RAWS observations in 12 and 21 UTC files on the 4th, 14th and 24th of September–December 2024. First file schema and QC counts checked before scoring. Keep windSpeedDD V, 0–60 m/s, nearest clock hour within 30 minutes, one observation per site and rounded hour. Sites 250–1300 m at least 75 km from all three July fitting sites, exclude wind99 roster. Require HRRR surface elevation within 150 m, valid atmospheric fields and 850 and 700 hPa above ground. Preserve wind103 control, time and combined fits from each of three pairs of July training sites. Average the three clipped transfer forecasts equally as a new diagnostic, report each combined fit separately. No fitting to later data. Use same nominal 20-foot conversion. Primary station-equal absolute error and observed >=5 m/s subset error. Record pooled hits, misses and false alarms. Bootstrap paired station and date differences separately (10000 seed 104). Require improvement over raw and time with intervals excluding zero, no worse fast error, misses or false alarms versus raw in fall (Sep–Nov) and December. Report clock sensitivity within 15 min. No operational changes or fire outcomes.
+Exploratory checks after scoring. Compare ranked hits at the same number of predicted faster hours as baseline, with proportional credit for ties. Repeat without sites with changing metadata or fewer than 18 observations and without December 14. Report faster-hour error by day omission. No threshold selection.
+
+**December 30, 2026.** D.wind104. Hold. 3280 observations from 146 new RAWS IDs on 12 Sep–Dec 2024 dates. Mean of three July pressure and temperature fits lowered MAE 1.467 to 1.371 m/s but lost 51 stronger-wind hits (137 to 86 of 231). Same pattern in fall and December. No deployment.
+
+D.wind105. December 30 2026. Diagnose frozen wind104 baseline 10 m vectors scaled to nominal 20 ft. Same 3280 rows, all scalar results retained. Rotate HRRR grid winds to true north as in hrrr_morning. Require a MADIS direction marked V, 1–360 degrees, observed >=2 m/s and nonzero forecast for primary direction analysis. Report >=5 m/s separately, sensitivity requiring forecast >=2 m/s and timestamps within 15 minutes. Resolve squared vector error exactly into squared speed difference and 2 times speed product times (1 minus cosine of angular difference). Average within station ID then equally across IDs. Use ratio of averaged components, circular absolute error and share exceeding 45 degrees. Group stable coordinates by below or above median mean terrain horizon angle from wind98, excluding changing IDs from exposure comparisons. Require a positive sheltered-minus-open angular difference with 95% station bootstrap (10000, seed 105), same sign at >=5 m/s, within tighter subset and excluding DEM disagreements over 50 m before claiming a robust association. Describe threshold misses separately from vector error. No prediction changes, protected data or deployment.
+Before scoring, a terrain ray decoded to −5927.71 m. Exclude locations with any invalid terrain sample from exposure analyses, retaining wind data for overall results.
+Post-score diagnostics. Check station-bootstrap uncertainty in directional share, median station share and sign of the angular error for fast hits and misses. Repeat with all 12 dates omitted one at a time. Validate all scalar hits and exclusions.
+
+**December 30, 2026.** D.wind105. Diagnostic. Direction accounts for 68.8% of station-equal squared vector error over 231 stronger hours. Of 94 scalar misses, 33 were within 15 degrees. No reliable shelter contrast. Preserve baseline.
+
+D.wind106. December 30 2026. New NOAA MADIS 12 and 21 UTC samples on Sep–Dec 9, 19 and 29 2024 at fixed wind105 locations with complete terrain. Exact ID and coordinate matches. Same V speed/direction QC, time rounding, nominal height, elevation agreement and observed >=2 m/s criteria. Test >=5 m/s separately. No wind outcome fitting. Compute mean heights relative to station DEM at 500, 1000 and 1500 m by 10 degree azimuth, smoothed ±10 degrees. On 18 diameters find highest and lowest opposing-pair means. Require contrast >=30 m. Classify valley if the high diameter has both sides >=30 m above center and low diameter is closer to center than high. Classify ridge for symmetric opposite. Otherwise unclassified. Valley axis follows low diameter and ridge axis high diameter.
+Test turning toward the axis by 15 degrees times sine of twice the signed axis-minus-forecast angle. Also report opposite turning as a diagnostic. Preserve all speed magnitudes. Primary station-equal mean absolute circular error change versus unturned separately by landform. Report squared vector error, counts, 95% paired bootstrap resampling station IDs and dates separately (10000 draws seed 106). Require both intervals below zero with lower squared vector error, no deterioration for faster hours or ±15 minute subset and at least ten stations per landform. No deployment, EVI, protected data or ignition tests.
+Post-score check only. Replay same axes and turns on previously reviewed wind105 dates for sensitivity to date selection. Count site-level improvements and verify magnitude preservation.
+
+**December 30, 2026.** D.wind106. Hold. On 12 additional dates ridge-axis turning increased error 2.72 degrees at 49 sites. Valley change -1.28 degrees at 13 sites was inconclusive. Just two valley sites had faster hours. Keep baseline.
+
+D.wind107. December 30 2026. Independently test locked wind106 valley turns on previously unscored California RAWS IDs. Select by station metadata and terrain only from wind104 and wind106 September–December 2024 dates. Exclude all wind104 scored IDs and wind99 roster, changing coordinates/elevations, and any station within 5 km of those IDs. Include all elevations with valid terrain, reporting the original 250–1300 m range separately. Retain exact wind106 axis, wind quality, 150 m station versus HRRR elevation tolerance, clock matching, paired station and date bootstraps, vector and angle criteria. The test shares weather dates, not stations. Require at least ten stations for conclusions in each wind-speed subset. Additional sensitivity at DEM agreement within 50 m. No retuning or production, protected data, fire or EVI scoring.
+Independent replication on new dates registered before station selection finishes. Same selected sites and scoring, 21 UTC only on the 6th, 16th and 26th of September through December 2024. Analyze separately from the two-time primary sample.
+Post-score diagnostics only. Leave one site out at a time. Describe sites beyond the elevation tolerance separately without adding them to the accepted sample. Verify empty archive file against its neighboring sample.
+
+**December 30, 2026.** D.wind107. Hold. Independent valley sites showed 1.78 degrees lower error on earlier dates and 1.82 lower on new afternoons. Both station intervals cross zero. Six distinct sites supplied stronger winds. No deployment.
+
+D.wind108. December 30 2026. Diagnostic on wind104 and wind106 dates separately, same 143 stable terrain sites. Retain QC V, time alignment, DEM eligibility and nominal height conversion. No speed clipping changes. The target is observed minus forecast sustained speed. Forecast winds from 06 UTC HRRR. Define local uphill direction by the first harmonic of mean DEM elevation at 1, 2, 3 and 5 km in 36 directions. Require amplitude >=75 m, 700 hPa flow FROM within 45 degrees of uphill and mean upwind ground >=75 m above site. Upper support requires 700 hPa speed >=10 m/s, 500 hPa speed >=700 hPa speed, direction difference <=45 degrees, increasing dry potential temperature and 700 hPa surface above sampled terrain. These are diagnostic choices, not wave detection.
+Primary comparison under upper support. Compare downhill-aligned versus other flow at eligible sites matched by station, 12/21 UTC file and 2 m/s surface forecast bins. Pair means within bins weighted by smaller count then station equal. Separately test wind106 ridge sites with 700 hPa direction within 30 degrees of perpendicular versus within 30 degrees of parallel under upper support. Report misses, false alarms and signed errors. Require positive residual contrast on both date sets with >=10 paired sites each and paired station bootstrap intervals excluding zero (10000 seed 108). Report sensitivity to dropping the strongest date by missed count. No speed correction, fire outcomes, EVI, protected data or live changes.
+Post-score checks. Compute union of down and cross screens for missed-hour coverage and availability. Check later-observation perturbations leave atmospheric flags unchanged. Show 1 m/s bin and <=15 minute sensitivities.
+
+**December 30, 2026.** D.wind108. Hold. Among 6317 station-hours at 143 sites, upper-air and terrain screens included 19 of 181 faster-wind misses and 63 existing false alarms. Matched downslope and cross-ridge contrasts inconclusive. No deployment.
+
+D.wind109. December 30 2026. Reuse both wind108 date groups and archived surface QC, forecast and terrain. Check 06 UTC NOAA HRRR forecast heights and temperatures at 25 hPa intervals from 975 to 700 hPa for the same valid hours. Require 700 hPa parity with previous archive within 0.1 K and 1 m. Each site uses wind108 maximum DEM height within sampled 5 km as a ridge proxy. For each consecutive pair require both heights above station and HRRR terrain. Among pairs centered within 300 m vertically of proxy, mark inversion if any actual temperature rise >=0.5 K. Missing eligible layers remain unknown. Repeat using >0 K, and ±150 m. Prior outcomes known.
+Primary comparison in each date group under wind108 upper support and either downslope or cross-ridge screen. Compare observed minus forecast speed for inversion versus non-inversion hours within site, same UTC observation file slot and 2 m/s forecast bin. Weight bins by smaller count, then sites equally. Require at least ten paired stations per group and positive contrast with 95% station bootstrap excluding zero in both groups (10000, seed 109). Secondary across all eligible hours. Report missed >=5 m/s hours, false alarms and coverage with and without inversions. No tuning, fire outcomes, protected data or production changes.
+
+**December 30, 2026.** D.wind109. Hold. Of 19 missed faster winds selected by wind108, one met the 0.5 K inversion criterion. Only two matched stations per group. Median vertical spacing 250 m leaves thin inversions unresolved. No deployment.
+
+D.canopy110. December 30 2026. Previously inspected wind108 observations. Use 2019 UMD GLAD North American 30 m mosaic (Last-Modified 2020-08-19), fixed before all forecast cycles. Continental TIFF height 0–60 m valid, water/snow/no data excluded. Compute mean height in 100–500 m annulus and ±45 degree upwind sector using true HRRR 10 m wind origin. Require 80% valid pixels in both. No observed direction. Treat calm forecasts as lacking sector. Recheck at 100–250 m. Use 06 UTC HRRR SFCR roughness length at each valid hour.
+Fit OLS speed residuals on September–October 2024, excluding all training sites within 75 km of each November–December target. Equal training station weights, intercept, nominal 20 ft forecast speed, UTC file window and speed interaction. Add log roughness and its speed interaction. Then add annular height and interaction, finally sector-minus-annulus height and interaction. Floor corrected speeds at zero. Compare raw and nested controls on identical hours. Evaluate station-equal MAE, >=5 m/s observed error, pooled hits, misses and false alarms, bootstrap paired station and date MAE change (10000 draws seed 110). Require full improvement against raw and roughness with both intervals below zero, no worse fast error, misses or false alarms in either month. Mask post-cutoff imagery. Retrospective only. No changes to frozen experiments, protected data, fire scores, alerts or deployment.
+Post-score diagnostic only. Compare stronger wind retrievals when each model ranks as many hours as baseline flags, sharing credit for ties. No change to operational thresholds.
+
+**December 30, 2026.** D.canopy110. Hold. 3067 November–December 2024 hours at 141 sites. Surrounding canopy improved hits from 58 to 79 over roughness calibration, versus 166 baseline of 263. Equal-count ranking found 173 with canopy versus 166 baseline. No deployment.
+
+D.canopy111. December 30 2026. Replicate canopy110 500 m ranking on November and December 2, 7, 12, 17, 22 and 27 2024, 12 and 21 UTC MADIS files. Primary cohort new sites from wind107 stable metadata at all elevations, secondary original canopy110 sites on new dates. Also report new sites at 250–1300 m. Match ID and coordinates, wind104 speed QC and HRRR elevation tolerance 150 m, no wind direction observations used. Preserve 2019 heights, coverage requirements, 06 UTC HRRR SFCR, September–October training and 75 km exclusion. Rank at baseline count of forecast >=5 m/s within each evaluation set, proportional ties. Require ring_fit to capture more observed >=5 m/s hours than both raw and rough_fit in each month and overall with positive pooled improvement intervals via separate station and date bootstrap (10000 seed 111, rerank each draw). Also test within individual UTC files to simulate contemporaneous ranking. No alert, forecast, fire model or protected data change.
+Post-score robustness checks. Remove each test date separately from each pooled evaluation. Validate weighted resampling against explicitly duplicating rows. These checks do not modify ranking.
+
+**December 30, 2026.** D.canopy111. Hold. On 12 new dates, surrounding canopy ranked 182 versus 178 baseline and 186 roughness hits at 186 new IDs. Within individual sample times canopy tied baseline at 178. No reliable advantage or deployment.
+
+D.fuel112. December 30 2026. Retrospective California incident-size diagnostic. Local FPA FOD v7 discovery records in 2023 fit, 2024 evaluate. Use only discovery day of year, point coordinates and ESA WorldCover v100 2020 pixels from files predating 2023. Outcomes final acres >=1000. The later FPA release supplies retrospective labels and point locations, so no operational replay claim. No prior frozen scores, EVI, weather, fire perimeters, protected outcomes or production changes.
+Use metric 1 km radius at reported location. Exclude incomplete disks, including any missing 0 pixels, and preserve water as a separate land class. Map tree 10, shrub 20 and grass 30 as potential fuel. Do not assume actual moisture or fireproof gaps. Baseline features latitude, longitude, annual sine and cosine, separate tree/shrub/grass/crop/built fractions. Add two continuity measures as fractions of potential fuel pixels. Largest four-neighbor component and fraction belonging to components touching the central 100 m disk. Both zero if no potential fuel exists. Sensitivity eight neighbors and central 300 m separately. Train standardized L2 logistic regression C=1, no weighting. Main validation excludes training within 50 km of each test 1-degree lat/lon block boundary using a conservative buffer. Also report whole-year fits.
+Require improvement in 2024 average precision and recall among the highest-scored 10% of incidents, paired average precision 95% interval above zero resampling 1-degree blocks (2000, seed 112), no increase in Brier score and consistent improvement for both sensitivities. No threshold optimization. This evaluates whether spatial pattern adds information beyond mapped cover, not whether ignition or spread is predictable statewide.
+Post-score diagnostics. Check connectivity saturation, cover overlap and number of incidents changing top-decile membership. Verify spatial masks, tile seams, prediction independence from evaluation labels, bootstrap parity and source dates.
+
+**December 30, 2026.** D.fuel112. Hold. Among 8182 California starts in 2024, mapped connectivity and cover-only controls each captured 9 of 53 fires reaching 1000 acres in the top 819 scores with spatial buffering. No deployment.
+
+D.curing113. December 30, 2026. Freeze before scoring. Repeat fuel112 on California 2023 to 2024 starts. Compare cover baseline, baseline plus current Terra EVI, and that model plus decline since prior peak and decline times mapped grass fraction. Decline is prior maximum minus latest, floored at zero. Require QA 0, valid observation day, composite starts in preceding 120 days, current observation within 48 days, previous observation at least 24 days earlier. All five California granules must have ended, been produced and entered the NASA catalog before 00 UTC discovery day. Repeat with seven additional days of publication lag. This reconstructs NASA timing without claiming Earth Engine availability or identical historical pixel revisions.
+Use shared complete cases, plus a full-panel fallback to cover predictions when incomplete, training cover on all for that fallback. Same standardized logistic model, geographic buffer, 2000 paired block resamples, top tenth and Brier as fuel112. Require higher average precision with paired 95% lower bound above zero against both controls, more large fires captured and no worse Brier, including lag sensitivity. Report coverage by year and outcome. Treat as exploratory given reuse of years. No deployment.
+
+**December 30, 2026.** D.curing113. Hold. Among 8182 California starts in 2024, Terra decline with grass interaction captured 8 of 53 large fires in the top 819 versus 9 with cover. A seven-day extra lag also captured 8. No deployment.
+
+D.weather114. December 30 2026. Before scoring, restrict fuel112 to valid reported discovery times strictly after 06 Pacific. Keep 2023 training and 2024 evaluation with 50 km buffer and fixed logistic setup. Reconstruct the HRRR 06 UTC forecast from cached quarter-degree samples at the rounded cell. Require original NOAA surface files for each local hour 06 through 18 inclusive posted before 06 Pacific. Zarr conversion timing and exact source parity remain separate limitations. Compare cover to adding peak 10 m wind, peak 2 m vapor pressure deficit, then maximum hourly wind times deficit, then Terra EVI, decline and decline times the coincident maximum. Also test vegetation only when latest observation age is at most 14 days. Use curing113 timing and repeat with seven days of extra delay. Score every eligible start by falling back to the preceding available model where inputs are missing. Also compare on common weather cases. Report AP, top tenth recall, Brier and paired 95% intervals over 2000 geographic resamples per fuel112. Require positive lower bound for AP change, more hits and no Brier deterioration versus cover and the preceding nested model, both satellite lags for vegetation. Development only.
+Before any score was produced, fresh7 failed fitting. Only one large fire qualified in training and four spatial folds had no positive training examples. No large fire qualified in evaluation. Omit this arm as unscorable, retain its coverage and require a passing lag sensitivity for promotion.
+
+**December 30, 2026.** D.weather114. Hold. Among 7279 starts discovered after 06 Pacific in 2024, joint wind and vapor pressure deficit captured 13 of 53 large fires versus 10 with cover. Brier worsened and geographic AP difference interval included zero. No deployment.
+
+D.seasons115. December 30 2026, registered before scores. Development replication of weather114 in separate summers. California FPA FOD v7, discoveries after 06 Pacific June through September inclusive. Train 2021, evaluate 2022, final acres at least 1000, geographic exclusion and logistic settings as weather114. Use location and annual sine/cosine without the newer land cover tiles. Compare separate forecast peaks (wind speed, VPD), then add hourly maximum of their product, unchanged units, cycle, hours and original release checks. Use nearest quarter-degree cell at each point. Fall back to location and season if unavailable. Report all and weather-complete cases.
+Test two separate extensions of the joint model. Terrain adds elevation, gradient magnitude and maximum positive hourly wind projected up the local gradient times gradient magnitude from zoom 9 Terrarium terrain at ±4 pixels. This measures alignment only. Moisture adds minimum hourly equilibrium moisture (Simard) and its product with the joint forecast peak. No claim of measured fuels. Test calibration of joint predictions with logistic regression on out-of-fold logits from five grouped geographic splits within each outer training mask. Reject reversed slope. No labels from the evaluation year. Report average precision, Brier, mean probability, hits at ceiling of 10%, paired 95% intervals for average precision with 2000 one-degree block resamples and seven-day sensitivity. Require positive geographic lower bound against baseline and previous model, more hits and no worse Brier. For calibration alone require lower Brier and no loss of AP or hits versus joint. Research only.
+Pre-score QA amendment. A terrain sample near 33.864 N, 117.191 W read −797 m next to positive elevations. Exclude any five-point neighborhood with a negative sample or a sample over 5000 m from the terrain fit and fall back to joint weather there. This conservative mask can omit valid below-sea-level sites. Retain those sites in all other arms.
+Supplementary checks declared before scores. Compare budgets of 5, 15 and 20 percent. Check identical report coordinates and dates without changing cohort membership. Verify forecast hour 15 for July 4 and August 15 in both years against original NOAA files. Check predictions and calibration under evaluation label mutation.
+Exploratory follow-up after scoring. Separate elevation alone, elevation plus gradient magnitude and wind alignment alone on the same terrain support. Count distinct hit dates and geographic blocks. No selection or promotion.
+
+**December 30, 2026.** D.seasons115. Hold. June–September 2022, top 379 of 3783 starts captured 10 of 17 large fires with terrain versus 4 with joint weather. Calibration reduced Brier but captured 2. Terrain AP change interval crossed zero. No deployment.
+
+D.terrain116. December 30 2026 before scores. June through September California starts discovered after 06 Pacific. Predict 2023 from 2022 and 2024 from 2023, one summer of training at a time. Reuse weather114 and seasons115 pre-discovery forecasts, labels, one-degree exclusion blocks and conservative 50 km buffer. Previously studied development summers. The 2023 and 2024 outcomes have not been reserved as blind tests for terrain. No protected data.
+Primary comparison adds 2017 elevation and gradient magnitude to the joint weather model of seasons115. Repeat with only separate weather peaks. Also test adding maximum upslope flow to joint terrain. This is wind alignment, not measured speedup. For 2024 only, compare joint terrain plus mapped tree, grass and shrub fractions to the same model adding slope times grass fraction and upslope flow times tree fraction, including upslope main effect in both. Use static cover only for 2023 and later. Fall back to the available parent score. Use a single increasing logistic calibration map for all joint terrain scores in each summer using the prior summer's geographically buffered out-of-sample predictions from the year before that. Reject nonpositive slopes. The calibration sample may include previous-year events near the evaluation points. No current-year outcomes enter the map.
+Require more hits at the top tenth, paired geographic 95% lower bound above zero for average precision change and no Brier increase for each year, with seven-day resampling and top 5, 15 and 20 percent sensitivities. Use 2000 paired draws, seed 112. Calibration must preserve identical ordering and lower Brier each year. No deployment.
+Post-score diagnostic. Check annual expected counts and log loss to investigate low average calibrated probabilities.
+
+**December 30, 2026.** D.terrain116. Hold. Elevation and slope improved top-tenth hits from 4 to 9 in summer 2023 and 7 to 11 in 2024. Calibration preserved ranks and improved Brier but predicted 7.6 large fires versus 33 in 2023. No deployment.
+
+D.transfer117. December 30 2026 before scoring. Separate two tasks. For known summer discoveries use terrain116 out-of-sample predictions from 2022 and 2023 pooled to calibrate 2024 terrain logits with the same positive logistic rule. Compare against raw and prior-summer calibration on Brier, log loss, expected count and ordering. Require both errors lower than raw and unchanged ranks. Only 2024 has two previous summers of scores.
+For the uniform daily benchmark use the wind75 frozen development baseline and native wind variant with prior vegetation and station adjustments. Test elevation and slope at map centers as an offset to each existing logit. Fit 2023 only with no intercept and standardized terrain (design weighted), L2 penalty 1, weights rescaled to 30 positive mass. Missing terrain retains original score. Evaluate 2024 only, unchanged daily design and seven comparator models with the existing five metrics, 300 event resamples and 90 percent intervals. Check annual exposure set by NWS, frozen baseline daily allocations and top 1 percent. Require more hits at annual exposure, no losses in daily and top 1 percent totals, no worse weighted log loss and all 35 wins before advancing. No production or protected observations. Compare native versus rounded peak sustained forecast speeds by terrain slope below versus at least 0.1, using shared sampled map points and local hours 06 to 18. A sampling difference cannot establish real acceleration.
+
+**December 30, 2026.** D.transfer117. Hold. Frozen daily baseline won 33 of 35 in 2024, with top 1 percent precision inconclusive against NWS and Fosberg. Terrain moved annual hits from 8 to 4 but fixed-day hits from 8 to 9. Pooled calibration predicted 30.8 versus 45 summer large fires. No deployment.
+
+D.daily118. December 30 2026 before scoring. Use 2023-fitted transfer117 terrain offsets at every 2024 FireScope map center. Keep the priority77 daily count exactly, including zero days. Sort by corrected logits within each day. Do not adjust missing terrain scores. Also assign existing sorted score values to the new ranks to preserve the entire daily score distribution and evaluate seven benchmarks on their original samples. Treat these assigned scores as experimental. Verify every selection count and frozen baseline. Compare monthly and overall gains and losses for 47 large fires, sampled background exposure and first 1% precision. Require more hits without losses and no extra background. Separately reproduce the sampled fixed-day exposure comparison from transfer117.
+Identify every miss and overlap against NWS and Fosberg with each comparator's available rows and original weighted 99th percentile inclusive of ties. Report actual selected exposure. Test a separate rank-preserving calibration on the original 2024 baseline. Use the 2023 weighted event rate to fit one constant offset on the log odds, no 2024 outcomes. Keep the original daily schedule. Require unchanged rank, improved weighted Brier and log loss and smaller weighted rate error. Repeat 35 historical comparisons using existing reference calibrations, paired event resampling and intervals. Research only. No use of protected data or production.
+Exploratory after comparison. For the union of benchmark-only top percentile hits inspect frozen occurrence, conditional size and final ranks plus distance to the nearest original selected site. Do not tune a cutoff.
+
+**December 30, 2026.** D.daily118. Hold. On 366 full 2024 maps with equal daily counts, terrain moved 17614 of 24796 selections and reduced large hits from 6 to 3. Eight unique NWS or Fosberg top-percentile misses. Calibration preserved ordering but worsened both errors. No deployment.
+
+D.stages119. December 30 2026 before scoring. Diagnose the eight daily118 reference-only fires. Compare peak gust, heat, low humidity, dry wind duration and equilibrium moisture at map centers to the 24 same-date background records. Compare archived gridMET 100h and 1000h fuel moisture at incident and background records separately as retrospective context. Do not train on causes, outcomes, realized weather or gridMET fields. Report median contrasts and direction by case, plus the other 2024 large fires and all 2023 cases as checks. Compare frozen occurrence against date-matched background and conditional size against same-day smaller incidents when present. These controls are sampled and are not verified absence.
+Test replacing rounded HRRR wind with native map-center sampling in occurrence alone, conditional size alone and both. Freeze existing temperature, humidity, lightning, calibration, EVI and station components. Use priority77 full map daily budgets and all 2023 and 2024 development dates. Keep parent predictions on missing archive dates or unresolved original release times. Require more large-fire hits in both years without losing prior hits, no increase in sampled background selections, and no deterioration in weighted log loss. Report the eight cases separately. This is a historical diagnostic, not an operational validation. No deployment or protected data.
+Post-contrast diagnostic. Compare rounded and native wind, humidity and temperature forecasts at discovery hour for the eight cases. Compare native 24-hour minima, recognizing the time of discovery is retrospective.
+Post-score Franklin diagnostic. On December 9 only replace weather for rounded-water to native-land transitions. Verify baseline and all unchanged points. Report rank against the original 204 slots. No generalization from one day.
+
+**December 30, 2026.** D.stages119. Hold. Fine winds in either stage lost Corral. Both stages exchanged two hits for two. Franklin rounded to water, 84.9 versus 9.1 percent forecast RH. Replacing coastal mismatches moved rank 1460 to 725 for 204 slots. No deployment.
+
+D.coast120. December 30 2026. Before scoring. Use stages119 NOAA HRRR mask as retrospective site classification. Include water bodies inland. For every California USW airport with a rounded-water to native-land center within 15 km and 150 m of elevation, take the nearest such site. Sample the 6th, 16th and 26th of every month in 2024, disjoint from the Franklin discovery. Compare forecast hourly relative humidity and sustained speed against complete hourly71 GHCNh days. Primary humidity MAE. Report station-equal means, 95% paired station resamples, site clustering, closer matches within 5 km and 50 m and speed. Compare dry hours at RH at most 20 percent. Require a humidity improvement with upper bound below zero, no wind or dry-hour deterioration and consistent closer-site benefit. Preserve missing data, check archived forecasts against original rounded values. No change to serving or training.
+After scoring, examine station differences in dry hours for the three inland water locations (KTRK, KTVL and KTRM) versus the coast and bays. This is exploratory. Audit CPUC 2024 records as retrospective evidence, keeping all later releases out of forecast features.
+Freeze the above split for disjoint dates before evaluating. Repeat at the same stations on the 11th and 21st of every month in 2024. Use identical metrics and missingness rules. Dates are new to this comparison. Station and season coverage overlap.
+
+**December 30, 2026.** D.coast120. Hold. Verified deployed quarter-degree Open-Meteo sampling. Native HRRR improved RH and wind errors over 1078 station-days but dry-hour improvement was inconsistent. No same-day utility match within 1 km of the eight fires. No deployment.
+
+D.coast121. December 30 2026 before scoring. Keep coast120 roster and its prior geographic split. Select April to December 2024, 11th and 21st each month. Open-Meteo ECMWF IFS single 00 UTC run per date, paired queries for rounded and unrounded map centers. Use 00 through 23 Pacific valid hours and complete NOAA GHCNh days from hourly71. Compare station-equal paired mean absolute errors for hourly RH, hourly sustained wind, maximum 00–06 humidity, humidity recovery from previous local 18 to maximum 00–06, 06–18 peak wind and count of RH <=20% hours. Require lower hourly errors with station bootstrap 95% upper bounds below zero, no deterioration in overnight recovery or dry-hour error. Report geographic subsets and 5 km/50 m subset. Initialization alone cannot demonstrate publication time. Treat as retrospective model comparison. Separately collect concurrent default Open-Meteo forecasts in paired batches for the 74 sites, with valid-time and coordinate checks. No claims about the original production run.
+Human activity test. Using FPA FOD CA discovery dates in 2015–2024, compare July 4 to ±7 and ±14 days and weekend vs weekday statewide daily rates within complete Monday–Sunday weeks. Report all fires, human-classified, power-related and >=1000 acres separately. Split 2015–2019 and 2020–2024. A July 4 x electrical association is not assumed. No retrospective causes as predictors. No promotion, production, alerts or holdout use.
+Additional test before utility scoring. Compare 2024 CPUC report dates with dates seven days before and after in the same quarter-degree cell using archived 06 UTC HRRR peak gust, minimum humidity and peak joint sustained wind times vapor pressure deficit during 06–18 Pacific. Require both controls in 2024, release checks and complete hours. Compare within utility, season half and by unique report date with ties worth half. Use earlier and later controls for retrospective comparison only. Time of ignition and causal attribution remain unknown.
+Exploratory follow-up after descriptive utility results. Compare a standardized no-intercept paired logistic fit on separate peak sustained wind and peak vapor pressure deficit to the same fit plus their peak simultaneous product. Train on report dates through June 23 and evaluate July 8 onward so the seven-day controls do not overlap. Require improvements in date-equal ordering and log loss. No causal or out-of-year claims.
+
+**December 30, 2026.** D.coast121. Hold. On 321 station-days map centers reduced overnight humidity MAE by 1.62 points and increased daytime peak wind MAE by 0.215 m/s. July 4 discovery counts merit separate testing. Adding wind times vapor pressure deficit worsened paired utility log loss. No deployment.
+
+**December 30, 2026.** D.coast122. Hold. Locked 74 paired forecasts for Dec 31 and Jan 1 ahead of verification. July 4 human discovery MAE improved in 10/10 years using retrospective prior counts and 7/10 using fixed calendar means. No large-fire adjustment or deployment.
+
+**December 30, 2026.** D.coast123. Hold. Across 58 counties July 4 all-cause MAE fell from 2.769 to 2.605, human-classified MAE rose from 1.080 to 1.519. Cause reporting unstable. Exploratory population split still harmed smaller counties. No deployment.
+
+**December 30, 2026.** D.coast124. Hold. One CAL FIRE cause corroborated among 435 unknown July 4 records, one unconfirmed WFIGS lead. Road proximity contrast reversed. Neither adjustment helped both population halves. No relabeling or deployment.
+
+**December 30, 2026.** D.coast125. Hold. Road proximity within 1 km was 16–19 percentage points higher at matched discoveries in July and October samples. Test at grid scale. Recreation and transmission histories unverified. No deployment.
+
+**December 30, 2026.** D.grid126. Hold. Road density increased later-year discovery cell hits from 124 to 193 at fixed coverage but southern hits fell 28 to 23. Archived large-fire hits fell 6 to 5 of 47, losing School. No deployment.
+
+**December 30, 2026.** D.grid127. Hold. Roads after settlement and history changed discovery hits from 884 to 879, paired interval −19 to +9. Fixed history scored 815. Both adjusted versions selected 3 of 119 large cell-days. Correction to grid126 prose, 4,139 of 4,142 discovery centers passed EVI filtering. Existing scores unchanged. No deployment.
+
+**December 30, 2026.** D.grid128. Hold. Weather ranked same-location discovery days higher 54.58% of the time. Sparse-history performance uncertain. Expanded two-stage ranking caught 6 versus 5 of 119 large cell-days with losses in two bands. Exploratory slope-only size extension caught 8. No deployment.
+
+**December 30, 2026.** D.grid129. Hold. Slope gain did not transfer to May–June or Oct–Nov. Both rankings missed 53 of 53 large cell-days. Twelve of 23 summer central misses clustered on Aug 16–18 2020. Only five of 14 central dates passed CAPE archive timing. No deployment.
+
+**December 30, 2026.** D.grid130. Hold. Season-matched slope captured 5 of 44 May–June large cell-days versus zero from summer transfer. No autumn hits in 9. Extending sampled lightning history added zero cases in 21 complete central windows. No deployment.
+
+**December 30, 2026.** D.grid131. Hold. Shared size model caught 11 versus 13 of 172, zero autumn. Positive rainfall coefficients produced an extreme extrapolation on Aug 21 2023. Nonpositive sensitivity removed the spike but lost one hit. Live moisture release times unresolved. No deployment.
+
+**December 30, 2026.** D.weather133. Hold. Across 183 days in 2024, previous wind times vapor pressure deficit caught 2 of 27 large discovery cells at 40 selections/day. Forecast hourly product caught zero. Standalone retrospective comparison only.
+
+**December 30, 2026.** D.weather134. Hold. Across 183 days in 2024 the joint model already selected all four large cases inside its shortlist out of 27 statewide. Hourly reranking lost two. Discovery gained 29 fire hits overall but lost 43 in the south. Test before shortlisting on independent years.
+
+**December 30, 2026.** D.weather135. Hold. Full-grid hourly discovery tied 985 across 2023–24 windows. Joint large hits fell from seven to six of 58. Southern 2024 deficit fell from 43 to 15. Separate field inventory covers 2001–25.
+
+**December 30, 2026.** D.history136. Hold. All 8,766 days of 2001–24. History alone captured 21,767 discovery cell-days versus 20,132 with weather. Large hits 18 versus 17 of 1,191. Of 2,699 cached forecast dates, 2,003 met the original file timing check. Satellite detections through 2025 counted separately.
+
+**December 30, 2026.** D.stages137. Hold. On 915 matched days the long-history discovery stage gained 908 hits across four regions. Joint large captures fell from 13 to eight of 172. Replacing only one stage also lost large cases. Production unchanged.
+
+**December 30, 2026.** D.physics138. Hold. Fixed long-history discovery scores. Seasonal fuel, lagged greenness change and wind projection combined captured six versus nine of 247. All missed the nine autumn cases. Neither baseline stage alone ranked any autumn case inside its regional budget.
+
+**December 30, 2026.** D.hourly139. Hold. In 2024 hourly changes captured 1,125 discovery cases versus 1,155 daily. Zero versus one large. Bay box selected on 35 days by daily discovery. Proportional diagnostic gained 32 there but lost 69 elsewhere.
+
+**December 30, 2026.** D.geography140. Hold. Discovery ranking selected 103 of 4,142 sites over five years. Site adjustments gained 60 hits but lost 65 in the 37–39 degree band and reversed with added reporting delay. Conditional size contributed 71% of hourly predicted large-count increase.
+
+**December 30, 2026.** D.anomaly141. Hold. Three components reached 121 sites but lost 23 discovery hits. Using local anomalies only for size improved large hits from nine to eleven, all gains in northern August. Matched seasonal comparison ten versus thirteen for grid131.
+
+**December 30, 2026.** D.seasonal142. Hold. Fixed seasonal discovery plus the long-history anomaly model caught five of 172 versus 13 archived. Adding anomalies to seasonal size fits improved joint log loss in every year but caught 11. All missed autumn.
+
+**December 30, 2026.** D.calibration143. Hold. Earlier seasonal corrections preserved all ranks. Expected 58.35 vs 58 observed on 2023–24 test dates. Autumn drove the improvement and spring worsened. Dry-spell terms missed all nine autumn cases.
+
+**December 30, 2026.** D.autumn144. Hold. Autumn-only correction preserved rankings and spring and summer scores, with 9.00 expected versus four observed. Downslope and soil additions missed all nine. Five cases had timely CAPE data and all five values were zero.
+
+**December 30, 2026.** D.profile145. Hold. 244 timely autumn dates, five large cases. Two profiles masked by terrain. No 925–850 hPa inversion among three valid cases. Three of five showed overnight RH decline. No fitted ranking changes.
+
+**December 30, 2026.** D.winds146. Hold. Morning 10 m speed and 80 m downslope wind selected the same one of five large discoveries across 244 autumn dates. Stability removed four of 39,254 high downslope site-days. Separate IGRA observations yielded 2,778 usable profiles, 2,319 before 2021. Offline replay matched four tables. Expand independent dates before judging skill.
+
+**December 30, 2026.** D.winds147. Hold. 487 eligible spring and summer dates added 92 large discovery cell-days. Across all three seasons 10 m and 80 m speed tied at four of 97. Overnight 80 m speed change found three additional distinct cases versus 10 m speed in the new seasons. Test complementarity under a fixed budget on separate dates. All 71 excluded 2020 cases remain outside scoring.
+
+**December 30, 2026.** D.winds148. Hold. A fixed 20/20 wind split and surface speed both missed all 49 July cases. Prior seasons gained one hit. Audited 74 timely-file dates covering 64 cases from 2020 separately, zero hits under either rule. Late indexes remain excluded from strict scoring.
+
+**December 30, 2026.** D.interactions149. Hold. Frozen seasonal ranking caught 7 of 58 large cases versus 5 with all four interactions or the additive inputs. Two losses, no gains. Full log loss rose from 596.53 to 609.78. Exposure timing incomplete. Offline replay matched.
+
+**December 30, 2026.** D.wind150. Hold. Training rose from 39 to 107 large cell-days, including 32 on four dates. None of six individual wind inputs beat seven frozen hits or lowered log loss. Expanded downslope wind retained six hits, five without that cluster. Inspect discovery and conditional size ranks separately.
+
+**December 30, 2026.** D.stages151. Hold. Discovery selected two of 58 large cases, joint ranking seven. Size gained six and lost one. All seven repeated. A pause cut hits to three. Seasonal fixed lists caught six and previous-day lists matched seven on comparable dates. Test within-site timing next.
+
+**December 30, 2026.** D.timing152. Hold. Large discovery dates outranked 73.5% of same-site comparison dates, falling to 61.1% with equal weight per event date and 53.4% after regional normalization with equal date weights. Local timing plus seasonal propensity caught six of 58 versus seven frozen. Investigate within-region localization.
+
+**December 30, 2026.** D.local153. Hold. Same-day regional corrections gained 21 primary discovery hits but tied at seven of 58 large cases. Static additions alone beat the full correction on primary discoveries. Northernmost discovery counts declined in both comparisons. Check incident identity and discovery-time coverage next.
+
+**December 30, 2026.** D.records154. Hold. Six of seven primary large hits followed nominal 06 Pacific discovery cutoff. Prior report counts selected 1,061 of 7,573 later primary discovery cells versus 744 frozen, but only one of 51 large cases versus six frozen. Earlier clocks show year-specific offsets. Lightning cause not verified in 2023–24.
+
+**December 30, 2026.** D.separate155. Hold. On verified later primary discoveries, history caught 1061, frozen 744, seasonal location 1053 and daily 1007. The three stages together caught three of 51 large cases versus six frozen. Both stage swaps lost hits. Seven primary outputs reproduced.
+
+**December 30, 2026.** D.cutoff156. Hold. Restricting timing training to verified later reports changed primary hits from 1014 to 1011, with three of 51 large cases in both. Recent and delayed count benchmarks caught 1061 and 925. The same timing factor reduced hits on both geographic priors. Twelve tables reproduced.
+
+**December 30, 2026.** D.forecast157. Hold. July 2025 WFIGS had 1668 post-cutoff discovery cell-days. Fixed WFIGS history caught 233, weather 235, full 233. Static FPA history caught 148 and full 153. Noon forecast lightning was sparse. Twelve artifacts reproduced. Test pooled spatial history next.
+
+**December 31, 2026.** D.spatial158. Hold. July 2025 discovery hits at 40 daily picks with weather, terrain pooling, hourly lightning and both respectively were 235/236/232/230 for WFIGS and 148/158/151/159 for FOD. No selections without prior reports. Direct fuel sample dates lack publication evidence. No promotion.

@@ -2,11 +2,11 @@
 
 # FireScope
 
-**See California wildfire risk before it's news.** An interactive platform that fuses satellite, fire-agency, weather, and evacuation feeds into one live map — with a physically-correct risk model and four opt-in email alert channels.
+**See California wildfire risk before it's news.** An interactive platform that fuses satellite, fire-agency, weather, and evacuation feeds into one live map — with a regional wildfire risk model and four opt-in email alert channels.
 
 [**Live site → firescope.dev**](https://firescope.dev) · [Architecture](docs/ARCHITECTURE.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
-![live](https://img.shields.io/badge/live-firescope.dev-2d6cdf) ![release](https://img.shields.io/badge/release-v3.7--stable-2e8b57) ![risk model](https://img.shields.io/badge/risk_model-monotonic_HGB_+_physics_gate-b45309) ![license](https://img.shields.io/badge/license-MIT-555) ![CSUN](https://img.shields.io/badge/CSUN-ARCS_senior_project-c8102e)
+![live](https://img.shields.io/badge/live-firescope.dev-2d6cdf) [![app](https://img.shields.io/badge/app-4.1_development-2e8b57)](CHANGELOG.md) ![risk model](https://img.shields.io/badge/live_model-v4.0-b45309) ![license](https://img.shields.io/badge/license-MIT-555) ![CSUN](https://img.shields.io/badge/CSUN-ARCS_senior_project-c8102e)
 
 </div>
 
@@ -14,15 +14,26 @@
 
 FireScope aggregates open-source wildfire data from government agencies, satellite systems, and news
 providers into a single interactive dashboard for California — risk zones, live and historical fire
-perimeters, evacuation orders, and emergency shelters on one deck.gl map. A two-stage machine-learning model
-(v3.7) scores the chance of a large wildfire start from 24 live weather, fuel, terrain and human inputs, and four opt-in email channels notify users
-when the situation around their saved locations actually changes.
+perimeters, evacuation orders, and emergency shelters on one deck.gl map. The **v4.0** grid ranks local wildfire risk using weather, vegetation,
+terrain, human activity and lightning. Four opt-in email channels cover changes near saved locations.
+
+### App 4.1 development
+
+The [4.1 research plan](docs/research/app-4.1.md) asks which locations to prioritize each morning and
+whether weather improves on historical fire reports. In a July 2025 replay, adding terrain and hourly
+lightning gained 11 discovery matches with one archive and lost five with another. The live model stays
+at v4.0. The next tests focus on places without previous reports, fuel observation timing and satellite coverage.
+
+- [Experiment registry](docs/research/lessons-and-test-registry.md) covers the December experiments through D.spatial158.
+- [Changelog](CHANGELOG.md) and [Git workflow](docs/GIT_WORKFLOW.md) track app milestones separately from model promotions.
+- [Source status](https://firescope-api.onrender.com/api/ops/sources) reports the last fetch and whether it has expired.
+  A fresh download can still contain an older observation. See [operations layers](docs/ops-layers.md).
 
 In the app you can:
 
 - **Read risk at a glance** — county / ZIP / census-tract / city & neighborhood risk zones on a 5-tier NFDRS
   scale, beside a live active-fire perimeter map with containment coloring.
-- **Probe the model** — on the Research page, change any of the 24 inputs the live model uses (drag a
+- **Probe the model** — on the Research page, change a supported input (drag a
   slider or type an exact value) and watch the zone re-score; save a zone's changes for 24 hours.
 - **Look back** — every CAL FIRE perimeter on record (23,000+, 1878 → present, every size) plus 2,475 California wildfires found only in NIFC's interagency fire history, with per-year CAL FIRE DINS structure-damage
   overlays so a 0-structure wildland burn reads differently from an urban-interface catastrophe, and a
@@ -45,7 +56,7 @@ Senior research project at **California State University, Northridge** (ARCS, 20
 | Surface | What it does |
 |---|---|
 | **Dashboard** | Split view — risk-zone map (county / ZIP / tract / neighborhood) + active-fire perimeter map with 4-tier containment coloring and a live active-fire count. |
-| **Research page** | What-if controls for all **24 live-model inputs**, grouped by factor (slider or typed value, everyday units), re-scored by v3.7; save a zone for 24h; 20-zone shared cap; researcher shelter overlay. |
+| **Research page** | What-if controls for supported inputs, grouped by factor (slider or typed value, everyday units), with interactive scoring; save a zone for 24h; 20-zone shared cap; researcher shelter overlay. |
 | **History** | All 23k+ CAL FIRE perimeters back to 1878 (every recorded size) + 2,475 NIFC-only fires (validated, de-duplicated, source-tagged; weekly sync), year + fire search, decoded CAUSE codes, and per-year **DINS structure-damage** (2013→present): fire-damaged structures only (Destroyed/Major/Minor/Affected; undamaged
 inspections are counted per fire, not mapped), each with the fire that damaged it and its cause,
 served from a validated per-year archive refreshed dailys. **3D view:** every CAL FIRE-inspected building
@@ -148,13 +159,13 @@ running on new seasons. v3.18 still scores every tile and serves automatically i
 The model **loads once at startup** and is kept current by a **GitHub-Actions pipeline** with no
 database cost-risk (the dataset lives in-repo):
 
-- **Daily ingest** appends FIRMS (NOAA-20 VIIRS) detections from 6 days back, each paired with a
-  **matched control**: the same point on the same date one year earlier, so the model learns fire
-  *conditions* rather than fire *locations*. Every feature is observed (never forecast or
-  interpolated) and has a backup source measuring the same quantity; weather combines **three
-  sources weighted by their measured accuracy** against weather stations, the way the NWS National
-  Blend weights models: NOAA RTMA (station-based analysis), ERA5 and MERRA-2. A source that grossly
-  disagrees with the other two is dropped. Rows that fail the
+- **Daily ingest** starts six UTC days back to allow time for observed weather to arrive. It pairs a
+  FIRMS detection with the same location one year earlier. A scheduled run can recover up to two
+  queued dates and stops catch-up on the first incomplete retry. The watchdog checks file growth.
+  A second check looks for a common matched pair in both files within the lag plus two days.
+  For a read-only check, run `python scripts/daily_ingest.py --freshness` from the repository root.
+  Historical EVI uses Aqua for fires after December 19, 2026 and the same satellite for each control.
+  This is separate from the two-satellite greenness anomaly. Rows that fail the
   data-quality gate (physical ranges, low-confidence labels, CA-land mask, cross-source agreement)
   are quarantined, never trained on. Daily rows are appended to both the original matched set and
   the **Weather App Plan** set (`backend/ml/training_data/weather_app_plan/california_weatherapp.csv`),
