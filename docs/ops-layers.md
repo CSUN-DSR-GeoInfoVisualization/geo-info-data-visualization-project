@@ -88,3 +88,10 @@ Without a key, the free tier's daily budget is unchanged: 10,000 a day per IP, w
 for static layers or unavailable timestamps. An expired catalog record can simply mean nobody requested
 the layer recently. Check the layer endpoint for the requested time window to trigger its normal refresh.
 For smoke, compare `analysis_date` with the UTC day. A fresh download of yesterday's analysis stays degraded.
+
+During lightning startup, a cache miss can return HTTP 202 with `warming: true`, `Cache-Control: no-store`
+and `Retry-After: 5`. The browser tries three short retries, then checks once per minute.
+The background reader fetches the files. A partial read or a listing older than two refresh intervals
+is degraded. Only a complete window with an empty feature list can indicate no detected flashes.
+The digest distinguishes refreshes confirmed by a successful fetch and database write from pending
+reads, degraded results and failed refreshes.

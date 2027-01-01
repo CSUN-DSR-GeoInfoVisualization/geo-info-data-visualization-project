@@ -359,3 +359,25 @@ def test_point_weather_shared_cache_and_validation(monkeypatch, client):
     assert a.get_json()["current"]["temperature_2m"] == 70
     assert client.get("/api/ops/point-weather?lat=abc&lon=1").status_code == 400
     assert client.get("/api/ops/point-weather?lat=95&lon=1").status_code == 400
+
+
+def test_lightning_startup_no_request_download_or_cached_empty(monkeypatch, client):
+    warm = {'started': True, 'keys': [], 'ok_at': None}
+    monkeypatch.setattr(ops, '_glm_warm', warm)
+    monkeypatch.setattr(ops, '_glm_cells', lambda h: pytest.fail("duplicate download"))
+    for keys in [[], [_glm_key(NOW - timedelta(minutes=2))]]:
+        warm.update(keys=keys, ok_at=ops.time.time() if keys else None)
+        r = client.get('/api/ops/lightning?hours=1')
+        assert r.status_code == 202 and r.json['warming'] and r.cache_control.no_store
+        assert 'ops_lightning_1' not in cache._mem
+    ops._glm_memo[keys[0]] = {'t': ops._glm_start(keys[0]).timestamp(), 'cells': {}}
+    r = client.get('/api/ops/lightning?hours=1')
+    assert r.status_code == 200 and r.json['status'] == 'ok'
+    assert r.json['features'] == [] and r.json['coverage']['files_read'] == 1
+
+
+def test_lightning_old_listing_cannot_certify_current_window(monkeypatch):
+    key = _glm_key(NOW - timedelta(minutes=10))
+    monkeypatch.setattr(ops, '_glm_warm', {'started': True, 'keys': [key], 'ok_at': ops.time.time() - 900})
+    monkeypatch.setattr(ops, '_glm_memo', {key: {'t': ops._glm_start(key).timestamp(), 'cells': {}}})
+    assert ops.compute_lightning(1)['status'] == 'degraded'

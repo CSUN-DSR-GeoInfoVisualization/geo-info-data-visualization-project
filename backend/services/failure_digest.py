@@ -100,6 +100,13 @@ class _Collector(logging.Handler):
 def _section(key):
     if key.startswith("ERROR ") or key.startswith("CRITICAL "):
         return "Failures and timeouts"
+    if key.startswith("WARNING [services.cache] endpoint_cache ops_"):
+        if " refresh pending (" in key:
+            return "Recovery started (outcome unconfirmed)"
+        if " refresh confirmed (" in key:
+            return "Confirmed on-demand cache refreshes"
+        if " refresh degraded (" in key:
+            return "Degraded or cached inputs"
     if key == _MASK_KEY:
         return _MASKED
     if key.startswith("WARNING [data.features] live evi lookup failed") and "known masked tile" not in key:
@@ -153,7 +160,8 @@ def flush(shutdown=False):
     if shutdown:
         sections.append("This worker is exiting. These events occurred before it stopped.")
     for title in ("Failures and timeouts", _FRESH, _MASKED, "Degraded or cached inputs", "Recovery started (outcome unconfirmed)",
-                  "Confirmed backup retrievals", "Confirmed retry recoveries", "Other warnings"):
+                  "Confirmed backup retrievals", "Confirmed retry recoveries",
+                  "Confirmed on-demand cache refreshes", "Other warnings"):
         group = groups.get(title)
         if not group:
             continue
@@ -171,11 +179,21 @@ def flush(shutdown=False):
     from routes.ml_ingest import _send_alert_email
     cached = sum(n for _, n in groups.get(_MASKED, ()))
     subject = f"{total} failures/fallbacks ({len(items)} kinds) since the last report"
-    if cached:
-        subject = f"{cached} cached EVI fallback{'s' if cached != 1 else ''}"
-        if total > cached:
-            other = total - cached
-            subject = f"{other} failure/fallback{'s' if other != 1 else ''}, {subject}"
+    refreshed = sum(n for _, n in groups.get("Confirmed on-demand cache refreshes", ()))
+    pending = sum(n for key, n in groups.get("Recovery started (outcome unconfirmed)", ())
+                  if " refresh pending (" in key)
+    if refreshed or cached or pending:
+        other = total - refreshed - cached - pending
+        parts = []
+        if other:
+            parts.append(f"{other} failure/fallback{'s' if other != 1 else ''}")
+        if cached:
+            parts.append(f"{cached} cached EVI fallback{'s' if cached != 1 else ''}")
+        if pending:
+            parts.append(f"{pending} pending refresh{'es' if pending != 1 else ''}")
+        if refreshed:
+            parts.append(f"{refreshed} confirmed refresh{'es' if refreshed != 1 else ''}")
+        subject = ", ".join(parts)
     _, err = _send_alert_email(f"{subject} ({reason}, {release})", body)
     if err:
         logging.getLogger(__name__).error("failure digest email failed: %s", err)

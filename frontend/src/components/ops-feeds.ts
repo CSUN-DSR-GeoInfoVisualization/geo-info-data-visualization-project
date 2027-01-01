@@ -1,5 +1,5 @@
 // Live operations feeds from /api/ops/* (docs/ops-layers.md): fetch while a layer is on, refresh every
-// 5 min, turn the {status, fetched_at, sources, features} envelope into a per-layer status line, and
+// minute for lightning and every five minutes otherwise. Turn the {status, fetched_at, sources, features} envelope into a per-layer status line, and
 // build the deck layers. An empty "ok" list means none active; "down" never reads as "nothing there".
 import { useEffect, useState } from 'react';
 import { GeoJsonLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers';
@@ -20,17 +20,18 @@ const NONE: Record<FeedKey, string> = {
   wxstations: 'no recent observations', smoke: 'no smoke over California now', psps: 'no active SCE shutoff areas', facilities: 'none',
   tlines: 'none', outages: 'no outages reported now',
 };
-export interface Feed { status: 'ok' | 'degraded' | 'down'; fetched_at?: string; source?: string; sources?: { name: string; label?: string; ok: boolean }[]; features: any[] }
+export interface Feed { warming?: boolean; status: 'ok' | 'degraded' | 'down'; fetched_at?: string; source?: string; sources?: { name: string; label?: string; ok: boolean }[]; features: any[] }
 export type FeedState = { state: 'ok' | 'loading' | 'down'; note?: string };
 
 const pt = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit', hour12: false }) : '');
 
 export function feedState(k: FeedKey, f: Feed | null | undefined, err?: string): FeedState {
   if (err) return { state: 'down', note: err };
-  if (!f) return { state: 'loading' };
+  if (!f || f.warming) return { state: 'loading' };
   if (f.status === 'down') return { state: 'down', note: 'source down, so an empty map here means unknown, not clear' };
   const n = f.features.length;
-  const what = n === 0 ? NONE[k] : `${n.toLocaleString()} shown`;
+  const empty = f.status === 'degraded' ? 'coverage incomplete' : NONE[k];
+  const what = n === 0 ? empty : `${n.toLocaleString()} shown`;
   const failed = (f.sources ?? []).filter((s) => !s.ok).map((s) => s.label || s.name);
   const partial = f.status === 'degraded' ? ` · partial${failed.length ? `: ${failed.join(', ')} down` : ''}` : '';
   return { state: 'ok', note: what + partial }; // no 'updated HH:MM' on rows (owner, 2026-12-01)
@@ -42,11 +43,28 @@ export function useFeed(k: FeedKey, enabled: boolean, path = FEED_PATH[k]) {
   useEffect(() => {
     if (!enabled) return;
     let off = false;
-    const load = () => apiFetch(path).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
-      .then((d) => { if (!off) { setData(d); setErr(undefined); } }, (e) => { if (!off) setErr(String(e?.message || e)); });
+    let timer: ReturnType<typeof setTimeout>;
+    let retries = 0;
+    const load = async () => {
+      let delay = k === 'lightning' ? 60_000 : 300_000;
+      try {
+        const r = await apiFetch(path);
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const d: Feed = await r.json();
+        if (off) return;
+        if (d.warming && retries < 3) {
+          retries++;
+          delay = 5000;
+        } else if (!d.warming) retries = 0;
+        setData(d);
+        setErr(d.warming && delay !== 5000 ? 'Lightning coverage unavailable' : undefined);
+      } catch (e) {
+        if (!off) setErr(e instanceof Error ? e.message : String(e));
+      }
+      if (!off) timer = setTimeout(load, delay);
+    };
     load();
-    const id = setInterval(load, 5 * 60 * 1000);
-    return () => { off = true; clearInterval(id); };
+    return () => { off = true; clearTimeout(timer); };
   }, [k, enabled, path]);
   return { data, st: enabled ? feedState(k, data, err) : undefined };
 }

@@ -195,7 +195,7 @@ def _load_from_db(cache_key: str) -> dict | None:
         return None
 
 
-def _save_to_db(cache_key: str, entry: dict) -> None:
+def _save_to_db(cache_key: str, entry: dict) -> bool:
     try:
         from datetime import datetime, timezone
         from models import db, EndpointCache
@@ -229,6 +229,7 @@ def _save_to_db(cache_key: str, entry: dict) -> None:
             # which also masked staleness. (Root-caused 2026-06-03.)
             row.computed_at = now_dt
         db.session.commit()
+        return True
     except Exception as e:
         logger.warning('endpoint_cache DB write failed for %s: %s', cache_key, e)
         try:
@@ -236,6 +237,7 @@ def _save_to_db(cache_key: str, entry: dict) -> None:
             db.session.rollback()
         except Exception:
             pass
+        return False
 
 
 def serve_cached(
@@ -274,6 +276,7 @@ def serve_cached(
         return hit(cached)
 
     # Tier 1
+    report_refresh = False
     db_entry = _load_from_db(cache_key)
     if db_entry is not None:
         age = now - (db_entry.get('computed_at') or 0)
@@ -281,8 +284,11 @@ def serve_cached(
         # window, the timestamp is likely frozen — log it loudly so a stuck cache
         # is visible instead of silent, then fall through to recompute regardless.
         if age > max(db_freshness * 4, 3600):
-            logger.warning('endpoint_cache %s is %.0fs old (freshness=%ds) — forcing recompute',
-                           cache_key, age, db_freshness)
+            # On-demand layers can sit idle for days. Report the outcome once.
+            report_refresh = ops_layer
+            if not report_refresh:
+                logger.warning('endpoint_cache %s is %.0fs old (freshness=%ds) — forcing recompute',
+                               cache_key, age, db_freshness)
         elif (0 <= age < db_freshness if ops_layer else age <= db_freshness):
             # A database hit must not restart the operations layer's freshness clock.
             if ops_layer:
@@ -294,16 +300,35 @@ def serve_cached(
             return _respond(db_entry)
 
     # Tier 2: single-flight compute
-    lock = _get_lock(cache_key)
-    with lock:
-        # Re-check both layers — another request may have populated while we waited
-        cached = _mem.get(cache_key)
-        if cached and cached['expires'] > now:
-            return hit(cached)
-        data = compute_fn()
-        entry = _make_entry(data, ttl_seconds, content_type)
-        _remember(cache_key, entry, keep_data=False)
-        _save_to_db(cache_key, entry)
+    outcome = 'refresh failed'
+    try:
+        with _get_lock(cache_key):
+            cached = _mem.get(cache_key)
+            if cached and cached['expires'] > now:
+                outcome = 'concurrent cache hit'
+                return hit(cached)
+            data = compute_fn()
+            if cache_key.startswith('ops_lightning_') and isinstance(data, dict) and data.get('warming'):
+                outcome = 'refresh pending'
+                return Response(_dumps(data), status=202, mimetype='application/json',
+                                headers={'Cache-Control': 'no-store', 'Retry-After': '5'})
+            entry = _make_entry(data, ttl_seconds, content_type)
+            _remember(cache_key, entry, keep_data=False)
+            saved = _save_to_db(cache_key, entry)
+            if report_refresh:
+                status = data.get('status') if isinstance(data, dict) else None
+                if not saved:
+                    outcome = 'refresh persistence failed'
+                elif status == 'ok':
+                    outcome = 'refresh confirmed'
+                elif status == 'degraded':
+                    outcome = 'refresh degraded'
+                elif status != 'down':
+                    outcome = 'refresh status unknown'
+    finally:
+        if report_refresh:
+            logger.warning('endpoint_cache %s %s (previous age=%.0fs, freshness=%ds)',
+                           cache_key, outcome, age, db_freshness)
     return _respond(entry, cache_control)
 
 
