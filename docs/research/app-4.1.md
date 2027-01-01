@@ -46,9 +46,24 @@ exported inputs with the v4 artifact differed on 2,986 probabilities, 2,293 perc
 six risk labels before changing any inputs. The export rounds values and combines inputs
 from different scoring steps. The cause and the effect of missing vegetation on live tiers remain open.
 
+## Grid replay verification on January 1, 2027
+
+D.replay161 tested two simulated builds using the December 31 afternoon and January 1
+morning tile inputs. We added 0.00042 to nonmissing wind, humidity, 100-hour fuel moisture,
+lightning risk and vegetation anomaly values to test rounding. The earlier export combined
+values from several models and rounded some to three decimals. It produced 941 and 441
+probability mismatches. Both new exports reproduced every published field on replay and
+the scoring outputs were unchanged. This test exercised JSON storage and CSV serialization
+offline. It cannot restore lost precision in previous builds.
+
+After the December fixture passed replay, blanking only its vegetation anomaly changed 12
+of 4,142 tier labels. That result measures sensitivity on simulated inputs. It cannot
+establish actual tier changes on January 1 or whether an alternative improves prediction.
+Keep the two-sensor rule and record the archive precision change when comparing future runs.
+
 ## Before a model change
 
-1. Reproduce the archived scores from the exact inputs before estimating tier changes from vegetation loss. Preserve the paired-sensor rule until a replacement is validated.
+1. Check the first new production archive against the matching model before estimating live sensitivity to vegetation loss. Preserve the paired-sensor rule until a replacement is validated.
 2. Check historical weather at coastal sites, remove repeated incident labels from start counts in a separate replay, and preserve frozen experiments.
 3. Test timing and location on fresh dates with publication evidence. Report missing days, false alarms, displaced hits and uncertainty. Keep sealed outcomes separate. These experiments establish no win across all seven official systems.
 
