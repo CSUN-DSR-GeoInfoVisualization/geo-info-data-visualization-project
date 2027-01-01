@@ -5,6 +5,10 @@ All notable changes to FireScope are documented here. The format is based on
 
 ## App 4.1 — in development
 
+### app-v4.1.0-dev.2 — 2026-12-31
+
+- Recheck confirmed empty live vegetation pixels after 24 hours so earlier Terra-only checks cannot block newly available Aqua observations for a full composite cycle. Timeouts leave the previous check time intact. Training windows and model weights are unchanged.
+
 ### app-v4.1.0-dev.1 — 2026-12-31
 
 - Added [research results and next tests](docs/research/app-4.1.md) through D.spatial158. The live model remains v4.0.

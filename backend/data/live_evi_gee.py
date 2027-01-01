@@ -52,7 +52,7 @@ class NoValidEvi(RuntimeError):
     """Every composite in the window is masked at this pixel (water, permanent cloud/snow): not a transient error."""
 
 
-NO_VALID = "gee_no_valid"  # feature_cache_evi.source for a tile known to have no pixel; re-checked after the cache TTL
+NO_VALID = "gee_no_valid"  # feature_cache_evi.source for a tile known to have no pixel; re-checked after 24 hours
 
 
 def _tile(lat: float, lon: float) -> tuple[Decimal, Decimal]:
@@ -142,26 +142,29 @@ def get_evi_live(lat: float, lon: float) -> float:
     cutoff = today - _dt.timedelta(days=_COMPOSITE_TTL_DAYS)
 
     cached = FeatureCacheEvi.query.filter_by(tile_lat=tlat, tile_lon=tlon).first()
-    if cached is not None and cutoff <= cached.composite_date <= today:
-        if cached.source == NO_VALID:  # same exception as a live miss, so callers fall back exactly as before
-            raise NoValidEvi(f"no valid EVI at {lat},{lon} (known masked tile, checked {cached.composite_date})")
-        return float(cached.evi)
-
-    # Publication can lag the 16-day cadence. A successful read of an older
-    # image is reusable for one day, never beyond the live collection window.
-    if (cached is not None and cached.source == "gee_mod13q1" and cached.fetched_at
-            and today - _dt.timedelta(days=64) <= cached.composite_date < cutoff):
-        checked = cached.fetched_at
-        if checked.tzinfo is None:  # SQLite timestamps are naive UTC
-            checked = checked.replace(tzinfo=_dt.timezone.utc)
-        if _dt.timedelta(0) <= _dt.datetime.now(_dt.timezone.utc) - checked < _dt.timedelta(hours=24):
+    if cached is not None and cached.composite_date <= today:
+        # A mask records a check, not an observed zero. Newly published imagery
+        # or an additional satellite can fill the gap before the next composite.
+        if cached.source != NO_VALID and cached.composite_date >= cutoff:
             return float(cached.evi)
+
+        # Reuse a confirmed mask or a successfully checked older image for at
+        # most one day. Preserve the actual image date and live window.
+        checked = cached.fetched_at
+        if checked is not None and cached.composite_date >= today - _dt.timedelta(days=64):
+            if checked.tzinfo is None:  # SQLite timestamps are naive UTC
+                checked = checked.replace(tzinfo=_dt.timezone.utc)
+            if _dt.timedelta(0) <= _dt.datetime.now(_dt.timezone.utc) - checked < _dt.timedelta(hours=24):
+                if cached.source == NO_VALID:
+                    raise NoValidEvi(f"no valid EVI at {lat},{lon} (known masked tile, checked {cached.composite_date})")
+                if cached.source == "gee_mod13q1":
+                    return float(cached.evi)
 
     db.session.commit()  # release the pool connection before the slow network call
     try:
         scaled, composite_date = measured("ee_evi", _evi_composite, lat, lon, today, newest_valid=True)
     except NoValidEvi:
-        # remember the empty pixel for the cache TTL instead of asking Earth Engine again on every request
+        # remember the empty pixel for 24 hours instead of asking Earth Engine again on every request
         try:
             from models import merge_commit
             merge_commit(FeatureCacheEvi(tile_lat=tlat, tile_lon=tlon, evi=0.0, source=NO_VALID, composite_date=today,
