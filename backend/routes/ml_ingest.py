@@ -800,11 +800,17 @@ def ingest():
         start = time.monotonic()
         products = {(r["lat"], r["lon"], _prior_year(r["acq_date"])): evi_product_for(r["acq_date"])
                     for r in rows if r["fire"] == 1}  # controls: their fire's satellite
-        for lat, lon, acq_date in pts:
+        for index, (lat, lon, acq_date) in enumerate(pts):
             if label and sum(r["fire"] for r in rows) >= MAX_FIRE_PER_RUN:
                 break
             if time.monotonic() - start > budget:
                 truncated = True
+                # Controls follow accepted fire order. Queue their original fire
+                # dates, never the prior-year observation dates.
+                if label:
+                    retry_dates.update(day for _, _, day in pts[index:] if day)
+                else:
+                    retry_dates.update(r["acq_date"] for r in rows[index:] if r["fire"] == 1)
                 break
             if not acq_date:
                 continue

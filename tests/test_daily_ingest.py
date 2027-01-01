@@ -334,3 +334,36 @@ def test_freshness_requires_a_recent_pair_in_both_files(schedule):
     weather = Path("backend/ml/training_data/weather_app_plan/california_weatherapp.csv")
     weather.write_text("\n".join(weather.read_text().splitlines()[:-1]) + "\n")
     assert not job.check_freshness(today)
+
+
+def test_time_limit_cannot_clear_same_day_with_one_usable_pair(schedule):
+    calls, responses = schedule
+    job.QUEUE.write_text(DAY + "\n")
+    responses.append(dict(pair(), truncated=True, retry_dates=[DAY], fetch_failed=0))
+    job.run()
+    assert len(calls) == 1
+    assert job.QUEUE.read_text() == DAY + "\n"
+    assert "budget_exhausted" in job.STATUS.read_text()
+
+
+@pytest.mark.parametrize("partial", [{"truncated": True}, {"fetch_failed": 1}])
+def test_partial_retry_keeps_valid_pairs_and_rotates_without_duplicate(schedule, partial):
+    calls, responses = schedule
+    job.QUEUE.write_text(DAY + "\n2026-12-21\n")
+    responses.extend([pair("2026-12-26"), dict(pair(), **partial)])
+    job.run()
+    assert len(calls) == 2
+    assert job.QUEUE.read_text().splitlines() == ["2026-12-21", DAY]
+    files = [Path("backend/ml/training_data/california_matched.csv"),
+             Path("backend/ml/training_data/weather_app_plan/california_weatherapp.csv")]
+    for path in files:
+        with path.open() as f:
+            assert len(list(csv.DictReader(f))) == 4
+    responses.extend([pair("2026-12-26"), pair("2026-12-21"), pair()])
+    job.run()
+    assert not job.QUEUE.read_text()
+    for path in files:
+        with path.open() as f:
+            rows = list(csv.DictReader(f))
+        assert len(rows) == 6
+        assert len({(r["lat"], r["lon"], r["acq_date"]) for r in rows}) == 6

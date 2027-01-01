@@ -1,6 +1,6 @@
 # FireScope research: lessons and test registry
 
-Start with the [4.1 research plan](app-4.1.md) for the latest comparisons through D.spatial158.
+Start with the [4.1 research plan](app-4.1.md) for the latest comparisons through D.canopy160.
 The registry includes development replays, exploratory analyses, pre-registrations and holdout results.
 Each entry describes its own scope. Some evidence is retained privately.
 
@@ -2877,3 +2877,5 @@ Exploratory follow-up after descriptive utility results. Compare a standardized 
 **December 30, 2026.** D.forecast157. Hold. July 2025 WFIGS had 1668 post-cutoff discovery cell-days. Fixed WFIGS history caught 233, weather 235, full 233. Static FPA history caught 148 and full 153. Noon forecast lightning was sparse. Twelve artifacts reproduced. Test pooled spatial history next.
 
 **December 31, 2026.** D.spatial158. Hold. July 2025 discovery hits at 40 daily picks with weather, terrain pooling, hourly lightning and both respectively were 235/236/232/230 for WFIGS and 148/158/151/159 for FOD. No selections without prior reports. Direct fuel sample dates lack publication evidence. No promotion.
+
+**January 1, 2027.** D.canopy160. Hold. Fit an Aqua-only estimate of the two-satellite greenness anomaly on 36,515 paired site-days in 2003–08 and 2015–19. Compare on 10,120 paired site-days in 2021–24, excluding southern high elevations. The raw Aqua and fitted mean absolute errors were 0.02285 and 0.02306. The comparison shares a sensor with its reference. No fire outcomes used. A separate December 31 grid replay differed on six labels before any input change, so the score sensitivity test stopped.

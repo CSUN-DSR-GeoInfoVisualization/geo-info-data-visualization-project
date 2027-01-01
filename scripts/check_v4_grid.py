@@ -34,8 +34,10 @@ def check(status, expected, now, rows=None):
     if rows is None:
         return issues
 
-    fields = ("slope", "southness", "fm100", "fm1000", "lightning_risk", "night_thunder_150",
+    required = ("slope", "southness", "fm100", "fm1000", "lightning_risk", "night_thunder_150",
               "official_erc", "official_bi", "rfw_event")
+    # Report satellite coverage separately from the existing warning policy.
+    fields = required + ("evi", "veg_anom")
     seen, filled = set(), Counter()
     bad = count = 0
     for row in rows:
@@ -53,7 +55,7 @@ def check(status, expected, now, rows=None):
     if len(seen) != total or count != total or bad:
         issues.append(f"Grid/export mismatch: {count} rows, {len(seen)} distinct tiles, {bad} invalid or mismatched.")
     print("Nonblank tiles", {k: filled[k] for k in fields})
-    missing = [k for k in fields if not filled[k]]
+    missing = [k for k in required if not filled[k]]
     if missing:
         issues.append("No tile values for " + ", ".join(missing))
     return issues

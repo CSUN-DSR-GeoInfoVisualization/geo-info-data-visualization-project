@@ -48,3 +48,13 @@ def test_duplicate_tiles_and_blank_inputs(grid):
     row["fm100"] = ""
     issues = check(status, VERSION, now, [row, row])
     assert "distinct tiles" in issues[0] and "fm100" in issues[1]
+
+
+@pytest.mark.parametrize("value,expected", [("", 0), ("nan", 0), ("0", 1)])
+def test_report_vegetation_coverage_separately_from_alerts(grid, capsys, value, expected):
+    now, status, row = grid
+    row.update(evi="0.17", veg_anom=value)
+    assert check(status, VERSION, now, [row]) == []
+    output = capsys.readouterr().out
+    assert "'evi': 1" in output
+    assert f"'veg_anom': {expected}" in output

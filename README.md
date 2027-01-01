@@ -161,7 +161,9 @@ database cost-risk (the dataset lives in-repo):
 
 - **Daily ingest** starts six UTC days back to allow time for observed weather to arrive. It pairs a
   FIRMS detection with the same location one year earlier. A scheduled run can recover up to two
-  queued dates and stops catch-up on the first incomplete retry. The watchdog checks file growth.
+  queued dates and stops catch-up on the first incomplete retry. When a retry times out,
+  both files keep complete pairs that passed quality checks. The unfinished fire date stays
+  queued and later runs skip duplicate rows. The watchdog checks file growth.
   A second check looks for a common matched pair in both files within the lag plus two days.
   For a read-only check, run `python scripts/daily_ingest.py --freshness` from the repository root.
   Historical EVI uses Aqua for fires after December 19, 2026 and the same satellite for each control.
