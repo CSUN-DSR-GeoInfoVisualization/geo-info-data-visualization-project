@@ -203,8 +203,12 @@ Details in [`backend/ml/README.md`](backend/ml/README.md) and [docs/ARCHITECTURE
   stations a day (e.g. 2026-11-24: 4,688): IEM HADS (3,825), ASOS (150), COOP (249), RWIS (40) and USFS
   FEMS RAWS (424 of 436), reduced to the model's daily definitions and quality-controlled (range, spike,
   stuck-sensor and gross neighbour checks; failures blanked and flagged)
-- **Daily tile log** (`tiles-YYYY-MM` releases) — all 24 model inputs and the risk for all 4,142 tiles
-  at every grid build (06:00 and 14:00 PST): the record a weekly retrain will learn from (being built)
+- **Daily tile log** (`tiles-YYYY-MM` releases) covers 4,142 tiles per build. Starting with grids
+  built on app 4.1 dev.5, v4 tiles retain the 35 inputs used by the current model at scoring
+  precision. Each row identifies its serving model. Earlier logs can differ on replay.
+  To check one v4 archive offline with the matching artifact, run
+  `PYTHONPATH=backend python scripts/replay_v4_grid.py tiles.csv.gz` from the repository root.
+  The command reports differences and exits nonzero for mismatches or mixed models.
 - **Terrain** — USGS 3DEP elevation, Open-Elevation backup
 - **Fire agencies** — CAL FIRE Incidents & Historic Perimeters, NIFC WFIGS, NIFC InterAgency Fire
   Perimeter History (2,475 fires CAL FIRE lacks), CAL FIRE DINS damage

@@ -161,7 +161,7 @@ def grid_to_csv(grid):
     for tile, t in sorted(grid.get("tiles", {}).items()):
         la, lo = tile.split(",")
         vals = {**(t.get("features") or {}), **(t.get("inputs") or {})}
-        w.writerow([grid.get("date"), grid.get("built_at"), grid.get("model"), la, lo, t.get("label"),
+        w.writerow([grid.get("date"), grid.get("built_at"), t.get("scored_by", grid.get("model")), la, lo, t.get("label"),
                     t.get("probability"), t.get("percentile"), t.get("risk_score"), t.get("inputs_filled")]
                    + ["" if vals.get(k) is None else vals[k] for k in keys]
                    + ["" if (t.get("official") or {}).get(k) is None else t["official"][k] for k in official]
@@ -507,13 +507,13 @@ def build_grid(date, get_feature, fuel=None, power=None):
     cols = art["model"].cols
     from ml import train_ab as T
     built = T.build_inputs(raw.copy(), art["weights"])
-    filled = built[cols].notna().mean(axis=1)
+    filled = pd.Series(np.isfinite(built[cols].to_numpy(dtype=float)).mean(axis=1), index=raw.index)
     tiles = {}
     for i, r in raw.iterrows():
         tiles[f"{r.lat:.1f},{r.lon:.1f}"] = {
             "risk_score": round(float(s.risk_score[i]), 4), "label": s.label[i],
             "probability": float(f"{s.probability[i]:.4g}"), "percentile": round(float(s.percentile[i]), 1),
-            "inputs_filled": round(float(filled[i]), 2),
+            "scored_by": art["meta"].get("version", "v3.5"), "inputs_filled": round(float(filled[i]), 2),
             "features": {k: (None if pd.isna(r.get(k)) else float(r.get(k)))
                          for k in ("evi", "air_temp_encoded", "wind", "humidity", "elevation", "kbdi")},
             # v3.5 inputs as the model saw them (blended from >= 2 sources) + official indices for comparison
@@ -543,6 +543,7 @@ def build_grid(date, get_feature, fuel=None, power=None):
                     if not t or "v39" not in t:
                         continue
                     from ml.inference import risk_label
+                    t["scored_by"] = live
                     t["v37"] = [t["probability"], t["percentile"], t["risk_score"], t["label"]]
                     t["probability"], t["percentile"] = t["v39"]
                     t["risk_score"] = round(float(display_score(t["percentile"])), 4)
@@ -573,14 +574,18 @@ def build_grid(date, get_feature, fuel=None, power=None):
     except Exception as e:
         logger.warning("v35 grid: candidate shadow scoring failed: %s", e)
         payload["candidate"] = {"error": str(e)[:200]}
-    # v4.0 shadow (2026-12-05, owner): the frozen dev.31 artifact, scored beside the live model and never shown; its
-    # per-tile probability sits next to the Red Flag record in the tile log (prospective 06:00 test). Never fails the build.
+    # Score v4 alongside the fallback. Promote only valid tiles when the date switch is active.
     try:
         from ml import v4_live
         if os.path.exists(v4_live.SWITCH):
             _progress("v4-shadow")
             sc, info = v4_live.score(raw, date)
-            n_ok = 0
+            # Stage the full input snapshot before promoting any v4 scores.
+            values = sc.drop(columns=["probability", "percentile"]).astype(float)
+            finite = np.isfinite(values)
+            coverage = finite.mean(axis=1)
+            records = values.astype(object).where(finite, None).to_dict("index")
+            promoted = []
             for i, r in raw.iterrows():
                 t = tiles.get(f"{r.lat:.1f},{r.lon:.1f}")
                 if t is not None and np.isfinite(sc.probability[i]) and np.isfinite(sc.percentile[i]):  # NaN breaks the DB save
@@ -589,13 +594,18 @@ def build_grid(date, get_feature, fuel=None, power=None):
                                "" if not np.isfinite(nt) else round(float(nt), 3)]
                     t["v4_inputs"] = {c: (None if not np.isfinite(sc.at[i, c]) else round(float(sc.at[i, c]), 3))
                                       for c in ("grass_share", "shrub_share", "night_thunder", "night_thunder_150")}
-                    n_ok += 1
+                    promoted.append((i, t))
+            n_ok = len(promoted)
             payload["v4_shadow"] = {**info, "tiles_scored": n_ok}
             if v4_serves(date) and n_ok:
                 serve_v4(tiles, payload)
+                for i, t in promoted:
+                    filled.at[i] = coverage.at[i]
+                    t.update(scored_by="v4.0", inputs_filled=round(float(coverage.at[i]), 2), inputs=records[i])
     except Exception as e:
         logger.warning("v35 grid: v4 shadow scoring failed: %s", e)
         payload["v4_shadow"] = {"error": str(e)[:200]}
+    payload["inputs_filled_mean"] = round(float(filled.mean()), 3)
     payload["red_flag"] = red_flag_record(tiles)
     return payload, fuel
 

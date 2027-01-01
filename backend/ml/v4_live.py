@@ -1,6 +1,5 @@
-"""v4.0 shadow scoring in the live grid build (2026-12-05). Scores every tile with the frozen dev.31 artifact
-(models/v4_dev31.pkl, ml/v4_artifact.py) beside the live model; never shown. The tile log keeps its probability
-next to the NWS Red Flag record, which decides the 06:00 equal-alarm-budget test prospectively (owner 2026-12-05).
+"""Score the configured v4 grid artifact and return its actual model inputs.
+The grid switch decides whether to promote these scores or retain them for comparison.
 
 Inputs exactly as training: the v3.9 live inputs (ml.v39.live_columns), fuel type per tile, the two live lightning
 sources plus the dry-thunder inputs (ml.thunder_risk.live_lightning_risk), and overnight station thunder within
@@ -20,8 +19,14 @@ MODELS = os.path.join(os.path.dirname(__file__), "models")
 SWITCH = os.path.join(MODELS, "v4_shadow.json")
 
 
+def input_columns(model):
+    """Unique inputs consumed across the primary, embedded and lightning components."""
+    base = getattr(model, "base", model)
+    return sorted(set(base.cc.cols) | set(base.m37.cols) | set(base.light.cols))
+
+
 def score(raw, date, art=None):
-    """Live tiles -> (DataFrame probability / percentile / night_thunder_150, info)."""
+    """Live tiles -> (DataFrame of model inputs, probability and percentile, info)."""
     from ml import v39, v4_dev31
     from ml.night_lightning import live_station_night
     from ml.thunder_risk import live_lightning_risk
@@ -52,5 +57,5 @@ def score(raw, date, art=None):
     pct = np.array([np.interp(pi, clim.get(r, clim["all"]), np.arange(101)) for pi, r in zip(p, region)])
     info = {"version": art["meta"]["version"], "static_file": static, "lightning": lt, "night_thunder": night,
             "outbreak_tiles": int(np.sum(np.nan_to_num(n[150.0]) >= 0.5))}
-    return pd.DataFrame({"probability": p, "percentile": pct, "night_thunder": n[50.0], "night_thunder_150": n[150.0],
-                         "grass_share": d["grass_share"].values, "shrub_share": d["shrub_share"].values}, index=d.index), info
+    d["night_thunder"], d["night_thunder_150"] = n[50.0], n[150.0]
+    return d[input_columns(m)].assign(probability=p, percentile=pct), info

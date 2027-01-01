@@ -5,6 +5,11 @@ All notable changes to FireScope are documented here. The format is based on
 
 ## App 4.1 — in development
 
+### app-v4.1.0-dev.5 — 2027-01-01
+
+- Preserve the exact v4 scoring inputs for future builds. Record the model that served each tile, including fallback tiles. Compute v4 coverage from its own inputs.
+- Add an offline replay check for probability, percentile, display score and label. D.replay161 found no score changes on two simulated builds. Older logs retain their original precision.
+
 ### app-v4.1.0-dev.4 — 2027-01-01
 
 - Keep unfinished fire dates queued when a fire or its prior-year control runs out of time.
