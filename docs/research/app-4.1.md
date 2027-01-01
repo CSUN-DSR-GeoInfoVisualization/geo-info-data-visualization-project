@@ -1,6 +1,6 @@
 # FireScope 4.1 research plan
 
-**Decision on December 31, 2026** — Keep the v4.0 grid in service. The app 4.1 series tracks monitoring fixes and experiments on where and when fires are reported. A discovery timestamp can follow ignition. The grid estimates risk and cannot predict an exact ignition time.
+**Decision on January 1, 2027** — Keep the v4.0 grid in service. The app 4.1 series tracks monitoring fixes and experiments on where and when fires are reported. A discovery timestamp can follow ignition. The grid estimates risk and cannot predict an exact ignition time.
 
 ## What changed in the experiments
 
@@ -28,9 +28,27 @@ The combined change gained 11 matches using FPA FOD and lost five using WFIGS. P
 - **Lightning.** Thirteen hourly forecasts from the same 06 UTC HRRR cycle covered 06:00–18:00 Pacific. The maximum within 20 km was positive on 6,354 of 128,309 site-days, including 141 discoveries. Both file and index timestamps had to precede 13 UTC.
 - **Fuel.** Of 4,884 California fuel moisture records from 2025, 4,849 had positive moisture and required fields. A sample within 60 km taken 7–35 days earlier covered 1,552 discoveries. Publication times were unavailable, so readings stayed out of the scores.
 
+## Vegetation coverage on January 1, 2027
+
+D.canopy160 compared Aqua alone with the historical mean of Terra and Aqua greenness anomalies.
+Of 10,137 development site-days in 2021–24, 10,120 had both readings, four had only Terra,
+ten had only Aqua and three had neither. Aqua alone had the opposite sign from the mean on
+10.6% of paired observations. In January, the mean absolute difference was 0.0334 across
+587 pairs. A linear adjustment trained on earlier years did not improve overall mean absolute error.
+Keep the two-sensor rule. This comparison does not test the separate EVI input used during ingest.
+
+The December 31 afternoon archive had 4,098 anomalies across 4,142 tiles. The January 1
+06:19 Pacific archive had none on the same tiles. EVI was populated on all 4,142 tiles
+in both exports. A populated field alone cannot establish satellite freshness.
+
+Replaying the December 31
+exported inputs with the v4 artifact differed on 2,986 probabilities, 2,293 percentiles and
+six risk labels before changing any inputs. The export rounds values and combines inputs
+from different scoring steps. The cause and the effect of missing vegetation on live tiers remain open.
+
 ## Before a model change
 
-1. Evaluate the loss of Terra coverage separately for EVI and greenness anomaly. The EVI fallback can use Aqua. The anomaly calculation still requires both satellites. Compare missing inputs with any proposed replacement using paired site-days and report tier changes.
+1. Reproduce the archived scores from the exact inputs before estimating tier changes from vegetation loss. Preserve the paired-sensor rule until a replacement is validated.
 2. Check historical weather at coastal sites, remove repeated incident labels from start counts in a separate replay, and preserve frozen experiments.
 3. Test timing and location on fresh dates with publication evidence. Report missing days, false alarms, displaced hits and uncertainty. Keep sealed outcomes separate. These experiments establish no win across all seven official systems.
 

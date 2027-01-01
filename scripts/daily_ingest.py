@@ -202,7 +202,7 @@ def run():
     if not scheduled:
         return
     recovered = complete_days(data or {})
-    if data and data.get("fetch_failed"):
+    if data and (data.get("fetch_failed") or data.get("truncated")):
         recovered.difference_update(data.get("retry_dates", []))
     pending = [d for d in QUEUE.read_text().splitlines() if d and d not in recovered]
     status = json.loads(STATUS.read_text()) if STATUS.exists() else {}
@@ -229,15 +229,17 @@ def run():
             status[day] = "transport_error"
         else:
             status[day] = retry_status(retry, day)
-        if (complete_days(retry) == {day} and retry.get("fire_rows") == retry.get("nofire_rows")
-                and not retry.get("fetch_failed") and not retry.get("truncated")):
+        if complete_days(retry) == {day} and retry.get("fire_rows") == retry.get("nofire_rows"):
+            # Retain validated pairs even if a later lookup ran out of time.
+            # Both files deduplicate the same pairs when this date returns.
             store(retry)
-            recovered.add(day)
-            print("Recovered", day)
-        else:
-            print("::warning::Still pending", day, json.dumps(describe(retry)))
-            pending.append(day)
-            break
+            if not retry.get("fetch_failed") and not retry.get("truncated"):
+                recovered.add(day)
+                print("Recovered", day)
+                continue
+        print("::warning::Still pending", day, json.dumps(describe(retry)))
+        pending.append(day)
+        break
     pending.extend(sorted(missed.keys() - recovered - set(pending)))
     backlog = {d: status.get(d, "awaiting_retry") for d in pending}
     STATUS.write_text(json.dumps(backlog, indent=2, sort_keys=True) + "\n")

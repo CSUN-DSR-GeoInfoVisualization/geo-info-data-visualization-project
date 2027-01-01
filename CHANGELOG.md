@@ -5,6 +5,13 @@ All notable changes to FireScope are documented here. The format is based on
 
 ## App 4.1 — in development
 
+### app-v4.1.0-dev.4 — 2027-01-01
+
+- Keep unfinished fire dates queued when a fire or its prior-year control runs out of time.
+- Save validated pairs from partial retries in both training files. Keep the two-date limit, stop on the first incomplete retry and deduplicate later arrivals.
+- Print separate nonblank counts for EVI and vegetation anomaly in the grid workflow log. Warning rules remain unchanged.
+- Document the D.canopy160 vegetation comparison and the grid replay discrepancy. The live model and quality thresholds are unchanged.
+
 ### app-v4.1.0-dev.3 — 2027-01-01
 
 - Let the background lightning reader handle startup downloads. The map retries while coverage is unknown and distinguishes partial coverage from an observed empty window.
