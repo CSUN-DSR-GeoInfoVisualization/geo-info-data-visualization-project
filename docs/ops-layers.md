@@ -22,7 +22,7 @@ A down source is logged WARNING (ERROR when every source of a layer is down), so
 |---|---|---|---|
 | `hotspots?hours=6\|24\|48` (default 24) | NASA FIRMS active fire files: VIIRS NOAA-20, NOAA-21, S-NPP; MODIS | NASA open data (cite FIRMS) | per overpass; cached 10 min |
 | `fire-weather-alerts` | NWS `api.weather.gov/alerts/active?area=CA`, plus zone shapes from `api.weather.gov/zones/...` | US Government, public domain | as issued; cached 5 min, zone shapes 7 days |
-| `lightning?hours=1..6` (default 3) | NOAA GOES-18 GLM L2 LCFA, NOAA open data on AWS S3 | NOAA open data, public domain | 20 s files; cached 5 min |
+| `lightning?hours=1..6` (default 3) | NOAA GOES-18 GLM L2 LCFA, NOAA open data on AWS S3 | NOAA open data, public domain | 20 s files, cached 1 min |
 | `stations` | Iowa Environmental Mesonet currents: `CA_ASOS`, `CA_DCP` (NOAA HADS, includes RAWS), `CA_RWIS` | IEM open data | 5-60 min per station; cached 10 min |
 | `smoke` | NOAA NESDIS Hazard Mapping System smoke polygons (KML) | US Government, public domain | several analyses a day; cached 15 min |
 | `facilities` | USGS National Structures Dataset "Fire Stations/EMS Stations", plus CAL FIRE "Facilities for Wildland Fire Protection" (active air attack and helitack bases) | USGS: public domain. CAL FIRE: public dataset with a no-warranty disclaimer | static file `backend/data/ops/facilities_ca.json`, rebuilt by hand with `scripts/build_ops_facilities.py` |
@@ -80,3 +80,11 @@ Estimated server use per month:
 | Nightly ingest | ~130k |
 
 Without a key, the free tier's daily budget is unchanged: 10,000 a day per IP, with daily ceilings of live 9,500, grid 8,500, ingest 7,500 and fallback 6,000. The ops forecast alone uses about 4,128 a day of the live allowance. `snapshot()`, shown on `/api/research/admin/v35-status`, reports `mode`, today's usage and this month's usage.
+
+## Checking freshness
+
+`GET /api/ops/sources` reads this worker's most recent cached status per layer. It does not refresh providers.
+`expired` is true when the fetch falls outside the advertised lifetime, false for a recent fetch and null
+for static layers or unavailable timestamps. An expired catalog record can simply mean nobody requested
+the layer recently. Check the layer endpoint for the requested time window to trigger its normal refresh.
+For smoke, compare `analysis_date` with the UTC day. A fresh download of yesterday's analysis stays degraded.

@@ -1,4 +1,5 @@
 import os
+import re
 
 from flask import Flask, jsonify
 from flask_compress import Compress
@@ -204,7 +205,9 @@ def create_app(config_class=Config):
     @app.route('/health')
     def health():
         from services.job_timers import LAST, STATE
-        return jsonify({'status': 'ok', 'jobs': LAST, **STATE})
+        commit = os.getenv('RENDER_GIT_COMMIT', '')
+        revision = commit if re.fullmatch(r'[0-9a-fA-F]{40}', commit) else None
+        return jsonify({'status': 'ok', 'jobs': LAST, **STATE, 'revision': revision})
 
     # Every logged failure/fallback is emailed to the owner as an hourly digest.
     from services.failure_digest import install as install_failure_digest

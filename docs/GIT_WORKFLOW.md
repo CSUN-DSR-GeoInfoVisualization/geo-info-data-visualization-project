@@ -2,11 +2,23 @@
 
 ## Branches
 
-- **`main`**: the integration branch; keep it deployable. Pushing to `main` deploys: the frontend from `main`
-  (Netlify), and the sync workflow merges `main` into **`domain-deployment`**, which the API deploys from.
+- **`main`** integrates reviewed app 4.1 changes. A push triggers the sync workflow for Render and Netlify.
 - **`domain-deployment`**: deploy branch, updated only by the sync workflow. Do not commit to it directly.
 - Short-lived work branches (`feature/<topic>`, `fix/<topic>`): branch from `main`, open a pull request into `main`,
   merge, then archive the branch (below).
+
+## App 4.1 milestones
+
+Keep subsequent changes on the existing integration path. Add a short entry under 4.1 in the
+[changelog](../CHANGELOG.md) and link experiment IDs in the [research plan](research/app-4.1.md).
+Use annotated tags `app-v4.1.0-dev.1`, `app-v4.1.0-dev.2` and so on for tested milestones.
+Ordinary commits and automated data updates do not require a tag. Keep tags immutable.
+Reserve `app-v4.1.0` for the finished app release. Model tags such as `v4.0` retain their original meaning.
+
+After sync, compare `revision` from [API health](https://firescope-api.onrender.com/health) with the
+deployed commit on `domain-deployment`. Confirm the milestone commit is its ancestor. Check the
+[grid status](https://firescope-api.onrender.com/api/research/admin/v35-status) separately for the
+serving model, tile count and build time. A missing revision leaves deployment unverified.
 
 ## Before merging
 

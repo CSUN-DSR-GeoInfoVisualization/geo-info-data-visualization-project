@@ -140,6 +140,31 @@ def retry_status(data, day):
     return "incomplete"
 
 
+def check_freshness(today):
+    """A backfill commit can be new while the newest usable observation is old."""
+    def keys(path):
+        with open(path, newline="") as f:
+            return {(r["lat"], r["lon"], r["acq_date"], r["fire"]) for r in csv.DictReader(f)}
+
+    root = Path("backend/ml/training_data")
+    shared = keys(root / "california_matched.csv") & keys(root / "weather_app_plan/california_weatherapp.csv")
+    dates = []
+    for lat, lon, stamp, label in shared:
+        if label != "1":
+            continue
+        day = dt.date.fromisoformat(stamp)
+        prior = day.replace(year=day.year - 1, day=28 if stamp.endswith("-02-29") else day.day)
+        if day <= today and (lat, lon, str(prior), "0") in shared:
+            dates.append(day)
+    latest = max(dates, default=None)
+    print("Latest matched fire and control in both datasets:", latest, "UTC check date:", today)
+    # Six-day archival lag, then the same two missed days as the growth watchdog.
+    if latest is None or (today - latest).days >= 8:
+        print("::error::No recent matched observation shared by both training datasets")
+        return False
+    return True
+
+
 def run():
     scheduled = os.environ.get("GITHUB_EVENT_NAME") == "schedule"
     start = os.environ.get("INGEST_DATE", "")
@@ -177,10 +202,12 @@ def run():
     if not scheduled:
         return
     recovered = complete_days(data or {})
+    if data and data.get("fetch_failed"):
+        recovered.difference_update(data.get("retry_dates", []))
     pending = [d for d in QUEUE.read_text().splitlines() if d and d not in recovered]
     status = json.loads(STATUS.read_text()) if STATUS.exists() else {}
     status.update(missed)
-    # Retry one earlier date. Rotate failures so a persistent gap cannot block later ones.
+    # Catch up a second date only after a successful recovery. Stop at the first failure.
     providers_available = data is not None and (data.get("rows") or not data.get("fetch_failed"))
     # Older dates may be ready even while today's whole window is unavailable.
     latest = (data or {}).get("latest_imagery")
@@ -191,8 +218,8 @@ def run():
                 status[d] = "imagery_unavailable"
             elif status.get(d) == "imagery_unavailable" and d not in missed:
                 status[d] = "awaiting_retry"
-    day = next((d for d in pending if limit is None or dt.date.fromisoformat(d) <= limit), None)
-    if day and providers_available:
+    eligible = [d for d in pending if d not in missed and (limit is None or dt.date.fromisoformat(d) <= limit)]
+    for day in eligible[:2] if providers_available else []:
         pending.remove(day)
         try:
             retry = post(f"/ingest?days=1&date={dt.date.fromisoformat(day)}")
@@ -202,13 +229,15 @@ def run():
             status[day] = "transport_error"
         else:
             status[day] = retry_status(retry, day)
-        if complete_days(retry) == {day} and retry.get("fire_rows") == retry.get("nofire_rows"):
+        if (complete_days(retry) == {day} and retry.get("fire_rows") == retry.get("nofire_rows")
+                and not retry.get("fetch_failed") and not retry.get("truncated")):
             store(retry)
             recovered.add(day)
             print("Recovered", day)
         else:
             print("::warning::Still pending", day, json.dumps(describe(retry)))
             pending.append(day)
+            break
     pending.extend(sorted(missed.keys() - recovered - set(pending)))
     backlog = {d: status.get(d, "awaiting_retry") for d in pending}
     STATUS.write_text(json.dumps(backlog, indent=2, sort_keys=True) + "\n")
@@ -217,6 +246,8 @@ def run():
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--freshness"]:
+        sys.exit(0 if check_freshness(dt.datetime.now(dt.timezone.utc).date()) else 1)
     if sys.argv[1:2] == ["--report"]:
         report(int(sys.argv[2]))
     else:

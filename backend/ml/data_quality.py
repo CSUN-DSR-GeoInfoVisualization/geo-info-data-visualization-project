@@ -132,6 +132,8 @@ def psi(expected: np.ndarray, actual: np.ndarray, bins: int = 10) -> float:
     edges = np.unique(np.percentile(expected, np.linspace(0, 100, bins + 1)))
     if len(edges) < 3:  # near-constant feature — PSI not meaningful
         return 0.0
+    # Keep new extremes in the outer deciles instead of dropping them.
+    edges[0], edges[-1] = -np.inf, np.inf
     e_counts, _ = np.histogram(expected, bins=edges)
     a_counts, _ = np.histogram(actual, bins=edges)
     eps = 1e-4

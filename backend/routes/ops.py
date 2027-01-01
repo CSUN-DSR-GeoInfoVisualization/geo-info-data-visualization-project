@@ -7,6 +7,8 @@ from services import ops_power
 
 ops_bp = Blueprint('ops', __name__)
 
+LIGHTNING_TTL_S = 60
+
 # layer, path, cache key(s), ttl seconds, source, license, cadence
 LAYERS = [
     ('hotspots', '/api/ops/hotspots?hours=6|24|48', ['ops_hotspots_6', 'ops_hotspots_24', 'ops_hotspots_48'], 600,
@@ -15,9 +17,9 @@ LAYERS = [
     ('fire-weather-alerts', '/api/ops/fire-weather-alerts', ['ops_fire_weather_alerts'], 300,
      'NWS api.weather.gov active alerts + zone shapes', 'US Government work, public domain',
      'as issued; cached 5 min, zone shapes 7 days'),
-    ('lightning', '/api/ops/lightning?hours=1..6', [f'ops_lightning_{h}' for h in range(1, 7)], 300,
+    ('lightning', '/api/ops/lightning?hours=1..6', [f'ops_lightning_{h}' for h in range(1, 7)], LIGHTNING_TTL_S,
      'NOAA GOES-18 GLM L2 (NOAA Open Data Dissemination, AWS S3)', 'NOAA open data, public domain',
-     '20 s files; cached 5 min'),
+     '20 s files, cached 1 min'),
     ('stations', '/api/ops/stations', ['ops_stations'], 600,
      'Iowa Environmental Mesonet currents: CA_ASOS, CA_DCP (HADS, incl. RAWS), CA_RWIS',
      'IEM open data (source networks are US/CA government)', 'obs every 5-60 min; cached 10 min'),
@@ -60,7 +62,7 @@ def _hours(default, allowed):
 
 def _serve(key, ttl, compute):
     from services.cache import serve_cached
-    return serve_cached(cache_key=key, ttl_seconds=ttl, compute_fn=compute, db_freshness_seconds=ttl * 2,
+    return serve_cached(cache_key=key, ttl_seconds=ttl, compute_fn=compute, db_freshness_seconds=ttl,
                         cache_control=f'public, max-age={min(ttl, 300)}')
 
 
@@ -83,7 +85,7 @@ def lightning():
     if h is None:
         return _bad(f'hours must be an integer 1-{ops.GLM_MAX_HOURS}')
     ops.start_glm_warmer()  # idempotent; also started at boot
-    return _serve(f'ops_lightning_{h}', 60, lambda: ops.compute_lightning(h))
+    return _serve(f'ops_lightning_{h}', LIGHTNING_TTL_S, lambda: ops.compute_lightning(h))
 
 
 @ops_bp.route('/ops/stations', methods=['GET'])
@@ -147,13 +149,22 @@ def forecast():
 @ops_bp.route('/ops/sources', methods=['GET'])
 def sources():
     """Layer catalog with the status of the last cached fetch (no upstream calls)."""
+    from datetime import datetime, timezone
     from services.cache import _mem
+    now = datetime.now(timezone.utc)
     out = []
     for layer, path, keys, ttl, source, lic, cadence in LAYERS:
         seen = [(_mem[k].get('data') or _mem[k].get('meta') or {}) for k in keys if k in _mem]  # served entries keep only meta (cache memory cap)
         seen = [d for d in seen if isinstance(d, dict) and d.get('status')]
         last = max(seen, key=lambda d: d.get('fetched_at') or '', default=None)
-        out.append({'layer': layer, 'endpoint': path, 'source': source, 'license': lic, 'cadence': cadence,
+        expired = None
+        if last and last.get('fetched_at') and layer not in ('facilities', 'transmission-lines'):
+            try:
+                age = (now - datetime.fromisoformat(last['fetched_at'])).total_seconds()
+                expired = not 0 <= age < ttl
+            except (TypeError, ValueError):
+                pass
+        out.append({'expired': expired, 'layer': layer, 'endpoint': path, 'source': source, 'license': lic, 'cadence': cadence,
                     'cache_ttl_s': ttl, 'status': last['status'] if last else 'unknown',
                     'fetched_at': last.get('fetched_at') if last else None})
     resp = jsonify({'status': 'ok', 'fetched_at': ops.now_iso(), 'source': 'FireScope', 'features': out})
