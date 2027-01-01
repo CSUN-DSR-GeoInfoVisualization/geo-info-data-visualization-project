@@ -35,3 +35,35 @@ def test_transient_error_not_cached(monkeypatch):
     monkeypatch.setattr(G, "_evi_composite", flaky)
     get_feature(36.0, -119.0, "evi"), get_feature(36.0, -119.0, "evi")
     assert len(calls) == 2  # a rate limit is retried on the next request, never remembered as "no data"
+
+
+def test_old_empty_pixel_rechecks_live_sources_once(monkeypatch):
+    from models import db, FeatureCacheEvi
+    now = dt.datetime.now(dt.timezone.utc)
+    db.session.add(FeatureCacheEvi(tile_lat=32.6, tile_lon=-117.1, evi=0, source=G.NO_VALID,
+                                  composite_date=dt.date.today() - dt.timedelta(days=14),
+                                  fetched_at=now - dt.timedelta(days=14)))
+    db.session.commit()
+    calls = []
+    monkeypatch.setattr(G, "_evi_composite", lambda *a, **kw: calls.append(kw) or (.31, dt.date.today()))
+    assert G.get_evi_live(32.6, -117.1) == G.get_evi_live(32.6, -117.1) == .31
+    assert calls == [{"newest_valid": True}]
+
+
+def test_expired_mask_timeout_does_not_renew_negative_cache(monkeypatch):
+    import pytest
+    from models import db, FeatureCacheEvi
+    now = dt.datetime.now(dt.timezone.utc)
+    db.session.add(FeatureCacheEvi(tile_lat=36, tile_lon=-120, evi=0, source=G.NO_VALID,
+                                  composite_date=dt.date.today() - dt.timedelta(days=1),
+                                  fetched_at=now - dt.timedelta(hours=24)))
+    db.session.commit()
+
+    def timeout(*args, **kwargs):
+        raise TimeoutError()
+
+    monkeypatch.setattr(G, "_evi_composite", timeout)
+    with pytest.raises(TimeoutError):
+        G.get_evi_live(36, -120)
+    monkeypatch.setattr(G, "_evi_composite", lambda *a, **kw: (.27, dt.date.today()))
+    assert G.get_evi_live(36, -120) == .27
