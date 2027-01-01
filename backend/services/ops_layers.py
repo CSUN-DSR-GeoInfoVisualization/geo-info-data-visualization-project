@@ -357,13 +357,16 @@ def _glm_warm_loop():
         try:
             now = datetime.now(timezone.utc)
             keys = _glm_list(now - timedelta(hours=GLM_MAX_HOURS), now)
+            if not keys:
+                raise RuntimeError('No files in GLM listing')
+            # Share the inventory immediately. Only the warmer downloads files.
+            _glm_warm.update(keys=keys, ok_at=now.timestamp())
             with _glm_lock:
                 cutoff = (now - timedelta(hours=GLM_MAX_HOURS + 1)).timestamp()
                 for k in [k for k, v in _glm_memo.items() if v['t'] < cutoff]:
                     del _glm_memo[k]
                 todo = [k for k in keys if k not in _glm_memo]
             wait([_glm_pool.submit(_glm_read, k) for k in sorted(todo, reverse=True)], timeout=GLM_BUDGET_S)
-            _glm_warm.update(keys=keys, ok_at=time.time())
         except Exception as e:  # never let the warmer die; the next pass retries
             logger.warning('lightning warmer pass failed: %s', e)
         time.sleep(GLM_WARM_EVERY_S)
@@ -402,15 +405,22 @@ def _glm_cells_warm(hours: int):
 
 def compute_lightning(hours: int) -> dict:
     cov = {}
+    if _glm_warm['started'] and not _glm_warm['keys']:
+        return {'status': 'down', 'warming': True, 'features': [], 'coverage': {},
+                'source': 'NOAA GOES-18 GLM L2 flashes', 'hours': hours}
 
     def loader():
-        # warm path once the warmer has listed files; before that (first minute after boot) read on demand
         feats, n_read, n_files = _glm_cells_warm(hours) if _glm_warm['keys'] else _glm_cells(hours)
         cov.update(files_read=n_read, files_expected=n_files)
         return feats
     payload = collect('lightning', [('glm_goes18', 'GOES-18 GLM (NOAA open data, S3)', loader, False)],
                       'NOAA GOES-18 GLM L2 flashes', hours=hours, cell_deg=GLM_CELL)
     payload['coverage'] = cov
+    if _glm_warm['started'] and not cov.get('files_read'):
+        payload.update(status='down', warming=True)
+    listed = _glm_warm['ok_at']
+    if listed and time.time() - listed > 2 * GLM_WARM_EVERY_S and payload['status'] == 'ok':
+        payload.update(status='degraded', listing_stale=True)
     if payload['status'] == 'ok' and cov.get('files_read', 0) < cov.get('files_expected', 0):
         payload['status'] = 'degraded'  # partial window: counts are a lower bound until the backlog is read
         logger.warning('lightning: read %d of %d GLM files (backlog continues on the next call)',

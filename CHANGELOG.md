@@ -5,6 +5,12 @@ All notable changes to FireScope are documented here. The format is based on
 
 ## App 4.1 — in development
 
+### app-v4.1.0-dev.3 — 2027-01-01
+
+- Let the background lightning reader handle startup downloads. The map retries while coverage is unknown and distinguishes partial coverage from an observed empty window.
+- Respect operations cache lifetimes in the browser, including responses marked `no-store`.
+- Record the outcome of idle operations refreshes. The digest counts confirmed refreshes and pending reads separately while retaining every warning.
+
 ### app-v4.1.0-dev.2 — 2026-12-31
 
 - Recheck confirmed empty live vegetation pixels after 24 hours so earlier Terra-only checks cannot block newly available Aqua observations for a full composite cycle. Timeouts leave the previous check time intact. Training windows and model weights are unchanged.

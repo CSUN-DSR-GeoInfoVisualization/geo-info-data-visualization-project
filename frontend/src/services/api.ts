@@ -20,7 +20,7 @@ const _inflight = new Map<string, Promise<Response>>();
 // 2xx responses, and any mutating request clears it so edits are never shown stale. 45 s stays under the
 // 60 s polls (evacuation zones), so polling still sees fresh data.
 const CACHE_MS = 45_000;
-const _cache = new Map<string, { t: number; res: Response }>();
+const _cache = new Map<string, { expires: number; res: Response }>();
 
 export async function apiFetch(path: string, options: RequestInit = {}): Promise<Response> {
   const method = (options.method || "GET").toUpperCase();
@@ -32,7 +32,7 @@ export async function apiFetch(path: string, options: RequestInit = {}): Promise
   if (!dedupable) _cache.clear();
   if (key) {
     const hit = _cache.get(key);
-    if (hit && Date.now() - hit.t < CACHE_MS) return hit.res.clone();
+    if (hit && Date.now() < hit.expires) return hit.res.clone();
     const pending = _inflight.get(key);
     if (pending) return pending.then((r) => r.clone());
   }
@@ -67,7 +67,17 @@ export async function apiFetch(path: string, options: RequestInit = {}): Promise
     _inflight.set(key, exec);
     // Clear once settled so later callers re-fetch fresh data instead of
     // getting a stale shared response. Dedup window is exactly the round-trip.
-    exec.then((r) => { if (r.ok) _cache.set(key, { t: Date.now(), res: r.clone() }); }, () => {});
+    exec.then((r) => {
+      if (!r.ok) return;
+      let lifetime = CACHE_MS;
+      if (path.startsWith("/ops/")) {
+        const cc = r.headers.get("Cache-Control") || "";
+        if (/\bno-(store|cache)\b/i.test(cc)) return;
+        const seconds = cc.match(/\bmax-age=(\d+)/i);
+        if (seconds) lifetime = Math.min(lifetime, (Number(seconds[1]) - Number(r.headers.get("Age"))) * 1000);
+      }
+      if (lifetime > 0) _cache.set(key, { expires: Date.now() + lifetime, res: r.clone() });
+    }, () => {});
     exec.finally(() => {
       if (_inflight.get(key) === exec) _inflight.delete(key);
     });

@@ -1,3 +1,4 @@
+import pytest
 from flask import Flask
 
 from routes import ml_ingest as mi
@@ -44,17 +45,28 @@ def test_ingest_keeps_complete_pairs_only(monkeypatch):
     assert set(mi.WEATHERAPP_COLS) <= set(d["columns"])
 
 
-def test_dataset_gate_flags_unpaired_recent_fires(tmp_path):
+@pytest.mark.parametrize("today,d,prior", [
+    ("2027-01-01", "2026-12-24", "2025-12-24"),
+    ("2026-07-20", "2026-07-12", "2025-07-12"),
+    ("2024-03-08", "2024-02-29", "2023-02-28"),
+])
+def test_dataset_gate_flags_unpaired_recent_fires(tmp_path, monkeypatch, today, d, prior):
     import datetime as dt
-    from ml.weather_skill import dataset_report
-    d = (dt.date.today() - dt.timedelta(days=8)).isoformat()
-    prior = (dt.date.today() - dt.timedelta(days=8)).replace(year=dt.date.today().year - 1).isoformat()
+    from types import SimpleNamespace
+    from ml import weather_skill
+
+    class FixedDate(dt.date):
+        @classmethod
+        def today(cls):
+            return cls.fromisoformat(today)
+
+    monkeypatch.setattr(weather_skill, "dt", SimpleNamespace(date=FixedDate, timedelta=dt.timedelta))
     p = tmp_path / "m.csv"
     lines = ["lat,lon,acq_date,evi,air_temp_encoded,wind,humidity,elevation,kbdi,fire,source"]
     lines += [f"3{i}.0,-118.0,{d},0,0,0,0,0,0,1,firms_viirs" for i in range(5)]
     lines += [f"30.0,-118.0,{prior},0,0,0,0,0,0,0,matched_control"]   # only 1 of 5 fires paired
     p.write_text("\n".join(lines) + "\n")
-    r = dataset_report(str(p))
+    r = weather_skill.dataset_report(str(p))
     assert r["recent_fires"] == 5 and r["unpaired_fires"] == 4 and r["problems"]
 
 
